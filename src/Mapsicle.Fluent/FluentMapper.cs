@@ -729,6 +729,7 @@ namespace Mapsicle.Fluent
             }
 
             object? replaced = null;
+            var replacedOrder = 0;
             var recorded = false;
             var finished = false;
 
@@ -739,7 +740,7 @@ namespace Mapsicle.Fluent
                 // object handed in, so that is what the destination is kept as.
                 if (plan.CopiesOnce)
                 {
-                    copies!.TryGet(plan.CopiedFor, source, typeof(TDest), out replaced!);
+                    copies!.TryGet(plan.CopiedFor, source, typeof(TDest), out replaced!, out replacedOrder);
                     copies.Add(plan.CopiedFor, source, typeof(TDest), destination);
                     recorded = true;
                 }
@@ -768,7 +769,7 @@ namespace Mapsicle.Fluent
             {
                 // A destination this call did not finish filling is not handed to anyone who asks
                 // for this source later in the same outer call.
-                if (recorded && !finished) copies!.Undo(plan.CopiedFor, source, typeof(TDest), destination, replaced);
+                if (recorded && !finished) copies!.Undo(plan.CopiedFor, source, typeof(TDest), destination, replaced, replacedOrder);
 
                 copies?.Leave();
                 if (counted != null) Mapper.DecrementDepth(counted);
@@ -2084,7 +2085,7 @@ namespace Mapsicle.Fluent
             finally
             {
                 // Still set when the map left by exception, and the copy it recorded is taken back.
-                copies?.Undo(plan, source, typeof(TDest), result, null);
+                copies?.Undo(plan, source, typeof(TDest), result);
 
                 Mapper.DecrementDepth(source);
             }
@@ -2810,34 +2811,45 @@ namespace Mapsicle.Fluent
             internal void Add(OverridePlan plan, object source, Type destType, object copy) =>
                 Add(plan.CopiedFor, source, destType, copy);
 
-            internal void Undo(OverridePlan plan, object source, Type destType, object? copy, object? replaced) =>
-                Undo(plan.CopiedFor, source, destType, copy, replaced);
+            internal void Undo(OverridePlan plan, object source, Type destType, object? copy) =>
+                Undo(plan.CopiedFor, source, destType, copy, null, 0);
 
-            internal bool TryGet(object owner, object source, Type destType, out object copy)
+            internal bool TryGet(object owner, object source, Type destType, out object copy) =>
+                TryGet(owner, source, destType, out copy, out _);
+
+            /// <param name="owner">What the copy was recorded for.</param>
+            /// <param name="source">The source instance.</param>
+            /// <param name="destType">The destination type it was recorded as.</param>
+            /// <param name="copy">The copy, when there is one.</param>
+            /// <param name="order">Where the copy stands among the copies of the call.</param>
+            internal bool TryGet(object owner, object source, Type destType, out object copy, out int order)
             {
                 var key = new Key(owner, source, destType);
 
                 if (_firstCopy != null && KeyComparer.Instance.Equals(_first, key))
                 {
                     copy = _firstCopy;
+                    order = _firstOrder;
                     return true;
                 }
 
                 if (_copies != null && _copies.TryGetValue(key, out var entry))
                 {
                     copy = entry.Copy;
+                    order = entry.Order;
                     return true;
                 }
 
                 copy = null!;
+                order = 0;
                 return false;
             }
 
-            internal void Add(object owner, object source, Type destType, object copy)
-            {
-                var key = new Key(owner, source, destType);
-                var order = ++_order;
+            internal void Add(object owner, object source, Type destType, object copy) =>
+                Put(new Key(owner, source, destType), copy, ++_order);
 
+            private void Put(Key key, object copy, int order)
+            {
                 if (_firstCopy is null || KeyComparer.Instance.Equals(_first, key))
                 {
                     _first = key;
@@ -2864,7 +2876,12 @@ namespace Mapsicle.Fluent
             /// <param name="destType">The destination type it was recorded as.</param>
             /// <param name="copy">The copy the failed map recorded, or null when it had not built one.</param>
             /// <param name="replaced">The copy it took the place of, which is the copy again.</param>
-            internal void Undo(object owner, object source, Type destType, object? copy, object? replaced)
+            /// <param name="replacedOrder">
+            /// Where that copy stood among the copies of the call, which is where it stands again.
+            /// Put back as the newest copy, it was taken for one made under whichever older map
+            /// failed next, and removed with that map's copies.
+            /// </param>
+            internal void Undo(object owner, object source, Type destType, object? copy, object? replaced, int replacedOrder)
             {
                 if (copy is null) return;
 
@@ -2904,7 +2921,7 @@ namespace Mapsicle.Fluent
                     }
                 }
 
-                if (replaced != null) Add(owner, source, destType, replaced);
+                if (replaced != null) Put(key, replaced, replacedOrder);
             }
 
             internal void Leave()

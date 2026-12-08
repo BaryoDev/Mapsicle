@@ -3118,6 +3118,75 @@ namespace Mapsicle.Fluent.Tests
             Assert.Contains("CreateMap<IFncPatron, FncGoldCard>", refused.Message);
         }
 
+        // A copy that is put back keeps its place among the copies of the call.
+
+        /// <summary>
+        /// A failed map onto an existing destination puts back the copy it replaced. Put back as
+        /// the newest copy of the call, the root was removed again when the child that was being
+        /// mapped at the time failed, and the child mapped after that got a second copy of the
+        /// root for its parent.
+        /// </summary>
+        [Fact]
+        public void ACopyPutBackAfterAFailedMapKeepsItsPlaceWhenAnOlderMapFails()
+        {
+            IMapper mapper = null!;
+            FncNode? root = null;
+            var triedOnto = false;
+            var childFailed = false;
+
+            mapper = new MapperConfiguration(c =>
+                c.CreateMap<FncNode, FncNode>()
+                    .ForMember(d => d.Children, o => o.Ignore())
+                    .BeforeMap((s, d) =>
+                    {
+                        if (s.Name == "root" && d.Name == "other") throw new InvalidOperationException("onto fails");
+                        if (s.Name != "child 0" || childFailed) return;
+
+                        if (!triedOnto)
+                        {
+                            triedOnto = true;
+
+                            try
+                            {
+                                mapper.Map(root!, new FncNode { Name = "other" });
+                            }
+                            catch (InvalidOperationException)
+                            {
+                            }
+                        }
+
+                        childFailed = true;
+                        throw new InvalidOperationException("child fails once");
+                    })
+                    .AfterMap((s, d) =>
+                    {
+                        if (s.Name != "root") return;
+
+                        d.Children = new List<FncNode>();
+                        foreach (var child in s.Children)
+                        {
+                            FncNode? copy;
+                            try
+                            {
+                                copy = mapper.Map<FncNode>(child);
+                            }
+                            catch (InvalidOperationException)
+                            {
+                                copy = mapper.Map<FncNode>(child);
+                            }
+
+                            d.Children.Add(copy!);
+                        }
+                    })).CreateMapper();
+
+            root = Tree(1);
+            var mapped = mapper.Map<FncNode>(root)!;
+
+            Assert.True(triedOnto);
+            Assert.True(childFailed);
+            Assert.Same(mapped, Assert.Single(mapped.Children).Parent);
+        }
+
         // One instance under two declarations, each of which picks another pair.
 
         public class FncSeats
