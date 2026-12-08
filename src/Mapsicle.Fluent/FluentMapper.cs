@@ -872,7 +872,9 @@ namespace Mapsicle.Fluent
 
             if (!plans.TryGetValue(byPair, out var plan) || plan.Version != version)
             {
-                plan = InPlacePlanFor(version, sourceType, written, pair, picked ? CopiesOfNamedPair(pair) : this);
+                plan = InPlacePlanFor(
+                    version, sourceType, written, pair,
+                    picked || (written == declaredDest && IsTiedWhenBuilt(sourceType, declaredDest)) ? CopiesOfNamedPair(pair) : this);
                 plans[byPair] = plan;
             }
 
@@ -896,7 +898,9 @@ namespace Mapsicle.Fluent
 
                 plan = choice.Tied != null
                     ? new InPlacePlan(version, choice.Tied)
-                    : InPlacePlanFor(version, sourceType, destType, choice.Pair, this);
+                    : InPlacePlanFor(
+                        version, sourceType, destType, choice.Pair,
+                        choice.Pair != null && IsTiedWhenBuilt(sourceType, destType) ? CopiesOfNamedPair(choice.Pair) : this);
                 _inPlacePlans[key] = plan;
             }
 
@@ -913,6 +917,19 @@ namespace Mapsicle.Fluent
 
             return chosen;
         }
+
+        /// <summary>
+        /// Whether building a new destination for the pair of types has to ask the named type,
+        /// where filling an existing one does not.
+        /// </summary>
+        /// <remarks>
+        /// A pair reached through <c>Include</c> is a candidate only when the destination is
+        /// built, so it can tie there with the pair that fills an existing destination alone.
+        /// The destination handed in was then kept by the mapper and looked for by the pair, and
+        /// a child that pointed back at the root got a second copy of it for its parent.
+        /// </remarks>
+        private bool IsTiedWhenBuilt(Type sourceType, Type destType) =>
+            ChoosePair(sourceType, destType, ontoExisting: false).Tied != null;
 
         /// <param name="version">The configuration version the plan is built under.</param>
         /// <param name="sourceType">The type of the instance being mapped.</param>

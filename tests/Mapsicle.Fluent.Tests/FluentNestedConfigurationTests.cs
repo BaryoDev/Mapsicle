@@ -3507,6 +3507,62 @@ namespace Mapsicle.Fluent.Tests
             Assert.Same(filled.AsMember, filled.AsMemberAgain);
         }
 
+        // A destination handed in, and a pair that ties only when a destination is built.
+
+        public interface IFncTagged
+        {
+        }
+
+        public class FncStem : IFncTagged
+        {
+            public string Name { get; set; } = "";
+            public string? Secret { get; set; }
+            public FncStem? Parent { get; set; }
+            public List<FncStem> Shoots { get; set; } = new();
+        }
+
+        public class FncGraftedStem : FncStem
+        {
+        }
+
+        public class FncWildStem : FncStem
+        {
+        }
+
+        /// <summary>
+        /// A pair reached through <c>Include</c> is a candidate only when the destination is
+        /// built, so the pair for the stem ties there and stands alone onto an existing stem.
+        /// The destination handed in was kept by the mapper and looked for by the pair the
+        /// named type picked, so a shoot that pointed back at the root got a second copy of
+        /// the root for its parent.
+        /// </summary>
+        [Fact]
+        public void ADestinationHandedInIsTheCopyWhereBuildingOneWouldTie()
+        {
+            var mapper = new MapperConfiguration(c =>
+            {
+                c.CreateMap<FncStem, FncStem>().ForMember(d => d.Secret, o => o.Ignore());
+                c.CreateMap<object, FncStem>().Include<IFncTagged, FncGraftedStem>();
+                c.CreateMap<IFncTagged, FncGraftedStem>();
+            }).CreateMapper();
+            var root = new FncWildStem { Name = "root", Secret = "s" };
+            root.Parent = root;
+            root.Shoots.Add(new FncWildStem { Name = "shoot", Secret = "s", Parent = root });
+
+            var onto = mapper.Map<FncStem, FncStem>(root, new FncStem());
+            var built = mapper.Map<FncStem, FncStem>(root)!;
+
+            Assert.Same(onto, onto.Parent);
+            Assert.Same(onto, Assert.Single(onto.Shoots).Parent);
+            Assert.Null(onto.Secret);
+            Assert.Null(onto.Shoots[0].Secret);
+
+            // Building one already kept its copies by the pair.
+            Assert.Same(built, built.Parent);
+            Assert.Same(built, Assert.Single(built.Shoots).Parent);
+            Assert.Null(built.Shoots[0].Secret);
+        }
+
         // A collection held as a collection of a base type.
 
         /// <summary>
