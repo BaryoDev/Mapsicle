@@ -207,10 +207,16 @@ namespace Mapsicle.Caching
         // A field is shown when a described member returns it: the field itself if public, or the
         // public getter of the auto-property (or anonymous type property) the compiler made it
         // for. A getter written by hand over a private field might return anything.
+        //
+        // The field's name is not enough. With the field keyword a getter written by hand sits
+        // over a field named like an auto-property's, and "get => field > 0 ? 1 : 0" returned 1
+        // for 5 and for 7, so two values a record's own equality tells apart had one fingerprint.
+        // The compiler marks the getters it writes itself, and marks an anonymous type as a whole.
         private static bool IsShown(FieldInfo field, Type declaringType, MemberInfo[] members)
         {
             var name = field.Name;
             var property = false;
+            var anonymous = false;
 
             if (!field.IsPublic)
             {
@@ -218,7 +224,8 @@ namespace Mapsicle.Caching
                 if (end < 2 || name[0] != '<') return false;
 
                 var suffix = name.Substring(end + 1);
-                if (suffix != "k__BackingField" && suffix != "i__Field") return false;
+                anonymous = suffix == "i__Field";
+                if (!anonymous && suffix != "k__BackingField") return false;
 
                 name = name.Substring(1, end - 1);
                 property = true;
@@ -229,7 +236,10 @@ namespace Mapsicle.Caching
                 if (member is PropertyInfo == property && member.DeclaringType == declaringType
                     && string.Equals(member.Name, name, StringComparison.Ordinal))
                 {
-                    return true;
+                    if (!(member is PropertyInfo shown)) return true;
+
+                    MemberInfo written = anonymous ? declaringType : shown.GetMethod!;
+                    return written.IsDefined(typeof(CompilerGeneratedAttribute), false);
                 }
             }
 

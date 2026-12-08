@@ -1528,8 +1528,8 @@ two such values can show the same public members and still differ, and no key ca
 
 - a `JsonElement`, `JsonDocument` or `JsonNode`, a stream, a delegate;
 - a type with a private or internal field that is not the backing field of a public C#
-  auto-property. A property written by hand over a field counts, and so does a third-party value
-  type that keeps its state private;
+  auto-property. A property written by hand over a field counts, with or without the `field`
+  keyword, and so does a third-party value type that keeps its state private;
 - a lazy sequence (a LINQ query, an iterator), an array of more than one dimension, and a collection
   type outside `System.Collections`, `.Generic`, `.ObjectModel`, `.Concurrent`, `.Immutable` and
   `.Frozen` that has such a field.

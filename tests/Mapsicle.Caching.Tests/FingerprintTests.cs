@@ -81,6 +81,24 @@ namespace Mapsicle.Caching.Tests
         public int Rank { get; init; }
     }
 
+    public class FpRequired { public required int Id { get; set; } }
+
+    public readonly struct FpReadOnly
+    {
+        public FpReadOnly(int id) => Id = id;
+        public int Id { get; }
+    }
+
+    // The field keyword: the backing field is named like an auto-property's, the getter is not
+    // the compiler's. Levels 5 and 7 both read as 1, and the record's equality tells them apart.
+    public record struct FpClamped { public int Level { get => field > 0 ? 1 : 0; set; } }
+
+    public class FpSink { public int X { get => field * 0; set => field = value; } }
+
+    public class FpPassThrough { public int X { get => field; set; } }
+
+    public class FpAbsolute { public int X { get; set => field = Math.Abs(value); } }
+
     public record FpRecord(int Id, string Name);
 
     public readonly record struct FpPoint(int X, int Y);
@@ -344,6 +362,44 @@ namespace Mapsicle.Caching.Tests
             AssertMappedWithoutTheCache(new FpManual { Name = "alice" });
 
         [Fact]
+        public void AGetterWrittenByHandOverTheFieldKeyword_IsNotSharedBetweenSources()
+        {
+            var a = Src(new FpClamped { Level = 5 });
+            var b = Src(new FpClamped { Level = 7 });
+            Assert.Equal(a.Value.Level, b.Value.Level);
+            Assert.NotEqual(a.Value, b.Value);
+
+            var cache = NewCache();
+            Assert.Equal(a.Value, a.MapToCachedAuto<FpDto<FpClamped>>(cache)!.Value);
+            Assert.Equal(b.Value, b.MapToCachedAuto<FpDto<FpClamped>>(cache)!.Value);
+
+            var untyped = NewCachedMapper();
+            Assert.Equal(a.Value, untyped.Map<FpDto<FpClamped>>(a)!.Value);
+            Assert.Equal(b.Value, untyped.Map<FpDto<FpClamped>>(b)!.Value);
+
+            var typed = NewCachedMapper();
+            Assert.Equal(a.Value, typed.Map<FpSrc<FpClamped>, FpDto<FpClamped>>(a)!.Value);
+            Assert.Equal(b.Value, typed.Map<FpSrc<FpClamped>, FpDto<FpClamped>>(b)!.Value);
+        }
+
+        [Fact]
+        public void AGetterWrittenByHandOverTheFieldKeyword_IsMappedWithoutTheCache()
+        {
+            AssertMappedWithoutTheCache(new FpClamped { Level = 5 });
+            AssertMappedWithoutTheCache(new FpSink { X = 5 });
+
+            // Returns the field as it is, but only the getter's body says so.
+            AssertMappedWithoutTheCache(new FpPassThrough { X = 5 });
+        }
+
+        [Fact]
+        public void Control_AHandWrittenSetterUnderTheCompilersGetter_IsStillServedFromTheCache()
+        {
+            AssertServedFromTheCache(() => new FpAbsolute { X = -5 });
+            AssertEachGetsItsOwn(new FpAbsolute { X = 5 }, new FpAbsolute { X = 7 }, v => v.X.ToString());
+        }
+
+        [Fact]
         public void AStructLargerThanItsFields_IsMappedWithoutTheCache() =>
             AssertMappedWithoutTheCache(new FpPadded { First = 1 });
 
@@ -396,6 +452,9 @@ namespace Mapsicle.Caching.Tests
         [Fact]
         public void Control_ShapesWhosePublicMembersAreTheirWholeState_AreServedFromTheCache()
         {
+            AssertServedFromTheCache(() => new FpPlain { Id = 1, Name = "ann" });
+            AssertServedFromTheCache(() => new FpRequired { Id = 1 });
+            AssertServedFromTheCache(() => new FpReadOnly(1));
             AssertServedFromTheCache(() => new FpRecord(1, "ann"));
             AssertServedFromTheCache(() => new FpPoint(1, 2));
             AssertServedFromTheCache(() => new FpGetOnly("ann") { Rank = 2 });
@@ -412,6 +471,8 @@ namespace Mapsicle.Caching.Tests
         [Fact]
         public void Control_ShapesWhosePublicMembersAreTheirWholeState_GetTheirOwnResult()
         {
+            AssertEachGetsItsOwn(new FpRequired { Id = 1 }, new FpRequired { Id = 2 }, v => v.Id.ToString());
+            AssertEachGetsItsOwn(new FpReadOnly(1), new FpReadOnly(2), v => v.Id.ToString());
             AssertEachGetsItsOwn(new FpRecord(1, "ann"), new FpRecord(1, "bea"), v => v.Name);
             AssertEachGetsItsOwn(new FpPoint(1, 2), new FpPoint(1, 3), v => v.Y.ToString());
             AssertEachGetsItsOwn(new FpGetOnly("ann") { Rank = 2 }, new FpGetOnly("ann") { Rank = 3 }, v => v.Rank.ToString());
