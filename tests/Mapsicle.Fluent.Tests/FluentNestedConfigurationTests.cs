@@ -3118,6 +3118,53 @@ namespace Mapsicle.Fluent.Tests
             Assert.Contains("CreateMap<IFncPatron, FncGoldCard>", refused.Message);
         }
 
+        // A converter for the type a member declares, and a pair for the type it holds.
+
+        public class FncClerk : FncUser
+        {
+        }
+
+        /// <summary>
+        /// The instance decides, as it does everywhere else. The converter registered for the
+        /// declared type was applied to whatever the member held, so an admin in a member
+        /// declared as a user went past the Ignore on the admin pair.
+        /// </summary>
+        [Fact]
+        public void AMemberDeclaredAsATypeWithAConverterGoesThroughThePairForTheInstanceItHolds()
+        {
+            var mapper = new MapperConfiguration(c =>
+            {
+                c.CreateConverter<FncUser, FncUserView>(s => new FncUserView { Name = s.Name, Password = s.Password, Display = "converter" });
+                c.CreateMap<FncAdmin, FncUserView>()
+                    .ForMember(d => d.Password, o => o.Ignore())
+                    .ForMember(d => d.Display, o => o.ResolveUsing(s => "pair"));
+            }).CreateMapper();
+            FncUser Admin() => new FncAdmin { Name = "root", Password = "hunter2", Level = 9 };
+
+            foreach (var view in new[]
+            {
+                mapper.Map<FncUser, FncUserView>(Admin())!,
+                mapper.Map<List<FncUserView>>(new List<FncUser> { Admin() })![0],
+                mapper.Map<FncSlot<FncUserView>>(new FncSlot<FncUser> { Held = Admin() })!.Held!,
+                mapper.Map(new FncSlot<FncUser> { Held = Admin() }, new FncSlot<FncUserView>()).Held!,
+            })
+            {
+                Assert.Equal("pair", view.Display);
+                Assert.Equal("root", view.Name);
+                Assert.Null(view.Password);
+            }
+
+            // The converter still applies to the declared type itself, and to a type below it
+            // that the configuration says nothing about.
+            foreach (var held in new FncUser[] { Ann(), new FncClerk { Name = "ann", Password = "hunter2" } })
+            {
+                var view = mapper.Map<FncSlot<FncUserView>>(new FncSlot<FncUser> { Held = held })!.Held!;
+
+                Assert.Equal("converter", view.Display);
+                Assert.Equal("hunter2", view.Password);
+            }
+        }
+
         // A copy that is put back keeps its place among the copies of the call.
 
         /// <summary>

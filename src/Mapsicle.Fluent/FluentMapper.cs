@@ -1066,8 +1066,29 @@ namespace Mapsicle.Fluent
                 if (converter is null) continue;
 
                 var read = CompileGetter(sourceType, sourceProp);
-                (result ??= new Dictionary<string, Func<object, object?>>(StringComparer.OrdinalIgnoreCase))[destProp.Name] =
-                    s => read(s) is { } value ? converter(value) : null;
+                result ??= new Dictionary<string, Func<object, object?>>(StringComparer.OrdinalIgnoreCase);
+
+                var declared = sourceProp.PropertyType;
+                if (declared.IsValueType || declared.IsSealed)
+                {
+                    result[destProp.Name] = s => read(s) is { } value ? converter(value) : null;
+                    continue;
+                }
+
+                // The member can hold an instance of a type below the one it declares, and the
+                // configuration can have a pair for that type. The converter for the declared
+                // type was applied to whatever the member held, so a Derived in a member declared
+                // Base skipped the Ignore of the pair for Derived, which Map<Base, View>(derived)
+                // and a list of Base both apply.
+                var holder = NewHolder(destProp.PropertyType, Unconfigured.ByConvention, declared);
+                var held = (Func<object, Func<object, object>, object?>)Delegate.CreateDelegate(
+                    typeof(Func<object, Func<object, object>, object?>),
+                    holder,
+                    holder.GetType().GetMethod(nameof(NestedMember<object>.MapOrConvert))!);
+
+                result[destProp.Name] = s => read(s) is { } value
+                    ? ReferenceEquals(value.GetType(), declared) ? converter(value) : held(value, converter)
+                    : null;
             }
 
             return result;
@@ -2660,6 +2681,21 @@ namespace Mapsicle.Fluent
                 // deep a chain maps before the stack guard stops it.
                 return plan.Routed != null && !typeof(TDest).IsValueType
                     ? _mapper.MapRouted<TDest>(source, plan)
+                    : _mapper.MapInternal<TDest>(source, sourceType, plan);
+            }
+
+            /// <summary>
+            /// Maps an instance of another type than the member declares through the pair or the
+            /// converter the configuration has for that type, and hands it to the converter
+            /// registered for the declared type when it has neither.
+            /// </summary>
+            public object? MapOrConvert(object source, Func<object, object> declaredConverter)
+            {
+                var sourceType = source.GetType();
+                var plan = PlanFor(sourceType);
+
+                return plan.Converter is null && plan.TypeMap is null
+                    ? declaredConverter(source)
                     : _mapper.MapInternal<TDest>(source, sourceType, plan);
             }
 
