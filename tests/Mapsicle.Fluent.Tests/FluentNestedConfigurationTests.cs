@@ -1655,17 +1655,27 @@ namespace Mapsicle.Fluent.Tests
 
             var view = mapper.Map<FncPeerStruct>(ann);
 
-            var levels = 0;
+            var levels = new List<FncPeerStruct>();
             for (FncPeerStruct? at = view; at != null; at = at.Value.Peers?.Count > 0 ? at.Value.Peers[0] : null)
             {
-                Assert.Equal(levels % 2 == 0 ? "ann" : "bea", at.Value.Name);
-                Assert.Null(at.Value.Password);
-                levels++;
+                levels.Add(at.Value);
+            }
+
+            // A struct cannot be null, so the element where the cycle stops is a default one.
+            var stop = levels[levels.Count - 1];
+            Assert.Null(stop.Name);
+            Assert.Null(stop.Password);
+            Assert.Null(stop.Peers);
+
+            for (var i = 0; i < levels.Count - 1; i++)
+            {
+                Assert.Equal(i % 2 == 0 ? "ann" : "bea", levels[i].Name);
+                Assert.Null(levels[i].Password);
             }
 
             // Past the ceiling the mapper looks for an instance it has already seen on the way
-            // down, and this cycle takes three more levels to show it one.
-            Assert.InRange(levels, 2, Mapper.MaxDepth + 4);
+            // down, and this cycle takes two more levels to show it one. Measured: 34 mapped.
+            Assert.InRange(levels.Count - 1, 2, Mapper.MaxDepth + 3);
         }
 
         [Fact]
@@ -1803,6 +1813,96 @@ namespace Mapsicle.Fluent.Tests
             Assert.Equal(3, asked);
             Assert.Equal("ann", mapped.Owner!.Name);
             Assert.Equal(2, mapped.Copies.Count);
+        }
+
+        /// <summary>Runs on a thread no earlier map has touched, so what a call leaves behind shows.</summary>
+        private static void OnANewThread(Action body)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo? failure = null;
+            var thread = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    body();
+                }
+                catch (Exception e)
+                {
+                    failure = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e);
+                }
+            });
+
+            thread.Start();
+            thread.Join();
+            failure?.Throw();
+        }
+
+        [Fact]
+        public void ACallThatStopsAtTheCeilingOrThrowsLeavesTheLevelCountWhereItWas()
+        {
+            var failing = false;
+            var mapper = new MapperConfiguration(c =>
+                c.CreateMap<FncLink, FncLinkView>()
+                    .ForMember(d => d.Secret, o => o.Ignore())
+                    .BeforeMap((s, d) =>
+                    {
+                        if (failing && s.Value == 5) throw new InvalidOperationException("stop");
+                    })).CreateMapper();
+            var cycle = new FncLink { Value = 1, Secret = "s" };
+            cycle.Next = cycle;
+            var chain = new FncLink { Value = 5 };
+            for (var value = 4; value >= 1; value--) chain = new FncLink { Value = value, Next = chain };
+
+            OnANewThread(() =>
+            {
+                var clean = Levels(mapper.Map<FncLinkView>(cycle));
+                Assert.InRange(clean, 2, Mapper.MaxDepth + 2);
+
+                Assert.Equal(clean, Levels(mapper.Map<FncLinkView>(cycle)));
+                Assert.Equal(clean, Levels(mapper.Map(cycle, new FncLinkView())));
+
+                failing = true;
+                Assert.Throws<InvalidOperationException>(() => mapper.Map<FncLinkView>(chain));
+                Assert.Throws<InvalidOperationException>(() => mapper.Map<FncLink, FncLinkView>(chain));
+                Assert.Throws<InvalidOperationException>(() => mapper.Map(chain, new FncLinkView()));
+                failing = false;
+
+                Assert.Equal(clean, Levels(mapper.Map<FncLinkView>(cycle)));
+                Assert.Equal(clean, Levels(mapper.Map(cycle, new FncLinkView())));
+                Assert.Equal(5, Levels(mapper.Map<FncLinkView>(chain)));
+            });
+        }
+
+        [Fact]
+        public void ASelfMapThatThrowsLeavesNoCopyBehindForTheNextCall()
+        {
+            var failing = true;
+            var mapper = new MapperConfiguration(c =>
+                c.CreateMap<FncNode, FncNode>()
+                    .ForMember(d => d.Secret, o => o.Ignore())
+                    .AfterMap((s, d) =>
+                    {
+                        if (failing && s.Parent != null) throw new InvalidOperationException("stop");
+                    })).CreateMapper();
+            var root = Tree(3);
+
+            OnANewThread(() =>
+            {
+                Assert.Throws<InvalidOperationException>(() => mapper.Map<FncNode>(root));
+                Assert.Throws<InvalidOperationException>(() => mapper.Map<FncNode, FncNode>(root));
+                Assert.Throws<InvalidOperationException>(() => mapper.Map(root, new FncNode()));
+                failing = false;
+
+                // The copy of the root a failed call had started is not handed to the next one.
+                var copy = mapper.Map<FncNode>(root)!;
+                Assert.Equal(3, copy.Children.Count);
+                Assert.All(copy.Children, child => Assert.Same(copy, child.Parent));
+                Assert.Null(copy.Secret);
+
+                var onto = mapper.Map(root, new FncNode());
+                Assert.Equal(3, onto.Children.Count);
+                Assert.All(onto.Children, child => Assert.Same(onto, child.Parent));
+                Assert.NotSame(copy, mapper.Map<FncNode>(root));
+            });
         }
     }
 }
