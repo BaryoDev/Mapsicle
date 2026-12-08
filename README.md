@@ -1051,7 +1051,8 @@ changes: what the configuration says now happens there too.
 A map from a type to itself, such as `CreateMap<User, User>()`, makes a copy. A member of that
 type gets its own instance in the destination, mapped through the pair. Within one `Map` call each
 source instance is copied once: two members that held the same object hold the same copy, and a
-child that points back at its parent points at the copy of the parent.
+child that points back at its parent points at the copy of the parent. Two members whose declared
+types pick different pairs for that object (rule 3 above) each get the copy their pair makes.
 
 What is not covered:
 
@@ -1073,6 +1074,17 @@ What is not covered:
 - A cycle through a pair whose destination is a struct stops at the depth limit like any other
   cycle, and the element where it stops is a struct with every member at its default, because a
   struct cannot be null.
+- A pair whose destination is a struct is built by the core mapper before its hooks run. `BeforeMap`
+  runs after the source's members have been read, and the source getter of a member the pair
+  ignores is still called. A pair whose destination is a class runs `BeforeMap` first and does not
+  read an ignored member.
+- A nested member the core mapper has no rule for is left as it was, even when the configuration
+  could map it: a member declared as an interface whose pair has a `ConstructUsing`, and a
+  `List<string>` into a `List<Guid>` with a `CreateConverter<string, Guid>`. `Map<IUserView>(user)`
+  and `Map<List<Guid>>(list)` at the top level apply both.
+
+A nested member that holds another runtime type than on the call before allocates 32 B to remember
+the plan for the new type. One that keeps holding the same type allocates nothing for it.
 
 ### DI Integration (NEW!)
 ```csharp
@@ -1671,6 +1683,9 @@ What the key does not cover:
 - `[CompilerGenerated]` written by hand on a getter. The attribute is how a getter the compiler
   wrote is told from one written by hand over the `field` keyword, so a getter that carries it is
   taken to return its field unchanged.
+- Whether two members hold one instance or two equal ones of a `string`, `Version`, `Uri` or
+  `IPAddress`. Those are keyed by their text, so a resolver that compares two such members by
+  reference gets the cached answer of the first source.
 
 The async methods (`MapToCachedAsync`, `MapCollectionToCachedAsync`) work against
 `IDistributedCache` and store the mapped value as JSON, and only when it reads back identical. A

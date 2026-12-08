@@ -111,6 +111,8 @@ change a major version exists to signal.
   changes the member later, every caller served from the cache sees the change. The key also leaves
   out a collection's capacity, the array behind an `ImmutableArray<T>`, the thread culture a sorted
   destination was filled under, and a `[CompilerGenerated]` attribute written by hand on a getter.
+  It also leaves out whether two members hold one instance or two equal ones of a `string`,
+  `Version`, `Uri` or `IPAddress`, which are keyed by their text.
 - `Mapsicle.Fluent`: the configuration for a pair was skipped whenever that pair was reached as a
   member of another mapped type. `ForMember(d => d.Password, o => o.Ignore())` on the `User` to
   `UserDto` pair kept the password out of `Map<UserDto>(user)` and copied it into
@@ -153,13 +155,16 @@ change a major version exists to signal.
   member at its default once the pair had a `CreateMap`, from `Map` and as a nested member or
   element. It is now mapped, and its configuration applies, at the top level and as a member, a
   list or array element and a dictionary value. A `BeforeMap` or `AfterMap` on such a pair still
-  runs on a copy of the struct, so it cannot change the result.
+  runs on a copy of the struct, so it cannot change the result. The core mapper builds the struct
+  before the hooks run, so `BeforeMap` runs after the source's members have been read, and the
+  source getter of a member the pair ignores is still called.
 - `Mapsicle.Fluent`: behaviour changes that come with these fixes. To tell whether an application is
   affected, look for a `CreateMap<A, B>` or a `CreateConverter<A, B>` where `B` is also the type of
   a member, a collection element or a dictionary value of another destination type.
   - Such a member used to be mapped by convention and now follows the configuration. A `MapFrom`
-    that was silently skipped there now runs, and `BeforeMap` and `AfterMap` now fire once per
-    nested instance.
+    that was silently skipped there now runs, and `BeforeMap` and `AfterMap` now fire each time a
+    nested instance is mapped. An instance held in two places is mapped twice and its hooks run
+    twice. The exception is a map from a type to itself, which copies an instance once per call.
   - `Map<TSource, TDest>(source)` and `Map(source, destination)` choose the pair for the type of
     the instance, not for `TSource`, and `Map(source, destination)` for the type of the destination
     object, not for `TDest`. The members it writes are still those of `TDest`, or of the pair's
@@ -183,7 +188,9 @@ change a major version exists to signal.
     in the configuration applies to the instance it holds, such as a map from that type to itself.
     Then the member is mapped through the pair and the destination gets its own instance. Within
     one `Map` call each source instance is copied once: members that held the same object hold the
-    same copy, and a child that points back at its parent points at the copy of the parent.
+    same copy, and a child that points back at its parent points at the copy of the parent. Two
+    members whose declared types pick different pairs for that object each get the copy their pair
+    makes.
   - A member that is a struct of another type than its source used to be left alone. It is now
     mapped when a pair in the configuration applies to what the source member holds, and is left
     as it was otherwise. A cycle through such a pair stops at the depth limit with a struct at its
@@ -212,7 +219,8 @@ change a major version exists to signal.
   does not apply to are still checked for it on every call: a parent with one nested member and a
   list of three allocates the same 248 B and took about 250 ns where it took about 120 ns. A `Map`
   call that copies more than one instance through a map from a type to itself allocates one
-  dictionary for the call, 248 B at four copies.
+  dictionary for the call, 248 B at four copies. A nested member that holds another runtime type
+  than on the call before allocates 32 B to remember the plan for the new type.
 - `Mapsicle.Fluent`, not mapped at all: a destination declared as a nullable struct stays null even
   when a pair onto the struct is configured (a `UserDto?` member, a `List<UserDto?>` and
   `Map<UserDto?>(user)`, where `UserDto` is a struct). Nothing is copied into it.
@@ -224,6 +232,11 @@ change a major version exists to signal.
   constructor parameter with no setter. The elements of a collection whose type is the same on both
   sides, when the only pair for them is registered from a derived type or an interface and not from
   the declared element type.
+- `Mapsicle.Fluent`, left as it was: a nested member the core mapper has no rule for, even when the
+  configuration could map it. A member declared as an interface stays null when its pair has a
+  `ConstructUsing`, and a `List<string>` into a `List<Guid>` stays empty with a
+  `CreateConverter<string, Guid>`. `Map<IUserView>(user)` and `Map<List<Guid>>(list)` at the top
+  level apply both.
 - `[IgnoreMap]` was not honoured on a member the destination receives through a constructor
   parameter. A positional record such as `record Account(string Name, [property: IgnoreMap] bool IsAdmin)`,
   or a class with a constructor and a get-only `[IgnoreMap]` property, had the member filled from the

@@ -103,9 +103,12 @@ var mapper = config.CreateMapper();
 ```
 
 That needs `Mapsicle.Fluent`, and the shape is close enough that most `ForMember` chains port
-directly. As in AutoMapper, a configured pair applies wherever it is reached: as a member of
-another type, as a collection element or a dictionary value, at any depth. Unlike AutoMapper, the
-parent does not need a `CreateMap` of its own for that to hold.
+directly. As in AutoMapper, a configured pair applies where it is reached as a member of another
+type, as an element of a `List<T>`, an array, a `HashSet<T>` or a collection interface, or as a
+dictionary value, at any depth. Unlike AutoMapper, the parent does not need a `CreateMap` of its
+own for that to hold. Any other destination collection, a `Queue<T>` for one, maps its elements by
+convention, so an `Ignore` on the element pair does not run there. The README lists what is not
+covered under [Nested pairs](../README.md#nested-pairs).
 
 ## The validation difference, and it matters
 
