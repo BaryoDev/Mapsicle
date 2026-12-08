@@ -155,8 +155,9 @@ change a major version exists to signal.
   element type its holder declares. That reaches one level: a `List<List<Owner>>` held as an
   `IEnumerable<IEnumerable<Member>>` is not settled by it. When the named type does not settle it
   the map throws an `InvalidOperationException` naming the pairs, the first time such an instance
-  is mapped. A pair reached through `Include` applies after a pair registered for the destination
-  type asked for.
+  is mapped. Of two pairs registered for the same source type, one for the destination type asked
+  for applies before one reached through `Include`. An included pair whose source type is nearer
+  the instance applies first, as nearness does everywhere else.
 - `Mapsicle.Fluent`: a pair whose destination is a struct or a record struct came back with every
   member at its default once the pair had a `CreateMap`, from `Map` and as a nested member or
   element. It is now mapped, and its configuration applies, at the top level and as a member, a
@@ -197,9 +198,15 @@ change a major version exists to signal.
     one `Map` call each source instance is copied once: members that held the same object hold the
     same copy, and a child that points back at its parent points at the copy of the parent. Two
     members whose declared types pick different pairs for that object each get the copy their pair
-    makes. One case loses a copy: a hook that maps an instance onto another destination from
-    inside a map that then fails. A later reference to that instance in the same call gets a new
-    copy.
+    makes. One case loses a copy: a hook that runs in the map of one instance maps another
+    instance onto an existing destination, and the map the hook runs in then fails. A later
+    reference to that other instance in the same call gets a new copy. When the map that fails is
+    the map of the instance itself, the destination it was mapped onto stays its copy. A
+    destination handed in as `object`, `Map<TSource, object>(source, destination)`, is kept as
+    the copy under `object`, so a member that points back at the source gets a second copy and
+    not the destination. Past `Mapper.MaxDepth` levels, a member with a converter that holds the
+    instance already being mapped and goes through a pair with a `ConstructUsing` comes back
+    null: the instance is on the path and is taken for a cycle.
   - A member that is a struct of another type than its source used to be left alone. It is now
     mapped when a pair in the configuration applies to what the source member holds, and is left
     as it was otherwise. A cycle through such a pair stops at the depth limit with a struct at its
@@ -248,8 +255,9 @@ change a major version exists to signal.
   `ConstructUsing`, and a `List<string>` into a `List<Guid>` stays empty with a
   `CreateConverter<string, Guid>`. `Map<IUserView>(user)` and `Map<List<Guid>>(list)` at the top
   level apply both. A member of a value type goes through the converter registered for its
-  declared type: a `Coin?` member with a `CreateConverter<Coin?, View>` uses that converter, where
-  `Map<Coin?, View>(coin)` unwraps the value and applies a pair for `Coin`.
+  declared type: a `Coin?` member that holds a value uses a `CreateConverter<Coin?, View>`, where
+  `Map<Coin?, View>(coin)` unwraps the value and applies a pair for `Coin`. A member that is null
+  stays null, and no converter is called for it.
 - `[IgnoreMap]` was not honoured on a member the destination receives through a constructor
   parameter. A positional record such as `record Account(string Name, [property: IgnoreMap] bool IsAdmin)`,
   or a class with a constructor and a get-only `[IgnoreMap]` property, had the member filled from the

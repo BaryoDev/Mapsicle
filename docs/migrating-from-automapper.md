@@ -108,8 +108,9 @@ type, as an element of a `List<T>`, an array, a `HashSet<T>` or a collection int
 dictionary value, at any depth. Unlike AutoMapper, the parent does not need a `CreateMap` of its
 own for that to hold. Any other destination collection, a `Queue<T>` for one, maps its elements by
 convention, so an `Ignore` on the element pair does not run there. A pair with a `ConstructUsing`
-keeps the object its factory returns: a nested member the factory leaves unset stays unset, and
-one it sets is not mapped again through its pair. The README lists what is not covered under
+keeps the object its factory returns: a nested member the factory leaves unset stays unset unless
+a `ForMember` or a hook of that pair sets it, and one the factory sets is not mapped again through
+its pair. The README lists what is not covered under
 [Nested pairs](../README.md#nested-pairs).
 
 ## The validation difference, and it matters

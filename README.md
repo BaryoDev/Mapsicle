@@ -1035,9 +1035,10 @@ nested member alike. The order of the `CreateMap` lines does not matter.
    pairs. This is found the first time such an instance is mapped, not when the configuration is
    built. A `CreateMap` for the instance's own type settles it.
 
-A pair reached through `Include` applies after a pair registered for the destination type that
-was asked for. Up to 2.5.0 `Map<TDest>(object)` took the first registered pair that fit, so
-swapping two `CreateMap` lines could change which configuration a derived instance got.
+Of two pairs registered for the same source type, one for the destination type that was asked
+for applies before one reached through `Include`. An included pair whose source type is nearer
+the instance applies first. Up to 2.5.0 `Map<TDest>(object)` took the first registered pair that
+fit, so swapping two `CreateMap` lines could change which configuration a derived instance got.
 
 A pair registered for a base class or an interface reads the members of that type and no others.
 `CreateMap<Person, PersonDto>()` applied to a `User` copies what a `Person` has and leaves
@@ -1087,10 +1088,19 @@ What is not covered:
   `List<string>` into a `List<Guid>` with a `CreateConverter<string, Guid>`. `Map<IUserView>(user)`
   and `Map<List<Guid>>(list)` at the top level apply both.
 - A member of a value type goes through the converter registered for its declared type. A `Coin?`
-  member with a `CreateConverter<Coin?, View>` uses that converter, where `Map<Coin?, View>(coin)`
-  unwraps the value and applies a pair for `Coin`.
-- A hook that maps an instance onto another destination from inside a map that then fails loses
-  the copy of that instance. A later reference to it in the same call gets a new copy.
+  member that holds a value uses a `CreateConverter<Coin?, View>`, where `Map<Coin?, View>(coin)`
+  unwraps the value and applies a pair for `Coin`. A member that is null stays null, and no
+  converter is called for it.
+- A hook that runs in the map of one instance and maps another instance onto an existing
+  destination loses the copy of that other instance when the map the hook runs in then fails. A
+  later reference to it in the same call gets a new copy. When the map that fails is the map of
+  the instance itself, the destination it was mapped onto stays its copy.
+- A destination handed in as `object`, `Map<TSource, object>(source, destination)`, is kept as the
+  copy under `object`. A member that points back at the source gets a second copy and not the
+  destination. Name the destination type.
+- Past `Mapper.MaxDepth` levels, a member with a converter that holds the instance already being
+  mapped and goes through a pair with a `ConstructUsing` comes back null: the instance is on the
+  path and is taken for a cycle. Nearer the top it is mapped through the pair.
 
 A nested member that holds another runtime type than on the call before allocates 32 B to remember
 the plan for the new type. One that keeps holding the same type allocates nothing for it.
