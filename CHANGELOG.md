@@ -104,8 +104,9 @@ change a major version exists to signal.
   one holding a dictionary or set whose comparer JSON does not carry, which is every comparer but
   the default. A hit rebuilt from JSON could lack what the miss returned, and the check that
   compares the two could not see it. An entry 2.5.0 or earlier stored was written without that
-  check, so it is no longer read: the first call for its key after the upgrade maps again and
-  replaces it.
+  check, so it is no longer read: the first call for its key after the upgrade maps again, and
+  replaces it when the result is one that is stored. A result that is not stored leaves the old
+  entry in the cache, where it is not used.
 - `Mapsicle.Caching`, not covered: a cached result still shares with its source any member the
   mapper copied by reference (a `List<string>` both types declare, a nested object). If that source
   changes the member later, every caller served from the cache sees the change. The key also leaves
@@ -148,19 +149,22 @@ change a major version exists to signal.
   in, and of two interfaces at one distance the one that extends the other applies. When a pair
   for a class and a pair for an interface are equally near, the one registered for the type the
   caller named applies (`TSource`, or the declared type of the member, the collection's elements
-  or the dictionary's values). A collection held as one of a base element type, a `List<Owner>` in
-  a member declared `IEnumerable<Member>`, goes by the element type its holder declares. That
-  reaches one level: a `List<List<Owner>>` held as an `IEnumerable<IEnumerable<Member>>` is not
-  settled by it. When the named type does not settle it the map throws an
-  `InvalidOperationException` naming the pairs, the first time such an instance is mapped. A pair
-  reached through `Include` applies after a pair registered for the destination type asked for.
+  or the dictionary's values). A collection's own element type comes first: a `List<Member>` in a
+  member declared `IEnumerable<IMember>` goes by `Member`, as it did. A collection held as one of
+  a base element type, a `List<Owner>` in a member declared `IEnumerable<Member>`, goes by the
+  element type its holder declares. That reaches one level: a `List<List<Owner>>` held as an
+  `IEnumerable<IEnumerable<Member>>` is not settled by it. When the named type does not settle it
+  the map throws an `InvalidOperationException` naming the pairs, the first time such an instance
+  is mapped. A pair reached through `Include` applies after a pair registered for the destination
+  type asked for.
 - `Mapsicle.Fluent`: a pair whose destination is a struct or a record struct came back with every
   member at its default once the pair had a `CreateMap`, from `Map` and as a nested member or
   element. It is now mapped, and its configuration applies, at the top level and as a member, a
   list or array element and a dictionary value. A `BeforeMap` or `AfterMap` on such a pair still
   runs on a copy of the struct, so it cannot change the result. The core mapper builds the struct
   before the hooks run, so `BeforeMap` runs after the source's members have been read, and the
-  source getter of a member the pair ignores is still called.
+  source getter of a member the pair ignores is still called. The same holds for a class with no
+  parameterless constructor, a positional record included.
 - `Mapsicle.Fluent`: behaviour changes that come with these fixes. To tell whether an application is
   affected, look for a `CreateMap<A, B>` or a `CreateConverter<A, B>` where `B` is also the type of
   a member, a collection element or a dictionary value of another destination type.
@@ -193,7 +197,9 @@ change a major version exists to signal.
     one `Map` call each source instance is copied once: members that held the same object hold the
     same copy, and a child that points back at its parent points at the copy of the parent. Two
     members whose declared types pick different pairs for that object each get the copy their pair
-    makes.
+    makes. One case loses a copy: a hook that maps an instance onto another destination from
+    inside a map that then fails. A later reference to that instance in the same call gets a new
+    copy.
   - A member that is a struct of another type than its source used to be left alone. It is now
     mapped when a pair in the configuration applies to what the source member holds, and is left
     as it was otherwise. A cycle through such a pair stops at the depth limit with a struct at its
@@ -241,7 +247,9 @@ change a major version exists to signal.
   configuration could map it. A member declared as an interface stays null when its pair has a
   `ConstructUsing`, and a `List<string>` into a `List<Guid>` stays empty with a
   `CreateConverter<string, Guid>`. `Map<IUserView>(user)` and `Map<List<Guid>>(list)` at the top
-  level apply both.
+  level apply both. A member of a value type goes through the converter registered for its
+  declared type: a `Coin?` member with a `CreateConverter<Coin?, View>` uses that converter, where
+  `Map<Coin?, View>(coin)` unwraps the value and applies a pair for `Coin`.
 - `[IgnoreMap]` was not honoured on a member the destination receives through a constructor
   parameter. A positional record such as `record Account(string Name, [property: IgnoreMap] bool IsAdmin)`,
   or a class with a constructor and a get-only `[IgnoreMap]` property, had the member filled from the
@@ -287,7 +295,10 @@ change a major version exists to signal.
   published with NativeAOT, where the members are trimmed away. And in a net8.0 app trimmed
   without NativeAOT, a class of such a context that is built through a constructor with
   parameters and has a `[JsonIgnore]` property nothing else reads. Rooting the assembly that holds
-  the types with `TrimmerRootAssembly` keeps the members in both trimmed cases.
+  the types with `TrimmerRootAssembly` keeps the members in both trimmed cases. Not covered: with
+  such a context a member is found by its JSON name, so a resolver modifier that removes one
+  member's property and gives its name to the property of an `[IgnoreMap]` member has that member
+  written.
 - A JSON value of the wrong type under an ignored constructor member, such as `"isAdmin":"yes"`
   for a `bool`, used to throw `JsonException` and is now skipped, as it already was for a member
   behind a setter.

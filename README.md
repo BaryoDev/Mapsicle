@@ -1027,7 +1027,10 @@ nested member alike. The order of the `CreateMap` lines does not matter.
    distance, the one that extends the other applies.
 3. When a pair for a class and a pair for an interface are equally near, the one registered for
    the type the caller named applies: `TSource`, or the declared type of the member, of the
-   collection's elements or of the dictionary's values.
+   collection's elements or of the dictionary's values. A collection's own element type comes
+   first, so a `List<Member>` in a member declared `IEnumerable<IMember>` goes by `Member`. What
+   the holder declares is used when no tied pair is registered for that type, and one level deep
+   only: a `List<List<Owner>>` held as an `IEnumerable<IEnumerable<Member>>` is not settled by it.
 4. When that does not settle it, the map throws an `InvalidOperationException` that names the
    pairs. This is found the first time such an instance is mapped, not when the configuration is
    built. A `CreateMap` for the instance's own type settles it.
@@ -1076,12 +1079,18 @@ What is not covered:
   struct cannot be null.
 - A pair whose destination is a struct is built by the core mapper before its hooks run. `BeforeMap`
   runs after the source's members have been read, and the source getter of a member the pair
-  ignores is still called. A pair whose destination is a class runs `BeforeMap` first and does not
-  read an ignored member.
+  ignores is still called. The same holds for a class with no parameterless constructor, a
+  positional record included. A pair whose destination is a class with a parameterless
+  constructor runs `BeforeMap` first and does not read an ignored member.
 - A nested member the core mapper has no rule for is left as it was, even when the configuration
   could map it: a member declared as an interface whose pair has a `ConstructUsing`, and a
   `List<string>` into a `List<Guid>` with a `CreateConverter<string, Guid>`. `Map<IUserView>(user)`
   and `Map<List<Guid>>(list)` at the top level apply both.
+- A member of a value type goes through the converter registered for its declared type. A `Coin?`
+  member with a `CreateConverter<Coin?, View>` uses that converter, where `Map<Coin?, View>(coin)`
+  unwraps the value and applies a pair for `Coin`.
+- A hook that maps an instance onto another destination from inside a map that then fails loses
+  the copy of that instance. A later reference to it in the same call gets a new copy.
 
 A nested member that holds another runtime type than on the call before allocates 32 B to remember
 the plan for the new type. One that keeps holding the same type allocates nothing for it.
@@ -1692,7 +1701,8 @@ The async methods (`MapToCachedAsync`, `MapCollectionToCachedAsync`) work agains
 destination that is not cacheable by the rules above is mapped on every call, and so is one whose
 dictionary or set has a comparer JSON does not carry. That is every comparer but the default,
 `StringComparer.Ordinal` included. An entry stored by 2.5.0 or earlier is not read, so the first
-call for its key after an upgrade maps again and replaces it.
+call for its key after an upgrade maps again, and replaces it when the result is one that is
+stored. Otherwise the old entry stays in the cache and is not used.
 
 ---
 
@@ -2091,7 +2101,9 @@ three limits:
   assembly that holds the types with `TrimmerRootAssembly` lifts the two trimmed cases.
 - With a System.Text.Json 8 generated context the member behind a JSON property is found by name.
   Where two members the serializer reads share a JSON name and one is marked `[IgnoreMap]`, as
-  when a public `new` property hides an ignored one, neither is filled. In an app trimmed without
+  when a public `new` property hides an ignored one, neither is filled. A resolver modifier that
+  removes one member's property and gives its name to the property of an `[IgnoreMap]` member has
+  that member written, so do not rename onto another member's name. In an app trimmed without
   NativeAOT, an ignored constructor member gets the default of its type, not the default its
   parameter declares, when the payload carries its key, unless the assembly is rooted.
 
