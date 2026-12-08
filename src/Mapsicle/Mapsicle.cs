@@ -2390,7 +2390,7 @@ namespace Mapsicle
                 else if (converted is null
                     && parameter.ParameterType.IsValueType && Nullable.GetUnderlyingType(parameter.ParameterType) is null)
                 {
-                    converted = Activator.CreateInstance(parameter.ParameterType);
+                    converted = MemberResolution.ZeroOf(parameter.ParameterType);
                 }
 
                 args[i] = converted;

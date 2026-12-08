@@ -163,7 +163,7 @@ namespace Mapsicle
                 var declared = DeclaredDefault(parameters[i]);
                 var parameterType = parameters[i].ParameterType;
                 var omitted = declared is null && parameterType.IsValueType && Nullable.GetUnderlyingType(parameterType) is null
-                    ? Activator.CreateInstance(parameterType)
+                    ? ZeroOf(parameterType)
                     : declared;
 
                 rules[i] = new ConstructorParameterRule(true, sourceName, declared, omitted);
@@ -186,6 +186,20 @@ namespace Mapsicle
                 ? Expression.Default(parameter.ParameterType)
                 : Expression.Constant(rule.DeclaredDefault, parameter.ParameterType);
 
+        /// <summary>The boxed default of a value type, with no constructor called.</summary>
+        /// <remarks>
+        /// <c>Activator.CreateInstance</c> runs a parameterless constructor a struct declares. The
+        /// dictionary entry point then passed what that constructor set where the compiled ones
+        /// pass <c>default</c>, and a constructor that throws failed the plan of a compiled pair
+        /// that never calls it.
+        /// </remarks>
+        internal static object ZeroOf(Type valueType) =>
+#if NETSTANDARD2_0
+            System.Runtime.Serialization.FormatterServices.GetUninitializedObject(valueType);
+#else
+            System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(valueType);
+#endif
+
         /// <summary>The default value a parameter declares, or null when it declares none.</summary>
         internal static object? DeclaredDefault(ParameterInfo parameter)
         {
@@ -199,15 +213,17 @@ namespace Mapsicle
 
             // Reflection reports some defaults in a type other than the parameter's: an enum as
             // its integer, nint and nuint as Int32 and UInt32, and [DefaultParameterValue(5)] on a
-            // long as Int32. Left as they came, those could not be handed to the constructor and
-            // the declared default was lost. The compiler takes only a value that widens to the
-            // parameter's type, and Convert widens all of those but a char to a float or a double.
+            // long or a decimal as Int32. Left as they came, those could not be handed to the
+            // constructor and the declared default was lost. The compiler takes only a value that
+            // widens to the parameter's type, and Convert widens all of those but a char to a
+            // float or a double.
             if (value is char symbol) value = (int)symbol;
 
             if (type.IsEnum) return Enum.ToObject(type, value);
             if (type == typeof(IntPtr)) return new IntPtr(Convert.ToInt64(value, CultureInfo.InvariantCulture));
             if (type == typeof(UIntPtr)) return new UIntPtr(Convert.ToUInt64(value, CultureInfo.InvariantCulture));
             if (type.IsPrimitive && value is IConvertible) return Convert.ChangeType(value, type, CultureInfo.InvariantCulture);
+            if (type == typeof(decimal) && value is IConvertible) return Convert.ToDecimal(value, CultureInfo.InvariantCulture);
 
             return null;
         }

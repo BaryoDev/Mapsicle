@@ -401,6 +401,48 @@ namespace Mapsicle.Tests
             Assert.Equal(5f, account.Ratio);
         }
 
+        // The compiler stores [DefaultParameterValue(5)] on a decimal as an Int32, and decimal is
+        // not a primitive, so the declared five was dropped and the ignored member got zero.
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void IgnoreMap_OnADecimalConstructorMember_LeavesAnIntegerDefault(string door)
+        {
+            var body = new CtorPricedSource { Name = "mallory", Price = 99m, Fee = 99m };
+
+            var priced = Through<CtorPricedSource, CtorPriced>(door, body)!;
+
+            Assert.Equal("mallory", priced.Name);
+            Assert.Equal(5m, priced.Price);
+            Assert.Equal(2.5m, priced.Fee);
+        }
+
+        // A struct can declare a parameterless constructor. The dictionary door built the omitted
+        // argument by calling it, so the ignored member held 7 there and 0 through the compiled
+        // doors, and a constructor that throws failed the plan for a value it never needed.
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void IgnoreMap_OnAStructConstructorMember_LeavesTheZeroedDefaultWithoutCallingItsConstructor(string door)
+        {
+            var body = new CtorSeededSource { Name = "mallory", Seed = new CtorSeed { Number = 99 }, Fuse = new CtorFuse(99) };
+
+            var seeded = Through<CtorSeededSource, CtorSeeded>(door, body)!;
+
+            Assert.Equal("mallory", seeded.Name);
+            Assert.Equal(0, seeded.Seed.Number);
+            Assert.Equal(0, seeded.Fuse.Number);
+        }
+
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void Control_AStructConstructorMemberWithoutIgnoreMap_IsStillBound(string door)
+        {
+            var body = new CtorSeededSource { Name = "mallory", Seed = new CtorSeed { Number = 99 }, Fuse = new CtorFuse(99) };
+
+            var seeded = Through<CtorSeededSource, CtorSeededOpen>(door, body)!;
+
+            Assert.Equal(99, seeded.Seed.Number);
+        }
+
         // A limit, pinned so that it is a known one. The attribute is found through the property
         // named like the parameter. A constructor that takes admin and writes it to IsAdmin has no
         // property of that name, its body is not read, and the member is filled.
@@ -584,6 +626,42 @@ namespace Mapsicle.Tests
             [property: IgnoreMap][Optional, DefaultParameterValue(5L)] float Ratio,
             [property: IgnoreMap] nint Native = 5,
             [property: IgnoreMap] nuint Unsigned = 5);
+
+        public class CtorPricedSource
+        {
+            public string Name { get; set; } = "";
+            public decimal Price { get; set; }
+            public decimal Fee { get; set; }
+        }
+
+        public record CtorPriced(
+            string Name,
+            [property: IgnoreMap][Optional, DefaultParameterValue(5)] decimal Price,
+            [property: IgnoreMap] decimal Fee = 2.5m);
+
+        public struct CtorSeed
+        {
+            public CtorSeed() { Number = 7; }
+            public int Number { get; set; }
+        }
+
+        public struct CtorFuse
+        {
+            public CtorFuse() => throw new InvalidOperationException("The parameterless constructor ran.");
+            public CtorFuse(int number) { Number = number; }
+            public int Number { get; set; }
+        }
+
+        public class CtorSeededSource
+        {
+            public string Name { get; set; } = "";
+            public CtorSeed Seed { get; set; }
+            public CtorFuse Fuse { get; set; }
+        }
+
+        public record CtorSeeded(string Name, [property: IgnoreMap] CtorSeed Seed, [property: IgnoreMap] CtorFuse Fuse);
+
+        public record CtorSeededOpen(string Name, CtorSeed Seed);
 
         public class CtorAliasSource
         {
