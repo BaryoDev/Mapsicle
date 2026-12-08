@@ -128,7 +128,14 @@ namespace Mapsicle.Performance.Tests
         {
             IDictionary<string, object?> row = new Dictionary<string, object?>
             {
-                ["A"] = "a", ["B"] = "b", ["C"] = "c", ["D"] = "d", ["E"] = 1, ["F"] = 2, ["G"] = 3, ["H"] = true
+                ["A"] = "a",
+                ["B"] = "b",
+                ["C"] = "c",
+                ["D"] = "d",
+                ["E"] = 1,
+                ["F"] = 2,
+                ["G"] = 3,
+                ["H"] = true
             };
 
             var bytes = BytesPerCall(() => row.MapTo<Wide>());
