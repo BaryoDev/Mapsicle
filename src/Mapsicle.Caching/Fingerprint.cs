@@ -268,7 +268,10 @@ namespace Mapsicle.Caching
 
             // What a collection expression becomes behind IEnumerable<T>, IReadOnlyCollection<T>
             // or IReadOnlyList<T>: a class no source can name, around one array, list or item.
+            // It derives from object. GetFields leaves out the private fields of a base class, so
+            // a type under that name over a base with state of its own showed one field too.
             if (type.FullName?.StartsWith("<>z__ReadOnly", StringComparison.Ordinal) == true
+                && type.BaseType == typeof(object)
                 && type.GetFields(all) is { Length: 1 } only)
             {
                 return new Shape(Array.Empty<MemberInfo>(), wraps: only[0]);

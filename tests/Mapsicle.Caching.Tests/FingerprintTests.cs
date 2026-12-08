@@ -1191,23 +1191,39 @@ namespace Mapsicle.Caching.Tests
                 v => Hidden(v, "_tag"));
         }
 
+        [Fact]
+        public void ATypeNamedLikeTheCompilersListOverABaseWithAFieldOfItsOwn_IsNotSharedBetweenSources()
+        {
+            // Asking a type for its fields leaves out the private ones of its base, so this type
+            // showed one field and the note its base keeps was never read.
+            var stamped = Emit("<>z__ReadOnlyStamped", new[] { ("_items", typeof(int[])) }, parent: typeof(FpStamped));
+            var alice = (FpStamped)Activator.CreateInstance(stamped, new[] { 1 })!;
+            var carol = (FpStamped)Activator.CreateInstance(stamped, new[] { 1 })!;
+            alice.Annotate("alice");
+            carol.Annotate("carol");
+
+            AssertEachGetsItsOwn<object>(alice, carol, v => ((FpStamped)v).Note());
+        }
+
         // ---- Branches of the rule that only a type no C# source can declare reaches --------------
 
         /// <summary>A class built at run time: private fields, and a constructor that sets them in order.</summary>
         private static Type Emit(
-            string name, (string Name, Type Type)[] fields, Action<TypeBuilder, FieldBuilder[]>? more = null, string? assembly = null)
+            string name, (string Name, Type Type)[] fields, Action<TypeBuilder, FieldBuilder[]>? more = null, string? assembly = null,
+            Type? parent = null)
         {
+            parent ??= typeof(object);
             var type = AssemblyBuilder
                 .DefineDynamicAssembly(new AssemblyName(assembly ?? "FpEmitted" + Guid.NewGuid().ToString("N")), AssemblyBuilderAccess.Run)
                 .DefineDynamicModule("main")
-                .DefineType(name, TypeAttributes.Public | TypeAttributes.Class);
+                .DefineType(name, TypeAttributes.Public | TypeAttributes.Class, parent);
             var built = fields.Select(f => type.DefineField(f.Name, f.Type, FieldAttributes.Private)).ToArray();
 
             var il = type
                 .DefineConstructor(MethodAttributes.Public, CallingConventions.Standard, fields.Select(f => f.Type).ToArray())
                 .GetILGenerator();
             il.Emit(OpCodes.Ldarg_0);
-            il.Emit(OpCodes.Call, typeof(object).GetConstructor(Type.EmptyTypes)!);
+            il.Emit(OpCodes.Call, parent.GetConstructor(Type.EmptyTypes)!);
             for (var i = 0; i < built.Length; i++)
             {
                 il.Emit(OpCodes.Ldarg_0);
