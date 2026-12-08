@@ -345,7 +345,7 @@ namespace Mapsicle.Json
 
                     byJsonName ??= MembersByJsonName(typeInfo.Type, typeInfo.Options);
 
-                    if (!byJsonName.TryGetValue(property.Name, out member!))
+                    if (!byJsonName.TryGetValue(property.Name, out member!) || IsListedOnly(member, property))
                     {
                         throw new InvalidOperationException(
                             $"Mapsicle.Json cannot tell whether the JSON property '{property.Name}' of {typeInfo.Type} " +
@@ -362,6 +362,11 @@ namespace Mapsicle.Json
 
                 property.Set = null;
                 property.ObjectCreationHandling = JsonObjectCreationHandling.Replace;
+
+                // The serializer accepts [JsonNumberHandling] on a collection only while the
+                // collection keeps its built-in converter. Left on, an ignored List<int> carrying
+                // the attribute made every call for its type throw InvalidOperationException.
+                property.NumberHandling = null;
 
                 // On every ignored property, not only one a constructor is seen to take: whether
                 // the value is skipped must not rest on the constructor still being there to read.
@@ -380,12 +385,16 @@ namespace Mapsicle.Json
         /// constructor with parameters, and extension data is collected only by a member that has
         /// a setter. Asking for the member of a property that could write nothing threw for a
         /// type with no <c>[IgnoreMap]</c> at all: a <c>[JsonIgnore]</c> property a trimmed app no
-        /// longer holds, or a property a caller's modifier adds to be written out only.
+        /// longer holds, or a property a caller's modifier adds to be written out only. Under
+        /// options that prefer to populate, the same was still asked of a getter-only string or
+        /// value type, which the serializer never populates: a string has nothing to add to and
+        /// a value type needs a setter to be put back.
         /// </remarks>
         private static bool WritesNothing(JsonTypeInfo typeInfo, JsonPropertyInfo property)
         {
             if (property.Set is not null || typeInfo.CreateObject is null) return false;
             if (property.Get is null) return true;
+            if (property.PropertyType == typeof(string) || property.PropertyType.IsValueType) return true;
 
             var handling = property.ObjectCreationHandling
                 ?? typeInfo.PreferredPropertyObjectCreationHandling
@@ -393,6 +402,20 @@ namespace Mapsicle.Json
 
             return handling != JsonObjectCreationHandling.Populate;
         }
+
+        /// <summary>
+        /// Whether a name was matched only to a <c>[JsonIgnore]</c> member while the contract
+        /// property has something to call.
+        /// </summary>
+        /// <remarks>
+        /// The serializer lists a <c>[JsonIgnore]</c> member with no getter and no setter. A
+        /// property that carries that member's JSON name and can still be called is some other
+        /// member under a new name. Taken for the <c>[JsonIgnore]</c> member, a contract whose
+        /// modifier renamed an <c>[IgnoreMap]</c> property that way kept its setter.
+        /// </remarks>
+        private static bool IsListedOnly(MemberInfo member, JsonPropertyInfo property) =>
+            (property.Get is not null || property.Set is not null)
+            && member.GetCustomAttribute<JsonIgnoreAttribute>(inherit: false)?.Condition == JsonIgnoreCondition.Always;
 
         /// <summary>
         /// The properties and fields of a type under the names the serializer gives them.
@@ -512,8 +535,16 @@ namespace Mapsicle.Json
             }
 
             // The converter hands the value back boxed, and null cannot be unboxed into a bool.
+            // Not Activator.CreateInstance, which runs a parameterless constructor a struct
+            // declares. An ignored struct argument then held what that constructor set when the
+            // payload sent the key and zero when it did not, and a constructor that throws failed
+            // every call for the type.
             return propertyType.IsValueType && Nullable.GetUnderlyingType(propertyType) is null
-                ? Activator.CreateInstance(propertyType)
+#if NETSTANDARD2_0
+                ? System.Runtime.Serialization.FormatterServices.GetUninitializedObject(propertyType)
+#else
+                ? RuntimeHelpers.GetUninitializedObject(propertyType)
+#endif
                 : null;
         }
 

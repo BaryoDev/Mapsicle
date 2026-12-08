@@ -245,6 +245,50 @@ namespace Mapsicle.Json.Tests
         [JsonExtensionData] public Dictionary<string, JsonElement> Extra { get; set; } = new();
     }
 
+    public class JdIgNoted
+    {
+        public string Name { get; set; } = "";
+        [IgnoreMap] public bool IsAdmin { get; set; }
+        [JsonIgnore] public string? Note { get; set; }
+    }
+
+    public class JdIgScored
+    {
+        public string Name { get; set; } = "";
+
+        [IgnoreMap, JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        public List<int> Scores { get; set; } = new() { 7 };
+    }
+
+    public class JdIgOpenScored
+    {
+        public string Name { get; set; } = "";
+
+        [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+        public List<int> Scores { get; set; } = new();
+    }
+
+    public struct JdIgSeed
+    {
+        public JdIgSeed() { Number = 7; }
+        public int Number { get; set; }
+    }
+
+    public struct JdIgFuse
+    {
+        public JdIgFuse() => throw new InvalidOperationException("The parameterless constructor ran.");
+        public int Number { get; set; }
+    }
+
+    public record JdIgSeeded(string Name, [property: IgnoreMap] JdIgSeed Seed);
+    public record JdIgFused(string Name, [property: IgnoreMap] JdIgFuse Fuse);
+
+    public class JdIgSeededEnvelope
+    {
+        public JdIgSeeded? Seeded { get; set; }
+        public JdIgFused? Fused { get; set; }
+    }
+
     [Collection("StaticMapperTests")]
     public class JsonDocumentIgnoreMapTests
     {
@@ -1039,6 +1083,124 @@ namespace Mapsicle.Json.Tests
 
             Assert.Equal("mallory", result.Name);
             Assert.Equal("admin", result.Extra["role"].GetString());
+        }
+
+        // A modifier that renames the [IgnoreMap] property to the JSON name of a [JsonIgnore]
+        // member, in a contract that no longer lists that member. The name was matched to the
+        // [JsonIgnore] member, which is not ignored for mapping, and the setter stayed.
+        private static void RenameIsAdminOverNote(JsonTypeInfo info)
+        {
+            if (info.Type != typeof(JdIgNoted)) return;
+
+            for (var i = info.Properties.Count - 1; i >= 0; i--)
+            {
+                if (info.Properties[i].Name == "Note") info.Properties.RemoveAt(i);
+            }
+
+            foreach (var property in info.Properties)
+            {
+                if (property.Name == "IsAdmin") property.Name = "Note";
+            }
+        }
+
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_RefusesAWritablePropertyNamedLikeAJsonIgnoredMember()
+        {
+            var body = Element("{\"name\":\"mallory\",\"note\":true}");
+
+            var refusal = Assert.Throws<InvalidOperationException>(
+                () => body.MapFromJsonElement<JdIgNoted>(NamingNoMember(RenameIsAdminOverNote)));
+
+            Assert.Contains("'Note'", refusal.Message);
+        }
+
+        [Fact]
+        public void Control_TheRenamedPropertyWritesTheIgnoredMemberThroughTheSerializer()
+        {
+            var result = JsonSerializer.Deserialize<JdIgNoted>("{\"name\":\"mallory\",\"note\":true}", NamingNoMember(RenameIsAdminOverNote))!;
+
+            Assert.True(result.IsAdmin);
+        }
+
+        [Fact]
+        public void Control_WhenTheContractNamesNoMember_AJsonIgnoredMemberLeftAloneIsStillPassed()
+        {
+            var result = Element("{\"name\":\"mallory\",\"note\":\"x\",\"isAdmin\":true}")
+                .MapFromJsonElement<JdIgNoted>(NamingNoMember(policy: null))!;
+
+            Assert.Equal("mallory", result.Name);
+            Assert.Null(result.Note);
+            Assert.False(result.IsAdmin);
+        }
+
+        // [JsonNumberHandling] on a collection is valid only with the collection's built-in
+        // converter. With the ignored member's converter swapped and the attribute left on, the
+        // serializer threw for every payload, one without the key included.
+        [Theory]
+        [InlineData("{\"name\":\"mallory\"}")]
+        [InlineData("{\"name\":\"mallory\",\"scores\":[\"1\",2]}")]
+        public void MapFromJsonElement_AnIgnoredCollectionWithNumberHandlingKeepsItsInitialValue(string body)
+        {
+            var result = Element(body).MapFromJsonElement<JdIgScored>()!;
+
+            Assert.Equal("mallory", result.Name);
+            Assert.Equal(new[] { 7 }, result.Scores);
+        }
+
+        [Fact]
+        public void Control_NumberHandlingOnACollectionWithoutIgnoreMapStillApplies()
+        {
+            var result = Element("{\"name\":\"mallory\",\"scores\":[\"1\",2]}").MapFromJsonElement<JdIgOpenScored>()!;
+
+            Assert.Equal(new[] { 1, 2 }, result.Scores);
+        }
+
+        // A property a caller adds to be written out only, a string this time. The serializer
+        // cannot populate a string, so it writes nothing through it whatever the options prefer,
+        // and the call was refused all the same.
+        private static void AddAGetterOnlyString(JsonTypeInfo info)
+        {
+            if (info.Type != typeof(JdIgBag)) return;
+
+            var display = info.CreateJsonPropertyInfo(typeof(string), "display");
+            display.Get = static target => "display of " + ((JdIgBag)target).Name;
+            info.Properties.Add(display);
+        }
+
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_PassesAGetterOnlyStringUnderPopulate()
+        {
+            var options = NamingNoMember(AddAGetterOnlyString);
+            options.PreferredObjectCreationHandling = JsonObjectCreationHandling.Populate;
+
+            var result = Element("{\"name\":\"mallory\",\"display\":\"x\"}").MapFromJsonElement<JdIgBag>(options)!;
+
+            Assert.Equal("mallory", result.Name);
+            Assert.Empty(result.Roles);
+        }
+
+        // A struct can declare a parameterless constructor. The ignored argument was built by
+        // calling it, so it held 7 when the payload sent the key and 0 when it did not, and a
+        // constructor that throws failed every call for the type.
+        [Theory]
+        [InlineData("{\"seeded\":{\"name\":\"mallory\",\"seed\":{\"number\":99}}}")]
+        [InlineData("{\"seeded\":{\"name\":\"mallory\"}}")]
+        public void MapFromJsonElement_AnIgnoredStructConstructorMemberIsZeroedWithoutCallingItsConstructor(string body)
+        {
+            var seeded = Element(body).MapFromJsonElement<JdIgSeededEnvelope>()!.Seeded!;
+
+            Assert.Equal("mallory", seeded.Name);
+            Assert.Equal(0, seeded.Seed.Number);
+        }
+
+        [Fact]
+        public void MapFromJsonElement_AnIgnoredStructWhoseConstructorThrowsDoesNotFailTheCall()
+        {
+            var fused = Element("{\"fused\":{\"name\":\"mallory\",\"fuse\":{\"number\":99}}}")
+                .MapFromJsonElement<JdIgSeededEnvelope>()!.Fused!;
+
+            Assert.Equal("mallory", fused.Name);
+            Assert.Equal(0, fused.Fuse.Number);
         }
 
         [Fact]
