@@ -24,6 +24,8 @@ namespace Mapsicle.Fluent.Tests
     public class IpaSignup { public string Name { get; set; } = ""; public bool IsAdmin { get; set; } }
     public record IpaAccount(string Name, [property: IgnoreMap] bool IsAdmin);
     public record IpaOpenAccount(string Name, bool IsAdmin);
+    public class IpaVerifiedSignup { public string Name { get; set; } = ""; public bool IsAdmin { get; set; } public bool Verified { get; set; } }
+    public record IpaVerifiedAccount(string Name, [property: MapFrom("Verified")] bool IsAdmin);
 
     /// <summary>
     /// IMapper.Map(source, destination) and the two attributes. It matched members on name alone,
@@ -118,6 +120,22 @@ namespace Mapsicle.Fluent.Tests
 
             Assert.Equal("mallory", dst.Name);
             Assert.False(dst.IsAdmin);
+        }
+
+        // The same constructor path chose the source member by the parameter's name and never read
+        // [MapFrom] on the property behind it, so the record read IsAdmin where it names Verified.
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public void ConstructingMap_ReadsMapFromOnAConstructorBoundMember(bool isAdmin, bool verified)
+        {
+            var mapper = new MapperConfiguration(cfg => cfg.CreateMap<IpaVerifiedSignup, IpaVerifiedAccount>()).CreateMapper();
+            var src = new IpaVerifiedSignup { Name = "mallory", IsAdmin = isAdmin, Verified = verified };
+
+            var dst = mapper.Map<IpaVerifiedAccount>(src)!;
+
+            Assert.Equal("mallory", dst.Name);
+            Assert.Equal(verified, dst.IsAdmin);
         }
 
         [Fact]

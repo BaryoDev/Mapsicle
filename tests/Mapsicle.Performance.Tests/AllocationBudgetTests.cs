@@ -121,6 +121,24 @@ namespace Mapsicle.Performance.Tests
             Assert.True(bytes == 0, $"Map(destination) allocated {bytes} B/call, budget 0 B");
         }
 
+        public record Wide(string A, string B, string C, string D, int E, int F, int G, bool H);
+
+        [Fact]
+        public void DictionaryToARecord_ReadsNoAttributesPerCall()
+        {
+            IDictionary<string, object?> row = new Dictionary<string, object?>
+            {
+                ["A"] = "a", ["B"] = "b", ["C"] = "c", ["D"] = "d", ["E"] = 1, ["F"] = 2, ["G"] = 3, ["H"] = true
+            };
+
+            var bytes = BytesPerCall(() => row.MapTo<Wide>());
+
+            // Measured 2,616 B on net8.0 and 2,680 B on net10.0. This door has no compiled plan and
+            // picks its constructor on every call, which is most of that. Asking each parameter's
+            // property for [IgnoreMap] on every call as well made it 3,384 B on net8.0.
+            Assert.True(bytes <= 2_900, $"MapTo<T>(dictionary) into a record allocated {bytes} B/call, budget 2,900 B");
+        }
+
         [Fact]
         public void Flattening_AllocatesOnlyTheDestination()
         {

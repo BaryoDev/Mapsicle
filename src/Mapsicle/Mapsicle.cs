@@ -119,6 +119,10 @@ namespace Mapsicle
         private static readonly ConcurrentDictionary<Type, PropertyInfo[]> _readablePropertyCache = new();
         private static readonly ConcurrentDictionary<Type, PropertyInfo[]> _writablePropertyCache = new();
 
+        // The dictionary entry point has no compiled plan, so without this it read the destination's
+        // properties and attributes again for every constructor parameter on every call.
+        private static readonly ConcurrentDictionary<ConstructorInfo, ConstructorParameterRule[]> _constructorRuleCache = new();
+
         // Per-type "can this type participate in a cycle" answers so warm paths can skip depth tracking safely
         private static readonly ConcurrentDictionary<Type, bool> _needsDepthTrackingCache = new();
 
@@ -237,6 +241,7 @@ namespace Mapsicle
             _propertyCache.Clear();
             _readablePropertyCache.Clear();
             _writablePropertyCache.Clear();
+            _constructorRuleCache.Clear();
             _needsDepthTrackingCache.Clear();
             ResetTypedCaches();
             System.Threading.Interlocked.Exchange(ref _cacheHits, 0);
@@ -279,6 +284,7 @@ namespace Mapsicle
                 _propertyCache.Clear();
                 _readablePropertyCache.Clear();
                 _writablePropertyCache.Clear();
+                _constructorRuleCache.Clear();
                 _needsDepthTrackingCache.Clear();
                 ResetTypedCaches();
                 ReapplyGenerated();
@@ -1245,25 +1251,19 @@ namespace Mapsicle
             if (ctor != null)
             {
                 var ctorParams = ctor.GetParameters();
+                var rules = MemberResolution.ResolveConstructor(ctor);
                 var args = new List<Expression>(ctorParams.Length);
                 for (int paramIdx = 0; paramIdx < ctorParams.Length; paramIdx++)
                 {
                     var param = ctorParams[paramIdx];
-                    if (MemberResolution.IsIgnoredConstructorParameter(destType, param))
+                    if (rules[paramIdx].Ignored)
                     {
-                        args.Add(MemberResolution.OmittedArgument(param));
+                        args.Add(MemberResolution.OmittedArgument(param, rules[paramIdx]));
                         continue;
                     }
 
-                    PropertyInfo? sourceProp = null;
-                    for (int j = 0; j < sourceProps.Length; j++)
-                    {
-                        if (sourceProps[j].Name.Equals(param.Name, StringComparison.OrdinalIgnoreCase))
-                        {
-                            sourceProp = sourceProps[j];
-                            break;
-                        }
-                    }
+                    var sourceProp = MemberResolution.FindSourceProperty(
+                        sourceProps, rules[paramIdx].SourceName, param.Name ?? string.Empty);
 
                     if (sourceProp != null)
                     {
@@ -1491,27 +1491,19 @@ namespace Mapsicle
                 if (ctor != null)
                 {
                     var ctorParams = ctor.GetParameters();
+                    var rules = MemberResolution.ResolveConstructor(ctor);
                     var args = new List<Expression>(ctorParams.Length);
                     for (int paramIdx = 0; paramIdx < ctorParams.Length; paramIdx++)
                     {
                         var param = ctorParams[paramIdx];
-                        if (MemberResolution.IsIgnoredConstructorParameter(destType, param))
+                        if (rules[paramIdx].Ignored)
                         {
-                            args.Add(MemberResolution.OmittedArgument(param));
+                            args.Add(MemberResolution.OmittedArgument(param, rules[paramIdx]));
                             continue;
                         }
 
-                        // OPTIMIZATION: Use for loop instead of LINQ FirstOrDefault
-                        PropertyInfo? sourceProp = null;
-                        for (int j = 0; j < sourceProps.Length; j++)
-                        {
-                            // Readability check removed - sourceProps is already filtered
-                            if (sourceProps[j].Name.Equals(param.Name, StringComparison.OrdinalIgnoreCase))
-                            {
-                                sourceProp = sourceProps[j];
-                                break;
-                            }
-                        }
+                        var sourceProp = MemberResolution.FindSourceProperty(
+                            sourceProps, rules[paramIdx].SourceName, param.Name ?? string.Empty);
 
                         if (sourceProp != null)
                         {
@@ -2375,6 +2367,7 @@ namespace Mapsicle
             if (ctor is null) return default;
 
             var parameters = ctor.GetParameters();
+            var rules = _constructorRuleCache.GetOrAdd(ctor, c => MemberResolution.ResolveConstructor(c));
             var args = new object?[parameters.Length];
             constructed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -2384,11 +2377,12 @@ namespace Mapsicle
                 var name = parameter.Name ?? string.Empty;
 
                 // An ignored member is not read from the dictionary at all. It gets what the
-                // constructor would get with the argument left out.
-                var ignored = MemberResolution.IsIgnoredConstructorParameter(type, parameter);
-                object? converted = ignored ? MemberResolution.DeclaredDefault(parameter) : null;
+                // constructor would get with the argument left out. Any other is read under the
+                // key its [MapFrom] names, as the setters of this entry point read theirs.
+                var ignored = rules[i].Ignored;
+                object? converted = rules[i].Omitted;
 
-                if (!ignored && lookup.TryGetValue(name, out var value) && value != null
+                if (!ignored && lookup.TryGetValue(rules[i].SourceName, out var value) && value != null
                     && TryConvertDictionaryValue(value, parameter.ParameterType, out var ok))
                 {
                     converted = ok;

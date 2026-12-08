@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Xunit;
 
 namespace Mapsicle.Tests
@@ -358,6 +359,110 @@ namespace Mapsicle.Tests
             public string InternalNote { get; set; } = "";
         }
 
+        // A private property on a base class. Asking the derived type for its properties leaves
+        // that one out, so the attribute on it was not seen and the member took the source value.
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void IgnoreMap_OnAPrivateMemberOfABaseClass_IsHonoured(string door)
+        {
+            var account = Through<CtorSignup, CtorDerived>(door, Hostile())!;
+
+            Assert.Equal("mallory", account.Name);
+            Assert.False(account.WasAdmin());
+        }
+
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void Control_APrivateMemberOfABaseClassWithoutIgnoreMap_IsStillBound(string door)
+        {
+            var account = Through<CtorSignup, CtorOpenDerived>(door, Hostile())!;
+
+            Assert.Equal("mallory", account.Name);
+            Assert.True(account.WasAdmin());
+        }
+
+        // Reflection reports these three defaults as a boxed Int32 or UInt32, not as the type of
+        // the parameter. Unconverted, they could not be handed to the constructor and the member
+        // was given zero where the declaration says five.
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void IgnoreMap_OnAConstructorMember_LeavesADefaultReportedInAnotherType(string door)
+        {
+            var body = new CtorNativeSource { Name = "mallory", Limit = 99, Native = 99, Unsigned = 99 };
+
+            var account = Through<CtorNativeSource, CtorNative>(door, body)!;
+
+            Assert.Equal("mallory", account.Name);
+            Assert.Equal(5L, account.Limit);
+            Assert.Equal((nint)5, account.Native);
+            Assert.Equal((nuint)5, account.Unsigned);
+        }
+
+        // A limit, pinned so that it is a known one. The attribute is found through the property
+        // named like the parameter. A constructor that takes admin and writes it to IsAdmin has no
+        // property of that name, its body is not read, and the member is filled.
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void IgnoreMap_OnAMemberTheConstructorFillsUnderAnotherName_IsNotSeen(string door)
+        {
+            var body = new CtorAliasSource { Name = "mallory", Admin = true };
+
+            var account = Through<CtorAliasSource, CtorAlias>(door, body)!;
+
+            Assert.Equal("mallory", account.Name);
+            Assert.True(account.IsAdmin);
+        }
+
+        // ---- MapFrom on a member the constructor fills ------------------------------------------
+
+        // The constructor paths chose the source member by the parameter's name and never read
+        // [MapFrom] on the property behind it, so a record read IsAdmin from the source where a
+        // class with the same attribute on a setter read Verified.
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void MapFrom_OnAPositionalRecordMember_ReadsTheSourceItNames(string door)
+        {
+            var body = new CtorVerifiedSignup { Name = "mallory", IsAdmin = true, Verified = false };
+
+            var built = Through<CtorVerifiedSignup, CtorMapFromRecord>(door, body)!;
+            var set = Through<CtorVerifiedSignup, CtorMapFromClass>(door, body)!;
+
+            Assert.Equal("mallory", built.Name);
+            Assert.False(set.IsAdmin);
+            Assert.False(built.IsAdmin);
+        }
+
+        // The other way round, so the case above is not passing because the member is left unbound.
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void Control_MapFrom_OnAPositionalRecordMember_BindsTheSourceItNames(string door)
+        {
+            var body = new CtorVerifiedSignup { Name = "mallory", IsAdmin = false, Verified = true };
+
+            var built = Through<CtorVerifiedSignup, CtorMapFromRecord>(door, body)!;
+            var set = Through<CtorVerifiedSignup, CtorMapFromClass>(door, body)!;
+
+            Assert.True(set.IsAdmin);
+            Assert.True(built.IsAdmin);
+        }
+
+        // A [MapFrom] naming a member the source does not have. The compiled doors fall back to the
+        // member's own name and the dictionary door does not, behind a setter and now behind a
+        // constructor alike.
+        [Theory]
+        [InlineData("object", true)]
+        [InlineData("typed", true)]
+        [InlineData("instance", true)]
+        [InlineData("dictionary", false)]
+        public void MapFrom_NamingAMissingSource_OnAPositionalRecordMember_DoesWhatASetterDoes(string door, bool expected)
+        {
+            var built = Through<CtorSignup, CtorMapFromMissingRecord>(door, Hostile())!;
+            var set = Through<CtorSignup, CtorMapFromMissingClass>(door, Hostile())!;
+
+            Assert.Equal(expected, set.IsAdmin);
+            Assert.Equal(expected, built.IsAdmin);
+        }
+
         public enum CtorLevel { None, Basic, Admin }
 
         public class CtorSignup
@@ -406,6 +511,82 @@ namespace Mapsicle.Tests
         public class CtorTeamSource { public List<CtorSignup> Members { get; set; } = new(); }
 
         public class CtorTeam { public List<CtorAccount> Members { get; set; } = new(); }
+
+        public class CtorHiddenBase
+        {
+            protected CtorHiddenBase(bool isAdmin) { IsAdmin = isAdmin; }
+            [IgnoreMap] private bool IsAdmin { get; }
+            public bool WasAdmin() => IsAdmin;
+        }
+
+        public class CtorDerived : CtorHiddenBase
+        {
+            public CtorDerived(string name, bool isAdmin) : base(isAdmin) { Name = name; }
+            public string Name { get; }
+        }
+
+        public class CtorOpenBase
+        {
+            protected CtorOpenBase(bool isAdmin) { IsAdmin = isAdmin; }
+            private bool IsAdmin { get; }
+            public bool WasAdmin() => IsAdmin;
+        }
+
+        public class CtorOpenDerived : CtorOpenBase
+        {
+            public CtorOpenDerived(string name, bool isAdmin) : base(isAdmin) { Name = name; }
+            public string Name { get; }
+        }
+
+        public class CtorNativeSource
+        {
+            public string Name { get; set; } = "";
+            public long Limit { get; set; }
+            public nint Native { get; set; }
+            public nuint Unsigned { get; set; }
+        }
+
+        public record CtorNative(
+            string Name,
+            [property: IgnoreMap][Optional, DefaultParameterValue(5)] long Limit,
+            [property: IgnoreMap] nint Native = 5,
+            [property: IgnoreMap] nuint Unsigned = 5);
+
+        public class CtorAliasSource
+        {
+            public string Name { get; set; } = "";
+            public bool Admin { get; set; }
+        }
+
+        public class CtorAlias
+        {
+            public CtorAlias(string name, bool admin) { Name = name; IsAdmin = admin; }
+            public string Name { get; }
+            [IgnoreMap] public bool IsAdmin { get; }
+        }
+
+        public class CtorVerifiedSignup
+        {
+            public string Name { get; set; } = "";
+            public bool IsAdmin { get; set; }
+            public bool Verified { get; set; }
+        }
+
+        public record CtorMapFromRecord(string Name, [property: MapFrom("Verified")] bool IsAdmin);
+
+        public class CtorMapFromClass
+        {
+            public string Name { get; set; } = "";
+            [MapFrom("Verified")] public bool IsAdmin { get; set; }
+        }
+
+        public record CtorMapFromMissingRecord(string Name, [property: MapFrom("Missing")] bool IsAdmin);
+
+        public class CtorMapFromMissingClass
+        {
+            public string Name { get; set; } = "";
+            [MapFrom("Missing")] public bool IsAdmin { get; set; }
+        }
 
         #endregion
     }

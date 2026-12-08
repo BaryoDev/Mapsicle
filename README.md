@@ -1903,8 +1903,19 @@ var dto = body.MapTo<AccountUpdateDto>();
 dto.Map(existingAccount);            // reaches nothing the DTO does not declare
 ```
 
-Where a shared type is unavoidable, `[IgnoreMap]` is an enforceable control and is honoured on
-every entry point, including the dictionary path.
+Where a shared type is unavoidable, `[IgnoreMap]` is an enforceable control. It is honoured on
+every entry point, including the dictionary path, for a member filled through its setter and for
+one filled through a constructor parameter of the same name, as in a positional record. It has
+two limits:
+
+- The attribute is found through the property named like the parameter. A constructor that takes
+  `admin` and assigns it to an `[IgnoreMap] IsAdmin` is still filled, because the constructor body
+  is not read. Name the parameter after the property, or keep the member out of the constructor.
+- `MapFromJsonElement` and `MapFromJsonDocument` in Mapsicle.Json throw `InvalidOperationException`
+  when the serializer contract has a property they cannot tie to a member of the type, instead of
+  deserializing unchecked. That is a property a resolver modifier adds under a name no member has,
+  and any type of a System.Text.Json 8 generated context in a net8.0 app published with NativeAOT,
+  unless the assembly that holds the types is rooted with `TrimmerRootAssembly`.
 
 What Mapsicle does guarantee about untrusted values:
 

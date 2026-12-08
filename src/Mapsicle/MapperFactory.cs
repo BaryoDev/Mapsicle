@@ -356,16 +356,20 @@ namespace Mapsicle
             if (ctor != null)
             {
                 var args = new List<Expression>();
-                foreach (var param in ctor.GetParameters())
+                var ctorParams = ctor.GetParameters();
+                var rules = MemberResolution.ResolveConstructor(ctor);
+                var readable = Array.FindAll(sourceProps, p => p.GetGetMethod() != null);
+                for (int paramIdx = 0; paramIdx < ctorParams.Length; paramIdx++)
                 {
-                    if (MemberResolution.IsIgnoredConstructorParameter(destType, param))
+                    var param = ctorParams[paramIdx];
+                    if (rules[paramIdx].Ignored)
                     {
-                        args.Add(MemberResolution.OmittedArgument(param));
+                        args.Add(MemberResolution.OmittedArgument(param, rules[paramIdx]));
                         continue;
                     }
 
-                    var sourceProp = sourceProps.FirstOrDefault(p =>
-                        p.Name.Equals(param.Name, StringComparison.OrdinalIgnoreCase) && p.GetGetMethod() != null);
+                    var sourceProp = MemberResolution.FindSourceProperty(
+                        readable, rules[paramIdx].SourceName, param.Name ?? string.Empty);
 
                     if (sourceProp != null)
                     {
