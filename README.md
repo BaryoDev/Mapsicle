@@ -1522,8 +1522,77 @@ var cached = new CachedMapper(mapper, memoryCache);
 var dto = cached.Map<UserDto>(user);
 ```
 
+`CachedMapper` and `MapToCachedAuto` cache a source only when its public properties and fields are
+all of its state, all the way down. Anything else is mapped on every call and never stored, because
+two such values can show the same public members and still differ, and no key can tell them apart:
+
+- a `JsonElement`, `JsonDocument` or `JsonNode`, a stream, a delegate;
+- a type with a private or internal field that is not the backing field of a public C#
+  auto-property. A property written by hand over a field counts, with or without the `field`
+  keyword, and so does a third-party value type that keeps its state private;
+- a lazy sequence (a LINQ query, an iterator) and an array of more than one dimension;
+- a dictionary, set or sorted collection whose comparer is not the default for its key type,
+  `StringComparer.Ordinal`, `OrdinalIgnoreCase`, `InvariantCulture`, `InvariantCultureIgnoreCase`
+  or `ReferenceEqualityComparer.Instance`. Any other comparer might compare in a way only it knows,
+  and that includes the default comparer of another type, such as `EqualityComparer<object>.Default`
+  in a `HashSet<Customer>`;
+- a framework collection that holds more than its items and its comparer: `BlockingCollection`,
+  `ConcurrentBag`, `ObservableCollection`, `PriorityQueue`, `FrozenSet`, `FrozenDictionary`, the
+  non-generic `SortedList`, the immutable builders and everything in
+  `System.Collections.Specialized`;
+- a view the framework hands out over another collection, other than the ones listed below:
+  `Hashtable.Synchronized`, `ArrayList.ReadOnly` and `ArrayList.Adapter`,
+  `SortedSet.GetViewBetween`, and the `Keys` and `Values` of a `Hashtable` and of the sorted,
+  read-only and immutable dictionaries;
+- a `Collection<T>`, `ReadOnlyCollection<T>` or `ReadOnlyDictionary<,>` around a list or dictionary
+  that is itself on this list;
+- your own type built on a framework collection, when it has an enumerator of its own or overrides
+  a member of that collection. The key is built from what the collection holds, and such a type can
+  show something else;
+- a `Uri` built with `UriCreationOptions.DangerousDisablePathAndQueryCanonicalization`.
+
+What is cached:
+
+- classes, records and structs of auto-properties, anonymous types, tuples and `KeyValuePair`;
+- arrays, `List`, `LinkedList`, `Queue`, `Stack`, `ArrayList`, `BitArray`, `ConcurrentQueue` and
+  `ConcurrentStack`;
+- `Dictionary`, `HashSet`, `SortedSet`, `SortedDictionary`, `SortedList<,>`, `ConcurrentDictionary`
+  and `Hashtable`, each together with its comparer, so a set that ignores case and one that does
+  not are cached apart even with the same items. A collection EF Core creates for a navigation
+  compares by reference and is cached;
+- the immutable collections, `Collection<T>` and the read-only wrappers over any of the above, the
+  `Keys` and the `Values` of a `Dictionary<,>`, and a collection expression assigned to
+  `IEnumerable<T>`, `IReadOnlyCollection<T>` or `IReadOnlyList<T>`;
+- your own type built on one of these, when the members it adds are auto-properties and it leaves
+  the collection's enumerator and members as they are;
+- `BigInteger`, `Complex`, `Version`, `Uri`, `IPAddress`, `DateOnly` and `TimeOnly`, and in an app
+  on .NET 8 or later `Half`, `Int128` and `UInt128`.
+
+`GenerateCacheKey` throws `NotSupportedException` for a source that is not cached.
+
+What the key does not cover:
+
+- **A cached result can share objects with the source it was mapped from.** A member whose type the
+  destination uses as it is (a `List<string>`, a nested object) is copied by reference, so the
+  cached result holds the first source's list. If that source changes the list later, every caller
+  served from the cache sees the change. Give the destination its own types for such members, or do
+  not change a source after it has been cached.
+- Capacity, for every collection listed above. Two lists, sets, dictionaries or queues with the same
+  items and different capacity share a result.
+- The array behind an `ImmutableArray<T>`. `ImmutableArray.Create<object>("a")` and
+  `ImmutableArray.Create("a").As<object>()` share a result, and only the second casts back with
+  `As<string>()`.
+- The culture of the thread. A destination that sorts by culture, such as a `SortedSet<string>` with
+  the default comparer filled from a list, keeps the order of the culture it was first mapped under.
+- `[CompilerGenerated]` written by hand on a getter. The attribute is how a getter the compiler
+  wrote is told from one written by hand over the `field` keyword, so a getter that carries it is
+  taken to return its field unchanged.
+
 The async methods (`MapToCachedAsync`, `MapCollectionToCachedAsync`) work against
-`IDistributedCache` and store the mapped value as JSON.
+`IDistributedCache` and store the mapped value as JSON, and only when it reads back identical. A
+destination that is not cacheable by the rules above is mapped on every call, and so is one whose
+dictionary or set has a comparer JSON does not carry. That is every comparer but the default,
+`StringComparer.Ordinal` included.
 
 ---
 
