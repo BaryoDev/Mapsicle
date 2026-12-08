@@ -103,7 +103,9 @@ var mapper = config.CreateMapper();
 ```
 
 That needs `Mapsicle.Fluent`, and the shape is close enough that most `ForMember` chains port
-directly.
+directly. As in AutoMapper, a configured pair applies wherever it is reached: as a member of
+another type, as a collection element or a dictionary value, at any depth. Unlike AutoMapper, the
+parent does not need a `CreateMap` of its own for that to hold.
 
 ## The validation difference, and it matters
 

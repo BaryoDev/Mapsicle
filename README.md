@@ -990,6 +990,90 @@ config.AssertConfigurationIsValid();
 var mapper = config.CreateMapper();
 ```
 
+### Nested pairs
+
+A configured pair maps through its configuration wherever it sits in the graph, not only when it
+is the pair handed to `Map`:
+
+```csharp
+var config = new MapperConfiguration(cfg =>
+    cfg.CreateMap<User, UserDto>().ForMember(d => d.Password, opt => opt.Ignore()));
+
+var order = config.CreateMapper().Map<OrderDto>(new Order { Customer = user, Watchers = { user } });
+// order.Customer.Password and order.Watchers[0].Password are both null
+```
+
+That holds for a member, for an element of a `List<T>`, an array, a `HashSet<T>` or a collection
+interface, for a dictionary value, for a collection with no setter, at any depth, and through a
+parent pair that has no `CreateMap` of its own. `Ignore`, `MapFrom`, `ResolveUsing`, `Condition`,
+`BeforeMap`, `AfterMap`, `ConstructUsing`, `Include`, `ReverseMap` and `CreateConverter` all apply.
+The destination of the pair can be a class, a record, a struct or a record struct.
+
+The instance decides which pair applies, not the type it is declared as. A member declared as a
+base type goes through the pair for the instance it holds. So does the source of
+`Map<TSource, TDest>(source)` and of `Map(source, destination)` when `TSource` is a base class, an
+interface or `object`, the same as `Map<TDest>(object)`. `Map(source, destination)` also chooses
+the pair by the type of the destination object handed in, not by `TDest`. The members it writes
+are still those of `TDest`, or of the pair's destination type when the pair is registered for a
+type below `TDest`. The mapper registered by `AddMapsicle` behaves the same way.
+
+When more than one pair fits an instance, the nearest one applies, on every entry point and for a
+nested member alike. The order of the `CreateMap` lines does not matter.
+
+1. The pair registered for the instance's own type.
+2. Otherwise the pair for the nearest type above it. A base class is as far as the steps up to it.
+   An interface is as far as the class that brought it in, so a pair for `IUser`, implemented by
+   `User`, applies to an `Admin` before a pair for `Person` does. Of two interfaces at the same
+   distance, the one that extends the other applies.
+3. When a pair for a class and a pair for an interface are equally near, the one registered for
+   the type the caller named applies: `TSource`, or the declared type of the member, of the
+   collection's elements or of the dictionary's values.
+4. When that does not settle it, the map throws an `InvalidOperationException` that names the
+   pairs. This is found the first time such an instance is mapped, not when the configuration is
+   built. A `CreateMap` for the instance's own type settles it.
+
+A pair reached through `Include` applies after a pair registered for the destination type that
+was asked for. Up to 2.5.0 `Map<TDest>(object)` took the first registered pair that fit, so
+swapping two `CreateMap` lines could change which configuration a derived instance got.
+
+A pair registered for a base class or an interface reads the members of that type and no others.
+`CreateMap<Person, PersonDto>()` applied to a `User` copies what a `Person` has and leaves
+`User.Password` out, and a pair on an interface reads the interface's own members, including ones
+the instance implements explicitly. Members an interface inherits from another interface are not
+read. Configured pairs nested under those members still apply. An instance that no pair fits is
+mapped by convention from its own type, as `MapTo<T>()` maps it.
+
+Up to 2.5.0 only the top-level pair and the elements of a top-level collection used the
+configuration, and a nested pair was mapped by convention. If an application has a `CreateMap`
+for a pair that also appears as a member of another mapped type, its output for that member
+changes: what the configuration says now happens there too.
+
+A map from a type to itself, such as `CreateMap<User, User>()`, makes a copy. A member of that
+type gets its own instance in the destination, mapped through the pair. Within one `Map` call each
+source instance is copied once: two members that held the same object hold the same copy, and a
+child that points back at its parent points at the copy of the parent.
+
+What is not covered:
+
+- Any destination collection other than `List<T>`, an array, `HashSet<T>`, a collection interface
+  or `Dictionary<,>` is left to the core mapper, at the top level and nested alike, so its
+  elements are mapped by convention and the element pair's configuration is skipped. That includes
+  `Queue<T>`, `Stack<T>`, `LinkedList<T>`, `ObservableCollection<T>`, `SortedSet<T>`,
+  `ConcurrentBag<T>` and `ConcurrentQueue<T>`.
+- A member that reaches its destination only through a constructor parameter, with no setter, is
+  built by the core mapper. A positional record is not this case: its members have `init` setters.
+- A member whose type is the same on both sides is handed over by reference unless a pair in the
+  configuration applies to the instance it holds. A collection whose type is the same on both
+  sides is handed over as it is unless the configuration has a pair from its declared element
+  type: a pair from a derived type or from an interface does not reach its elements. A public
+  field and a flattened member are always handed over by reference.
+- A destination declared as a nullable struct stays null even when a pair onto the struct is
+  configured: a `UserDto?` member, a `List<UserDto?>` and `Map<UserDto?>(user)`, where `UserDto`
+  is a struct. Nothing is copied into it. Declare it as the struct.
+- A cycle through a pair whose destination is a struct stops at the depth limit like any other
+  cycle, and the element where it stops is a struct with every member at its default, because a
+  struct cannot be null.
+
 ### DI Integration (NEW!)
 ```csharp
 // In Program.cs
@@ -2014,7 +2098,9 @@ One thing this list deliberately does not claim is a deep copy. A destination me
 the source instance as it is receives that instance, on every entry point, so mutating the source
 afterwards reaches into the destination. That is the same choice AutoMapper makes and it is what
 keeps mapping allocation-free beyond the destination object, but if you map onto a long-lived
-domain entity it is worth knowing. `DataIntegrityTests` pins it.
+domain entity it is worth knowing. `DataIntegrityTests` pins it. The one exception is a
+`Mapsicle.Fluent` configuration holding a map from that member's type to itself: the member is
+then mapped through that map, as AutoMapper does, and the destination gets its own instance.
 
 All of this is covered by `UntrustedInputTests` and `DataIntegrityTests` in `tests/Mapsicle.Tests`.
 A failure there means one of these statements stopped being true.

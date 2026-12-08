@@ -256,5 +256,172 @@ namespace Mapsicle.Performance.Tests
             Assert.Equal(first.Email, hundredth.Email);
             Assert.Equal(first.IsActive, hundredth.IsActive);
         }
+
+        public class FluentOwner
+        {
+            public string Name { get; set; } = "";
+            public string? Secret { get; set; }
+        }
+
+        public class FluentOwnerDto
+        {
+            public string Name { get; set; } = "";
+            public string? Secret { get; set; }
+        }
+
+        public class FluentParent
+        {
+            public int Id { get; set; }
+            public FluentOwner? Owner { get; set; }
+        }
+
+        public class FluentParentDto
+        {
+            public int Id { get; set; }
+            public FluentOwnerDto? Owner { get; set; }
+        }
+
+        private static Mapsicle.Fluent.IMapper FluentIgnoringTheNestedSecret() =>
+            new Mapsicle.Fluent.MapperConfiguration(c =>
+            {
+                c.CreateMap<FluentOwner, FluentOwnerDto>().ForMember(d => d.Secret, o => o.Ignore());
+                c.CreateMap<FluentParent, FluentParentDto>();
+            }).CreateMapper();
+
+        /// <summary>
+        /// A nested member whose pair is configured maps through that configuration, and doing so
+        /// allocates the two destinations and nothing else.
+        /// </summary>
+        /// <remarks>
+        /// The nested member used to go to the core mapper, which skipped the configuration and
+        /// also allocated exactly the two destinations. Applying the configuration must not cost a
+        /// plan lookup result, a closure or a box per call on top of that.
+        /// </remarks>
+        [Fact]
+        public void FluentNestedConfiguredMember_AllocatesOnlyTheTwoDestinations()
+        {
+            var mapper = FluentIgnoringTheNestedSecret();
+            var source = new FluentParent { Id = 1, Owner = new FluentOwner { Name = "Ada", Secret = "s" } };
+
+            var mapped = mapper.Map<FluentParentDto>(source)!;
+            Assert.Equal("Ada", mapped.Owner!.Name);
+            Assert.Null(mapped.Owner.Secret);
+
+            var bytes = BytesPerCall(() => mapper.Map<FluentParentDto>(source));
+
+            // FluentParentDto and FluentOwnerDto are 32 B each. Measured 64 B, the same as before
+            // the nested member went through the configuration.
+            Assert.True(bytes <= 80, $"Fluent Map with a nested configured member allocated {bytes} B/call, budget 80 B");
+        }
+
+        [Fact]
+        public void FluentInPlaceMapWithANestedConfiguredMember_AllocatesOnlyTheNestedDestination()
+        {
+            var mapper = FluentIgnoringTheNestedSecret();
+            var source = new FluentParent { Id = 1, Owner = new FluentOwner { Name = "Ada", Secret = "s" } };
+            var destination = new FluentParentDto();
+
+            mapper.Map(source, destination);
+            Assert.Equal("Ada", destination.Owner!.Name);
+            Assert.Null(destination.Owner.Secret);
+
+            var bytes = BytesPerCall(() => mapper.Map(source, destination));
+
+            // The nested FluentOwnerDto is constructed on every call and is 32 B. Measured 32 B.
+            Assert.True(bytes <= 48, $"Fluent Map(source, destination) with a nested configured member allocated {bytes} B/call, budget 48 B");
+        }
+
+        /// <summary>
+        /// The typed entry point reads the type of the instance to pick the pair. For an instance
+        /// of exactly the type it was given, that costs nothing over the untyped entry point.
+        /// </summary>
+        [Fact]
+        public void FluentTypedMapOfTheNamedType_AllocatesOnlyTheTwoDestinations()
+        {
+            var mapper = FluentIgnoringTheNestedSecret();
+            var source = new FluentParent { Id = 1, Owner = new FluentOwner { Name = "Ada", Secret = "s" } };
+
+            var mapped = mapper.Map<FluentParent, FluentParentDto>(source)!;
+            Assert.Equal("Ada", mapped.Owner!.Name);
+            Assert.Null(mapped.Owner.Secret);
+
+            var bytes = BytesPerCall(() => mapper.Map<FluentParent, FluentParentDto>(source));
+
+            // Measured 64 B, the same as Map<FluentParentDto>(source).
+            Assert.True(bytes <= 80, $"Fluent Map<TSource, TDest> with a nested configured member allocated {bytes} B/call, budget 80 B");
+        }
+
+        public class FluentGroup
+        {
+            public FluentOwner? Owner { get; set; }
+            public List<FluentOwner> Others { get; set; } = new();
+        }
+
+        public class FluentGroupDto
+        {
+            public FluentOwnerDto? Owner { get; set; }
+            public List<FluentOwnerDto> Others { get; set; } = new();
+        }
+
+        private static FluentGroup GroupOfFour() => new()
+        {
+            Owner = new FluentOwner { Name = "Ada", Secret = "s" },
+            Others =
+            {
+                new FluentOwner { Name = "Bea", Secret = "s" },
+                new FluentOwner { Name = "Cy", Secret = "s" },
+                new FluentOwner { Name = "Di", Secret = "s" },
+            },
+        };
+
+        /// <summary>
+        /// A nested list of a configured pair allocates the list and its elements, which is what
+        /// the core mapper allocates for the same graph.
+        /// </summary>
+        /// <remarks>
+        /// The fluent element loop enumerated the source through the non-generic interface, which
+        /// boxes a list's enumerator: 40 B on every nested list, on top of what the core spends.
+        /// </remarks>
+        [Fact]
+        public void FluentNestedListOfAConfiguredPair_AllocatesWhatTheCoreDoesForTheSameGraph()
+        {
+            var mapper = new Mapsicle.Fluent.MapperConfiguration(c =>
+                c.CreateMap<FluentOwner, FluentOwnerDto>().ForMember(d => d.Secret, o => o.Ignore())).CreateMapper();
+            var source = GroupOfFour();
+
+            var mapped = mapper.Map<FluentGroupDto>(source)!;
+            Assert.Equal("Di", mapped.Others[2].Name);
+            Assert.Null(mapped.Others[2].Secret);
+            Assert.Null(mapped.Owner!.Secret);
+
+            var fluent = BytesPerCall(() => mapper.Map<FluentGroupDto>(source));
+            var core = BytesPerCall(() => source.MapTo<FluentGroupDto>());
+
+            // Measured 272 B on both. It was 312 B against 272 B.
+            Assert.True(fluent <= core + 16, $"Fluent Map with a nested list of a configured pair allocated {fluent} B/call, the core {core} B/call");
+        }
+
+        /// <summary>
+        /// A converter to string makes every type with a string member a candidate for nested
+        /// configuration, so a pair the converter never applies to goes through the fluent
+        /// mapper's nested call. That call allocates nothing the core does not.
+        /// </summary>
+        [Fact]
+        public void FluentConverterToString_LeavesAnUnrelatedPairAtWhatTheCoreAllocates()
+        {
+            var mapper = new Mapsicle.Fluent.MapperConfiguration(c =>
+                c.CreateConverter<Guid, string>(id => id.ToString("N"))).CreateMapper();
+            var source = GroupOfFour();
+
+            var mapped = mapper.Map<FluentGroupDto>(source)!;
+            Assert.Equal("Di", mapped.Others[2].Name);
+            Assert.Equal("s", mapped.Owner!.Secret);
+
+            var fluent = BytesPerCall(() => mapper.Map<FluentGroupDto>(source));
+            var core = BytesPerCall(() => source.MapTo<FluentGroupDto>());
+
+            // Measured 272 B on both. It was 312 B against 272 B, the boxed list enumerator again.
+            Assert.True(fluent <= core + 16, $"Fluent Map of a pair no converter applies to allocated {fluent} B/call, the core {core} B/call");
+        }
     }
 }
