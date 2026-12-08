@@ -1010,9 +1010,38 @@ parent pair that has no `CreateMap` of its own. `Ignore`, `MapFrom`, `ResolveUsi
 The destination of the pair can be a class, a record, a struct or a record struct.
 
 The instance decides which pair applies, not the type it is declared as. A member declared as a
-base type is mapped as the instance it holds. So is the source of `Map<TSource, TDest>(source)`
-and of `Map(source, destination)` when `TSource` is a base class, an interface or `object`, the
-same as `Map<TDest>(object)`. The mapper registered by `AddMapsicle` behaves the same way.
+base type goes through the pair for the instance it holds. So does the source of
+`Map<TSource, TDest>(source)` and of `Map(source, destination)` when `TSource` is a base class, an
+interface or `object`, the same as `Map<TDest>(object)`. `Map(source, destination)` also chooses
+the pair by the type of the destination object handed in, not by `TDest`. The members it writes
+are still those of `TDest`, or of the pair's destination type when the pair is registered for a
+type below `TDest`. The mapper registered by `AddMapsicle` behaves the same way.
+
+When more than one pair fits an instance, the nearest one applies, on every entry point and for a
+nested member alike. The order of the `CreateMap` lines does not matter.
+
+1. The pair registered for the instance's own type.
+2. Otherwise the pair for the nearest type above it. A base class is as far as the steps up to it.
+   An interface is as far as the class that brought it in, so a pair for `IUser`, implemented by
+   `User`, applies to an `Admin` before a pair for `Person` does. Of two interfaces at the same
+   distance, the one that extends the other applies.
+3. When a pair for a class and a pair for an interface are equally near, the one registered for
+   the type the caller named applies: `TSource`, or the declared type of the member, of the
+   collection's elements or of the dictionary's values.
+4. When that does not settle it, the map throws an `InvalidOperationException` that names the
+   pairs. This is found the first time such an instance is mapped, not when the configuration is
+   built. A `CreateMap` for the instance's own type settles it.
+
+A pair reached through `Include` applies after a pair registered for the destination type that
+was asked for. Up to 2.5.0 `Map<TDest>(object)` took the first registered pair that fit, so
+swapping two `CreateMap` lines could change which configuration a derived instance got.
+
+A pair registered for a base class or an interface reads the members of that type and no others.
+`CreateMap<Person, PersonDto>()` applied to a `User` copies what a `Person` has and leaves
+`User.Password` out, and a pair on an interface reads the interface's own members, including ones
+the instance implements explicitly. Members an interface inherits from another interface are not
+read. Configured pairs nested under those members still apply. An instance that no pair fits is
+mapped by convention from its own type, as `MapTo<T>()` maps it.
 
 Up to 2.5.0 only the top-level pair and the elements of a top-level collection used the
 configuration, and a nested pair was mapped by convention. If an application has a `CreateMap`
@@ -1038,6 +1067,12 @@ What is not covered:
   sides is handed over as it is unless the configuration has a pair from its declared element
   type: a pair from a derived type or from an interface does not reach its elements. A public
   field and a flattened member are always handed over by reference.
+- A destination declared as a nullable struct stays null even when a pair onto the struct is
+  configured: a `UserDto?` member, a `List<UserDto?>` and `Map<UserDto?>(user)`, where `UserDto`
+  is a struct. Nothing is copied into it. Declare it as the struct.
+- A cycle through a pair whose destination is a struct stops at the depth limit like any other
+  cycle, and the element where it stops is a struct with every member at its default, because a
+  struct cannot be null.
 
 ### DI Integration (NEW!)
 ```csharp
