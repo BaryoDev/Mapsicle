@@ -1362,7 +1362,7 @@ namespace Mapsicle.Fluent
                 // The source matched a pair registered with Include. The base destination used to be
                 // built and filled from the derived map, so a Dog came back as an AnimalDto, and a
                 // derived AfterMap threw InvalidCastException casting that AnimalDto to a DogDto.
-                plan = new OverridePlan(version, null, null, null) { Derived = DerivedDispatch(typeMap.DestinationType) };
+                plan = new OverridePlan(version, null, null, null) { Derived = DerivedDispatch(typeMap) };
             }
             else if (typeMap != null && typeMap.SourceType != sourceType)
             {
@@ -1439,16 +1439,38 @@ namespace Mapsicle.Fluent
             return Expression.Lambda<Func<object, object?>>(Expression.Convert(call, typeof(object)), source).Compile();
         }
 
-        private Func<object, Type, object?> DerivedDispatch(Type derivedDest)
+        private Func<object, Type, object?> DerivedDispatch(ITypeMapConfiguration included)
         {
-            var method = typeof(FluentMapper)
-                .GetMethod(nameof(MapAs), BindingFlags.NonPublic | BindingFlags.Instance)!
-                .MakeGenericMethod(derivedDest);
+            var call = Activator.CreateInstance(
+                typeof(DerivedCall<>).MakeGenericType(included.DestinationType), this, included.SourceType)!;
 
-            return (Func<object, Type, object?>)Delegate.CreateDelegate(typeof(Func<object, Type, object?>), this, method);
+            return (Func<object, Type, object?>)Delegate.CreateDelegate(
+                typeof(Func<object, Type, object?>), call, call.GetType().GetMethod(nameof(DerivedCall<object>.Map))!);
         }
 
-        private object? MapAs<TDerived>(object source, Type sourceType) => MapInternal<TDerived>(source, sourceType);
+        /// <summary>
+        /// Maps an instance to the destination type of the pair an <c>Include</c> led to.
+        /// </summary>
+        /// <remarks>
+        /// The pair is chosen again for that destination type, and the source type of the
+        /// included pair goes with the call as the type the caller named. Without it, two
+        /// included pairs that fit the instance equally were a tie nothing settled, and
+        /// <c>Map&lt;TSource, TDest&gt;</c> threw although TSource had already picked one.
+        /// </remarks>
+        private sealed class DerivedCall<TDerived>
+        {
+            private readonly FluentMapper _mapper;
+            private readonly Type _named;
+
+            public DerivedCall(FluentMapper mapper, Type named)
+            {
+                _mapper = mapper;
+                _named = named;
+            }
+
+            public object? Map(object source, Type sourceType) =>
+                _mapper.MapInternal<TDerived>(source, sourceType, _mapper.GetPlan<TDerived>(sourceType, _named));
+        }
 
         /// <summary>
         /// The destination members the override pass writes no matter what the source says.

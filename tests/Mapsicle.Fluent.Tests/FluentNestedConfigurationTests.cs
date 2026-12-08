@@ -3045,6 +3045,79 @@ namespace Mapsicle.Fluent.Tests
             Assert.NotSame(ring.Tokens[1], copy.Tokens[1]);
         }
 
+        // Two pairs reached through Include that fit an instance equally.
+
+        public interface IFncGuest
+        {
+            string? Name { get; }
+        }
+
+        public interface IFncPatron : IFncGuest
+        {
+            string? Password { get; }
+        }
+
+        public class FncVisitor : IFncGuest
+        {
+            public string? Name { get; set; }
+        }
+
+        public class FncRegular : FncVisitor, IFncPatron
+        {
+            public string? Password { get; set; }
+        }
+
+        public class FncVip : FncRegular
+        {
+        }
+
+        /// <summary>
+        /// The type the caller named picks between two included pairs, as it does between two
+        /// pairs registered for the destination type. The included pair was chosen by that name
+        /// and then chosen again without it, so the call threw on the tie it had just settled.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TwoIncludedPairsAtOneLevelGoByTheTypeTheCallerNamed(bool reversed)
+        {
+            var mapper = Registered(
+                reversed,
+                c => c.CreateMap<FncVisitor, FncCard>().Include<FncRegular, FncGoldCard>(),
+                c => c.CreateMap<FncRegular, FncGoldCard>().ForMember(d => d.Password, o => o.Ignore()).AfterMap((s, d) => d.Pair = "Regular"),
+                c => c.CreateMap<IFncGuest, FncCard>().Include<IFncPatron, FncGoldCard>(),
+                c => c.CreateMap<IFncPatron, FncGoldCard>().AfterMap((s, d) => d.Pair = "Patron"));
+            FncVip Vip() => new() { Name = "ann", Password = "hunter2" };
+
+            foreach (var card in new[]
+            {
+                mapper.Map<FncRegular, FncCard>(Vip())!,
+                mapper.Map<FncSlot<FncCard>>(new FncSlot<FncRegular> { Held = Vip() })!.Held!,
+                mapper.Map<List<FncCard>>(new List<FncRegular> { Vip() })![0],
+            })
+            {
+                Assert.IsType<FncGoldCard>(card);
+                Assert.Equal("Regular", card.Pair);
+                Assert.Null(card.Password);
+            }
+
+            foreach (var card in new[]
+            {
+                mapper.Map<IFncPatron, FncCard>(Vip())!,
+                mapper.Map<FncSlot<FncCard>>(new FncSlot<IFncPatron> { Held = Vip() })!.Held!,
+            })
+            {
+                Assert.IsType<FncGoldCard>(card);
+                Assert.Equal("Patron", card.Pair);
+                Assert.Equal("hunter2", card.Password);
+            }
+
+            // With no type named there is still nothing to choose by.
+            var refused = Assert.Throws<InvalidOperationException>(() => mapper.Map<FncCard>(Vip()));
+            Assert.Contains("CreateMap<FncRegular, FncGoldCard>", refused.Message);
+            Assert.Contains("CreateMap<IFncPatron, FncGoldCard>", refused.Message);
+        }
+
         // An array is read by index only when it starts at zero.
 
         [Fact]
