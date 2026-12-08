@@ -338,6 +338,47 @@ namespace Mapsicle.Performance.Tests
             Assert.True(bytes <= 48, $"Fluent Map(source, destination) with a nested configured member allocated {bytes} B/call, budget 48 B");
         }
 
+        public class FluentKeeperOwner : FluentOwner
+        {
+        }
+
+        public class FluentTenantOwner : FluentOwner
+        {
+        }
+
+        /// <summary>
+        /// A nested member remembers the plan for the runtime type it held on the call before.
+        /// Holding that type again costs nothing, and another type costs the 32 B that
+        /// remembers its plan.
+        /// </summary>
+        [Fact]
+        public void FluentNestedMemberHoldingADerivedType_PaysOnlyWhenTheTypeChanges()
+        {
+            var mapper = FluentIgnoringTheNestedSecret();
+            var keeper = new FluentParent { Id = 1, Owner = new FluentKeeperOwner { Name = "Ada", Secret = "s" } };
+            var tenant = new FluentParent { Id = 2, Owner = new FluentTenantOwner { Name = "Bob", Secret = "s" } };
+
+            Assert.Null(mapper.Map<FluentParentDto>(keeper)!.Owner!.Secret);
+            Assert.Null(mapper.Map<FluentParentDto>(tenant)!.Owner!.Secret);
+
+            var same = BytesPerCall(() =>
+            {
+                mapper.Map<FluentParentDto>(keeper);
+                mapper.Map<FluentParentDto>(keeper);
+            });
+            var alternating = BytesPerCall(() =>
+            {
+                mapper.Map<FluentParentDto>(keeper);
+                mapper.Map<FluentParentDto>(tenant);
+            });
+
+            // Two calls of two 32 B destinations each. Measured 128 B, what the declared type costs.
+            Assert.True(same <= 160, $"Two Fluent maps of a nested member holding one derived type allocated {same} B, budget 160 B");
+
+            // Each of the two calls finds another type than the call before. Measured 64 B more.
+            Assert.True(alternating - same <= 64, $"Two Fluent maps of a nested member that changes type allocated {alternating - same} B more than two that do not, budget 64 B");
+        }
+
         /// <summary>
         /// The typed entry point reads the type of the instance to pick the pair. For an instance
         /// of exactly the type it was given, that costs nothing over the untyped entry point.
