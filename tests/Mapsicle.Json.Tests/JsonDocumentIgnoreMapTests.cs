@@ -68,6 +68,7 @@ namespace Mapsicle.Json.Tests
     [JsonSerializable(typeof(JdIgEnvelope))]
     [JsonSerializable(typeof(JdIgTop))]
     [JsonSerializable(typeof(JdIgDerived))]
+    [JsonSerializable(typeof(JdIgUnlistedEnvelope))]
     public partial class JdIgGenerated : JsonSerializerContext
     {
     }
@@ -119,6 +120,130 @@ namespace Mapsicle.Json.Tests
         [property: IgnoreMap] long Limit = 5);
 
     public class JdIgKindsEnvelope { public JdIgKinds? Kinds { get; set; } }
+
+    public class JdIgHiddenBase { [IgnoreMap] public bool IsAdmin { get; set; } }
+
+    public class JdIgOpenBase { public bool IsAdmin { get; set; } }
+
+    public class JdIgPrivateNew : JdIgHiddenBase
+    {
+        public string Name { get; set; } = "";
+        private new bool IsAdmin { get; set; }
+        public bool Own() => IsAdmin;
+    }
+
+    public class JdIgJsonIgnoredNew : JdIgHiddenBase
+    {
+        public string Name { get; set; } = "";
+        [JsonIgnore] public new bool IsAdmin { get; set; }
+    }
+
+    public class JdIgPrivateField : JdIgHiddenBase
+    {
+        public string Name { get; set; } = "";
+        private new bool IsAdmin = false;
+        public bool Own() => IsAdmin;
+    }
+
+    public class JdIgPublicField : JdIgHiddenBase
+    {
+        public string Name { get; set; } = "";
+        public new bool IsAdmin;
+    }
+
+    public class JdIgPublicNew : JdIgHiddenBase
+    {
+        public string Name { get; set; } = "";
+        public new bool IsAdmin { get; set; }
+    }
+
+    public class JdIgRenamedNew : JdIgHiddenBase
+    {
+        public string Name { get; set; } = "";
+        [JsonPropertyName("admin2")] public new bool IsAdmin { get; set; }
+    }
+
+    public class JdIgPrivateIgnoredNew : JdIgOpenBase
+    {
+        public string Name { get; set; } = "";
+        [IgnoreMap] private new bool IsAdmin { get; set; }
+        public bool Own() => IsAdmin;
+    }
+
+    public class JdIgCaseTwin
+    {
+        public bool IsAdmin { get; set; }
+        [IgnoreMap] private bool isAdmin { get; set; }
+        public bool Own() => isAdmin;
+    }
+
+    public class JdIgRenamedOver
+    {
+        [JsonPropertyName("IsAdmin")] public bool Admin { get; set; }
+        [JsonIgnore, IgnoreMap] public bool IsAdmin { get; set; }
+    }
+
+    public class JdIgNamedBase { [IgnoreMap, JsonPropertyName("admin")] public virtual bool IsAdmin { get; set; } }
+
+    public class JdIgNamedOverride : JdIgNamedBase
+    {
+        public string Name { get; set; } = "";
+        public override bool IsAdmin { get; set; }
+    }
+
+    public class JdIgOpenNamedBase { [JsonPropertyName("admin")] public virtual bool IsAdmin { get; set; } }
+
+    public class JdIgOpenNamedOverride : JdIgOpenNamedBase
+    {
+        public string Name { get; set; } = "";
+        public override bool IsAdmin { get; set; }
+    }
+
+    public class JdIgBag
+    {
+        public string Name { get; set; } = "";
+        [JsonIgnore, IgnoreMap] public List<string> Roles { get; } = new();
+    }
+
+    public record JdIgUnlisted(string Name, [property: IgnoreMap] bool IsAdmin)
+    {
+        [JsonIgnore] public string? Legacy { get; set; }
+    }
+
+    public class JdIgUnlistedEnvelope { public JdIgUnlisted? Owner { get; set; } }
+
+    public class JdIgWithFields
+    {
+        [JsonInclude] public bool Included;
+        public bool Plain;
+        [IgnoreMap] public bool Locked { get; set; }
+    }
+
+    public interface IJdIgNamed { string Name { get; set; } }
+
+    [JsonDerivedType(typeof(JdIgCircle), "circle")]
+    public interface IJdIgShape : IJdIgNamed { int Radius { get; set; } }
+
+    public class JdIgCircle : IJdIgShape
+    {
+        public string Name { get; set; } = "";
+        public int Radius { get; set; }
+        [IgnoreMap] public bool IsAdmin { get; set; }
+    }
+
+    public class JdIgShapeEnvelope { public IJdIgShape? Shape { get; set; } }
+
+    public class JdIgExtra
+    {
+        public string Name { get; set; } = "";
+        [IgnoreMap, JsonExtensionData] public Dictionary<string, JsonElement> Extra { get; set; } = new();
+    }
+
+    public class JdIgOpenExtra
+    {
+        public string Name { get; set; } = "";
+        [JsonExtensionData] public Dictionary<string, JsonElement> Extra { get; set; } = new();
+    }
 
     [Collection("StaticMapperTests")]
     public class JsonDocumentIgnoreMapTests
@@ -547,6 +672,373 @@ namespace Mapsicle.Json.Tests
             Assert.Equal(0, result.Point.X);
             Assert.Null(result.Quota);
             Assert.Equal(5L, result.Limit);
+        }
+
+        // ---- Which member a JSON name stands for when the contract does not say ----------------
+
+        private const string Twice = "{\"Name\":\"mallory\",\"IsAdmin\":true,\"admin\":true,\"admin2\":true}";
+
+        private static JsonSerializerOptions NamingNoMember(Action<JsonTypeInfo> then) =>
+            new()
+            {
+                PropertyNameCaseInsensitive = true,
+                TypeInfoResolver = new DefaultJsonTypeInfoResolver()
+                    .WithAddedModifier(static info =>
+                    {
+                        foreach (var property in info.Properties) property.AttributeProvider = null;
+                    })
+                    .WithAddedModifier(then)
+            };
+
+        // A member the serializer leaves out of its contract was allowed to hide the base member
+        // of the same name. The lookup then held the private member, which is not ignored, and the
+        // payload filled the [IgnoreMap] property behind it.
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_APrivateNewPropertyDoesNotUncoverTheIgnoredOne()
+        {
+            var result = Element(Twice).MapFromJsonElement<JdIgPrivateNew>(NamingNoMember(policy: null))!;
+
+            Assert.Equal("mallory", result.Name);
+            Assert.False(((JdIgHiddenBase)result).IsAdmin);
+        }
+
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_AJsonIgnoredNewPropertyDoesNotUncoverTheIgnoredOne()
+        {
+            var result = Element(Twice).MapFromJsonElement<JdIgJsonIgnoredNew>(NamingNoMember(policy: null))!;
+
+            Assert.Equal("mallory", result.Name);
+            Assert.False(((JdIgHiddenBase)result).IsAdmin);
+            Assert.False(result.IsAdmin);
+        }
+
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_APrivateNewFieldDoesNotUncoverTheIgnoredOne()
+        {
+            var result = Element(Twice).MapFromJsonElement<JdIgPrivateField>(NamingNoMember(policy: null))!;
+
+            Assert.Equal("mallory", result.Name);
+            Assert.False(((JdIgHiddenBase)result).IsAdmin);
+        }
+
+        // A public field is in the contract only under IncludeFields. Without it the base property
+        // is the one written, and it is ignored.
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_AFieldTheSerializerLeavesOutDoesNotUncoverTheIgnoredOne()
+        {
+            var result = Element(Twice).MapFromJsonElement<JdIgPublicField>(NamingNoMember(policy: null))!;
+
+            Assert.False(((JdIgHiddenBase)result).IsAdmin);
+            Assert.False(result.IsAdmin);
+        }
+
+        // The other way round: an [IgnoreMap] member the serializer leaves out took the name of
+        // the open member it does write, and that member was skipped.
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_AnIgnoredPrivateNewPropertyDoesNotCloseTheOpenOne()
+        {
+            var result = Element(Twice).MapFromJsonElement<JdIgPrivateIgnoredNew>(NamingNoMember(policy: null))!;
+
+            Assert.Equal("mallory", result.Name);
+            Assert.True(((JdIgOpenBase)result).IsAdmin);
+        }
+
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_AnIgnoredPrivatePropertyDoesNotCloseItsCaseTwin()
+        {
+            var result = Element("{\"isAdmin\":true}").MapFromJsonElement<JdIgCaseTwin>(NamingNoMember(JsonNamingPolicy.CamelCase))!;
+
+            Assert.True(result.IsAdmin);
+            Assert.False(result.Own());
+        }
+
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_AJsonIgnoredMemberDoesNotCloseTheOneRenamedOverIt()
+        {
+            var result = Element(Twice).MapFromJsonElement<JdIgRenamedOver>(NamingNoMember(policy: null))!;
+
+            Assert.True(result.Admin);
+            Assert.False(result.IsAdmin);
+        }
+
+        // Two members the serializer does use, under one JSON name, one of them ignored. Which of
+        // the two the contract property writes is not worked out, so the name is skipped.
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_SkipsANameSharedWithAnIgnoredMember()
+        {
+            var result = Element(Twice).MapFromJsonElement<JdIgPublicNew>(NamingNoMember(policy: null))!;
+
+            Assert.Equal("mallory", result.Name);
+            Assert.False(((JdIgHiddenBase)result).IsAdmin);
+            Assert.False(result.IsAdmin);
+        }
+
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_SkipsAFieldNameSharedWithAnIgnoredMember()
+        {
+            var options = NamingNoMember(policy: null);
+            options.IncludeFields = true;
+
+            var result = Element(Twice).MapFromJsonElement<JdIgPublicField>(options)!;
+
+            Assert.Equal("mallory", result.Name);
+            Assert.False(((JdIgHiddenBase)result).IsAdmin);
+            Assert.False(result.IsAdmin);
+        }
+
+        // With the member named there is nothing to work out: the hiding property is the one
+        // written, and it is not ignored.
+        [Fact]
+        public void Control_WhenTheContractNamesTheMember_TheHidingPropertyIsWritten()
+        {
+            var result = Element(Twice).MapFromJsonElement<JdIgPublicNew>(new JsonSerializerOptions())!;
+
+            Assert.False(((JdIgHiddenBase)result).IsAdmin);
+            Assert.True(result.IsAdmin);
+        }
+
+        // The serializer does not carry [JsonPropertyName] from a base declaration to an override,
+        // so the override is in the contract under its own name. Reading the attribute as
+        // inherited left that name matching no member, and the call threw.
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_AnOverrideDoesNotTakeTheNameOfItsBase()
+        {
+            var result = Element(Twice).MapFromJsonElement<JdIgNamedOverride>(NamingNoMember(policy: null))!;
+
+            Assert.Equal("mallory", result.Name);
+            Assert.False(result.IsAdmin);
+        }
+
+        [Theory]
+        [InlineData("{\"Name\":\"mallory\",\"IsAdmin\":true}")]
+        [InlineData("{\"Name\":\"mallory\",\"admin\":true}")]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_AnOverrideOfARenamedPropertyIsStillBound(string body)
+        {
+            var result = Element(body).MapFromJsonElement<JdIgOpenNamedOverride>(NamingNoMember(policy: null))!;
+
+            Assert.Equal("mallory", result.Name);
+            Assert.True(result.IsAdmin);
+        }
+
+        // The serializer keeps both the renamed property and the one it hides.
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_ARenamedNewPropertyLeavesTheIgnoredOneIgnored()
+        {
+            var result = Element(Twice).MapFromJsonElement<JdIgRenamedNew>(NamingNoMember(policy: null))!;
+
+            Assert.False(((JdIgHiddenBase)result).IsAdmin);
+            Assert.True(result.IsAdmin);
+        }
+
+        // ---- A contract property that can write nothing ----------------------------------------
+
+        // What a trimmed net8.0 app is left with for a [JsonIgnore] property nothing reads: a
+        // contract property with no getter, no setter and no member to find. The call threw for a
+        // type that has no business being refused.
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_PassesAPropertyWithNoGetterAndNoSetter()
+        {
+            var options = NamingNoMember(static info =>
+            {
+                if (info.Type == typeof(JdIgOut)) info.Properties.Add(info.CreateJsonPropertyInfo(typeof(string), "gone"));
+            });
+
+            var result = Element("{\"name\":\"mallory\",\"gone\":\"x\",\"isAdmin\":true}").MapFromJsonElement<JdIgOut>(options)!;
+
+            Assert.Equal("mallory", result.Name);
+            Assert.False(result.IsAdmin);
+        }
+
+        private static void AddAGetterOnlyList(JsonTypeInfo info)
+        {
+            if (info.Type != typeof(JdIgBag)) return;
+
+            var extra = info.CreateJsonPropertyInfo(typeof(List<string>), "extra");
+            extra.Get = static target => ((JdIgBag)target).Roles;
+            info.Properties.Add(extra);
+        }
+
+        // A property a caller adds to be written out only. It has a getter and no setter.
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_PassesAPropertyWithOnlyAGetter()
+        {
+            var result = Element("{\"name\":\"mallory\",\"extra\":[\"admin\"]}").MapFromJsonElement<JdIgBag>(NamingNoMember(AddAGetterOnlyList))!;
+
+            Assert.Equal("mallory", result.Name);
+            Assert.Empty(result.Roles);
+        }
+
+        // The same property when the serializer is asked to populate: it fills the list through
+        // the getter, the list is an ignored member, and nothing here can tell.
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_RefusesAGetterOnlyPropertyUnderPopulate()
+        {
+            var options = NamingNoMember(AddAGetterOnlyList);
+            options.PreferredObjectCreationHandling = JsonObjectCreationHandling.Populate;
+            var body = Element("{\"name\":\"mallory\",\"extra\":[\"admin\"]}");
+
+            var refusal = Assert.Throws<InvalidOperationException>(() => body.MapFromJsonElement<JdIgBag>(options));
+
+            Assert.Contains("'extra'", refusal.Message);
+        }
+
+        [Fact]
+        public void Control_TheGetterOnlyPropertyFillsTheIgnoredMemberUnderPopulate()
+        {
+            var options = NamingNoMember(AddAGetterOnlyList);
+            options.PreferredObjectCreationHandling = JsonObjectCreationHandling.Populate;
+
+            var result = JsonSerializer.Deserialize<JdIgBag>("{\"name\":\"mallory\",\"extra\":[\"admin\"]}", options)!;
+
+            Assert.Equal(new[] { "admin" }, result.Roles);
+        }
+
+        private static void SwapIsAdminForABareProperty(JsonTypeInfo info)
+        {
+            if (info.Type != typeof(JdIgTop)) return;
+
+            for (var i = info.Properties.Count - 1; i >= 0; i--)
+            {
+                if (info.Properties[i].Name == "IsAdmin") info.Properties.RemoveAt(i);
+            }
+
+            info.Properties.Add(info.CreateJsonPropertyInfo(typeof(bool), "isAdmin"));
+        }
+
+        // On a type built through a constructor, a property with no getter and no setter is not
+        // harmless: the serializer hands its value to the parameter of the same name.
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_RefusesABarePropertyOnAConstructorBoundType()
+        {
+            var body = Element(Hostile);
+
+            var refusal = Assert.Throws<InvalidOperationException>(
+                () => body.MapFromJsonElement<JdIgTop>(NamingNoMember(SwapIsAdminForABareProperty)));
+
+            Assert.Contains("'isAdmin'", refusal.Message);
+        }
+
+        [Fact]
+        public void Control_TheBarePropertyWritesTheIgnoredMemberThroughTheConstructor()
+        {
+            var result = JsonSerializer.Deserialize<JdIgTop>(Hostile, NamingNoMember(SwapIsAdminForABareProperty))!;
+
+            Assert.True(result.IsAdmin);
+        }
+
+        // The contract lists a [JsonIgnore] member with nothing to call. On a constructor bound
+        // type it is still looked up, and found.
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_FindsAJsonIgnoredMemberOfARecord()
+        {
+            var owner = Element("{\"owner\":{\"name\":\"mallory\",\"legacy\":\"x\",\"isAdmin\":true}}")
+                .MapFromJsonElement<JdIgUnlistedEnvelope>(NamingNoMember(JsonNamingPolicy.CamelCase))!.Owner!;
+
+            Assert.Equal("mallory", owner.Name);
+            Assert.Null(owner.Legacy);
+            Assert.False(owner.IsAdmin);
+        }
+
+        [Fact]
+        public void MapFromJsonElement_WithAGeneratedContext_FindsAJsonIgnoredMemberOfARecord()
+        {
+            var owner = Element("{\"owner\":{\"name\":\"mallory\",\"legacy\":\"x\",\"isAdmin\":true}}")
+                .MapFromJsonElement<JdIgUnlistedEnvelope>(Generated())!.Owner!;
+
+            Assert.Equal("mallory", owner.Name);
+            Assert.Null(owner.Legacy);
+            Assert.False(owner.IsAdmin);
+        }
+
+        // A getter-only member is passed over only while nothing asks the serializer to populate.
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_UnderPopulate_DoesNotFillAnIgnoredMemberThroughItsGetter()
+        {
+            var options = NamingNoMember(JsonNamingPolicy.CamelCase);
+            options.PreferredObjectCreationHandling = JsonObjectCreationHandling.Populate;
+
+            var result = Element(Roles).MapFromJsonElement<JdIgRoles>(options)!;
+
+            Assert.Empty(result.Roles);
+            Assert.Equal("", result.Profile.Bio);
+            Assert.Equal(new[] { "reader" }, result.Open);
+        }
+
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_UnderPopulateOnTheType_DoesNotFillAnIgnoredMemberThroughItsGetter()
+        {
+            var result = Element(Roles).MapFromJsonElement<JdIgRolesByType>(NamingNoMember(JsonNamingPolicy.CamelCase))!;
+
+            Assert.Empty(result.Roles);
+            Assert.Equal(new[] { "reader" }, result.Open);
+        }
+
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_UnderPopulateOnTheMember_DoesNotFillAnIgnoredMemberThroughItsGetter()
+        {
+            var result = Element(Roles).MapFromJsonElement<JdIgRolesByMember>(NamingNoMember(JsonNamingPolicy.CamelCase))!;
+
+            Assert.Empty(result.Roles);
+            Assert.Equal(new[] { "reader" }, result.Open);
+        }
+
+        // ---- Fields, interfaces and extension data ---------------------------------------------
+
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_FindsAFieldTheSerializerIncludes()
+        {
+            var result = Element("{\"included\":true,\"plain\":true,\"locked\":true}")
+                .MapFromJsonElement<JdIgWithFields>(NamingNoMember(JsonNamingPolicy.CamelCase))!;
+
+            Assert.True(result.Included);
+            Assert.False(result.Plain);
+            Assert.False(result.Locked);
+        }
+
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_FindsAPublicFieldUnderIncludeFields()
+        {
+            var options = NamingNoMember(JsonNamingPolicy.CamelCase);
+            options.IncludeFields = true;
+
+            var result = Element("{\"included\":true,\"plain\":true,\"locked\":true}").MapFromJsonElement<JdIgWithFields>(options)!;
+
+            Assert.True(result.Included);
+            Assert.True(result.Plain);
+            Assert.False(result.Locked);
+        }
+
+        // The contract of an interface lists the properties of the interfaces it extends.
+        [Fact]
+        public void MapFromJsonElement_WhenTheContractNamesNoMember_FindsTheMembersOfABaseInterface()
+        {
+            var shape = Element("{\"shape\":{\"$type\":\"circle\",\"name\":\"c\",\"radius\":2,\"isAdmin\":true}}")
+                .MapFromJsonElement<JdIgShapeEnvelope>(NamingNoMember(JsonNamingPolicy.CamelCase))!.Shape!;
+
+            var circle = Assert.IsType<JdIgCircle>(shape);
+            Assert.Equal("c", circle.Name);
+            Assert.Equal(2, circle.Radius);
+            Assert.False(circle.IsAdmin);
+        }
+
+        // An ignored extension data member collects nothing: the serializer hands unmatched keys
+        // only to a member that has a setter.
+        [Fact]
+        public void MapFromJsonElement_AnIgnoredExtensionDataMemberCollectsNothing()
+        {
+            var result = Element("{\"name\":\"mallory\",\"role\":\"admin\"}").MapFromJsonElement<JdIgExtra>()!;
+
+            Assert.Equal("mallory", result.Name);
+            Assert.Empty(result.Extra);
+        }
+
+        [Fact]
+        public void Control_AnExtensionDataMemberWithoutIgnoreMapStillCollects()
+        {
+            var result = Element("{\"name\":\"mallory\",\"role\":\"admin\"}").MapFromJsonElement<JdIgOpenExtra>()!;
+
+            Assert.Equal("mallory", result.Name);
+            Assert.Equal("admin", result.Extra["role"].GetString());
         }
 
         [Fact]

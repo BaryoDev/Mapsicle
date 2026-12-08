@@ -1906,16 +1906,25 @@ dto.Map(existingAccount);            // reaches nothing the DTO does not declare
 Where a shared type is unavoidable, `[IgnoreMap]` is an enforceable control. It is honoured on
 every entry point, including the dictionary path, for a member filled through its setter and for
 one filled through a constructor parameter of the same name, as in a positional record. It has
-two limits:
+three limits:
 
 - The attribute is found through the property named like the parameter. A constructor that takes
   `admin` and assigns it to an `[IgnoreMap] IsAdmin` is still filled, because the constructor body
   is not read. Name the parameter after the property, or keep the member out of the constructor.
 - `MapFromJsonElement` and `MapFromJsonDocument` in Mapsicle.Json throw `InvalidOperationException`
-  when the serializer contract has a property they cannot tie to a member of the type, instead of
-  deserializing unchecked. That is a property a resolver modifier adds under a name no member has,
-  and any type of a System.Text.Json 8 generated context in a net8.0 app published with NativeAOT,
-  unless the assembly that holds the types is rooted with `TrimmerRootAssembly`.
+  when the serializer contract has a property that can write and that they cannot tie to a member
+  of the type, instead of deserializing unchecked. That is a property a resolver modifier adds
+  under a name no member has. One with no setter is passed over when the type has a parameterless
+  constructor and nothing asks the serializer to populate. With a System.Text.Json 8 generated
+  context (net8.0) it is also a property a modifier renames to such a name, every type in an app
+  published with NativeAOT, and, in an app trimmed without NativeAOT, a class built through a
+  constructor with parameters that has a `[JsonIgnore]` property nothing else reads. Rooting the
+  assembly that holds the types with `TrimmerRootAssembly` lifts the two trimmed cases.
+- With a System.Text.Json 8 generated context the member behind a JSON property is found by name.
+  Where two members the serializer reads share a JSON name and one is marked `[IgnoreMap]`, as
+  when a public `new` property hides an ignored one, neither is filled. In an app trimmed without
+  NativeAOT, an ignored constructor member gets the default of its type, not the default its
+  parameter declares, when the payload carries its key, unless the assembly is rooted.
 
 What Mapsicle does guarantee about untrusted values:
 

@@ -200,17 +200,14 @@ namespace Mapsicle
             // Reflection reports some defaults in a type other than the parameter's: an enum as
             // its integer, nint and nuint as Int32 and UInt32, and [DefaultParameterValue(5)] on a
             // long as Int32. Left as they came, those could not be handed to the constructor and
-            // the declared default was lost.
-            try
-            {
-                if (type.IsEnum) return Enum.ToObject(type, value);
-                if (type == typeof(IntPtr)) return new IntPtr(Convert.ToInt64(value, CultureInfo.InvariantCulture));
-                if (type == typeof(UIntPtr)) return new UIntPtr(Convert.ToUInt64(value, CultureInfo.InvariantCulture));
-                if (type.IsPrimitive && value is IConvertible) return Convert.ChangeType(value, type, CultureInfo.InvariantCulture);
-            }
-            catch (Exception ex) when (ex is InvalidCastException or OverflowException or FormatException or ArgumentException)
-            {
-            }
+            // the declared default was lost. The compiler takes only a value that widens to the
+            // parameter's type, and Convert widens all of those but a char to a float or a double.
+            if (value is char symbol) value = (int)symbol;
+
+            if (type.IsEnum) return Enum.ToObject(type, value);
+            if (type == typeof(IntPtr)) return new IntPtr(Convert.ToInt64(value, CultureInfo.InvariantCulture));
+            if (type == typeof(UIntPtr)) return new UIntPtr(Convert.ToUInt64(value, CultureInfo.InvariantCulture));
+            if (type.IsPrimitive && value is IConvertible) return Convert.ChangeType(value, type, CultureInfo.InvariantCulture);
 
             return null;
         }

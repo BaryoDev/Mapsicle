@@ -381,14 +381,15 @@ namespace Mapsicle.Tests
             Assert.True(account.WasAdmin());
         }
 
-        // Reflection reports these three defaults as a boxed Int32 or UInt32, not as the type of
-        // the parameter. Unconverted, they could not be handed to the constructor and the member
-        // was given zero where the declaration says five.
+        // Reflection reports these defaults in another type than the parameter's: a boxed Int32 or
+        // UInt32 for the first three, a Char and an Int64 for the last two. Unconverted, they could
+        // not be handed to the constructor and the member was given zero where the declaration
+        // says five, or the number of the letter.
         [Theory]
         [MemberData(nameof(Doors))]
         public void IgnoreMap_OnAConstructorMember_LeavesADefaultReportedInAnotherType(string door)
         {
-            var body = new CtorNativeSource { Name = "mallory", Limit = 99, Native = 99, Unsigned = 99 };
+            var body = new CtorNativeSource { Name = "mallory", Limit = 99, Native = 99, Unsigned = 99, Score = 1, Ratio = 1 };
 
             var account = Through<CtorNativeSource, CtorNative>(door, body)!;
 
@@ -396,6 +397,8 @@ namespace Mapsicle.Tests
             Assert.Equal(5L, account.Limit);
             Assert.Equal((nint)5, account.Native);
             Assert.Equal((nuint)5, account.Unsigned);
+            Assert.Equal(97d, account.Score);
+            Assert.Equal(5f, account.Ratio);
         }
 
         // A limit, pinned so that it is a known one. The attribute is found through the property
@@ -414,6 +417,32 @@ namespace Mapsicle.Tests
         }
 
         // ---- MapFrom on a member the constructor fills ------------------------------------------
+
+        // Two public properties that differ only by case. The parameter is spelled like one of
+        // them, and that one says where the value comes from, whichever is declared first.
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void MapFrom_OnAConstructorMemberWithACaseTwin_IsReadFromTheOneSpelledLikeTheParameter(string door)
+        {
+            var body = new CtorTwinSource { Name = "mallory", Decoy = true, Verified = false };
+
+            var built = Through<CtorTwinSource, CtorTwins>(door, body)!;
+
+            Assert.Equal("mallory", built.Name);
+            Assert.False(built.IsAdmin);
+        }
+
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void Control_MapFrom_OnAConstructorMemberWithACaseTwin_BindsTheSourceItNames(string door)
+        {
+            var body = new CtorTwinSource { Name = "mallory", Decoy = false, Verified = true };
+
+            var built = Through<CtorTwinSource, CtorTwins>(door, body)!;
+
+            Assert.True(built.IsAdmin);
+        }
+
 
         // The constructor paths chose the source member by the parameter's name and never read
         // [MapFrom] on the property behind it, so a record read IsAdmin from the source where a
@@ -544,11 +573,15 @@ namespace Mapsicle.Tests
             public long Limit { get; set; }
             public nint Native { get; set; }
             public nuint Unsigned { get; set; }
+            public double Score { get; set; }
+            public float Ratio { get; set; }
         }
 
         public record CtorNative(
             string Name,
             [property: IgnoreMap][Optional, DefaultParameterValue(5)] long Limit,
+            [property: IgnoreMap][Optional, DefaultParameterValue('a')] double Score,
+            [property: IgnoreMap][Optional, DefaultParameterValue(5L)] float Ratio,
             [property: IgnoreMap] nint Native = 5,
             [property: IgnoreMap] nuint Unsigned = 5);
 
@@ -578,6 +611,21 @@ namespace Mapsicle.Tests
         {
             public string Name { get; set; } = "";
             [MapFrom("Verified")] public bool IsAdmin { get; set; }
+        }
+
+        public class CtorTwinSource
+        {
+            public string Name { get; set; } = "";
+            public bool Decoy { get; set; }
+            public bool Verified { get; set; }
+        }
+
+        public class CtorTwins
+        {
+            public CtorTwins(string name, bool IsAdmin) { Name = name; this.IsAdmin = IsAdmin; }
+            public string Name { get; }
+            [MapFrom("Decoy")] public bool isAdmin { get; }
+            [MapFrom("Verified")] public bool IsAdmin { get; }
         }
 
         public record CtorMapFromMissingRecord(string Name, [property: MapFrom("Missing")] bool IsAdmin);

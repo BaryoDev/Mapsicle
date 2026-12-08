@@ -341,6 +341,8 @@ namespace Mapsicle.Json
                 // member of such a context was written from the payload.
                 if (property.AttributeProvider is not MemberInfo member)
                 {
+                    if (WritesNothing(typeInfo, property)) continue;
+
                     byJsonName ??= MembersByJsonName(typeInfo.Type, typeInfo.Options);
 
                     if (!byJsonName.TryGetValue(property.Name, out member!))
@@ -348,8 +350,8 @@ namespace Mapsicle.Json
                         throw new InvalidOperationException(
                             $"Mapsicle.Json cannot tell whether the JSON property '{property.Name}' of {typeInfo.Type} " +
                             "writes an [IgnoreMap] member: the serializer contract names no member for it and none " +
-                            "of the type's members has that JSON name. Deserialize this type with JsonSerializer " +
-                            "directly, or keep its properties and fields from being trimmed.");
+                            "of the members the serializer reads has that JSON name. Deserialize this type with " +
+                            "JsonSerializer directly, or keep its properties and fields from being trimmed.");
                     }
                 }
 
@@ -363,22 +365,54 @@ namespace Mapsicle.Json
 
                 // On every ignored property, not only one a constructor is seen to take: whether
                 // the value is skipped must not rest on the constructor still being there to read.
-                if (!property.IsExtensionData)
-                {
-                    property.CustomConverter = new OmittedValueConverter(
-                        OmittedValue(typeInfo.Type, member.Name, property.PropertyType));
-                }
+                property.CustomConverter = new OmittedValueConverter(
+                    OmittedValue(typeInfo.Type, member.Name, property.PropertyType));
             }
+        }
+
+        /// <summary>
+        /// Whether a contract property that names no member is one the serializer cannot write
+        /// through, so that which member it stands for does not matter.
+        /// </summary>
+        /// <remarks>
+        /// The serializer writes through a setter, through a constructor parameter, and through
+        /// the getter when it populates. A type with CreateObject set is not built through a
+        /// constructor with parameters, and extension data is collected only by a member that has
+        /// a setter. Asking for the member of a property that could write nothing threw for a
+        /// type with no <c>[IgnoreMap]</c> at all: a <c>[JsonIgnore]</c> property a trimmed app no
+        /// longer holds, or a property a caller's modifier adds to be written out only.
+        /// </remarks>
+        private static bool WritesNothing(JsonTypeInfo typeInfo, JsonPropertyInfo property)
+        {
+            if (property.Set is not null || typeInfo.CreateObject is null) return false;
+            if (property.Get is null) return true;
+
+            var handling = property.ObjectCreationHandling
+                ?? typeInfo.PreferredPropertyObjectCreationHandling
+                ?? typeInfo.Options.PreferredObjectCreationHandling;
+
+            return handling != JsonObjectCreationHandling.Populate;
         }
 
         /// <summary>
         /// The properties and fields of a type under the names the serializer gives them.
         /// </summary>
         /// <remarks>
-        /// The name is worked out the way the serializer works it out: <c>[JsonPropertyName]</c>,
-        /// otherwise the naming policy, otherwise the member's own name. A member hidden or
-        /// overridden further down the hierarchy is left out, as the serializer leaves it out.
-        /// Where two members still share a name, the one marked <c>[IgnoreMap]</c> is kept.
+        /// <para>
+        /// Only a member the serializer puts in its contract takes part, by the rules of
+        /// DefaultJsonTypeInfoResolver in System.Text.Json 8.0 and 10.0: a property with a public
+        /// getter or setter or <c>[JsonInclude]</c>, a field with <c>[JsonInclude]</c> or a public
+        /// one under IncludeFields. Its name is <c>[JsonPropertyName]</c> on that declaration,
+        /// otherwise the naming policy, otherwise its own name. A member the serializer leaves
+        /// out took part before, so a private <c>new</c> property stood in for the
+        /// <c>[IgnoreMap]</c> property it hides and the payload filled that one.
+        /// </para>
+        /// <para>
+        /// The serializer keeps one of two members that share a JSON name, and which one is not
+        /// worked out here. If either is marked <c>[IgnoreMap]</c> the name is skipped. A
+        /// <c>[JsonIgnore]</c> member is listed in the contract with nothing to call, and stands
+        /// for a name only when no member the serializer uses has it.
+        /// </para>
         /// </remarks>
 #if !NETSTANDARD2_0
         [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2070",
@@ -395,40 +429,63 @@ namespace Mapsicle.Json
             for (var level = type; level != null && level != typeof(object); level = level.BaseType) levels.Add(level);
             if (type.IsInterface) levels.AddRange(type.GetInterfaces());
 
-            var byJsonName = new Dictionary<string, MemberInfo>(StringComparer.Ordinal);
-            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var used = new Dictionary<string, MemberInfo>(StringComparer.Ordinal);
+            var listedOnly = new Dictionary<string, MemberInfo>(StringComparer.Ordinal);
 
             foreach (var level in levels)
             {
-                var members = new List<MemberInfo>();
                 foreach (var candidate in level.GetProperties(declared))
                 {
-                    if (candidate.GetIndexParameters().Length == 0) members.Add(candidate);
+                    if (candidate.GetIndexParameters().Length > 0) continue;
+
+                    if (candidate.GetMethod?.IsPublic == true
+                        || candidate.SetMethod?.IsPublic == true
+                        || candidate.IsDefined(typeof(JsonIncludeAttribute), inherit: false))
+                    {
+                        AddByJsonName(candidate, options, used, listedOnly);
+                    }
                 }
 
                 foreach (var candidate in level.GetFields(declared))
                 {
-                    if (!candidate.Name.StartsWith("<", StringComparison.Ordinal)) members.Add(candidate);
-                }
-
-                foreach (var member in members)
-                {
-                    if (!seen.Add(member.Name)) continue;
-
-                    var name = member.GetCustomAttribute<JsonPropertyNameAttribute>(inherit: true)?.Name
-                        ?? options.PropertyNamingPolicy?.ConvertName(member.Name)
-                        ?? member.Name;
-
-                    if (!byJsonName.TryGetValue(name, out var existing)
-                        || (!Attribute.IsDefined(existing, typeof(IgnoreMapAttribute), inherit: true)
-                            && Attribute.IsDefined(member, typeof(IgnoreMapAttribute), inherit: true)))
+                    if (candidate.IsDefined(typeof(JsonIncludeAttribute), inherit: false)
+                        || (candidate.IsPublic && options.IncludeFields))
                     {
-                        byJsonName[name] = member;
+                        AddByJsonName(candidate, options, used, listedOnly);
                     }
                 }
             }
 
-            return byJsonName;
+            foreach (var listed in listedOnly)
+            {
+                if (!used.ContainsKey(listed.Key)) used.Add(listed.Key, listed.Value);
+            }
+
+            return used;
+        }
+
+        private static void AddByJsonName(
+            MemberInfo member,
+            JsonSerializerOptions options,
+            Dictionary<string, MemberInfo> used,
+            Dictionary<string, MemberInfo> listedOnly)
+        {
+            // Not inherited: the serializer gives an override its own name, so reading the base
+            // declaration's [JsonPropertyName] here left the override's property unmatched.
+            var name = member.GetCustomAttribute<JsonPropertyNameAttribute>(inherit: false)?.Name
+                ?? options.PropertyNamingPolicy?.ConvertName(member.Name)
+                ?? member.Name;
+
+            var into = member.GetCustomAttribute<JsonIgnoreAttribute>(inherit: false)?.Condition == JsonIgnoreCondition.Always
+                ? listedOnly
+                : used;
+
+            if (!into.TryGetValue(name, out var existing)
+                || (!Attribute.IsDefined(existing, typeof(IgnoreMapAttribute), inherit: true)
+                    && Attribute.IsDefined(member, typeof(IgnoreMapAttribute), inherit: true)))
+            {
+                into[name] = member;
+            }
         }
 
         /// <summary>
