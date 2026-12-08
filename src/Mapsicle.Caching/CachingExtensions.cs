@@ -87,7 +87,8 @@ namespace Mapsicle.Caching
         /// A source is mapped without the cache when anything it holds keeps state its public
         /// properties and fields do not show, such as a <c>JsonElement</c>, a stream or a type with
         /// a private field that is not an auto-property's. Two such values can look the same from
-        /// outside and differ, so no key can tell them apart.
+        /// outside and differ, so no key can tell them apart. The same goes for a dictionary or set
+        /// whose comparer is neither the default nor one of the fixed <c>StringComparer</c>s.
         /// </remarks>
         public static TDest? MapToCachedAuto<TDest>(
             this object? source,
@@ -178,6 +179,12 @@ namespace Mapsicle.Caching
         /// <param name="options">Optional distributed cache entry options.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns>The mapped and cached destination object.</returns>
+        /// <remarks>
+        /// The mapped value is stored as JSON, and only when the copy read back from that JSON is
+        /// the same value: the same types, contents and comparers. A destination that keeps state
+        /// its public properties and fields do not show, such as a property written by hand over a
+        /// private field or an event, is returned and not stored, so every call maps it again.
+        /// </remarks>
         public static async Task<TDest?> MapToCachedAsync<TDest>(
             this object? source,
             IDistributedCache cache,
@@ -215,6 +222,12 @@ namespace Mapsicle.Caching
         /// <param name="options">Optional distributed cache entry options.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns>The mapped and cached destination object.</returns>
+        /// <remarks>
+        /// The mapped value is stored as JSON, and only when the copy read back from that JSON is
+        /// the same value: the same types, contents and comparers. A destination that keeps state
+        /// its public properties and fields do not show, such as a property written by hand over a
+        /// private field or an event, is returned and not stored, so every call maps it again.
+        /// </remarks>
         public static async Task<TDest?> MapToCachedAsync<TDest>(
             this IMapper mapper,
             object? source,

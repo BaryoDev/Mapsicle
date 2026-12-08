@@ -1,11 +1,18 @@
 using System;
 using System.Collections;
+using System.Collections.Concurrent;
+using System.Collections.Frozen;
 using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Numerics;
+using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -126,6 +133,71 @@ namespace Mapsicle.Caching.Tests
         public void Annotate(string note) => _note = note;
         public string Note() => _note;
     }
+
+    public class FpComparerDictionary : Dictionary<string, int>
+    {
+        public FpComparerDictionary(IEqualityComparer<string> comparer) : base(comparer) { }
+    }
+
+    public class FpLengthComparer : EqualityComparer<string>
+    {
+        public override bool Equals(string? x, string? y) => x?.Length == y?.Length;
+        public override int GetHashCode(string obj) => obj.Length;
+    }
+
+    public class FpOrders : Collection<int> { }
+
+    public class FpNamedList : List<int>
+    {
+        public FpNamedList(string name) : base(new[] { 1, 2 }) => Name = name;
+        public string Name { get; set; }
+    }
+
+    public class FpNamedCollection : Collection<int>
+    {
+        public FpNamedCollection(string name) : base(new List<int> { 1, 2 }) => Name = name;
+        public string Name { get; set; }
+    }
+
+    public class FpCountedSequence : IEnumerable<int>
+    {
+        public static int Reads;
+        public string Name { get; set; } = "";
+
+        public IEnumerator<int> GetEnumerator()
+        {
+            Reads++;
+            return new List<int> { 1, 2 }.GetEnumerator();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    public class FpWrappingCollection : Collection<int>
+    {
+        public FpWrappingCollection(IList<int> inner) : base(inner) { }
+        public string Reveal() => ((FpTaggedList)Items).Reveal();
+    }
+
+    public class FpReadOnlyView : ReadOnlyCollection<int>
+    {
+        public FpReadOnlyView(IList<int> inner) : base(inner) { }
+        public string Reveal() => ((FpTaggedList)Items).Reveal();
+    }
+
+    public class FpUser { public int Id { get; set; } public HashSet<string> Roles { get; set; } = new HashSet<string>(); }
+    public class FpUserDto { public int Id { get; set; } public bool IsAdmin { get; set; } }
+
+    public class FpTaggedAddress : IPAddress
+    {
+        private readonly string _tag;
+        public FpTaggedAddress(string tag) : base(new byte[] { 10, 0, 0, 1 }) => _tag = tag;
+        public string Reveal() => _tag;
+    }
+
+    public enum FpSign { Negative = -1, Positive = 1 }
+
+    public enum FpWide : ulong { Next = ulong.MaxValue - 1, Top = ulong.MaxValue }
 
     /// <summary>
     /// A cached result may only be returned when the mapper would have read the same values.
@@ -553,6 +625,551 @@ namespace Mapsicle.Caching.Tests
             AssertEachGetsItsOwn(new TimeOnly(10, 30, 1), new TimeOnly(10, 30, 1).Add(TimeSpan.FromTicks(1)), v => v.ToString("O"));
         }
 
+        // ---- Collections: what the items do not show ---------------------------------------------
+
+        private static readonly StringComparer IgnoreCase = StringComparer.OrdinalIgnoreCase;
+
+        [Fact]
+        public void ADictionaryWithAnotherComparer_IsNotSharedBetweenSources()
+        {
+            // The destination is handed the source's dictionary, and a lookup answers by its comparer.
+            AssertEachGetsItsOwn(
+                new Dictionary<string, int>(IgnoreCase) { ["ann"] = 1 },
+                new Dictionary<string, int> { ["ann"] = 1 },
+                v => v.ContainsKey("ANN").ToString());
+            AssertEachGetsItsOwn(
+                new Dictionary<string, int>(IgnoreCase) { ["ann"] = 1 },
+                new Dictionary<string, int>(StringComparer.Ordinal) { ["ann"] = 1 },
+                v => v.ContainsKey("ANN").ToString());
+            AssertEachGetsItsOwn(
+                new Dictionary<string, int>(StringComparer.InvariantCultureIgnoreCase) { ["ann"] = 1 },
+                new Dictionary<string, int>(StringComparer.InvariantCulture) { ["ann"] = 1 },
+                v => v.ContainsKey("ANN").ToString());
+            AssertEachGetsItsOwn(
+                new FpComparerDictionary(IgnoreCase) { ["ann"] = 1 },
+                new FpComparerDictionary(StringComparer.Ordinal) { ["ann"] = 1 },
+                v => v.ContainsKey("ANN").ToString());
+        }
+
+        [Fact]
+        public void ASetOrSortedCollectionWithAnotherComparer_IsNotSharedBetweenSources()
+        {
+            AssertEachGetsItsOwn(new HashSet<string>(IgnoreCase) { "ann" }, new HashSet<string> { "ann" }, v => v.Contains("ANN").ToString());
+            AssertEachGetsItsOwn(
+                new SortedSet<string>(IgnoreCase) { "ann" },
+                new SortedSet<string>(StringComparer.Ordinal) { "ann" },
+                v => v.Contains("ANN").ToString());
+            AssertEachGetsItsOwn(
+                new SortedDictionary<string, int>(IgnoreCase) { ["ann"] = 1 },
+                new SortedDictionary<string, int>(StringComparer.Ordinal) { ["ann"] = 1 },
+                v => v.ContainsKey("ANN").ToString());
+            AssertEachGetsItsOwn(
+                new SortedList<string, int>(IgnoreCase) { ["ann"] = 1 },
+                new SortedList<string, int>(StringComparer.Ordinal) { ["ann"] = 1 },
+                v => v.ContainsKey("ANN").ToString());
+            AssertEachGetsItsOwn(
+                new ConcurrentDictionary<string, int>(IgnoreCase) { ["ann"] = 1 },
+                new ConcurrentDictionary<string, int> { ["ann"] = 1 },
+                v => v.ContainsKey("ANN").ToString());
+            AssertEachGetsItsOwn(new Hashtable(IgnoreCase) { ["ann"] = 1 }, new Hashtable { ["ann"] = 1 }, v => v.ContainsKey("ANN").ToString());
+        }
+
+        [Fact]
+        public void ASortedSetWithTheDefaultComparer_IsNotSharedWithAnOrdinalOne()
+        {
+            // The default comparer for strings follows the culture and Ordinal does not, so the
+            // two sort differently once the set holds more than this.
+            AssertEachGetsItsOwn(
+                new SortedSet<string> { "ann" },
+                new SortedSet<string>(StringComparer.Ordinal) { "ann" },
+                v => ReferenceEquals(v.Comparer, StringComparer.Ordinal).ToString());
+        }
+
+        [Fact]
+        public void ACollectionTypeWithAPublicMemberOfItsOwn_IsKeyedByThatMemberToo()
+        {
+            AssertEachGetsItsOwn(new FpNamedList("alice"), new FpNamedList("carol"), v => v.Name);
+            AssertEachGetsItsOwn(new FpNamedCollection("alice"), new FpNamedCollection("carol"), v => v.Name);
+            AssertServedFromTheCache(() => new FpNamedList("alice"));
+            AssertServedFromTheCache(() => new FpNamedCollection("alice"));
+        }
+
+        [Fact]
+        public void ASequenceTypeOfTheCallersOwn_IsKeyedByItsMembersAndNeverRead()
+        {
+            // The mapper copies it by reference and does not read it. The key used to be built by
+            // reading it, which a sequence that takes items out, or never ends, does not survive.
+            FpCountedSequence.Reads = 0;
+
+            AssertEachGetsItsOwn(new FpCountedSequence { Name = "alice" }, new FpCountedSequence { Name = "carol" }, v => v.Name);
+            AssertServedFromTheCache(() => new FpCountedSequence { Name = "alice" });
+
+            Assert.Equal(0, FpCountedSequence.Reads);
+        }
+
+        [Fact]
+        public void AnImmutableCollectionWithAnotherComparer_IsNotSharedBetweenSources()
+        {
+            AssertEachGetsItsOwn(
+                ImmutableDictionary.Create<string, int>(IgnoreCase).Add("ann", 1),
+                ImmutableDictionary.Create<string, int>().Add("ann", 1),
+                v => v.ContainsKey("ANN").ToString());
+            AssertEachGetsItsOwn(
+                ImmutableDictionary.Create<string, string>(null, IgnoreCase).Add("k", "ann"),
+                ImmutableDictionary.Create<string, string>().Add("k", "ann"),
+                v => v.Contains(new KeyValuePair<string, string>("k", "ANN")).ToString());
+            AssertEachGetsItsOwn(ImmutableHashSet.Create<string>(IgnoreCase, "ann"), ImmutableHashSet.Create("ann"), v => v.Contains("ANN").ToString());
+            AssertEachGetsItsOwn(
+                ImmutableSortedSet.Create<string>(IgnoreCase, "ann"),
+                ImmutableSortedSet.Create<string>(StringComparer.Ordinal, "ann"),
+                v => v.Contains("ANN").ToString());
+            AssertEachGetsItsOwn(
+                ImmutableSortedDictionary.Create<string, int>(IgnoreCase).Add("ann", 1),
+                ImmutableSortedDictionary.Create<string, int>(StringComparer.Ordinal).Add("ann", 1),
+                v => v.ContainsKey("ANN").ToString());
+            AssertEachGetsItsOwn(
+                ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal, IgnoreCase).Add("k", "ann"),
+                ImmutableSortedDictionary.Create<string, string>(StringComparer.Ordinal).Add("k", "ann"),
+                v => v.Contains(new KeyValuePair<string, string>("k", "ANN")).ToString());
+        }
+
+        [Fact]
+        public void AResolverThatAsksASetByItsComparer_GetsEachSourcesOwnAnswer()
+        {
+            var mapper = new CachedMapper(
+                new MapperConfiguration(cfg => cfg.CreateMap<FpUser, FpUserDto>()
+                    .ForMember(d => d.IsAdmin, opt => opt.MapFrom(s => s.Roles.Contains("admin")))).CreateMapper(),
+                NewCache());
+
+            Assert.True(mapper.Map<FpUserDto>(new FpUser { Id = 1, Roles = new HashSet<string>(IgnoreCase) { "Admin" } })!.IsAdmin);
+            Assert.False(mapper.Map<FpUserDto>(new FpUser { Id = 1, Roles = new HashSet<string> { "Admin" } })!.IsAdmin);
+        }
+
+        [Fact]
+        public void ACollectionWithAComparerOfItsOwn_IsMappedWithoutTheCache()
+        {
+            // Two comparers of one type can still compare differently, and only they know how.
+            AssertMappedWithoutTheCache(new Dictionary<string, int>(StringComparer.Create(CultureInfo.InvariantCulture, true)) { ["ann"] = 1 });
+            AssertMappedWithoutTheCache(new HashSet<string>(new FpLengthComparer()) { "ann" });
+            AssertMappedWithoutTheCache(new SortedSet<string>(Comparer<string>.Create(string.CompareOrdinal)) { "ann" });
+            AssertMappedWithoutTheCache(ImmutableHashSet.Create<string>(new FpLengthComparer(), "ann"));
+#pragma warning disable CS0618 // The pair of comparers a Hashtable took before it took one.
+            AssertMappedWithoutTheCache(new Hashtable(null, new CaseInsensitiveComparer()) { ["ann"] = 1 });
+#pragma warning restore CS0618
+        }
+
+        [Fact]
+        public void Control_CollectionsWithAFrameworkComparer_AreServedFromTheCache()
+        {
+            AssertServedFromTheCache(() => new Dictionary<string, int> { ["ann"] = 1 });
+            AssertServedFromTheCache(() => new Dictionary<int, string> { [1] = "ann" });
+            AssertServedFromTheCache(() => new Dictionary<DayOfWeek, int> { [DayOfWeek.Friday] = 1 });
+            AssertServedFromTheCache(() => new Dictionary<string, object> { ["n"] = 1, ["s"] = "x", ["l"] = new List<int> { 1 } });
+            AssertServedFromTheCache(() => new Dictionary<string, int>(StringComparer.Ordinal) { ["ann"] = 1 });
+            AssertServedFromTheCache(() => new Dictionary<string, int>(IgnoreCase) { ["ann"] = 1 });
+            AssertServedFromTheCache(() => new Dictionary<string, int>(StringComparer.InvariantCulture) { ["ann"] = 1 });
+            AssertServedFromTheCache(() => new Dictionary<string, int>(StringComparer.InvariantCultureIgnoreCase) { ["ann"] = 1 });
+            AssertServedFromTheCache(() => new FpComparerDictionary(IgnoreCase) { ["ann"] = 1 });
+            AssertServedFromTheCache(() => new HashSet<string> { "ann" });
+            AssertServedFromTheCache(() => new HashSet<string>(IgnoreCase) { "ann" });
+            AssertServedFromTheCache(() => new SortedSet<int> { 1, 2 });
+            AssertServedFromTheCache(() => new SortedDictionary<int, string> { [1] = "ann" });
+            AssertServedFromTheCache(() => new SortedList<int, string> { [1] = "ann" });
+            AssertServedFromTheCache(() => new ConcurrentDictionary<string, int> { ["ann"] = 1 });
+            AssertServedFromTheCache(() => new Hashtable(IgnoreCase) { ["ann"] = 1 });
+            AssertServedFromTheCache(() => ImmutableDictionary.Create<string, int>().Add("ann", 1));
+            AssertServedFromTheCache(() => ImmutableHashSet.Create("ann"));
+            AssertServedFromTheCache(() => ImmutableSortedSet.Create(1, 2));
+            AssertServedFromTheCache(() => ImmutableSortedDictionary.Create<int, string>().Add(1, "ann"));
+        }
+
+        [Fact]
+        public void Control_FrameworkSequences_AreServedFromTheCache()
+        {
+            AssertServedFromTheCache(() => new LinkedList<int>(new[] { 1, 2 }));
+            AssertServedFromTheCache(() => new Queue<int>(new[] { 1, 2 }));
+            AssertServedFromTheCache(() => new Stack<int>(new[] { 1, 2 }));
+            AssertServedFromTheCache(() => new ConcurrentQueue<int>(new[] { 1, 2 }));
+            AssertServedFromTheCache(() => new ConcurrentStack<int>(new[] { 1, 2 }));
+            AssertServedFromTheCache(() => new ArrayList { 1, "ann" });
+            AssertServedFromTheCache(() => new Queue(new[] { 1, 2 }));
+            AssertServedFromTheCache(() => new Stack(new[] { 1, 2 }));
+            AssertServedFromTheCache(() => new BitArray(new[] { true, false }));
+            AssertServedFromTheCache(() => ImmutableArray.Create(1, 2));
+            AssertServedFromTheCache(() => ImmutableList.Create(1, 2));
+            AssertServedFromTheCache(() => ImmutableQueue.Create(1, 2));
+            AssertServedFromTheCache(() => ImmutableStack.Create(1, 2));
+            AssertServedFromTheCache<IEnumerable<string>>(() => Enumerable.Empty<string>());
+        }
+
+        [Fact]
+        public void Control_FrameworkSequences_GetTheirOwnResult()
+        {
+            AssertEachGetsItsOwn(new LinkedList<int>(new[] { 1, 2 }), new LinkedList<int>(new[] { 2, 1 }), v => string.Join(",", v));
+            AssertEachGetsItsOwn(new Queue<int>(new[] { 1, 2 }), new Queue<int>(new[] { 2, 1 }), v => string.Join(",", v));
+            AssertEachGetsItsOwn(new Stack<int>(new[] { 1, 2 }), new Stack<int>(new[] { 2, 1 }), v => string.Join(",", v));
+            AssertEachGetsItsOwn(new ArrayList { 1 }, new ArrayList { 2 }, v => v[0]!.ToString()!);
+            AssertEachGetsItsOwn(new BitArray(new[] { true, false }), new BitArray(new[] { true, false, false }), v => v.Length.ToString());
+            AssertEachGetsItsOwn(ImmutableArray.Create(1, 2), ImmutableArray.Create(1, 3), v => string.Join(",", v));
+            AssertEachGetsItsOwn(ImmutableList.Create(1, 2), ImmutableList.Create(1, 3), v => string.Join(",", v));
+            AssertEachGetsItsOwn(new HashSet<string> { "ann" }, new HashSet<string> { "bea" }, v => v.Single());
+        }
+
+        [Fact]
+        public void AFrameworkCollectionThatKeepsMoreThanItsItems_IsMappedWithoutTheCache()
+        {
+            AssertMappedWithoutTheCache(new BlockingCollection<int> { 1 });
+            AssertMappedWithoutTheCache(new ConcurrentBag<int> { 1 });
+            AssertMappedWithoutTheCache(new ObservableCollection<int> { 1 });
+            AssertMappedWithoutTheCache(new SortedList { ["ann"] = 1 });
+            AssertMappedWithoutTheCache(new[] { "ann" }.ToFrozenSet());
+            AssertMappedWithoutTheCache(default(ImmutableArray<int>));
+        }
+
+        [Fact]
+        public void ABlockingCollectionThatTakesNoMore_IsNotSharedWithOneThatDoes()
+        {
+            var open = new BlockingCollection<int> { 1 };
+            var closed = new BlockingCollection<int> { 1 };
+            closed.CompleteAdding();
+
+            AssertEachGetsItsOwn(open, closed, v => v.IsAddingCompleted.ToString());
+        }
+
+        [Fact]
+        public void ATypeDeclaredElsewhereInAFrameworkNamespace_IsNotSharedBetweenSources()
+        {
+            AssertEachGetsItsOwn(new FpSecretBag<int>("alice") { 1 }, new FpSecretBag<int>("carol") { 1 }, v => v.Reveal());
+            AssertEachGetsItsOwn(new FpLabelBag<int> { Label = "alice" }, new FpLabelBag<int> { Label = "carol" }, v => v.Label);
+        }
+
+        [Fact]
+        public void ATypeNamedLikeAnImmutableCollectionInAnotherAssembly_IsNotSharedBetweenSources()
+        {
+            var forged = Emit("System.Collections.Immutable.ImmutableList`1", new[] { ("_secret", typeof(string)) }, (type, _) =>
+            {
+                type.AddInterfaceImplementation(typeof(IEnumerable));
+                var method = type.DefineMethod(
+                    "GetEnumerator", MethodAttributes.Public | MethodAttributes.Virtual, typeof(IEnumerator), Type.EmptyTypes);
+                var il = method.GetILGenerator();
+                il.Emit(OpCodes.Call, typeof(Array).GetMethod(nameof(Array.Empty))!.MakeGenericMethod(typeof(object)));
+                il.Emit(OpCodes.Callvirt, typeof(IEnumerable).GetMethod(nameof(IEnumerable.GetEnumerator))!);
+                il.Emit(OpCodes.Ret);
+                type.DefineMethodOverride(method, typeof(IEnumerable).GetMethod(nameof(IEnumerable.GetEnumerator))!);
+            });
+
+            Assert.Empty((IEnumerable)Activator.CreateInstance(forged, "alice")!);
+            AssertEachGetsItsOwn<object>(
+                Activator.CreateInstance(forged, "alice")!, Activator.CreateInstance(forged, "carol")!, v => Hidden(v, "_secret"));
+        }
+
+        [Fact]
+        public void ACollectionWrappedAroundAListWithPrivateState_IsNotSharedBetweenSources()
+        {
+            AssertEachGetsItsOwn(
+                new FpWrappingCollection(new FpTaggedList("alice") { 1 }),
+                new FpWrappingCollection(new FpTaggedList("carol") { 1 }),
+                v => v.Reveal());
+            AssertEachGetsItsOwn(
+                new FpReadOnlyView(new FpTaggedList("alice") { 1 }),
+                new FpReadOnlyView(new FpTaggedList("carol") { 1 }),
+                v => v.Reveal());
+            AssertEachGetsItsOwn(
+                new ReadOnlyDictionary<string, int>(new Dictionary<string, int>(IgnoreCase) { ["ann"] = 1 }),
+                new ReadOnlyDictionary<string, int>(new Dictionary<string, int> { ["ann"] = 1 }),
+                v => v.ContainsKey("ANN").ToString());
+            AssertEachGetsItsOwn<ICollection<string>>(
+                new Dictionary<string, int>(IgnoreCase) { ["ann"] = 1 }.Keys,
+                new Dictionary<string, int> { ["ann"] = 1 }.Keys,
+                v => v.Contains("ANN").ToString());
+        }
+
+        [Fact]
+        public void Control_ViewsOverAPlainCollection_AreServedFromTheCache()
+        {
+            AssertServedFromTheCache(() => new FpOrders { 1, 2 });
+            AssertServedFromTheCache(() => new Collection<int> { 1, 2 });
+            AssertServedFromTheCache(() => new List<int> { 1, 2 }.AsReadOnly());
+            AssertServedFromTheCache(() => Array.AsReadOnly(new[] { 1, 2 }));
+            AssertServedFromTheCache(() => new ReadOnlyDictionary<string, int>(new Dictionary<string, int> { ["ann"] = 1 }));
+            AssertServedFromTheCache<IEnumerable<string>>(() => new Dictionary<string, int> { ["ann"] = 1 }.Keys);
+            AssertServedFromTheCache<IEnumerable<int>>(() => new Dictionary<string, int> { ["ann"] = 1 }.Values);
+        }
+
+        [Fact]
+        public void Control_ViewsOverAPlainCollection_GetTheirOwnResult()
+        {
+            AssertEachGetsItsOwn(new FpOrders { 1 }, new FpOrders { 2 }, v => v[0].ToString());
+            AssertEachGetsItsOwn(new List<int> { 1 }.AsReadOnly(), new List<int> { 2 }.AsReadOnly(), v => v[0].ToString());
+            AssertEachGetsItsOwn(
+                new ReadOnlyDictionary<string, int>(new Dictionary<string, int> { ["ann"] = 1 }),
+                new ReadOnlyDictionary<string, int>(new Dictionary<string, int> { ["ann"] = 2 }),
+                v => v["ann"].ToString());
+            AssertEachGetsItsOwn<IEnumerable<string>>(
+                new Dictionary<string, int> { ["ann"] = 1 }.Keys, new Dictionary<string, int> { ["bea"] = 1 }.Keys, v => v.Single());
+            AssertEachGetsItsOwn<IEnumerable<int>>(
+                new Dictionary<string, int> { ["ann"] = 1 }.Values, new Dictionary<string, int> { ["ann"] = 2 }.Values, v => v.Single().ToString());
+        }
+
+        [Fact]
+        public async Task ASequenceThatConsumesWhatItReads_IsNeverEnumerated()
+        {
+            // Reading it to describe it would take the items from the queue, then wait for more.
+            var queue = new BlockingCollection<int> { 1, 2, 3 };
+            try
+            {
+                var source = Src(queue.GetConsumingEnumerable());
+                var mapping = Task.Run(() =>
+                {
+                    var cache = NewCache();
+                    source.MapToCachedAuto<FpDto<IEnumerable<int>>>(cache);
+                    Assert.Throws<NotSupportedException>(
+                        () => CachingExtensions.GenerateCacheKey(source, typeof(FpDto<IEnumerable<int>>)));
+                    return cache.Count;
+                });
+
+                Assert.Same(mapping, await Task.WhenAny(mapping, Task.Delay(TimeSpan.FromSeconds(5))));
+                Assert.Equal(0, await mapping);
+                Assert.Equal(3, queue.Count);
+            }
+            finally
+            {
+                // Ends a read that did start, so a failing run does not leave a thread waiting.
+                queue.CompleteAdding();
+            }
+        }
+
+        [Fact]
+        public void AnIteratorAFrameworkCollectionHandsOut_IsMappedWithoutTheCache() =>
+            AssertMappedWithoutTheCache<IEnumerable<int>>(new SortedSet<int> { 1, 2 }.Reverse());
+
+        // ---- Collection expressions: the compiler's own read-only lists --------------------------
+
+        [Fact]
+        public void Control_CollectionExpressionsBehindAReadOnlyInterface_AreServedFromTheCache()
+        {
+            AssertServedFromTheCache<IReadOnlyList<string>>(() => ["a", "b"]);
+            AssertServedFromTheCache<IReadOnlyCollection<string>>(() => ["a"]);
+            AssertServedFromTheCache<IEnumerable<int>>(() => [1, 2, 3]);
+            AssertServedFromTheCache<IEnumerable<string>>(() => [.. new List<string> { "a" }.Where(s => s.Length > 0)]);
+            AssertServedFromTheCache<IReadOnlyList<string>>(() => []);
+        }
+
+        [Fact]
+        public void Control_CollectionExpressionsBehindAReadOnlyInterface_GetTheirOwnResult()
+        {
+            AssertEachGetsItsOwn<IReadOnlyList<string>>(["a", "b"], ["a", "c"], v => string.Join(",", v));
+            AssertEachGetsItsOwn<IReadOnlyCollection<string>>(["a"], ["b"], v => v.Single());
+            AssertEachGetsItsOwn<IEnumerable<int>>([1, 2, 3], [1, 2, 4], v => string.Join(",", v));
+            AssertEachGetsItsOwn<IEnumerable<string>>(
+                [.. new List<string> { "a" }.Where(s => s.Length > 0)],
+                [.. new List<string> { "b" }.Where(s => s.Length > 0)],
+                v => v.Single());
+            AssertEachGetsItsOwn<IReadOnlyCollection<FpNote>>([new FpNote("alice")], [new FpNote("carol")], v => v.Single().Reveal());
+        }
+
+        [Fact]
+        public void ATypeNamedLikeTheCompilersListWithASecondField_IsNotSharedBetweenSources()
+        {
+            // The compiler's lists hold one field, and that field is described in their place.
+            var pair = Emit("<>z__ReadOnlyPair", new[] { ("_items", typeof(int[])), ("_tag", typeof(string)) });
+
+            AssertEachGetsItsOwn<object>(
+                Activator.CreateInstance(pair, new[] { 1 }, "alice")!,
+                Activator.CreateInstance(pair, new[] { 1 }, "carol")!,
+                v => Hidden(v, "_tag"));
+        }
+
+        // ---- Branches of the rule that only a type no C# source can declare reaches --------------
+
+        /// <summary>A class built at run time: private fields, and a constructor that sets them in order.</summary>
+        private static Type Emit(string name, (string Name, Type Type)[] fields, Action<TypeBuilder, FieldBuilder[]>? more = null)
+        {
+            var type = AssemblyBuilder
+                .DefineDynamicAssembly(new AssemblyName("FpEmitted" + Guid.NewGuid().ToString("N")), AssemblyBuilderAccess.Run)
+                .DefineDynamicModule("main")
+                .DefineType(name, TypeAttributes.Public | TypeAttributes.Class);
+            var built = fields.Select(f => type.DefineField(f.Name, f.Type, FieldAttributes.Private)).ToArray();
+
+            var il = type
+                .DefineConstructor(MethodAttributes.Public, CallingConventions.Standard, fields.Select(f => f.Type).ToArray())
+                .GetILGenerator();
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Call, typeof(object).GetConstructor(Type.EmptyTypes)!);
+            for (var i = 0; i < built.Length; i++)
+            {
+                il.Emit(OpCodes.Ldarg_0);
+                il.Emit(OpCodes.Ldarg, i + 1);
+                il.Emit(OpCodes.Stfld, built[i]);
+            }
+
+            il.Emit(OpCodes.Ret);
+            more?.Invoke(type, built);
+            return type.CreateType();
+        }
+
+        private static string Hidden(object value, string field) =>
+            value.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(value)!.ToString()!;
+
+        [Fact]
+        public void AFieldNamedLikeAnAnonymousTypesInATypeTheCompilerDidNotWrite_IsNotSharedBetweenSources()
+        {
+            // The getter answers 1 for 5 and for 7, the way the field keyword allowed.
+            var type = Emit("FpNotAnonymous", new[] { ("<Level>i__Field", typeof(int)) }, (builder, fields) =>
+            {
+                var getter = builder.DefineMethod(
+                    "get_Level", MethodAttributes.Public | MethodAttributes.SpecialName | MethodAttributes.HideBySig, typeof(int), Type.EmptyTypes);
+                var il = getter.GetILGenerator();
+                il.Emit(OpCodes.Ldarg_0);
+                il.Emit(OpCodes.Ldfld, fields[0]);
+                il.Emit(OpCodes.Ldc_I4_0);
+                il.Emit(OpCodes.Cgt);
+                il.Emit(OpCodes.Ret);
+                builder.DefineProperty("Level", PropertyAttributes.None, typeof(int), null).SetGetMethod(getter);
+            });
+
+            var five = Activator.CreateInstance(type, 5)!;
+            var seven = Activator.CreateInstance(type, 7)!;
+            Assert.Equal(1, type.GetProperty("Level")!.GetValue(five));
+            Assert.Equal(1, type.GetProperty("Level")!.GetValue(seven));
+
+            AssertEachGetsItsOwn(five, seven, v => Hidden(v, "<Level>i__Field"));
+        }
+
+        [Fact]
+        public void ATypeNamedLikeDateOnlyInAnotherAssembly_IsNotSharedBetweenSources()
+        {
+            // DateOnly is matched by name, so the name alone must not be enough.
+            var forged = Emit("System.DateOnly", new[] { ("_day", typeof(int)) }, (builder, _) =>
+            {
+                var format = typeof(IFormattable).GetMethod(nameof(IFormattable.ToString))!;
+                builder.AddInterfaceImplementation(typeof(IFormattable));
+                var method = builder.DefineMethod(
+                    "ToString", MethodAttributes.Public | MethodAttributes.Virtual, typeof(string), new[] { typeof(string), typeof(IFormatProvider) });
+                var il = method.GetILGenerator();
+                il.Emit(OpCodes.Ldstr, "2026-01-02");
+                il.Emit(OpCodes.Ret);
+                builder.DefineMethodOverride(method, format);
+            });
+
+            var first = Activator.CreateInstance(forged, 1)!;
+            Assert.Equal("2026-01-02", ((IFormattable)first).ToString("O", CultureInfo.InvariantCulture));
+
+            AssertEachGetsItsOwn(first, Activator.CreateInstance(forged, 2)!, v => Hidden(v, "_day"));
+        }
+
+        [Fact]
+        public void AnArrayThatDoesNotStartAtZero_IsNotSharedBetweenSources() =>
+            AssertEachGetsItsOwn(
+                Array.CreateInstance(typeof(int), new[] { 2 }, new[] { 1 }),
+                Array.CreateInstance(typeof(int), new[] { 2 }, new[] { 5 }),
+                v => v.GetLowerBound(0).ToString());
+
+        [Fact]
+        public void ASubclassOfAFrameworkValueFromAnotherAssembly_IsNotSharedBetweenSources() =>
+            AssertEachGetsItsOwn<IPAddress>(new FpTaggedAddress("alice"), new FpTaggedAddress("carol"), v => ((FpTaggedAddress)v).Reveal());
+
+        [Fact]
+        public void UrisThatDifferOnlyInHowTheyWereBuilt_DoNotShareACacheEntry()
+        {
+#pragma warning disable CS0618 // The one way to set UserEscaped.
+            AssertEachGetsItsOwn(new Uri("http://example.com/a%20b", true), new Uri("http://example.com/a%20b", false), v => v.UserEscaped.ToString());
+#pragma warning restore CS0618
+
+            // A rooted path is a file when an absolute Uri is asked for. Windows refuses to build it.
+            if (!OperatingSystem.IsWindows())
+            {
+                AssertEachGetsItsOwn(new Uri("/a", UriKind.Absolute), new Uri("/a", UriKind.Relative), v => v.IsAbsoluteUri.ToString());
+            }
+        }
+
+        [Fact]
+        public void AUriBuiltWithoutCanonicalization_IsMappedWithoutTheCache()
+        {
+            // Nothing public says a Uri was built this way, and its members answer differently.
+            var raw = new UriCreationOptions { DangerousDisablePathAndQueryCanonicalization = true };
+            static string Path(Uri uri)
+            {
+                try
+                {
+                    return uri.GetComponents(UriComponents.Path, UriFormat.Unescaped);
+                }
+                catch (InvalidOperationException)
+                {
+                    return "refused";
+                }
+            }
+
+            AssertEachGetsItsOwn(new Uri("http://example.com/b"), new Uri("http://example.com/b", in raw), Path);
+            AssertMappedWithoutTheCache(new Uri("http://example.com/b", in raw));
+        }
+
+        // ---- Leaves whose text was not all of them ------------------------------------------------
+
+        [Fact]
+        public void NumbersThatDifferOnlyInTheirBits_DoNotShareACacheEntry()
+        {
+            var otherNaN = BitConverter.Int64BitsToDouble(0x7FF8000000000001);
+
+            AssertEachGetsItsOwn(0.0m, new decimal(0, 0, 0, true, 1), v => decimal.IsNegative(v).ToString());
+            AssertEachGetsItsOwn(1.0m, 1.00m, v => v.ToString(CultureInfo.InvariantCulture));
+            AssertEachGetsItsOwn(double.NaN, otherNaN, v => BitConverter.DoubleToInt64Bits(v).ToString("x"));
+            AssertEachGetsItsOwn(0.0, -0.0, v => BitConverter.DoubleToInt64Bits(v).ToString("x"));
+            AssertEachGetsItsOwn(float.NaN, BitConverter.Int32BitsToSingle(0x7FC00001), v => BitConverter.SingleToInt32Bits(v).ToString("x"));
+            AssertEachGetsItsOwn(Half.NaN, BitConverter.UInt16BitsToHalf(0x7E01), v => BitConverter.HalfToUInt16Bits(v).ToString("x"));
+            AssertEachGetsItsOwn(new Complex(double.NaN, 1), new Complex(otherNaN, 1), v => BitConverter.DoubleToInt64Bits(v.Real).ToString("x"));
+        }
+
+        [Fact]
+        public void Control_Numbers_AreServedFromTheCache()
+        {
+            AssertServedFromTheCache(() => 1.5m);
+            AssertServedFromTheCache(() => decimal.MinValue);
+            AssertServedFromTheCache(() => 1.5);
+            AssertServedFromTheCache(() => double.NaN);
+            AssertServedFromTheCache(() => -2.5f);
+            AssertServedFromTheCache(() => FpWide.Top);
+            AssertServedFromTheCache(() => FpSign.Negative);
+        }
+
+        [Fact]
+        public void AnEnum_IsKeyedByItsNumberWhateverTheThreadCulture()
+        {
+            // Where the culture's negative sign is empty, -1 and 1 used to read the same.
+            var before = CultureInfo.CurrentCulture;
+            var signless = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            signless.NumberFormat.NegativeSign = "";
+            try
+            {
+                CultureInfo.CurrentCulture = signless;
+                AssertEachGetsItsOwn(FpSign.Negative, FpSign.Positive, v => ((int)v).ToString(CultureInfo.InvariantCulture));
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = before;
+            }
+
+            AssertEachGetsItsOwn(FpWide.Top, FpWide.Next, v => ((ulong)v).ToString(CultureInfo.InvariantCulture));
+        }
+
+        // ---- The key GenerateCacheKey hands out ---------------------------------------------------
+
+        [Fact]
+        public void GenerateCacheKey_StringsThatDifferInAnUnpairedSurrogate_GetDifferentKeys()
+        {
+            // Half an emoji, as Substring leaves it. MapToCached trusts the key it is given.
+            var a = new FpPlain { Id = 1, Name = "x\uD800" };
+            var b = new FpPlain { Id = 1, Name = "x\uD801" };
+            var keyA = CachingExtensions.GenerateCacheKey(a, typeof(FpPlainDto));
+            var keyB = CachingExtensions.GenerateCacheKey(b, typeof(FpPlainDto));
+
+            Assert.NotEqual(keyA, keyB);
+
+            var cache = NewCache();
+            Assert.Equal("x\uD800", a.MapToCached<FpPlainDto>(cache, keyA)!.Name);
+            Assert.Equal("x\uD801", b.MapToCached<FpPlainDto>(cache, keyB)!.Name);
+        }
+
         // ---- The distributed lane uses the same description to prove a value round trips --------
 
         [Fact]
@@ -581,5 +1198,59 @@ namespace Mapsicle.Caching.Tests
 
             Assert.Equal("stored", hit!.Name);
         }
+
+        [Fact]
+        public async Task MapToCachedAsync_ADictionaryWhoseComparerJsonDoesNotCarry_IsNotStored()
+        {
+            IDistributedCache cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+            var source = Src(new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["ann"] = 1 });
+
+            var first = await source.MapToCachedAsync<FpDto<Dictionary<string, int>>>(cache, "fp-comparer");
+            var second = await source.MapToCachedAsync<FpDto<Dictionary<string, int>>>(cache, "fp-comparer");
+
+            Assert.True(first!.Value.ContainsKey("ANN"));
+            Assert.True(second!.Value.ContainsKey("ANN"));
+            Assert.Null(await cache.GetAsync("fp-comparer"));
+        }
+
+        [Fact]
+        public async Task Control_MapToCachedAsync_CollectionsJsonRebuildsAsTheyWere_AreStillStored()
+        {
+            IDistributedCache cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+
+            await Src(new Dictionary<string, int> { ["ann"] = 1 }).MapToCachedAsync<FpDto<Dictionary<string, int>>>(cache, "fp-default");
+            Assert.NotNull(await cache.GetAsync("fp-default"));
+
+            // The copy read back from JSON has room for four. A list's capacity is not part of its
+            // description, or no result holding a list sized to fit would ever be stored.
+            var sized = new List<int>(3) { 1, 2, 3 };
+            Assert.Equal(3, sized.Capacity);
+            await Src(sized).MapToCachedAsync<FpDto<List<int>>>(cache, "fp-sized");
+            Assert.NotNull(await cache.GetAsync("fp-sized"));
+        }
+    }
+}
+
+namespace System.Collections.Generic
+{
+    // What a package that declares its own types in a framework namespace would ship.
+    public class FpSecretBag<T> : IEnumerable<T>
+    {
+        private readonly List<T> _items = new List<T>();
+        private readonly string _secret;
+        public FpSecretBag(string secret) => _secret = secret;
+        public void Add(T item) => _items.Add(item);
+        public string Reveal() => _secret;
+        public IEnumerator<T> GetEnumerator() => _items.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    public class FpLabelBag<T> : IEnumerable<T>
+    {
+        public List<T> Items { get; set; } = new List<T>();
+        public string Label { get; set; } = "";
+        public void Add(T item) => Items.Add(item);
+        public IEnumerator<T> GetEnumerator() => Items.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }

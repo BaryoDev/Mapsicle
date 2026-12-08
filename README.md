@@ -1530,18 +1530,50 @@ two such values can show the same public members and still differ, and no key ca
 - a type with a private or internal field that is not the backing field of a public C#
   auto-property. A property written by hand over a field counts, with or without the `field`
   keyword, and so does a third-party value type that keeps its state private;
-- a lazy sequence (a LINQ query, an iterator), an array of more than one dimension, and a collection
-  type outside `System.Collections`, `.Generic`, `.ObjectModel`, `.Concurrent`, `.Immutable` and
-  `.Frozen` that has such a field.
+- a lazy sequence (a LINQ query, an iterator) and an array of more than one dimension;
+- a dictionary, set or sorted collection whose comparer is neither the default for its type nor
+  `StringComparer.Ordinal`, `OrdinalIgnoreCase`, `InvariantCulture` or
+  `InvariantCultureIgnoreCase`. Any other comparer might compare in a way only it knows;
+- a framework collection that holds more than its items and its comparer: `BlockingCollection`,
+  `ConcurrentBag`, `ObservableCollection`, `FrozenSet`, `FrozenDictionary`, the non-generic
+  `SortedList` and everything in `System.Collections.Specialized`;
+- a `Collection<T>`, `ReadOnlyCollection<T>` or `ReadOnlyDictionary<,>` around a list or dictionary
+  that is itself on this list;
+- a `Uri` built with `UriCreationOptions.DangerousDisablePathAndQueryCanonicalization`.
 
-Classes and records of auto-properties, anonymous types, tuples, `KeyValuePair` and the framework
-collections above are cached, as are `BigInteger`, `Complex`, `Version`, `Uri`, `IPAddress`, `Half`,
-`Int128`, `UInt128`, `DateOnly` and `TimeOnly`. `GenerateCacheKey` throws `NotSupportedException`
-for a source that is not.
+What is cached:
+
+- classes, records and structs of auto-properties, anonymous types, tuples and `KeyValuePair`;
+- arrays, `List`, `LinkedList`, `Queue`, `Stack`, `ArrayList`, `BitArray`, `ConcurrentQueue` and
+  `ConcurrentStack`;
+- `Dictionary`, `HashSet`, `SortedSet`, `SortedDictionary`, `SortedList<,>`, `ConcurrentDictionary`
+  and `Hashtable`, each together with its comparer, so a set that ignores case and one that does
+  not are cached apart even with the same items;
+- the immutable collections, `Collection<T>` and the read-only wrappers over any of the above,
+  `dictionary.Keys` and `dictionary.Values`, and a collection expression assigned to
+  `IEnumerable<T>`, `IReadOnlyCollection<T>` or `IReadOnlyList<T>`;
+- your own type built on one of these, when the members it adds are auto-properties;
+- `BigInteger`, `Complex`, `Version`, `Uri`, `IPAddress`, `DateOnly` and `TimeOnly`, and in an app
+  on .NET 8 or later `Half`, `Int128` and `UInt128`.
+
+`GenerateCacheKey` throws `NotSupportedException` for a source that is not cached.
+
+What the key does not cover:
+
+- **A cached result can share objects with the source it was mapped from.** A member whose type the
+  destination uses as it is (a `List<string>`, a nested object) is copied by reference, so the
+  cached result holds the first source's list. If that source changes the list later, every caller
+  served from the cache sees the change. Give the destination its own types for such members, or do
+  not change a source after it has been cached.
+- A list's capacity. Two lists with the same items and different capacity share a result.
+- `[CompilerGenerated]` written by hand on a getter. The attribute is how a getter the compiler
+  wrote is told from one written by hand over the `field` keyword, so a getter that carries it is
+  taken to return its field unchanged.
 
 The async methods (`MapToCachedAsync`, `MapCollectionToCachedAsync`) work against
 `IDistributedCache` and store the mapped value as JSON, and only when it reads back identical. A
-destination that is not cacheable by the rule above is mapped on every call.
+destination that is not cacheable by the rules above is mapped on every call, and so is one whose
+dictionary or set has a comparer JSON does not carry.
 
 ---
 
