@@ -117,6 +117,147 @@ namespace Mapsicle.Tests
             Assert.Equal(string.Empty, entity!.InternalNote);
         }
 
+        // ---- IgnoreMap on a member the constructor fills ----------------------------------------
+
+        // A positional record, and any type with no parameterless constructor, is built through its
+        // constructor. Those paths matched a parameter to a source member by name and never read
+        // the attribute, so IsAdmin arrived true through every door while the same member behind a
+        // setter was left alone. One case per door, so a door that is fixed cannot hide one that
+        // is not.
+        public static TheoryData<string> Doors => new() { "object", "typed", "instance", "dictionary" };
+
+        private static T? Through<TSource, T>(string door, TSource body)
+        {
+            Mapper.ClearCache();
+
+            switch (door)
+            {
+                case "object":
+                    return ((object)body!).MapTo<T>();
+                case "typed":
+                    return body.MapTo<TSource, T>();
+                case "instance":
+                    using (var mapper = MapperFactory.Create())
+                    {
+                        return mapper.MapTo<T>(body);
+                    }
+                case "dictionary":
+                    IDictionary<string, object?> form = body.ToDictionary();
+                    return form.MapTo<T>();
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(door), door, "not a door");
+            }
+        }
+
+        private static CtorSignup Hostile() =>
+            new() { Name = "mallory", IsAdmin = true, Role = "admin", Locked = false, Level = CtorLevel.Admin };
+
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void IgnoreMap_OnAPositionalRecordMember_IsHonoured(string door)
+        {
+            var account = Through<CtorSignup, CtorAccount>(door, Hostile())!;
+
+            Assert.Equal("mallory", account.Name);
+            Assert.False(account.IsAdmin);
+        }
+
+        // The control. The same record without the attribute still receives the member, so the
+        // case above is not passing because the constructor stopped binding altogether.
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void Control_APositionalRecordMemberWithoutIgnoreMap_IsStillBound(string door)
+        {
+            var account = Through<CtorSignup, CtorOpenAccount>(door, Hostile())!;
+
+            Assert.Equal("mallory", account.Name);
+            Assert.True(account.IsAdmin);
+        }
+
+        // A class with a constructor and get-only properties, where the parameter is isAdmin and
+        // the property is IsAdmin.
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void IgnoreMap_OnAGetOnlyMemberWhoseParameterDiffersByCase_IsHonoured(string door)
+        {
+            var ledger = Through<CtorSignup, CtorLedger>(door, Hostile())!;
+
+            Assert.Equal("mallory", ledger.Name);
+            Assert.False(ledger.IsAdmin);
+        }
+
+        // Nothing else maps a property that is not public, but the constructor reaches it.
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void IgnoreMap_OnAConstructorMemberThatIsNotPublic_IsHonoured(string door)
+        {
+            var hidden = Through<CtorSignup, CtorHidden>(door, Hostile())!;
+
+            Assert.Equal("mallory", hidden.Name);
+            Assert.False(hidden.IsAdmin);
+        }
+
+        // An ignored member behind a setter keeps its initialiser. The nearest a constructor comes
+        // to that is the default its parameter declares, and the default of the type instead would
+        // turn Locked = true into false.
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void IgnoreMap_OnAConstructorMember_LeavesTheDefaultTheParameterDeclares(string door)
+        {
+            var account = Through<CtorSignup, CtorDefaulted>(door, Hostile())!;
+
+            Assert.Equal("mallory", account.Name);
+            Assert.Equal("user", account.Role);
+            Assert.True(account.Locked);
+            Assert.Equal(CtorLevel.Basic, account.Level);
+        }
+
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void IgnoreMap_OnANullableConstructorMember_LeavesItNull(string door)
+        {
+            var account = Through<CtorSignup, CtorNullable>(door, Hostile())!;
+
+            Assert.Equal("mallory", account.Name);
+            Assert.Null(account.IsAdmin);
+        }
+
+        [Theory]
+        [InlineData("object")]
+        [InlineData("typed")]
+        [InlineData("instance")]
+        public void IgnoreMap_OnARecordInsideACollection_IsHonoured(string door)
+        {
+            var team = Through<CtorTeamSource, CtorTeam>(door, new CtorTeamSource { Members = { Hostile() } })!;
+
+            var member = Assert.Single(team.Members);
+            Assert.Equal("mallory", member.Name);
+            Assert.False(member.IsAdmin);
+        }
+
+        // Two shapes that were never affected, pinned so they stay that way: a record struct and a
+        // type with required init members are both built with no arguments and filled through
+        // their setters, which is the path that always read the attribute.
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void IgnoreMap_OnARecordStructMember_IsHonoured(string door)
+        {
+            var account = Through<CtorSignup, CtorStruct>(door, Hostile());
+
+            Assert.Equal("mallory", account.Name);
+            Assert.False(account.IsAdmin);
+        }
+
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void IgnoreMap_OnARequiredInitMember_IsHonoured(string door)
+        {
+            var account = Through<CtorSignup, CtorRequired>(door, Hostile())!;
+
+            Assert.Equal("mallory", account.Name);
+            Assert.False(account.IsAdmin);
+        }
+
         // ---- Values are copied, never interpreted -----------------------------------------------
 
         [Theory]
@@ -216,6 +357,55 @@ namespace Mapsicle.Tests
             public string Email { get; set; } = "";
             public string InternalNote { get; set; } = "";
         }
+
+        public enum CtorLevel { None, Basic, Admin }
+
+        public class CtorSignup
+        {
+            public string Name { get; set; } = "";
+            public bool IsAdmin { get; set; }
+            public string Role { get; set; } = "";
+            public bool Locked { get; set; }
+            public CtorLevel Level { get; set; }
+        }
+
+        public record CtorAccount(string Name, [property: IgnoreMap] bool IsAdmin);
+
+        public record CtorOpenAccount(string Name, bool IsAdmin);
+
+        public class CtorLedger
+        {
+            public CtorLedger(string name, bool isAdmin) { Name = name; IsAdmin = isAdmin; }
+            public string Name { get; }
+            [IgnoreMap] public bool IsAdmin { get; }
+        }
+
+        public class CtorHidden
+        {
+            public CtorHidden(string name, bool isAdmin) { Name = name; IsAdmin = isAdmin; }
+            public string Name { get; }
+            [IgnoreMap] internal bool IsAdmin { get; }
+        }
+
+        public record CtorDefaulted(
+            string Name,
+            [property: IgnoreMap] string Role = "user",
+            [property: IgnoreMap] bool Locked = true,
+            [property: IgnoreMap] CtorLevel Level = CtorLevel.Basic);
+
+        public record CtorNullable(string Name, [property: IgnoreMap] bool? IsAdmin);
+
+        public record struct CtorStruct(string Name, [property: IgnoreMap] bool IsAdmin);
+
+        public class CtorRequired
+        {
+            public required string Name { get; init; }
+            [IgnoreMap] public required bool IsAdmin { get; init; }
+        }
+
+        public class CtorTeamSource { public List<CtorSignup> Members { get; set; } = new(); }
+
+        public class CtorTeam { public List<CtorAccount> Members { get; set; } = new(); }
 
         #endregion
     }

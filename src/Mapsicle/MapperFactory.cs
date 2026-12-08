@@ -358,6 +358,12 @@ namespace Mapsicle
                 var args = new List<Expression>();
                 foreach (var param in ctor.GetParameters())
                 {
+                    if (MemberResolution.IsIgnoredConstructorParameter(destType, param))
+                    {
+                        args.Add(MemberResolution.OmittedArgument(param));
+                        continue;
+                    }
+
                     var sourceProp = sourceProps.FirstOrDefault(p =>
                         p.Name.Equals(param.Name, StringComparison.OrdinalIgnoreCase) && p.GetGetMethod() != null);
 

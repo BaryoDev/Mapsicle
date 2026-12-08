@@ -1,4 +1,5 @@
 using System;
+using System.Linq.Expressions;
 using System.Reflection;
 
 namespace Mapsicle
@@ -85,6 +86,70 @@ namespace Mapsicle
             }
 
             return fallbackMatch;
+        }
+
+        /// <summary>
+        /// Whether a constructor parameter fills a destination property marked <c>[IgnoreMap]</c>.
+        /// </summary>
+        /// <remarks>
+        /// The constructor paths matched a parameter to a source member by name and never asked
+        /// here, so <c>record Account(string Name, [property: IgnoreMap] bool IsAdmin)</c> received
+        /// IsAdmin from the source on every entry point, while the same member behind a setter was
+        /// left alone. A parameter belongs to the property of the same name, compared without case
+        /// as the constructor paths compare it. A property that is not public counts too: nothing
+        /// else maps it, but the constructor reaches it and the attribute on it says the same thing.
+        /// </remarks>
+        internal static bool IsIgnoredConstructorParameter(Type destType, ParameterInfo parameter)
+        {
+            if (parameter.Name is null) return false;
+
+            var props = destType.GetProperties(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+
+            for (int i = 0; i < props.Length; i++)
+            {
+                if (props[i].Name.Equals(parameter.Name, StringComparison.OrdinalIgnoreCase)
+                    && props[i].GetIndexParameters().Length == 0
+                    && props[i].GetCustomAttribute<IgnoreMapAttribute>() != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// The argument for a constructor parameter the mapper must not fill: the default the
+        /// parameter declares, otherwise the default of its type.
+        /// </summary>
+        /// <remarks>
+        /// That is what the constructor receives when a caller leaves the argument out, which is
+        /// the nearest a constructor comes to a setter that was never called. The default of the
+        /// type alone would turn an ignored <c>bool Locked = true</c> into false.
+        /// </remarks>
+        internal static Expression OmittedArgument(ParameterInfo parameter)
+        {
+            var declared = DeclaredDefault(parameter);
+
+            return declared is null
+                ? Expression.Default(parameter.ParameterType)
+                : Expression.Constant(declared, parameter.ParameterType);
+        }
+
+        /// <summary>The default value a parameter declares, or null when it declares none.</summary>
+        internal static object? DeclaredDefault(ParameterInfo parameter)
+        {
+            if (!parameter.HasDefaultValue) return null;
+
+            var value = parameter.DefaultValue;
+            if (value is null) return null;
+
+            // An enum default can arrive as its underlying integer, and a constant of the wrong
+            // type cannot be handed to a constructor.
+            var type = Nullable.GetUnderlyingType(parameter.ParameterType) ?? parameter.ParameterType;
+            if (type.IsEnum && !type.IsInstanceOfType(value)) value = Enum.ToObject(type, value);
+
+            return type.IsInstanceOfType(value) ? value : null;
         }
     }
 }

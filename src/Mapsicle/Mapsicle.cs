@@ -1249,6 +1249,12 @@ namespace Mapsicle
                 for (int paramIdx = 0; paramIdx < ctorParams.Length; paramIdx++)
                 {
                     var param = ctorParams[paramIdx];
+                    if (MemberResolution.IsIgnoredConstructorParameter(destType, param))
+                    {
+                        args.Add(MemberResolution.OmittedArgument(param));
+                        continue;
+                    }
+
                     PropertyInfo? sourceProp = null;
                     for (int j = 0; j < sourceProps.Length; j++)
                     {
@@ -1489,6 +1495,12 @@ namespace Mapsicle
                     for (int paramIdx = 0; paramIdx < ctorParams.Length; paramIdx++)
                     {
                         var param = ctorParams[paramIdx];
+                        if (MemberResolution.IsIgnoredConstructorParameter(destType, param))
+                        {
+                            args.Add(MemberResolution.OmittedArgument(param));
+                            continue;
+                        }
+
                         // OPTIMIZATION: Use for loop instead of LINQ FirstOrDefault
                         PropertyInfo? sourceProp = null;
                         for (int j = 0; j < sourceProps.Length; j++)
@@ -2370,14 +2382,19 @@ namespace Mapsicle
             {
                 var parameter = parameters[i];
                 var name = parameter.Name ?? string.Empty;
-                object? converted = null;
 
-                if (lookup.TryGetValue(name, out var value) && value != null
+                // An ignored member is not read from the dictionary at all. It gets what the
+                // constructor would get with the argument left out.
+                var ignored = MemberResolution.IsIgnoredConstructorParameter(type, parameter);
+                object? converted = ignored ? MemberResolution.DeclaredDefault(parameter) : null;
+
+                if (!ignored && lookup.TryGetValue(name, out var value) && value != null
                     && TryConvertDictionaryValue(value, parameter.ParameterType, out var ok))
                 {
                     converted = ok;
                 }
-                else if (parameter.ParameterType.IsValueType && Nullable.GetUnderlyingType(parameter.ParameterType) is null)
+                else if (converted is null
+                    && parameter.ParameterType.IsValueType && Nullable.GetUnderlyingType(parameter.ParameterType) is null)
                 {
                     converted = Activator.CreateInstance(parameter.ParameterType);
                 }
