@@ -1522,8 +1522,26 @@ var cached = new CachedMapper(mapper, memoryCache);
 var dto = cached.Map<UserDto>(user);
 ```
 
+`CachedMapper` and `MapToCachedAuto` cache a source only when its public properties and fields are
+all of its state, all the way down. Anything else is mapped on every call and never stored, because
+two such values can show the same public members and still differ, and no key can tell them apart:
+
+- a `JsonElement`, `JsonDocument` or `JsonNode`, a stream, a delegate;
+- a type with a private or internal field that is not the backing field of a public C#
+  auto-property. A property written by hand over a field counts, and so does a third-party value
+  type that keeps its state private;
+- a lazy sequence (a LINQ query, an iterator), an array of more than one dimension, and a collection
+  type outside `System.Collections`, `.Generic`, `.ObjectModel`, `.Concurrent`, `.Immutable` and
+  `.Frozen` that has such a field.
+
+Classes and records of auto-properties, anonymous types, tuples, `KeyValuePair` and the framework
+collections above are cached, as are `BigInteger`, `Complex`, `Version`, `Uri`, `IPAddress`, `Half`,
+`Int128`, `UInt128`, `DateOnly` and `TimeOnly`. `GenerateCacheKey` throws `NotSupportedException`
+for a source that is not.
+
 The async methods (`MapToCachedAsync`, `MapCollectionToCachedAsync`) work against
-`IDistributedCache` and store the mapped value as JSON.
+`IDistributedCache` and store the mapped value as JSON, and only when it reads back identical. A
+destination that is not cacheable by the rule above is mapped on every call.
 
 ---
 

@@ -83,6 +83,12 @@ namespace Mapsicle.Caching
         /// <param name="cache">The memory cache.</param>
         /// <param name="expiration">Optional expiration time.</param>
         /// <returns>The mapped and cached destination object.</returns>
+        /// <remarks>
+        /// A source is mapped without the cache when anything it holds keeps state its public
+        /// properties and fields do not show, such as a <c>JsonElement</c>, a stream or a type with
+        /// a private field that is not an auto-property's. Two such values can look the same from
+        /// outside and differ, so no key can tell them apart.
+        /// </remarks>
         public static TDest? MapToCachedAuto<TDest>(
             this object? source,
             IMemoryCache cache,
@@ -329,7 +335,8 @@ namespace Mapsicle.Caching
         /// </remarks>
         /// <exception cref="NotSupportedException">
         /// The source graph cannot be described completely, for example because it is deeper than
-        /// 64 levels or a getter throws.
+        /// 64 levels, a getter throws, or a value in it keeps state its public properties and
+        /// fields do not show.
         /// </exception>
         public static string GenerateCacheKey(object source, Type destType)
         {
@@ -444,6 +451,11 @@ namespace Mapsicle.Caching
     /// <summary>
     /// A cached mapper that wraps IMapper with automatic caching.
     /// </summary>
+    /// <remarks>
+    /// A source is mapped without the cache when anything it holds keeps state its public
+    /// properties and fields do not show, such as a <c>JsonElement</c>, a stream or a type with a
+    /// private field that is not an auto-property's.
+    /// </remarks>
     public class CachedMapper : IMapper
     {
         private readonly IMapper _innerMapper;
