@@ -3044,5 +3044,26 @@ namespace Mapsicle.Fluent.Tests
             Assert.NotSame(ring.Tokens[0], copy.Tokens[0]);
             Assert.NotSame(ring.Tokens[1], copy.Tokens[1]);
         }
+
+        // An array is read by index only when it starts at zero.
+
+        [Fact]
+        public void AnArrayThatDoesNotStartAtZeroIsMappedThroughThePair()
+        {
+            var mapper = new MapperConfiguration(c =>
+                c.CreateMap<FncUser, FncUserView>().ForMember(d => d.Password, o => o.Ignore())).CreateMapper();
+            var fromOne = Array.CreateInstance(typeof(FncUser), new[] { 2 }, new[] { 1 });
+            fromOne.SetValue(Ann(), 1);
+            fromOne.SetValue(Ann(), 2);
+
+            var views = mapper.Map<List<FncUserView>>(fromOne)!;
+
+            Assert.Equal(2, views.Count);
+            Assert.All(views, view =>
+            {
+                Assert.Equal("ann", view.Name);
+                Assert.Null(view.Password);
+            });
+        }
     }
 }

@@ -1874,7 +1874,9 @@ namespace Mapsicle.Fluent
 
             private static bool IsListOrVector(object source)
             {
-                if (source is Array array) return array.Rank == 1;
+                // Zero-based only. An array that starts at one has one rank too, and reading it
+                // from index zero threw IndexOutOfRangeException where enumerating it had mapped it.
+                if (source is Array array) return array.Rank == 1 && array.GetLowerBound(0) == 0;
 
                 var type = source.GetType();
                 return type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>);
