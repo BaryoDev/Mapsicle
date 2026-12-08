@@ -148,7 +148,10 @@ change a major version exists to signal.
   in, and of two interfaces at one distance the one that extends the other applies. When a pair
   for a class and a pair for an interface are equally near, the one registered for the type the
   caller named applies (`TSource`, or the declared type of the member, the collection's elements
-  or the dictionary's values). When that does not settle it the map throws an
+  or the dictionary's values). A collection held as one of a base element type, a `List<Owner>` in
+  a member declared `IEnumerable<Member>`, goes by the element type its holder declares. That
+  reaches one level: a `List<List<Owner>>` held as an `IEnumerable<IEnumerable<Member>>` is not
+  settled by it. When the named type does not settle it the map throws an
   `InvalidOperationException` naming the pairs, the first time such an instance is mapped. A pair
   reached through `Include` applies after a pair registered for the destination type asked for.
 - `Mapsicle.Fluent`: a pair whose destination is a struct or a record struct came back with every
@@ -219,8 +222,10 @@ change a major version exists to signal.
   does not apply to are still checked for it on every call: a parent with one nested member and a
   list of three allocates the same 248 B and took about 250 ns where it took about 120 ns. A `Map`
   call that copies more than one instance through a map from a type to itself allocates one
-  dictionary for the call, 248 B at four copies. A nested member that holds another runtime type
-  than on the call before allocates 32 B to remember the plan for the new type.
+  dictionary for the call, 248 B at four copies. One instance under two declarations that pick
+  different pairs is copied once for each pair, and the second copy starts that dictionary: 384 B a
+  call where the one shared copy was 64 B. A nested member that holds another runtime type than on
+  the call before allocates 32 B to remember the plan for the new type.
 - `Mapsicle.Fluent`, not mapped at all: a destination declared as a nullable struct stays null even
   when a pair onto the struct is configured (a `UserDto?` member, a `List<UserDto?>` and
   `Map<UserDto?>(user)`, where `UserDto` is a struct). Nothing is copied into it.
@@ -250,6 +255,10 @@ change a major version exists to signal.
   base class included. One shape is still filled: a constructor that takes `admin` and assigns it
   to an `[IgnoreMap] IsAdmin`. The constructor body is not read, so name the parameter after the
   property.
+- The dictionary `MapTo<T>` passed a struct constructor parameter with no key in the dictionary
+  what the struct's own parameterless constructor sets, where every other entry point passes the
+  zeroed struct. It now passes the zeroed struct too, for a parameter that is not ignored as well:
+  a struct whose constructor sets 7 arrives as 0 when its key is missing.
 - `[IgnoreMap]` written on a virtual property was dropped when the destination type overrode that
   property, in two places: a pair declared with `[assembly: MapsicleGenerate]`, and
   `MapFromJsonElement` and `MapFromJsonDocument`. The runtime engine honoured it. Both now read the
