@@ -1568,8 +1568,54 @@ namespace Mapsicle.Fluent
                 _named = named;
             }
 
-            public object? Map(object source, Type sourceType) =>
-                _mapper.MapInternal<TDerived>(source, sourceType, _mapper.GetPlan<TDerived>(sourceType, _named));
+            public object? Map(object source, Type sourceType)
+            {
+                var plan = _mapper.GetPlan<TDerived>(sourceType, _named);
+
+                return LeavesItsLevelUncounted(plan)
+                    ? _mapper.MapCounted<TDerived>(source, sourceType, plan)
+                    : _mapper.MapInternal<TDerived>(source, sourceType, plan);
+            }
+        }
+
+        /// <summary>
+        /// Whether a map through the plan can lead back to itself without a level of depth
+        /// being counted: a pair built by a <c>ConstructUsing</c> factory.
+        /// </summary>
+        /// <remarks>
+        /// A routed plan counts its own level, an included pair is counted where it lands, and a
+        /// converter is the caller's code. A pair with a factory is never routed, however many
+        /// of its members reach the configuration. Any other pair that is not routed has no
+        /// such member, and where the core builds its destination the core counts the instance
+        /// itself: counted here first, the instance was already on the path past the depth
+        /// ceiling, the core took it for a cycle, and a record or a struct came back empty.
+        /// </remarks>
+        private static bool LeavesItsLevelUncounted(OverridePlan plan) =>
+            plan.Routed is null && plan.Derived is null && plan.Converter is null
+            && plan.TypeMap?.GetConstructorFactory() != null;
+
+        /// <summary>
+        /// <see cref="MapInternal{TDest}"/> under one counted level of depth, for a plan that
+        /// counts none and is reached from the override pass of another.
+        /// </summary>
+        /// <remarks>
+        /// A member with a converter for its declared type maps the instance it holds through
+        /// the pair for that instance. A pair with a <c>ConstructUsing</c> is not routed and
+        /// counted no level, so a node whose member held the node itself, or a long enough
+        /// chain, ran until the stack was gone and took the process with it.
+        /// </remarks>
+        private TDest? MapCounted<TDest>(object source, Type sourceType, OverridePlan plan)
+        {
+            if (!Mapper.IncrementDepth(source)) return default;
+
+            try
+            {
+                return MapInternal<TDest>(source, sourceType, plan);
+            }
+            finally
+            {
+                Mapper.DecrementDepth(source);
+            }
         }
 
         /// <summary>
@@ -2694,8 +2740,10 @@ namespace Mapsicle.Fluent
                 var sourceType = source.GetType();
                 var plan = PlanFor(sourceType);
 
-                return plan.Converter is null && plan.TypeMap is null
-                    ? declaredConverter(source)
+                if (plan.Converter is null && plan.TypeMap is null) return declaredConverter(source);
+
+                return LeavesItsLevelUncounted(plan)
+                    ? _mapper.MapCounted<TDest>(source, sourceType, plan)
                     : _mapper.MapInternal<TDest>(source, sourceType, plan);
             }
 

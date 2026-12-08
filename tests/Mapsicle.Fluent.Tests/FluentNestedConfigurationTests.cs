@@ -3165,6 +3165,228 @@ namespace Mapsicle.Fluent.Tests
             }
         }
 
+        // A member with a converter that leads back to a pair built by a factory.
+
+        public class FncBead
+        {
+            public string Name { get; set; } = "";
+            public FncBead? Next { get; set; }
+        }
+
+        public class FncGlassBead : FncBead
+        {
+        }
+
+        public class FncClearBead : FncGlassBead
+        {
+        }
+
+        public class FncBeadView
+        {
+            public string Name { get; set; } = "";
+            public FncBeadView? Next { get; set; }
+        }
+
+        public class FncClearBeadView : FncBeadView
+        {
+        }
+
+        /// <summary>The most a factory is called before the test gives up on the map ending.</summary>
+        private const int BeadLimit = 300;
+
+        /// <summary>
+        /// A converter for beads and a pair for glass beads built by a factory, directly or
+        /// through an <c>Include</c>. The factory throws past <see cref="BeadLimit"/> calls, so
+        /// a map that does not end fails the test and leaves the test host running.
+        /// </summary>
+        private static IMapper BeadMapper(bool included, Action built) => new MapperConfiguration(c =>
+        {
+            c.CreateConverter<FncBead, FncBeadView>(s => new FncBeadView { Name = "converter " + s.Name });
+
+            if (included)
+            {
+                c.CreateMap<FncGlassBead, FncBeadView>().Include<FncClearBead, FncClearBeadView>();
+                c.CreateMap<FncClearBead, FncClearBeadView>().ConstructUsing(s =>
+                {
+                    built();
+                    return new FncClearBeadView { Name = s.Name };
+                });
+            }
+            else
+            {
+                c.CreateMap<FncGlassBead, FncBeadView>().ConstructUsing(s =>
+                {
+                    built();
+                    return new FncBeadView { Name = s.Name };
+                });
+            }
+        }).CreateMapper();
+
+        private static int Length(FncBeadView? view)
+        {
+            var length = 0;
+            for (; view != null && length <= BeadLimit; view = view.Next) length++;
+
+            return length;
+        }
+
+        /// <summary>
+        /// A pair with a <c>ConstructUsing</c> counted no level of depth. Once a member with a
+        /// converter for its declared type went through the pair for the instance it holds, a
+        /// bead whose next bead was itself was mapped until the stack was gone, which no caller
+        /// can catch.
+        /// </summary>
+        [Theory]
+        [InlineData(false, false, false)]
+        [InlineData(false, true, false)]
+        [InlineData(false, false, true)]
+        [InlineData(false, true, true)]
+        [InlineData(true, false, false)]
+        [InlineData(true, true, false)]
+        [InlineData(true, false, true)]
+        public void AMemberConverterThatLeadsBackToAPairBuiltByAFactoryStopsAtTheDepthLimit(bool included, bool ring, bool inPlace)
+        {
+            var built = 0;
+            var mapper = BeadMapper(included, () =>
+            {
+                if (++built > BeadLimit) throw new InvalidOperationException("The map did not stop.");
+            });
+            FncBead first = included ? new FncClearBead { Name = "first" } : new FncGlassBead { Name = "first" };
+            FncBead second = included ? new FncClearBead { Name = "second" } : new FncGlassBead { Name = "second" };
+            first.Next = ring ? second : first;
+            second.Next = first;
+
+            var view = inPlace
+                ? mapper.Map(new FncSlot<FncBead> { Held = first }, new FncSlot<FncBeadView>()).Held
+                : mapper.Map<FncSlot<FncBeadView>>(new FncSlot<FncBead> { Held = first })!.Held;
+
+            // More than one, so the member did go through the pair, and an end to it.
+            Assert.InRange(built, 2, BeadLimit);
+            Assert.Equal(built, Length(view));
+            Assert.Equal("first", view!.Name);
+            Assert.Equal(ring ? "second" : "first", view.Next!.Name);
+        }
+
+        /// <summary>A chain that does not come back on itself is mapped to its end.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AChainThroughAPairBuiltByAFactoryIsMappedToItsEnd(bool included)
+        {
+            var built = 0;
+            var mapper = BeadMapper(included, () => built++);
+            FncBead first = included ? new FncClearBead { Name = "0" } : new FncGlassBead { Name = "0" };
+            var last = first;
+            for (var i = 1; i < 200; i++)
+            {
+                last.Next = included ? new FncClearBead { Name = i.ToString() } : new FncGlassBead { Name = i.ToString() };
+                last = last.Next;
+            }
+
+            var view = mapper.Map<FncBead, FncBeadView>(first)!;
+
+            Assert.Equal(200, built);
+            Assert.Equal(200, Length(view));
+            for (var i = 0; i < 199; i++) view = view.Next!;
+            Assert.Equal("199", view.Name);
+        }
+
+        public class FncYard
+        {
+            public string City { get; set; } = "";
+        }
+
+        public class FncYardView
+        {
+            public string City { get; set; } = "";
+        }
+
+        public class FncPorter
+        {
+            public string Name { get; set; } = "";
+            public string? Password { get; set; }
+            public FncYard? Yard { get; set; }
+        }
+
+        public class FncHeadPorter : FncPorter
+        {
+        }
+
+        public record FncPorterCard(string Name, string? Password, FncYardView? Yard);
+
+        public struct FncPorterTag
+        {
+            public string Name { get; set; }
+            public string? Password { get; set; }
+            public FncYardView? Yard { get; set; }
+        }
+
+        public class FncWagon
+        {
+            public FncWagon? Next { get; set; }
+            public FncPorter? Porter { get; set; }
+        }
+
+        public class FncWagonView<T>
+        {
+            public FncWagonView<T>? Next { get; set; }
+            public T? Porter { get; set; }
+        }
+
+        private static FncWagon Train(int wagons)
+        {
+            var first = new FncWagon();
+            var last = first;
+            for (var i = 0; i < wagons; i++)
+            {
+                last.Porter = new FncHeadPorter { Name = "porter " + i, Password = "hunter2", Yard = new FncYard { City = "city " + i } };
+                if (i == wagons - 1) break;
+
+                last.Next = new FncWagon();
+                last = last.Next;
+            }
+
+            return first;
+        }
+
+        /// <summary>
+        /// A pair with no factory whose destination the core builds is left to the core's own
+        /// count. Sixty wagons deep is past the depth ceiling, where an instance counted twice
+        /// is taken for a cycle and its record or struct comes back empty.
+        /// </summary>
+        [Fact]
+        public void AMemberWithAConverterStillMapsARecordOrAStructPastTheDepthCeiling()
+        {
+            var cards = new MapperConfiguration(c =>
+            {
+                c.CreateConverter<FncPorter, FncPorterCard>(s => new FncPorterCard("converter", s.Password, null));
+                c.CreateMap<FncHeadPorter, FncPorterCard>().ForMember(d => d.Password, o => o.Ignore());
+                c.CreateMap<FncWagon, FncWagonView<FncPorterCard>>();
+            }).CreateMapper();
+            var tags = new MapperConfiguration(c =>
+            {
+                c.CreateConverter<FncPorter, FncPorterTag>(s => new FncPorterTag { Name = "converter", Password = s.Password });
+                c.CreateMap<FncHeadPorter, FncPorterTag>().ForMember(d => d.Password, o => o.Ignore());
+                c.CreateMap<FncWagon, FncWagonView<FncPorterTag>>();
+            }).CreateMapper();
+
+            var card = cards.Map<FncWagonView<FncPorterCard>>(Train(60));
+            var tag = tags.Map<FncWagonView<FncPorterTag>>(Train(60));
+
+            for (var i = 0; i < 60; i++, card = card.Next, tag = tag.Next)
+            {
+                Assert.Equal("porter " + i, card!.Porter!.Name);
+                Assert.Equal("city " + i, card.Porter.Yard!.City);
+                Assert.Null(card.Porter.Password);
+                Assert.Equal("porter " + i, tag!.Porter.Name);
+                Assert.Equal("city " + i, tag.Porter.Yard!.City);
+                Assert.Null(tag.Porter.Password);
+            }
+
+            Assert.Null(card);
+            Assert.Null(tag);
+        }
+
         // A copy that is put back keeps its place among the copies of the call.
 
         /// <summary>
