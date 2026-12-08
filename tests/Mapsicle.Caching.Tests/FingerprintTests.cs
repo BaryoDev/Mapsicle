@@ -159,6 +159,95 @@ namespace Mapsicle.Caching.Tests
         public string Name { get; set; }
     }
 
+    public class FpMaskedList : List<string>, IEnumerable<string>, IEnumerable
+    {
+        public static int Reads;
+
+        public new IEnumerator<string> GetEnumerator()
+        {
+            Reads++;
+            var shown = new List<string>();
+            for (var i = 0; i < Count; i++)
+            {
+                if (!this[i].StartsWith("secret:", StringComparison.Ordinal)) shown.Add(this[i]);
+            }
+
+            return shown.GetEnumerator();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    public class FpMaskedDictionary : Dictionary<string, string>, IEnumerable<KeyValuePair<string, string>>, IEnumerable
+    {
+        public new IEnumerator<KeyValuePair<string, string>> GetEnumerator()
+        {
+            var shown = new List<KeyValuePair<string, string>>();
+            foreach (var key in Keys)
+            {
+                if (key != "password") shown.Add(new KeyValuePair<string, string>(key, this[key]));
+            }
+
+            return shown.GetEnumerator();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    public class FpMaskedArrayList : ArrayList
+    {
+        public override IEnumerator GetEnumerator() => ToArray().Take(Count - 1).GetEnumerator();
+    }
+
+    public class FpShortArrayList : ArrayList
+    {
+        public override int Count => base.Count - 1;
+    }
+
+    public class FpMaskedQueue : Queue
+    {
+        public FpMaskedQueue(params object[] items)
+        {
+            foreach (var item in items) Enqueue(item);
+        }
+
+        public override IEnumerator GetEnumerator() => ToArray().Take(Count - 1).GetEnumerator();
+    }
+
+    public class FpMaskedStack : Stack
+    {
+        public FpMaskedStack(params object[] items)
+        {
+            foreach (var item in items) Push(item);
+        }
+
+        public override IEnumerator GetEnumerator() => ToArray().Take(Count - 1).GetEnumerator();
+    }
+
+    public class FpQuietHashtable : Hashtable
+    {
+        public override IDictionaryEnumerator GetEnumerator() => new Hashtable().GetEnumerator();
+    }
+
+    public class FpPrintedList : List<int>
+    {
+        public override string ToString() => "printed";
+    }
+
+    public class FpCheckedCollection : Collection<int>
+    {
+        protected override void InsertItem(int index, int item) => base.InsertItem(index, item);
+    }
+
+    public class FpCiKey : IEquatable<FpCiKey>
+    {
+        public string Name { get; set; } = "";
+        public bool Equals(FpCiKey? other) => string.Equals(Name, other?.Name, StringComparison.OrdinalIgnoreCase);
+        public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Name);
+    }
+
+    public record FpMark(int X);
+
     public class FpCountedSequence : IEnumerable<int>
     {
         public static int Reads;
@@ -690,6 +779,8 @@ namespace Mapsicle.Caching.Tests
         {
             AssertEachGetsItsOwn(new FpNamedList("alice"), new FpNamedList("carol"), v => v.Name);
             AssertEachGetsItsOwn(new FpNamedCollection("alice"), new FpNamedCollection("carol"), v => v.Name);
+            AssertEachGetsItsOwn(new FpNamedList("alice") { 3 }, new FpNamedList("alice") { 4 }, v => string.Join(",", v));
+            AssertEachGetsItsOwn(new FpNamedCollection("alice") { 3 }, new FpNamedCollection("alice") { 4 }, v => string.Join(",", v));
             AssertServedFromTheCache(() => new FpNamedList("alice"));
             AssertServedFromTheCache(() => new FpNamedCollection("alice"));
         }
@@ -705,6 +796,117 @@ namespace Mapsicle.Caching.Tests
             AssertServedFromTheCache(() => new FpCountedSequence { Name = "alice" });
 
             Assert.Equal(0, FpCountedSequence.Reads);
+        }
+
+        [Fact]
+        public void ACollectionSubclassWithAnEnumeratorOfItsOwn_IsNotSharedBetweenSources()
+        {
+            // The destination is handed the list itself, where the indexer shows every item. The
+            // key was built from what the subclass's enumerator yields.
+            FpMaskedList.Reads = 0;
+
+            AssertEachGetsItsOwn(new FpMaskedList { "a", "secret:alice" }, new FpMaskedList { "a", "secret:carol" }, v => v[1]);
+            AssertEachGetsItsOwn(
+                new FpMaskedDictionary { ["user"] = "a", ["password"] = "alice" },
+                new FpMaskedDictionary { ["user"] = "a", ["password"] = "carol" },
+                v => v["password"]);
+            AssertEachGetsItsOwn(
+                new Collection<string>(new FpMaskedList { "a", "secret:alice" }),
+                new Collection<string>(new FpMaskedList { "a", "secret:carol" }),
+                v => v[1]);
+
+            Assert.Equal(0, FpMaskedList.Reads);
+        }
+
+        [Fact]
+        public void ANonGenericCollectionSubclassThatOverridesHowItIsRead_IsNotSharedBetweenSources()
+        {
+            AssertEachGetsItsOwn(new FpMaskedArrayList { "a", "alice" }, new FpMaskedArrayList { "a", "carol" }, v => v[1]!.ToString()!);
+            AssertEachGetsItsOwn(new FpMaskedQueue("a", "alice"), new FpMaskedQueue("a", "carol"), v => v.ToArray()[1]!.ToString()!);
+            AssertEachGetsItsOwn(new FpMaskedStack("alice", "a"), new FpMaskedStack("carol", "a"), v => v.ToArray()[1]!.ToString()!);
+
+            // The framework's own enumerator asks an ArrayList subclass for its Count.
+            AssertEachGetsItsOwn(new FpShortArrayList { "a", "alice" }, new FpShortArrayList { "a", "carol" }, v => v.ToArray()[1]!.ToString()!);
+        }
+
+        [Fact]
+        public void AHashtableSubclassThatOverridesAMemberOfIt_IsMappedWithoutTheCache()
+        {
+            AssertMappedWithoutTheCache(new FpQuietHashtable { ["ann"] = 1 });
+        }
+
+        [Fact]
+        public void Control_ACollectionSubclassThatLeavesReadingAlone_IsServedFromTheCache()
+        {
+            AssertServedFromTheCache(() => new FpPrintedList { 1, 2 });
+            AssertEachGetsItsOwn(new FpPrintedList { 1 }, new FpPrintedList { 2 }, v => v[0].ToString());
+
+            // A Collection<T> is described by the list it wraps and is not enumerated, so what a
+            // subclass overrides does not matter.
+            AssertServedFromTheCache(() => new FpCheckedCollection { 1, 2 });
+            AssertEachGetsItsOwn(new FpCheckedCollection { 1 }, new FpCheckedCollection { 2 }, v => v[0].ToString());
+        }
+
+        [Fact]
+        public void ACollectionGivenTheDefaultComparerOfAnotherType_IsNotSharedBetweenSources()
+        {
+            // EqualityComparer<object>.Default compares by Equals(object), the set's own default
+            // by IEquatable<T>, and both were written as "the default".
+            AssertEachGetsItsOwn(
+                new HashSet<FpCiKey>(EqualityComparer<object>.Default) { new FpCiKey { Name = "ann" } },
+                new HashSet<FpCiKey> { new FpCiKey { Name = "ann" } },
+                v => v.Contains(new FpCiKey { Name = "ANN" }).ToString());
+        }
+
+        [Fact]
+        public void ADictionaryThatComparesByCulture_IsNotSharedWithAnOrdinalOne()
+        {
+            // One character, and the same letter as an e followed by a combining accent.
+            AssertEachGetsItsOwn(
+                new Dictionary<string, int>(StringComparer.InvariantCulture) { ["\u00E9"] = 1 },
+                new Dictionary<string, int>(StringComparer.Ordinal) { ["\u00E9"] = 1 },
+                v => v.ContainsKey("e\u0301").ToString());
+            AssertEachGetsItsOwn(
+                new Dictionary<string, int>(StringComparer.InvariantCultureIgnoreCase) { ["\u00E9"] = 1 },
+                new Dictionary<string, int>(IgnoreCase) { ["\u00E9"] = 1 },
+                v => v.ContainsKey("E\u0301").ToString());
+        }
+
+        [Fact]
+        public void Control_ACollectionThatComparesByReference_IsServedFromTheCache()
+        {
+            // What EF Core gives a collection navigation it creates. Unnamed, an entity loaded
+            // with one had stopped being cached.
+            AssertServedFromTheCache(() => new HashSet<FpMark>(ReferenceEqualityComparer.Instance) { new FpMark(1) });
+            AssertServedFromTheCache(() => new Dictionary<FpMark, int>(ReferenceEqualityComparer.Instance) { [new FpMark(1)] = 1 });
+            AssertEachGetsItsOwn(
+                new HashSet<FpMark>(ReferenceEqualityComparer.Instance) { new FpMark(1) },
+                new HashSet<FpMark>(ReferenceEqualityComparer.Instance) { new FpMark(2) },
+                v => v.Single().X.ToString());
+        }
+
+        [Fact]
+        public void ASetThatComparesByReference_IsNotSharedWithOneThatComparesByValue()
+        {
+            AssertEachGetsItsOwn(
+                new HashSet<FpMark>(ReferenceEqualityComparer.Instance) { new FpMark(1) },
+                new HashSet<FpMark> { new FpMark(1) },
+                v => v.Contains(new FpMark(1)).ToString());
+        }
+
+        [Fact]
+        public void TheKeysAndValuesOfADictionary_AreKeyedWithoutTheOtherHalf()
+        {
+            // Each was described as the whole dictionary, so the keys were not cached when a
+            // value hid its state, and keying them wrote every value.
+            AssertServedFromTheCache<IEnumerable<string>>(() => new Dictionary<string, FpVault> { ["ann"] = new FpVault("alice") }.Keys);
+            AssertServedFromTheCache<IEnumerable<int>>(() => new Dictionary<FpVault, int> { [new FpVault("alice")] = 1 }.Values);
+
+            AssertEachGetsItsOwn<ICollection<string>>(
+                new Dictionary<string, int>(IgnoreCase) { ["ann"] = 1 }.Keys,
+                new Dictionary<string, int>(StringComparer.Ordinal) { ["ann"] = 1 }.Keys,
+                v => v.Contains("ANN").ToString());
+            AssertMappedWithoutTheCache<IEnumerable<string>>(new Dictionary<string, int>(new FpLengthComparer()) { ["ann"] = 1 }.Keys);
         }
 
         [Fact]
@@ -846,7 +1048,16 @@ namespace Mapsicle.Caching.Tests
         [Fact]
         public void ATypeNamedLikeAnImmutableCollectionInAnotherAssembly_IsNotSharedBetweenSources()
         {
-            var forged = Emit("System.Collections.Immutable.ImmutableList`1", new[] { ("_secret", typeof(string)) }, (type, _) =>
+            Forged(null);
+
+            // The assembly's name is not proof either. Any assembly can be given this one.
+            Forged("System.Collections.Immutable");
+            AssertServedFromTheCache(() => ImmutableList.Create(1, 2));
+        }
+
+        private static void Forged(string? assembly)
+        {
+            var forged = Emit("System.Collections.Immutable.ImmutableList`1", new[] { ("_secret", typeof(string)) }, assembly: assembly, more: (type, _) =>
             {
                 type.AddInterfaceImplementation(typeof(IEnumerable));
                 var method = type.DefineMethod(
@@ -983,10 +1194,11 @@ namespace Mapsicle.Caching.Tests
         // ---- Branches of the rule that only a type no C# source can declare reaches --------------
 
         /// <summary>A class built at run time: private fields, and a constructor that sets them in order.</summary>
-        private static Type Emit(string name, (string Name, Type Type)[] fields, Action<TypeBuilder, FieldBuilder[]>? more = null)
+        private static Type Emit(
+            string name, (string Name, Type Type)[] fields, Action<TypeBuilder, FieldBuilder[]>? more = null, string? assembly = null)
         {
             var type = AssemblyBuilder
-                .DefineDynamicAssembly(new AssemblyName("FpEmitted" + Guid.NewGuid().ToString("N")), AssemblyBuilderAccess.Run)
+                .DefineDynamicAssembly(new AssemblyName(assembly ?? "FpEmitted" + Guid.NewGuid().ToString("N")), AssemblyBuilderAccess.Run)
                 .DefineDynamicModule("main")
                 .DefineType(name, TypeAttributes.Public | TypeAttributes.Class);
             var built = fields.Select(f => type.DefineField(f.Name, f.Type, FieldAttributes.Private)).ToArray();
@@ -1168,6 +1380,15 @@ namespace Mapsicle.Caching.Tests
             var cache = NewCache();
             Assert.Equal("x\uD800", a.MapToCached<FpPlainDto>(cache, keyA)!.Name);
             Assert.Equal("x\uD801", b.MapToCached<FpPlainDto>(cache, keyB)!.Name);
+        }
+
+        [Fact]
+        public void GenerateCacheKey_StringsThatDifferInTheHighByteOfACharacter_GetDifferentKeys()
+        {
+            var keyA = CachingExtensions.GenerateCacheKey(new FpPlain { Id = 1, Name = "\u0100" }, typeof(FpPlainDto));
+            var keyB = CachingExtensions.GenerateCacheKey(new FpPlain { Id = 1, Name = "\u0200" }, typeof(FpPlainDto));
+
+            Assert.NotEqual(keyA, keyB);
         }
 
         // ---- The distributed lane uses the same description to prove a value round trips --------

@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.Versioning;
 using Mapsicle.Caching;
@@ -93,6 +96,40 @@ namespace Mapsicle.NetStandard.Tests
 
             Assert.NotEqual(keyA, keyB);
             Assert.Equal(keyA, CachingExtensions.GenerateCacheKey(Box("x\uD800"), typeof(NsCacheBox<string>)));
+        }
+
+        [Fact]
+        public void GenerateCacheKey_StringsThatDifferInTheHighByteOfACharacter_GetDifferentKeys()
+        {
+            // This build hashes the two bytes of each character itself.
+            var keyA = CachingExtensions.GenerateCacheKey(Box("\u0100"), typeof(NsCacheBox<string>));
+            var keyB = CachingExtensions.GenerateCacheKey(Box("\u0200"), typeof(NsCacheBox<string>));
+
+            Assert.NotEqual(keyA, keyB);
+        }
+
+        [Fact]
+        public void ACollectionThatComparesByReference_IsServedFromTheCache()
+        {
+            // This build cannot refer to ReferenceEqualityComparer and finds it by name.
+            AssertServedFromTheCache(() => new HashSet<Version>(ReferenceEqualityComparer.Instance) { new Version(1, 2) });
+            AssertEachGetsItsOwn(
+                new HashSet<Version>(ReferenceEqualityComparer.Instance) { new Version(1, 2) },
+                new HashSet<Version> { new Version(1, 2) },
+                v => v.Contains(new Version(1, 2)).ToString());
+        }
+
+        [Fact]
+        public void ImmutableCollections_AreServedFromTheCache_AndGetTheirOwnResult()
+        {
+            // Nor to the immutable collections, which it finds by the name of one of them.
+            AssertServedFromTheCache(() => ImmutableList.Create(1, 2));
+            AssertServedFromTheCache(() => ImmutableDictionary.Create<string, int>().Add("ann", 1));
+            AssertEachGetsItsOwn(ImmutableList.Create(1, 2), ImmutableList.Create(2, 1), v => string.Join(",", v));
+            AssertEachGetsItsOwn(
+                ImmutableHashSet.Create(StringComparer.OrdinalIgnoreCase, "ann"),
+                ImmutableHashSet.Create("ann"),
+                v => v.Contains("ANN").ToString());
         }
     }
 }

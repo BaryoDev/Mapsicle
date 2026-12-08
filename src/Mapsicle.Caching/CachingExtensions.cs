@@ -88,7 +88,9 @@ namespace Mapsicle.Caching
         /// properties and fields do not show, such as a <c>JsonElement</c>, a stream or a type with
         /// a private field that is not an auto-property's. Two such values can look the same from
         /// outside and differ, so no key can tell them apart. The same goes for a dictionary or set
-        /// whose comparer is neither the default nor one of the fixed <c>StringComparer</c>s.
+        /// whose comparer is not the default for its key type, one of the fixed
+        /// <c>StringComparer</c>s or <c>ReferenceEqualityComparer.Instance</c>, and for a type built
+        /// on a framework collection that has an enumerator of its own.
         /// </remarks>
         public static TDest? MapToCachedAuto<TDest>(
             this object? source,

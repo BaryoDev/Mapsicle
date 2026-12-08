@@ -47,7 +47,13 @@ namespace Mapsicle.Caching
 
         private static readonly ConcurrentDictionary<Type, Shape> Shapes = new ConcurrentDictionary<Type, Shape>();
 
-        private static readonly ConcurrentDictionary<Type, object?> DefaultComparers = new ConcurrentDictionary<Type, object?>();
+        // Neither is in netstandard2.0, so both are asked for by name. The immutable collections
+        // were matched by the name of their assembly alone, which any assembly can carry.
+        private static readonly Assembly? ImmutableCollections =
+            Find("System.Collections.Immutable.ImmutableArray`1, System.Collections.Immutable")?.Assembly;
+
+        private static readonly object? ReferenceComparer =
+            Find("System.Collections.Generic.ReferenceEqualityComparer")?.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
 
         /// <summary>
         /// Returns null when the graph cannot be described completely: too deep, too large, a
@@ -127,6 +133,18 @@ namespace Mapsicle.Caching
 #endif
         }
 
+        private static Type? Find(string name)
+        {
+            try
+            {
+                return Type.GetType(name, throwOnError: false);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
         // Enum.ToString("D") writes the sign in the thread's culture. Where that sign is empty,
         // -1 and 1 had one text.
         private static string EnumText(Enum value) =>
@@ -153,12 +171,12 @@ namespace Mapsicle.Caching
             public static readonly Shape ExactText = new Shape(Array.Empty<MemberInfo>());
             public static readonly Shape RoundTripText = new Shape(Array.Empty<MemberInfo>());
 
-            public Shape(MemberInfo[] members, bool items = false, MemberInfo? wraps = null, PropertyInfo[]? comparers = null)
+            public Shape(MemberInfo[] members, bool items = false, MemberInfo? wraps = null, ComparerRead[]? comparers = null)
             {
                 Members = members;
                 Items = items;
                 Wraps = wraps;
-                Comparers = comparers ?? Array.Empty<PropertyInfo>();
+                Comparers = comparers ?? Array.Empty<ComparerRead>();
             }
 
             public MemberInfo[] Members { get; }
@@ -169,18 +187,58 @@ namespace Mapsicle.Caching
             /// <summary>The one collection the value is a view of, described in its place.</summary>
             public MemberInfo? Wraps { get; }
 
-            public PropertyInfo[] Comparers { get; }
+            public ComparerRead[] Comparers { get; }
+        }
+
+        /// <summary>Where a collection keeps one comparer, and the default one for what it compares.</summary>
+        private sealed class ComparerRead
+        {
+            public ComparerRead(PropertyInfo property, MemberInfo? owner)
+            {
+                Property = property;
+                Owner = owner;
+
+                // EqualityComparer<T>.Default or Comparer<T>.Default for the T the collection
+                // compares, taken from the property's own type. It was taken from the comparer's
+                // type, so EqualityComparer<object>.Default in a HashSet<T> read as the default
+                // for T, which compares by IEquatable<T> where that one does not.
+                var type = property.PropertyType;
+                if (!type.IsGenericType) return;
+
+                var definition = type.GetGenericTypeDefinition();
+                var defaults = definition == typeof(IEqualityComparer<>) ? typeof(EqualityComparer<>)
+                    : definition == typeof(IComparer<>) ? typeof(Comparer<>)
+                    : null;
+                if (defaults is null) return;
+
+                try
+                {
+                    Default = defaults.MakeGenericType(type.GetGenericArguments())
+                        .GetProperty("Default", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
+                }
+                catch (Exception)
+                {
+                    // No default to compare against, so only the comparers known by instance pass.
+                }
+            }
+
+            public PropertyInfo Property { get; }
+
+            /// <summary>The field that holds the object the comparer is read from, when it is not the collection itself.</summary>
+            public MemberInfo? Owner { get; }
+
+            public object? Default { get; }
         }
 
         /// <summary>What a framework collection holds besides its items, and where to read it.</summary>
         private sealed class Collection
         {
-            public static readonly Collection OfItems = new Collection(null);
-            public static readonly Collection OverItsOnlyField = new Collection("");
+            public static readonly Collection OfItems = new Collection(null, false);
 
-            private Collection(string? wraps, params string[] comparers)
+            private Collection(string? wraps, bool comparersOfItsOnlyField, params string[] comparers)
             {
                 Wraps = wraps;
+                ComparersOfItsOnlyField = comparersOfItsOnlyField;
                 Comparers = comparers;
             }
 
@@ -188,9 +246,14 @@ namespace Mapsicle.Caching
 
             public string[] Comparers { get; }
 
-            public static Collection Over(string property) => new Collection(property);
+            /// <summary>The comparers belong to the one object the collection is a view of.</summary>
+            public bool ComparersOfItsOnlyField { get; }
 
-            public static Collection ComparedBy(params string[] properties) => new Collection(null, properties);
+            public static Collection Over(string property) => new Collection(property, false);
+
+            public static Collection ComparedBy(params string[] properties) => new Collection(null, false, properties);
+
+            public static Collection ComparedByItsOnlyField(params string[] properties) => new Collection(null, true, properties);
         }
 
         private static Shape ShapeOf(Type type) => Shapes.GetOrAdd(type, Describe);
@@ -251,23 +314,58 @@ namespace Mapsicle.Caching
 
             if (kind.Wraps != null)
             {
-                MemberInfo? wraps = kind.Wraps.Length > 0
-                    ? collection.GetProperty(kind.Wraps, all | BindingFlags.DeclaredOnly)
-                    : collection.GetFields(all) is { Length: 1 } field ? field[0] : null;
+                var wraps = collection.GetProperty(kind.Wraps, all | BindingFlags.DeclaredOnly);
                 return wraps is null ? Shape.Opaque : new Shape(members, wraps: wraps);
             }
 
-            var comparers = new PropertyInfo[kind.Comparers.Length];
+            if (!EnumeratesAsItsBase(type, collection)) return Shape.Opaque;
+
+            MemberInfo? owner = null;
+            var holder = collection;
+            if (kind.ComparersOfItsOnlyField)
+            {
+                if (!(collection.GetFields(all) is { Length: 1 } held)) return Shape.Opaque;
+
+                owner = held[0];
+                holder = held[0].FieldType;
+            }
+
+            var comparers = new ComparerRead[kind.Comparers.Length];
             for (var i = 0; i < comparers.Length; i++)
             {
                 // No way to read the comparer on this runtime, so no way to tell two such
                 // collections apart.
-                var comparer = collection.GetProperty(kind.Comparers[i], all | BindingFlags.DeclaredOnly);
+                var comparer = holder.GetProperty(kind.Comparers[i], all | BindingFlags.DeclaredOnly);
                 if (comparer is null) return Shape.Opaque;
-                comparers[i] = comparer;
+                comparers[i] = new ComparerRead(comparer, owner);
             }
 
             return new Shape(members, items: true, comparers: comparers);
+        }
+
+        // The items are read through IEnumerable, and a subclass can put its own code there: an
+        // enumerator of its own, or on the collections with virtual members an override the
+        // framework's enumerator calls (ArrayList's goes through Count and the indexer). A list
+        // subclass whose enumerator skipped an item had one fingerprint for two sources that
+        // differed in it, while the destination was handed the list with the item in it.
+        private static bool EnumeratesAsItsBase(Type type, Type collection)
+        {
+            if (type == collection) return true;
+
+            var enumerator = type.GetInterfaceMap(typeof(IEnumerable)).TargetMethods[0];
+            if (enumerator.DeclaringType?.IsAssignableFrom(collection) != true) return false;
+
+            const BindingFlags declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+            for (var t = type; t != null && t != collection; t = t.BaseType)
+            {
+                foreach (var method in t.GetMethods(declared))
+                {
+                    var overridden = method.GetBaseDefinition().DeclaringType;
+                    if (overridden != typeof(object) && overridden?.IsAssignableFrom(collection) == true) return false;
+                }
+            }
+
+            return true;
         }
 
         // Framework values whose LeafText is their whole value. A subclass is not on the list,
@@ -345,14 +443,12 @@ namespace Mapsicle.Caching
             if (definition == typeof(Collection<>) || definition == typeof(ReadOnlyCollection<>)) return Collection.Over("Items");
             if (definition == typeof(ReadOnlyDictionary<,>)) return Collection.Over("Dictionary");
 
-            if (definition == typeof(Dictionary<,>.KeyCollection) || definition == typeof(Dictionary<,>.ValueCollection))
-            {
-                return Collection.OverItsOnlyField;
-            }
+            // The keys answer Contains by the dictionary's comparer. The values use none of it.
+            // Both were described as the whole dictionary, which wrote every value to key the keys.
+            if (definition == typeof(Dictionary<,>.KeyCollection)) return Collection.ComparedByItsOnlyField("Comparer");
+            if (definition == typeof(Dictionary<,>.ValueCollection)) return Collection.OfItems;
 
-            // Not referenced by the netstandard2.0 build, so found by name, in the assembly the
-            // framework ships them in.
-            if (definition.Assembly.GetName().Name != "System.Collections.Immutable") return null;
+            if (definition.Assembly != ImmutableCollections) return null;
 
             switch (definition.FullName)
             {
@@ -373,34 +469,20 @@ namespace Mapsicle.Caching
         }
 
         // A comparer is named only when it is one the framework hands out and is known by the
-        // instance: the four fixed StringComparers, and the default for the type. Any other might
-        // compare in a way only it knows, so the collection that uses it has no fingerprint.
-        private static string? ComparerText(object? comparer)
+        // instance: the default for what the collection compares, the four fixed StringComparers
+        // and the one that compares by reference, which is what EF Core gives a collection it
+        // creates. Any other might compare in a way only it knows, so the collection that uses it
+        // has no fingerprint.
+        private static string? ComparerText(object? comparer, object? defaultComparer)
         {
             if (comparer is null) return "n";
+            if (ReferenceEquals(comparer, defaultComparer)) return "d";
             if (ReferenceEquals(comparer, StringComparer.Ordinal)) return "o";
             if (ReferenceEquals(comparer, StringComparer.OrdinalIgnoreCase)) return "oi";
             if (ReferenceEquals(comparer, StringComparer.InvariantCulture)) return "i";
             if (ReferenceEquals(comparer, StringComparer.InvariantCultureIgnoreCase)) return "ii";
 
-            return ReferenceEquals(comparer, DefaultComparers.GetOrAdd(comparer.GetType(), DefaultOf)) ? "d" : null;
-        }
-
-        // EqualityComparer<T>.Default or Comparer<T>.Default, for the T this comparer type compares.
-        private static object? DefaultOf(Type comparerType)
-        {
-            for (var t = comparerType.BaseType; t != null; t = t.BaseType)
-            {
-                if (!t.IsGenericType) continue;
-
-                var definition = t.GetGenericTypeDefinition();
-                if (definition == typeof(EqualityComparer<>) || definition == typeof(Comparer<>))
-                {
-                    return t.GetProperty("Default", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
-                }
-            }
-
-            return null;
+            return ReferenceEquals(comparer, ReferenceComparer) ? "r" : null;
         }
 
         // A field is shown when a described member returns it: the field itself if public, or the
@@ -539,9 +621,12 @@ namespace Mapsicle.Caching
 
                 if (shape.Items)
                 {
-                    foreach (var property in shape.Comparers)
+                    foreach (var read in shape.Comparers)
                     {
-                        if (!TryRead(property, value, out var comparer) || !(ComparerText(comparer) is { } text)) return false;
+                        var owner = value;
+                        if (read.Owner != null && (!TryRead(read.Owner, value, out owner!) || owner is null)) return false;
+                        if (!TryRead(read.Property, owner, out var comparer)) return false;
+                        if (!(ComparerText(comparer, read.Default) is { } text)) return false;
 
                         _sb.Append('c').Append(text).Append(';');
                     }

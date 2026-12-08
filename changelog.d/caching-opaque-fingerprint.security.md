@@ -13,14 +13,23 @@
 - Two dictionaries or sets with the same items and different comparers shared one cached result, so
   a source whose set ignores case could be answered with a result mapped from one that does not. The
   comparer is now part of the key for `Dictionary`, `HashSet`, the sorted, concurrent and immutable
-  collections and `Hashtable`. A collection whose comparer is neither the default nor one of the
-  four fixed `StringComparer`s is mapped without the cache.
+  collections and `Hashtable`. A collection is mapped without the cache when its comparer is not
+  the default for its key type, one of the four fixed `StringComparer`s or
+  `ReferenceEqualityComparer.Instance`, which is what EF Core gives a collection it creates.
 - A type is no longer treated as a framework collection because of its namespace. A type another
   assembly declares in `System.Collections.Generic` was described by its items alone, and so was a
   `Collection<T>` or `ReadOnlyCollection<T>` wrapped around a list with private state. Describing
   the sequence from `BlockingCollection.GetConsumingEnumerable()` took every item out of the
-  collection and never returned. `BlockingCollection`, `ConcurrentBag`, `ObservableCollection`, the
-  frozen collections and the non-generic `SortedList` are now mapped without the cache.
+  collection and never returned. These were cached and are now mapped without the cache:
+  `BlockingCollection`, `ConcurrentBag`, `ObservableCollection`, `PriorityQueue`, the frozen
+  collections, the non-generic `SortedList`, the immutable builders, `Hashtable.Synchronized`,
+  `ArrayList.ReadOnly` and `Adapter`, `SortedSet.GetViewBetween`, and the `Keys` and `Values` of a
+  `Hashtable` and of the sorted, read-only and immutable dictionaries.
+- A type of your own built on a framework collection was keyed by what its enumerator yields. A
+  `List<string>` subclass whose enumerator skips an item had one key for two sources that differ in
+  that item, while the destination was handed the list with the item in it. Such a type is now
+  mapped without the cache when it has an enumerator of its own or overrides a member of the
+  collection.
 - `GenerateCacheKey` returned one key for two sources whose strings differed only in an unpaired
   surrogate, and `MapToCached` with that key gave the second source the first one's result. The key
   is now a hash of the UTF-16 text. **Every key `GenerateCacheKey` returns is different from the key
@@ -32,12 +41,15 @@
   key it used to return was right, and that call throws now too.
 - Two NaN values with different payloads, a decimal zero and negative zero, and an enum's -1 and 1
   under a culture whose negative sign is empty shared a key. They no longer do.
-- A sequence type of your own was read to build its key, though the mapper copies it by reference
-  and never reads it. It is now keyed by its public members and not read.
+- A sequence type of your own that is not built on a framework collection was read to build its
+  key, though the mapper copies it by reference and never reads it. It is now keyed by its public
+  members and not read.
 - `MapToCachedAsync` no longer stores a destination whose state its public members do not show, or
-  one holding a dictionary or set whose comparer JSON does not carry. A hit rebuilt from JSON could
-  lack what the miss returned, and the check that compares the two could not see it.
+  one holding a dictionary or set whose comparer JSON does not carry, which is every comparer but
+  the default. A hit rebuilt from JSON could lack what the miss returned, and the check that
+  compares the two could not see it.
 - Not covered: a cached result still shares with its source any member the mapper copied by
   reference (a `List<string>` both types declare, a nested object). If that source changes the
-  member later, every caller served from the cache sees the change. A list's capacity is not part of
-  the key, and neither is a `[CompilerGenerated]` attribute written by hand on a getter.
+  member later, every caller served from the cache sees the change. The key also leaves out a
+  collection's capacity, the array behind an `ImmutableArray<T>`, the thread culture a sorted
+  destination was filled under, and a `[CompilerGenerated]` attribute written by hand on a getter.
