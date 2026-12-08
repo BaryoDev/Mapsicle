@@ -1007,26 +1007,37 @@ That holds for a member, for an element of a `List<T>`, an array, a `HashSet<T>`
 interface, for a dictionary value, for a collection with no setter, at any depth, and through a
 parent pair that has no `CreateMap` of its own. `Ignore`, `MapFrom`, `ResolveUsing`, `Condition`,
 `BeforeMap`, `AfterMap`, `ConstructUsing`, `Include`, `ReverseMap` and `CreateConverter` all apply.
-A member declared as a base type is mapped as the instance it holds, the same as
-`Map<TDest>(object)` does at the top level. `Map(source, destination)` and the mapper registered
-by `AddMapsicle` behave the same way.
+The destination of the pair can be a class, a record, a struct or a record struct.
+
+The instance decides which pair applies, not the type it is declared as. A member declared as a
+base type is mapped as the instance it holds. So is the source of `Map<TSource, TDest>(source)`
+and of `Map(source, destination)` when `TSource` is a base class, an interface or `object`, the
+same as `Map<TDest>(object)`. The mapper registered by `AddMapsicle` behaves the same way.
 
 Up to 2.5.0 only the top-level pair and the elements of a top-level collection used the
 configuration, and a nested pair was mapped by convention. If an application has a `CreateMap`
 for a pair that also appears as a member of another mapped type, its output for that member
 changes: what the configuration says now happens there too.
 
+A map from a type to itself, such as `CreateMap<User, User>()`, makes a copy. A member of that
+type gets its own instance in the destination, mapped through the pair. Within one `Map` call each
+source instance is copied once: two members that held the same object hold the same copy, and a
+child that points back at its parent points at the copy of the parent.
+
 What is not covered:
 
-- A destination collection type the fluent mapper does not fill itself (`Queue<T>`, `Stack<T>`,
-  `ObservableCollection<T>`, `SortedSet<T>`, a custom collection class) is filled by the core
-  mapper, at the top level and nested alike, so its elements are mapped by convention and the
-  element pair's configuration is skipped.
+- Any destination collection other than `List<T>`, an array, `HashSet<T>`, a collection interface
+  or `Dictionary<,>` is left to the core mapper, at the top level and nested alike, so its
+  elements are mapped by convention and the element pair's configuration is skipped. That includes
+  `Queue<T>`, `Stack<T>`, `LinkedList<T>`, `ObservableCollection<T>`, `SortedSet<T>`,
+  `ConcurrentBag<T>` and `ConcurrentQueue<T>`.
 - A member that reaches its destination only through a constructor parameter, with no setter, is
   built by the core mapper. A positional record is not this case: its members have `init` setters.
-- A member whose type is the same on both sides is handed over by reference. If the configuration
-  has a map from that type to itself, a property is mapped through it and the destination gets its
-  own instance. A public field and a flattened member are still handed over by reference.
+- A member whose type is the same on both sides is handed over by reference unless a pair in the
+  configuration applies to the instance it holds. A collection whose type is the same on both
+  sides is handed over as it is unless the configuration has a pair from its declared element
+  type: a pair from a derived type or from an interface does not reach its elements. A public
+  field and a flattened member are always handed over by reference.
 
 ### DI Integration (NEW!)
 ```csharp

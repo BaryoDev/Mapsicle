@@ -83,9 +83,18 @@ namespace Mapsicle.Fluent.Tests
 
         public record FncReceiptView(string Number, FncUserView? Buyer);
 
-        public class FncOrder
+        public class FncOrderBase
         {
             public int Id { get; set; }
+        }
+
+        public interface IFncOrder
+        {
+            int Id { get; }
+        }
+
+        public class FncOrder : FncOrderBase, IFncOrder
+        {
             public FncUser? Customer { get; set; }
             public List<FncUser> Watchers { get; set; } = new();
             public FncUser[] Reviewers { get; set; } = Array.Empty<FncUser>();
@@ -865,6 +874,935 @@ namespace Mapsicle.Fluent.Tests
             Assert.NotSame(box.Owner, copy.Owner);
             Assert.Same(box.Tag, copy.Tag);
             Assert.Same(box.Tags, copy.Tags);
+        }
+
+        // The typed entry point names a source type, and the caller's variable can be declared
+        // above what it holds. Planning for the declared type found no pair for an order passed
+        // as its base class, its interface or object, so the whole graph went to the core mapper.
+
+        private static readonly Dictionary<string, Func<IMapper, FncOrder, FncOrderView?>> DeclaredAs = new()
+        {
+            ["base class"] = (mapper, order) => mapper.Map<FncOrderBase, FncOrderView>(order),
+            ["interface"] = (mapper, order) => mapper.Map<IFncOrder, FncOrderView>(order),
+            ["object"] = (mapper, order) => mapper.Map<object, FncOrderView>(order),
+        };
+
+        private static readonly Dictionary<string, Func<IMapper, FncOrder, FncOrderView, FncOrderView>> DeclaredOnto = new()
+        {
+            ["base class"] = (mapper, order, view) => mapper.Map<FncOrderBase, FncOrderView>(order, view),
+            ["interface"] = (mapper, order, view) => mapper.Map<IFncOrder, FncOrderView>(order, view),
+            ["object"] = (mapper, order, view) => mapper.Map<object, FncOrderView>(order, view),
+        };
+
+        public static IEnumerable<object[]> DeclaredShapeNames() =>
+            from declared in DeclaredAs.Keys
+            from shape in Shapes.Keys
+            select new object[] { declared, shape };
+
+        [Theory]
+        [MemberData(nameof(DeclaredShapeNames))]
+        public void TheTypedEntryPointMapsTheInstanceNotTheDeclaredType(string declared, string shape)
+        {
+            var view = DeclaredAs[declared](IgnoringPassword(), OrderHolding(Ann))!;
+
+            Assert.Equal(7, view.Id);
+            Assert.NotNull(view.Customer);
+            Assert.Null(Shapes[shape](view).Password);
+            Assert.Equal("ann", Shapes[shape](view).Name);
+        }
+
+        [Theory]
+        [MemberData(nameof(DeclaredShapeNames))]
+        public void MappingOntoAnExistingDestinationMapsTheInstanceNotTheDeclaredType(string declared, string shape)
+        {
+            var view = DeclaredOnto[declared](IgnoringPassword(), OrderHolding(Ann), new FncOrderView { Id = -1 });
+
+            Assert.Equal(7, view.Id);
+            Assert.NotNull(view.Customer);
+            Assert.Null(Shapes[shape](view).Password);
+            Assert.Equal("ann", Shapes[shape](view).Name);
+        }
+
+        public interface IFncBadge
+        {
+            string Name { get; }
+        }
+
+        public class FncGuard : FncUser, IFncBadge
+        {
+        }
+
+        public class FncBadge : IFncBadge
+        {
+            public string Name { get; set; } = "";
+        }
+
+        [Fact]
+        public void TheTypedEntryPointAppliesAPairToAnInstanceDeclaredAsObjectOrAnInterface()
+        {
+            var mapper = IgnoringPassword();
+            var guard = new FncGuard { Name = "gil", Password = "hunter2" };
+
+            var asObject = mapper.Map<object, FncUserView>(guard)!;
+            var asInterface = mapper.Map<IFncBadge, FncUserView>(guard)!;
+            var ontoExisting = mapper.Map<object, FncUserView>(guard, new FncUserView());
+
+            Assert.All(new[] { asObject, asInterface, ontoExisting }, view =>
+            {
+                Assert.Equal("gil", view.Name);
+                Assert.Null(view.Password);
+            });
+        }
+
+        [Fact]
+        public void TheTypedEntryPointReturnsTheIncludedDestinationForADerivedInstance()
+        {
+            var mapper = new MapperConfiguration(c =>
+            {
+                c.CreateMap<FncUser, FncUserView>().Include<FncAdmin, FncAdminView>();
+                c.CreateMap<FncAdmin, FncAdminView>().ForMember(d => d.Password, o => o.Ignore());
+            }).CreateMapper();
+
+            var view = mapper.Map<FncUser, FncUserView>(new FncAdmin { Name = "root", Password = "hunter2", Level = 9 });
+
+            var admin = Assert.IsType<FncAdminView>(view);
+            Assert.Equal(9, admin.Level);
+            Assert.Null(admin.Password);
+        }
+
+        /// <summary>
+        /// Mapping the instance means its own members too, which is what
+        /// <c>Map&lt;TDest&gt;(object)</c> has always done with a pair registered for a base type.
+        /// </summary>
+        [Fact]
+        public void TheTypedEntryPointsMapMembersOnlyTheInstanceHas()
+        {
+            var mapper = new MapperConfiguration(c =>
+                c.CreateMap<FncUser, FncAdminView>().ForMember(d => d.Password, o => o.Ignore())).CreateMapper();
+            FncAdmin Admin() => new() { Name = "root", Password = "hunter2", Level = 9 };
+
+            var untyped = mapper.Map<FncAdminView>(Admin())!;
+            var typed = mapper.Map<FncUser, FncAdminView>(Admin())!;
+            var inPlace = mapper.Map<FncUser, FncAdminView>(Admin(), new FncAdminView());
+
+            Assert.All(new[] { untyped, typed, inPlace }, view =>
+            {
+                Assert.Equal("root", view.Name);
+                Assert.Equal(9, view.Level);
+                Assert.Null(view.Password);
+            });
+        }
+
+        [Fact]
+        public void AConverterRegisteredForTheDeclaredTypeStillConvertsTheInstance()
+        {
+            var mapper = new MapperConfiguration(c =>
+                c.CreateConverter<IFncBadge, FncUserView>(s => new FncUserView { Name = "converted:" + s.Name })).CreateMapper();
+
+            var view = mapper.Map<IFncBadge, FncUserView>(new FncGuard { Name = "gil", Password = "hunter2" })!;
+
+            Assert.Equal("converted:gil", view.Name);
+            Assert.Null(view.Password);
+        }
+
+        [Fact]
+        public void MappingADerivedInstanceOntoAnExistingDestinationUsesTheBasePair()
+        {
+            var mapper = IgnoringPassword();
+            FncAdmin Admin() => new() { Name = "root", Password = "hunter2", Level = 9 };
+
+            var namedAsItself = mapper.Map<FncAdmin, FncUserView>(Admin(), new FncUserView());
+            var namedAsItsBase = mapper.Map<FncUser, FncUserView>(Admin(), new FncUserView());
+
+            Assert.All(new[] { namedAsItself, namedAsItsBase }, view =>
+            {
+                Assert.Equal("root", view.Name);
+                Assert.Null(view.Password);
+            });
+        }
+
+        /// <summary>
+        /// A pair registered with <c>Include</c> builds its own destination type. Onto a
+        /// destination that already exists it applies only when that destination is what it would
+        /// have built, and the base pair applies otherwise.
+        /// </summary>
+        [Fact]
+        public void AnIncludedPairAppliesOntoAnExistingDestinationOnlyWhenItCouldHaveBuiltIt()
+        {
+            var mapper = new MapperConfiguration(c =>
+            {
+                c.CreateMap<FncUser, FncUserView>().Include<FncAdmin, FncAdminView>().ForMember(d => d.Email, o => o.Ignore());
+                c.CreateMap<FncAdmin, FncAdminView>().ForMember(d => d.Password, o => o.Ignore());
+            }).CreateMapper();
+            FncAdmin Admin() => new() { Name = "root", Password = "hunter2", Email = "root@example.test", Level = 9 };
+
+            var ontoBase = mapper.Map<FncUser, FncUserView>(Admin(), new FncUserView());
+            var ontoDerived = mapper.Map<FncAdmin, FncAdminView>(Admin(), new FncAdminView());
+
+            Assert.Equal("root", ontoBase.Name);
+            Assert.Null(ontoBase.Email);
+            Assert.Equal("root", ontoDerived.Name);
+            Assert.Equal(9, ontoDerived.Level);
+            Assert.Null(ontoDerived.Password);
+        }
+
+        // A converter is registered for an exact destination type, and decimal? is not decimal.
+
+        public class FncPay
+        {
+            public decimal Salary { get; set; }
+            public int Grade { get; set; }
+        }
+
+        public class FncPayView
+        {
+            public decimal? Salary { get; set; }
+            public int? Grade { get; set; }
+        }
+
+        public class FncPayroll
+        {
+            public FncPay? Lead { get; set; }
+            public List<FncPay> Staff { get; set; } = new();
+            public FncPay[] Temps { get; set; } = Array.Empty<FncPay>();
+            public Dictionary<string, FncPay> ByDesk { get; set; } = new();
+            public List<FncPay> Alumni { get; set; } = new();
+        }
+
+        public class FncPayrollView
+        {
+            public FncPayView? Lead { get; set; }
+            public List<FncPayView> Staff { get; set; } = new();
+            public FncPayView[] Temps { get; set; } = Array.Empty<FncPayView>();
+            public Dictionary<string, FncPayView> ByDesk { get; set; } = new();
+            public List<FncPayView> Alumni { get; } = new();
+        }
+
+        private static FncPay Pay() => new() { Salary = 9000m, Grade = 3 };
+
+        private static FncPayroll Payroll() => new()
+        {
+            Lead = Pay(),
+            Staff = { Pay() },
+            Temps = new[] { Pay() },
+            ByDesk = { ["a"] = Pay() },
+            Alumni = { Pay() },
+        };
+
+        private static FncPayView PayAt(FncPayrollView view, string shape) => shape switch
+        {
+            "member" => view.Lead!,
+            "List" => view.Staff.Single(),
+            "array" => view.Temps.Single(),
+            "dictionary value" => view.ByDesk["a"],
+            "getter-only collection" => view.Alumni.Single(),
+            _ => throw new ArgumentOutOfRangeException(nameof(shape)),
+        };
+
+        [Theory]
+        [InlineData("member")]
+        [InlineData("List")]
+        [InlineData("array")]
+        [InlineData("dictionary value")]
+        [InlineData("getter-only collection")]
+        public void AConverterToANullableValueAppliesWhenItsMemberIsNested(string shape)
+        {
+            var mapper = new MapperConfiguration(c =>
+            {
+                c.CreateConverter<decimal, decimal?>(salary => null);
+                c.CreateConverter<int, int?>(grade => grade * 10);
+            }).CreateMapper();
+
+            var topLevel = mapper.Map<FncPayView>(Pay())!;
+            var constructed = PayAt(mapper.Map<FncPayrollView>(Payroll())!, shape);
+            var inPlace = PayAt(mapper.Map(Payroll(), new FncPayrollView()), shape);
+
+            Assert.All(new[] { topLevel, constructed, inPlace }, view =>
+            {
+                Assert.Null(view.Salary);
+                Assert.Equal(30, view.Grade);
+            });
+        }
+
+        // A struct destination. Every pass after construction was handed a copy of it, so a pair
+        // with a CreateMap came back all default, at the top level and nested.
+
+        public struct FncUserStruct
+        {
+            public string? Name { get; set; }
+            public string? Password { get; set; }
+            public string? Display { get; set; }
+        }
+
+        public record struct FncUserRecordStruct(string? Name, string? Password, string? Display);
+
+        public class FncTeam
+        {
+            public FncUser? Lead { get; set; }
+            public List<FncUser> Members { get; set; } = new();
+            public FncUser[] Reserves { get; set; } = Array.Empty<FncUser>();
+            public Dictionary<string, FncUser> ByRole { get; set; } = new();
+        }
+
+        public class FncTeamView<TView>
+            where TView : struct
+        {
+            public TView Lead { get; set; }
+            public List<TView> Members { get; set; } = new();
+            public TView[] Reserves { get; set; } = Array.Empty<TView>();
+            public Dictionary<string, TView> ByRole { get; set; } = new();
+        }
+
+        private static FncTeam Team(Func<FncUser> user) => new()
+        {
+            Lead = user(),
+            Members = { user() },
+            Reserves = new[] { user() },
+            ByRole = { ["owner"] = user() },
+        };
+
+        private static TView StructAt<TView>(IMapper mapper, string shape)
+            where TView : struct => shape switch
+            {
+                "top level" => mapper.Map<TView>(Ann()),
+                "typed top level" => mapper.Map<FncUser, TView>(Ann()),
+                "top level list" => mapper.Map<List<TView>>(new[] { Ann() })!.Single(),
+                "member" => mapper.Map<FncTeamView<TView>>(Team(Ann))!.Lead,
+                "List" => mapper.Map<FncTeamView<TView>>(Team(Ann))!.Members.Single(),
+                "array" => mapper.Map<FncTeamView<TView>>(Team(Ann))!.Reserves.Single(),
+                "dictionary value" => mapper.Map<FncTeamView<TView>>(Team(Ann))!.ByRole["owner"],
+                "member, onto an existing destination" => mapper.Map(Team(Ann), new FncTeamView<TView>()).Lead,
+                "List, onto an existing destination" => mapper.Map(Team(Ann), new FncTeamView<TView>()).Members.Single(),
+                _ => throw new ArgumentOutOfRangeException(nameof(shape)),
+            };
+
+        public static IEnumerable<object[]> StructShapeNames() => new[]
+        {
+            "top level", "typed top level", "top level list", "member", "List", "array", "dictionary value",
+            "member, onto an existing destination", "List, onto an existing destination",
+        }.Select(name => new object[] { name });
+
+        [Theory]
+        [MemberData(nameof(StructShapeNames))]
+        public void AStructPairMapsThroughItsConfigurationWhereverItSits(string shape)
+        {
+            var mapper = new MapperConfiguration(c =>
+            {
+                c.CreateMap<FncUser, FncUserStruct>()
+                    .ForMember(d => d.Password, o => o.Ignore())
+                    .ForMember(d => d.Display, o => o.MapFrom(s => s.Name + "!"));
+                c.CreateMap<FncUser, FncUserRecordStruct>()
+                    .ForMember(d => d.Password, o => o.Ignore())
+                    .ForMember(d => d.Display, o => o.MapFrom(s => s.Name + "!"));
+            }).CreateMapper();
+
+            var plain = StructAt<FncUserStruct>(mapper, shape);
+            var record = StructAt<FncUserRecordStruct>(mapper, shape);
+
+            Assert.Equal("ann", plain.Name);
+            Assert.Null(plain.Password);
+            Assert.Equal("ann!", plain.Display);
+            Assert.Equal(new FncUserRecordStruct("ann", null, "ann!"), record);
+        }
+
+        [Theory]
+        [MemberData(nameof(StructShapeNames))]
+        public void AStructPairWithNothingConfiguredStillMapsItsMembers(string shape)
+        {
+            var mapper = new MapperConfiguration(c =>
+            {
+                c.CreateMap<FncUser, FncUserStruct>();
+                c.CreateMap<FncUser, FncUserRecordStruct>();
+            }).CreateMapper();
+
+            var plain = StructAt<FncUserStruct>(mapper, shape);
+            var record = StructAt<FncUserRecordStruct>(mapper, shape);
+
+            Assert.Equal("ann", plain.Name);
+            Assert.Equal("hunter2", plain.Password);
+            Assert.Equal(new FncUserRecordStruct("ann", "hunter2", null), record);
+        }
+
+        [Fact]
+        public void HooksOnAStructPairRunOncePerValue()
+        {
+            var before = 0;
+            var after = 0;
+            var mapper = new MapperConfiguration(c =>
+                c.CreateMap<FncUser, FncUserStruct>().BeforeMap((s, d) => before++).AfterMap((s, d) => after++)).CreateMapper();
+
+            mapper.Map<FncTeamView<FncUserStruct>>(Team(Ann));
+
+            Assert.Equal(4, before);
+            Assert.Equal(4, after);
+        }
+
+        /// <summary>
+        /// The convention pass has no rule for a struct member of another type and leaves it at
+        /// its default. That still holds for an instance no pair applies to.
+        /// </summary>
+        [Fact]
+        public void AStructMemberWhoseInstanceHasNoPairIsLeftAtItsDefault()
+        {
+            var mapper = new MapperConfiguration(c =>
+                c.CreateMap<FncAdmin, FncUserStruct>().ForMember(d => d.Password, o => o.Ignore())).CreateMapper();
+
+            var ofAUser = mapper.Map<FncTeamView<FncUserStruct>>(new FncTeam { Lead = Ann() })!;
+            var ofAnAdmin = mapper.Map<FncTeamView<FncUserStruct>>(new FncTeam { Lead = new FncAdmin { Name = "root", Password = "hunter2" } })!;
+
+            Assert.Equal(default, ofAUser.Lead);
+            Assert.Equal("root", ofAnAdmin.Lead.Name);
+            Assert.Null(ofAnAdmin.Lead.Password);
+        }
+
+        // A pair from a type to itself, on a graph that points back at itself.
+
+        public class FncNode
+        {
+            public string Name { get; set; } = "";
+            public string? Secret { get; set; }
+            public FncNode? Parent { get; set; }
+            public List<FncNode> Children { get; set; } = new();
+        }
+
+        private static FncNode Tree(int children)
+        {
+            var root = new FncNode { Name = "root", Secret = "s" };
+            for (var i = 0; i < children; i++)
+            {
+                root.Children.Add(new FncNode { Name = "child " + i, Secret = "s", Parent = root });
+            }
+
+            return root;
+        }
+
+        /// <summary>
+        /// A self map that copies each node at most <paramref name="limit"/> times in all. The
+        /// hook throws past the limit, because a mapper that copies a node once for every path
+        /// that leads to it does not come back to be asserted on.
+        /// </summary>
+        private static IMapper CopyingNodes(int limit, Action copied) =>
+            new MapperConfiguration(c => c.CreateMap<FncNode, FncNode>()
+                .ForMember(d => d.Secret, o => o.Ignore())
+                .BeforeMap((s, d) =>
+                {
+                    copied();
+                    if (--limit < 0) throw new InvalidOperationException("A node was copied more than once.");
+                })).CreateMapper();
+
+        [Theory]
+        [InlineData(3)]
+        [InlineData(50)]
+        [InlineData(1000)]
+        public void ASelfMapCopiesEachNodeOfATreeWithParentPointersOnce(int children)
+        {
+            var copies = 0;
+            var mapper = CopyingNodes(children + 1, () => copies++);
+            var root = Tree(children);
+
+            var copy = mapper.Map<FncNode>(root)!;
+
+            Assert.Equal(children + 1, copies);
+            Assert.NotSame(root, copy);
+            Assert.Null(copy.Secret);
+            Assert.Null(copy.Parent);
+            Assert.Equal(root.Children.Select(child => child.Name), copy.Children.Select(child => child.Name));
+            Assert.All(copy.Children, child =>
+            {
+                Assert.Same(copy, child.Parent);
+                Assert.Null(child.Secret);
+                Assert.Empty(child.Children);
+            });
+            Assert.DoesNotContain(copy.Children, child => root.Children.Contains(child));
+            Assert.Equal("s", root.Children[0].Secret);
+        }
+
+        [Theory]
+        [InlineData(3)]
+        [InlineData(50)]
+        [InlineData(1000)]
+        public void ASelfMapOntoAnExistingRootGivesEveryChildThatRootAsItsParent(int children)
+        {
+            var copies = 0;
+            var mapper = CopyingNodes(children + 1, () => copies++);
+            var root = Tree(children);
+            var destination = new FncNode();
+
+            var result = mapper.Map(root, destination);
+
+            Assert.Same(destination, result);
+            Assert.Equal(children + 1, copies);
+            Assert.Equal("root", destination.Name);
+            Assert.Null(destination.Secret);
+            Assert.Equal(children, destination.Children.Count);
+            Assert.All(destination.Children, child =>
+            {
+                Assert.Same(destination, child.Parent);
+                Assert.Null(child.Secret);
+            });
+        }
+
+        [Fact]
+        public void ASelfMapCopiesAChainLinkedBothWaysOnce()
+        {
+            var copies = 0;
+            var mapper = CopyingNodes(100, () => copies++);
+            var first = new FncNode { Name = "0", Secret = "s" };
+            var last = first;
+            for (var i = 1; i < 100; i++)
+            {
+                var next = new FncNode { Name = i.ToString(), Secret = "s", Parent = last };
+                last.Children.Add(next);
+                last = next;
+            }
+
+            var copy = mapper.Map<FncNode>(first)!;
+
+            Assert.Equal(100, copies);
+            var length = 1;
+            for (var at = copy; at.Children.Count > 0; at = at.Children[0])
+            {
+                Assert.Same(at, at.Children[0].Parent);
+                Assert.Null(at.Secret);
+                length++;
+            }
+
+            Assert.Equal(100, length);
+        }
+
+        [Fact]
+        public void TwoSelfMapsCopyACycleBetweenTheirTypesOnce()
+        {
+            var buyers = 0;
+            var purchases = 0;
+            var mapper = new MapperConfiguration(c =>
+            {
+                c.CreateMap<FncBuyer, FncBuyer>().ForMember(d => d.Password, o => o.Ignore()).AfterMap((s, d) => buyers++);
+                c.CreateMap<FncPurchase, FncPurchase>().AfterMap((s, d) =>
+                {
+                    if (++purchases > 3) throw new InvalidOperationException("A purchase was copied more than once.");
+                });
+            }).CreateMapper();
+            var buyer = new FncBuyer { Name = "ann", Password = "hunter2" };
+            for (var id = 1; id <= 3; id++) buyer.Purchases.Add(new FncPurchase { Id = id, Buyer = buyer });
+
+            var copy = mapper.Map<FncBuyer>(buyer)!;
+
+            Assert.Equal(1, buyers);
+            Assert.Equal(3, purchases);
+            Assert.Null(copy.Password);
+            Assert.Equal(new[] { 1, 2, 3 }, copy.Purchases.Select(purchase => purchase.Id));
+            Assert.All(copy.Purchases, purchase => Assert.Same(copy, purchase.Buyer));
+        }
+
+        /// <summary>
+        /// The copies are kept for one call. An instance reached twice in that call is one object
+        /// in the result, as it was in the source, and the next call starts again.
+        /// </summary>
+        [Fact]
+        public void ASelfMapCopiesAnInstanceReferencedTwiceOncePerCall()
+        {
+            var copies = 0;
+            var mapper = new MapperConfiguration(c =>
+            {
+                c.CreateMap<FncUser, FncUser>().ForMember(d => d.Password, o => o.Ignore()).AfterMap((s, d) => copies++);
+                c.CreateMap<FncBox, FncBoxCopy>();
+            }).CreateMapper();
+            var shared = Ann();
+            var box = new FncBox { Owner = shared, Members = { shared }, Named = { ["a"] = shared }, Guests = { shared } };
+
+            var copy = mapper.Map<FncBoxCopy>(box)!;
+            var again = mapper.Map<FncBoxCopy>(box)!;
+
+            Assert.Equal(2, copies);
+            Assert.NotSame(shared, copy.Owner);
+            Assert.Null(copy.Owner!.Password);
+            Assert.Same(copy.Owner, copy.Members.Single());
+            Assert.Same(copy.Owner, copy.Named["a"]);
+            Assert.Same(copy.Owner, copy.Guests.Single());
+            Assert.NotSame(copy.Owner, again.Owner);
+        }
+
+        // Guards on the paths above. Each of these was a branch no test would have missed.
+
+        public class FncGrowing<T>
+        {
+            public T? Value { get; set; }
+            public FncGrowing<List<T>>? Next { get; set; }
+        }
+
+        public class FncGrowingView<T>
+        {
+            public T? Value { get; set; }
+            public FncGrowingView<List<T>>? Next { get; set; }
+        }
+
+        /// <summary>
+        /// A generic type that holds a larger instance of itself has no last type to visit. The
+        /// search for a configured pair under it walked 4,096 of them before it answered.
+        /// </summary>
+        [Fact]
+        public void ADestinationThatNeverRunsOutOfNewTypesMapsWithoutWalkingThemAll()
+        {
+            var mapper = IgnoringPassword();
+            var source = new FncGrowing<int> { Value = 5, Next = new FncGrowing<List<int>> { Value = new List<int> { 6 } } };
+
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            var view = mapper.Map<FncGrowingView<int>>(source)!;
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            Assert.Equal(5, view.Value);
+            Assert.Equal(6, view.Next!.Value!.Single());
+            Assert.Null(view.Next.Next);
+            Assert.True(allocated < FirstMapOfAGrowingTypeBudget, $"The first map allocated {allocated} B, budget {FirstMapOfAGrowingTypeBudget} B");
+        }
+
+        // Measured 105 KB on .NET 8 and on .NET 10, nearly all of it compiling the two maps. With
+        // the walk of 4,096 types it measured 12.5 MB.
+        private const long FirstMapOfAGrowingTypeBudget = 500_000;
+
+        private static int Levels(FncLinkView? view)
+        {
+            var levels = 0;
+            for (var at = view; at != null; at = at.Next) levels++;
+            return levels;
+        }
+
+        [Fact]
+        public void ACycleStopsAtTheSameLevelOntoAnExistingDestinationAsOntoANewOne()
+        {
+            var mapper = new MapperConfiguration(c =>
+                c.CreateMap<FncLink, FncLinkView>().ForMember(d => d.Secret, o => o.Ignore())).CreateMapper();
+            var link = new FncLink { Value = 1, Secret = "s" };
+            link.Next = link;
+
+            var constructed = Levels(mapper.Map<FncLinkView>(link));
+            var inPlace = Levels(mapper.Map(link, new FncLinkView()));
+
+            Assert.InRange(constructed, 2, Mapper.MaxDepth + 2);
+            Assert.Equal(constructed, inPlace);
+        }
+
+        public class FncCache
+        {
+            public FncUser? Owner { get; set; }
+            public List<FncUserView> Recent { get; set; } = new();
+        }
+
+        public class FncCacheCopy
+        {
+            public FncUserView? Owner { get; set; }
+            public List<FncUserView> Recent { get; set; } = new();
+        }
+
+        [Fact]
+        public void AListOfADestinationTypeWithNoMapFromThatTypeIsStillTheSameList()
+        {
+            var mapper = IgnoringPassword();
+            var cache = new FncCache { Owner = Ann(), Recent = { new FncUserView { Name = "seen" } } };
+
+            var copy = mapper.Map<FncCacheCopy>(cache)!;
+
+            Assert.Null(copy.Owner!.Password);
+            Assert.Same(cache.Recent, copy.Recent);
+        }
+
+        public class FncArchive
+        {
+            public string Title { get; set; } = "";
+            public List<FncUser> Sealed { get; set; } = new();
+        }
+
+        public class FncArchiveView
+        {
+            public string Title { get; set; } = "";
+            public ICollection<FncUserView> Sealed { get; } = Array.AsReadOnly(new[] { new FncUserView { Name = "kept" } });
+        }
+
+        [Fact]
+        public void AReadOnlyCollectionWithNoSetterIsLeftAsItIs()
+        {
+            var mapper = IgnoringPassword();
+
+            var view = mapper.Map<FncArchiveView>(new FncArchive { Title = "2026", Sealed = { Ann() } })!;
+            var inPlace = mapper.Map(new FncArchive { Title = "2026", Sealed = { Ann() } }, new FncArchiveView());
+
+            Assert.All(new[] { view, inPlace }, archive =>
+            {
+                Assert.Equal("2026", archive.Title);
+                Assert.Equal("kept", archive.Sealed.Single().Name);
+            });
+        }
+
+        public class FncUserViewBag : List<FncUserView>
+        {
+        }
+
+        public class FncCrate
+        {
+            public List<FncUser> Packers { get; set; } = new();
+        }
+
+        public class FncCrateView
+        {
+            public List<FncUserView> Packers { get; } = new();
+        }
+
+        public class FncBin
+        {
+            public List<FncUser> Loaders { get; set; } = new();
+        }
+
+        public class FncBinView
+        {
+            public FncUserViewBag Loaders { get; } = new();
+        }
+
+        public class FncDepot
+        {
+            public FncCrate? Crate { get; set; }
+            public FncBin? Bin { get; set; }
+        }
+
+        public class FncDepotView
+        {
+            public FncCrateView? Crate { get; set; }
+            public FncBinView? Bin { get; set; }
+        }
+
+        /// <summary>
+        /// The only way from the depot to the user pair is a collection with no setter on a pair
+        /// nothing configures, once as a list and once as a class that derives from one.
+        /// </summary>
+        [Fact]
+        public void ACollectionWithNoSetterTwoLevelsDownAppliesNestedConfiguration()
+        {
+            var mapper = IgnoringPassword();
+            var depot = new FncDepot { Crate = new FncCrate { Packers = { Ann() } }, Bin = new FncBin { Loaders = { Ann() } } };
+
+            var constructed = mapper.Map<FncDepotView>(depot)!;
+            var inPlace = mapper.Map(depot, new FncDepotView());
+
+            Assert.All(new[] { constructed, inPlace }, view =>
+            {
+                Assert.Equal("ann", view.Crate!.Packers.Single().Name);
+                Assert.Null(view.Crate.Packers.Single().Password);
+                Assert.Equal("ann", view.Bin!.Loaders.Single().Name);
+                Assert.Null(view.Bin.Loaders.Single().Password);
+            });
+        }
+
+        public class FncCrew : List<string>
+        {
+            public FncUser? Lead { get; set; }
+        }
+
+        public class FncCrewView : List<string>
+        {
+            public FncCrewView()
+            {
+            }
+
+            public FncCrewView(IEnumerable<string> names)
+                : base(names)
+            {
+            }
+
+            public FncUserView? Lead { get; set; }
+        }
+
+        /// <summary>
+        /// A collection class nothing configures is built by the core through the constructor
+        /// that takes its elements, and its members then go through the configuration.
+        /// </summary>
+        [Fact]
+        public void ACollectionClassWithAConfiguredMemberKeepsItsElements()
+        {
+            var mapper = IgnoringPassword();
+            var crew = new FncCrew { Lead = Ann() };
+            crew.Add("deck");
+            crew.Add("engine");
+
+            var view = mapper.Map<FncCrewView>(crew)!;
+
+            Assert.Equal(new[] { "deck", "engine" }, view);
+            Assert.Equal("ann", view.Lead!.Name);
+            Assert.Null(view.Lead.Password);
+        }
+
+        public class FncPeer
+        {
+            public string Name { get; set; } = "";
+            public string? Password { get; set; }
+            public List<FncPeer> Peers { get; set; } = new();
+        }
+
+        public struct FncPeerStruct
+        {
+            public string? Name { get; set; }
+            public string? Password { get; set; }
+            public List<FncPeerStruct>? Peers { get; set; }
+        }
+
+        [Fact]
+        public void ACycleThroughAStructPairStops()
+        {
+            var mapper = new MapperConfiguration(c =>
+                c.CreateMap<FncPeer, FncPeerStruct>().ForMember(d => d.Password, o => o.Ignore())).CreateMapper();
+            var ann = new FncPeer { Name = "ann", Password = "hunter2" };
+            var bea = new FncPeer { Name = "bea", Password = "hunter2", Peers = { ann } };
+            ann.Peers.Add(bea);
+
+            var view = mapper.Map<FncPeerStruct>(ann);
+
+            var levels = 0;
+            for (FncPeerStruct? at = view; at != null; at = at.Value.Peers?.Count > 0 ? at.Value.Peers[0] : null)
+            {
+                Assert.Equal(levels % 2 == 0 ? "ann" : "bea", at.Value.Name);
+                Assert.Null(at.Value.Password);
+                levels++;
+            }
+
+            // Past the ceiling the mapper looks for an instance it has already seen on the way
+            // down, and this cycle takes three more levels to show it one.
+            Assert.InRange(levels, 2, Mapper.MaxDepth + 4);
+        }
+
+        [Fact]
+        public void AMemberWhoseInstanceHasNoPairIsSharedEvenWhenADerivedTypeHasOne()
+        {
+            var mapper = new MapperConfiguration(c =>
+            {
+                c.CreateMap<FncAdmin, FncUser>().ForMember(d => d.Password, o => o.Ignore());
+                c.CreateMap<FncBox, FncBoxCopy>();
+            }).CreateMapper();
+            var ofAUser = new FncBox { Owner = Ann() };
+            var ofAnAdmin = new FncBox { Owner = new FncAdmin { Name = "root", Password = "hunter2" } };
+
+            var shared = mapper.Map<FncBoxCopy>(ofAUser)!.Owner;
+            var mapped = mapper.Map<FncBoxCopy>(ofAnAdmin)!.Owner!;
+
+            Assert.Same(ofAUser.Owner, shared);
+            Assert.NotSame(ofAnAdmin.Owner, mapped);
+            Assert.Equal("root", mapped.Name);
+            Assert.Null(mapped.Password);
+        }
+
+        [Fact]
+        public void APairFromAnInterfaceAppliesToAMemberDeclaredAsAClassThatDoesNotImplementIt()
+        {
+            var mapper = new MapperConfiguration(c =>
+            {
+                c.CreateMap<IFncBadge, FncUser>().ForMember(d => d.Password, o => o.Ignore());
+                c.CreateMap<FncBox, FncBoxCopy>();
+            }).CreateMapper();
+            var box = new FncBox { Owner = new FncGuard { Name = "gil", Password = "hunter2" } };
+
+            var owner = mapper.Map<FncBoxCopy>(box)!.Owner!;
+
+            Assert.NotSame(box.Owner, owner);
+            Assert.Equal("gil", owner.Name);
+            Assert.Null(owner.Password);
+        }
+
+        public class FncGate
+        {
+            public IFncBadge? Keeper { get; set; }
+        }
+
+        public class FncGateCopy
+        {
+            public IFncBadge? Keeper { get; set; }
+        }
+
+        [Fact]
+        public void APairToAnInterfaceAppliesToAMemberDeclaredAsThatInterface()
+        {
+            var mapper = new MapperConfiguration(c =>
+                c.CreateMap<FncUser, IFncBadge>().ConstructUsing(s => new FncBadge { Name = "badge:" + s.Name })).CreateMapper();
+            var gate = new FncGate { Keeper = new FncGuard { Name = "gil", Password = "hunter2" } };
+
+            var keeper = mapper.Map<FncGateCopy>(gate)!.Keeper;
+
+            Assert.Equal("badge:gil", Assert.IsType<FncBadge>(keeper).Name);
+        }
+
+        [Fact]
+        public void AMemberOfTheSameTypeTheParentDecidesIsNotMappedThroughTheSelfMap()
+        {
+            var copies = 0;
+            var chosen = new FncUser { Name = "from the box pair" };
+            var mapper = new MapperConfiguration(c =>
+            {
+                c.CreateMap<FncUser, FncUser>().AfterMap((s, d) => copies++);
+                c.CreateMap<FncBox, FncBoxCopy>()
+                    .ForMember(d => d.Owner, o => o.Ignore())
+                    .ForMember(d => d.Members, o => o.ResolveUsing(s => new List<FncUser> { chosen }));
+            }).CreateMapper();
+
+            var copy = mapper.Map<FncBoxCopy>(Box())!;
+
+            Assert.Null(copy.Owner);
+            Assert.Same(chosen, copy.Members.Single());
+            Assert.Equal(2, copies);
+        }
+
+        [Fact]
+        public void AConstructUsingOnAPairThatHoldsAConfiguredPairReturnsWhatItBuilt()
+        {
+            var calls = 0;
+            var mapper = new MapperConfiguration(c =>
+            {
+                c.CreateMap<FncUser, FncUserView>().AfterMap((s, d) => calls++);
+                c.CreateMap<FncShipment, FncShipmentView>().ConstructUsing(s => new FncShipmentView { Carrier = "built:" + s.Carrier });
+            }).CreateMapper();
+
+            var view = mapper.Map<FncShipmentView>(new FncShipment { Carrier = "post", Receiver = Ann() })!;
+
+            Assert.Equal("built:post", view.Carrier);
+            Assert.Null(view.Receiver);
+            Assert.Equal(0, calls);
+        }
+
+        /// <summary>
+        /// A condition on the parent's member is asked before the member is mapped. Building a new
+        /// destination used to map the nested pair first, run its hooks and then discard it, where
+        /// mapping onto an existing destination ran none.
+        /// </summary>
+        [Fact]
+        public void AFalseConditionOnTheParentMemberMapsNothingAndRunsNoNestedHook()
+        {
+            var hooks = 0;
+            var asked = 0;
+            var mapper = new MapperConfiguration(c =>
+            {
+                c.CreateMap<FncUser, FncUserView>().BeforeMap((s, d) => hooks++).AfterMap((s, d) => hooks++);
+                c.CreateMap<FncEnvelope, FncEnvelopeView>()
+                    .ForMember(d => d.Owner, o => o.Condition(s => s.Label == "open"))
+                    .ForMember(d => d.Copies, o => o.Condition(s =>
+                    {
+                        asked++;
+                        return s.Label == "open";
+                    }));
+            }).CreateMapper();
+            FncEnvelope Envelope(string label) => new() { Label = label, Owner = Ann(), Copies = { Ann(), Ann() } };
+
+            var skipped = mapper.Map<FncEnvelopeView>(Envelope("sealed"))!;
+            var skippedInPlace = mapper.Map(Envelope("sealed"), new FncEnvelopeView());
+
+            Assert.Equal(0, hooks);
+            Assert.Equal(2, asked);
+            Assert.Equal("sealed", skipped.Label);
+            Assert.Null(skipped.Owner);
+            Assert.Null(skippedInPlace.Owner);
+            Assert.Empty(skippedInPlace.Copies);
+
+            var mapped = mapper.Map<FncEnvelopeView>(Envelope("open"))!;
+
+            Assert.Equal(6, hooks);
+            Assert.Equal(3, asked);
+            Assert.Equal("ann", mapped.Owner!.Name);
+            Assert.Equal(2, mapped.Copies.Count);
         }
     }
 }

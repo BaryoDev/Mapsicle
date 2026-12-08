@@ -524,7 +524,12 @@ namespace Mapsicle.Fluent
         TDest? Map<TDest>(object? source);
 
         /// <summary>Maps a statically-typed source into a new <typeparamref name="TDest"/>.</summary>
-        /// <typeparam name="TSource">The source type.</typeparam>
+        /// <remarks>
+        /// The pair that applies is the one for the type of the instance, as with
+        /// <see cref="Map{TDest}(object)"/>. A source declared as a base class, an interface or
+        /// <c>object</c> is mapped as what it holds.
+        /// </remarks>
+        /// <typeparam name="TSource">The type the source is declared as.</typeparam>
         /// <typeparam name="TDest">The destination type.</typeparam>
         /// <param name="source">The source object, or null.</param>
         /// <returns>The mapped instance, or the destination default when source is null.</returns>
@@ -534,9 +539,10 @@ namespace Mapsicle.Fluent
         /// <remarks>
         /// A directly-assignable reference-typed member is shared with the source rather than
         /// copied, so mutating the source afterwards reaches into the destination. A member whose
-        /// pair has a map in the configuration is mapped through that map instead.
+        /// pair has a map in the configuration is mapped through that map instead. The pair that
+        /// applies is the one for the type of the instance, not for <typeparamref name="TSource"/>.
         /// </remarks>
-        /// <typeparam name="TSource">The source type.</typeparam>
+        /// <typeparam name="TSource">The type the source is declared as.</typeparam>
         /// <typeparam name="TDest">The destination type.</typeparam>
         /// <param name="source">The source object.</param>
         /// <param name="destination">The instance to populate.</param>
@@ -549,27 +555,94 @@ namespace Mapsicle.Fluent
         private readonly MapperConfiguration _config;
         private readonly ConcurrentDictionary<(Type, Type), Delegate> _compiledMappers = new();
 
-        public FluentMapper(MapperConfiguration config) => _config = config;
+        // Whether any pair maps a type onto itself or onto something it derives from. Only such a
+        // pair copies an instance the convention pass would have handed over by reference, so
+        // only then can one call come to the same instance twice. See CopyScope.
+        private readonly bool _copiesOnce;
+
+        public FluentMapper(MapperConfiguration config)
+        {
+            _config = config;
+            _copiesOnce = HasPairOntoItsOwnKind(config);
+        }
 
         internal MapperConfiguration Configuration => _config;
 
         public TDest? Map<TDest>(object? source)
         {
             if (source is null) return default;
-            return MapInternal<TDest>(source, source.GetType());
+
+            var sourceType = source.GetType();
+            return _copiesOnce
+                ? MapInScope<TDest>(source, sourceType, null)
+                : MapInternal<TDest>(source, sourceType);
         }
 
         public TDest? Map<TSource, TDest>(TSource? source)
         {
             if (source is null) return default;
-            return MapInternal<TDest>(source, typeof(TSource));
+
+            // TSource is what the caller's variable is declared as, which can sit above what it
+            // holds. Planning for the declared type found no pair for a User passed as an IUser or
+            // as object, so the call fell through to the core mapper and the pair's Ignore was
+            // skipped, while Map<TDest>(object) on the same instance applied it.
+            var sourceType = typeof(TSource);
+            OverridePlan? plan = null;
+
+            if (!typeof(TSource).IsValueType)
+            {
+                var held = source.GetType();
+                if (!ReferenceEquals(held, sourceType))
+                {
+                    plan = PlanForInstance<TDest>(held, ref sourceType);
+                }
+            }
+
+            return _copiesOnce
+                ? MapInScope<TDest>(source, sourceType, plan)
+                : MapInternal<TDest>(source, sourceType, plan);
+        }
+
+        /// <summary>
+        /// The plan for an instance whose type is not the one the caller named.
+        /// </summary>
+        private OverridePlan PlanForInstance<TDest>(Type held, ref Type sourceType)
+        {
+            var plan = GetPlan<TDest>(held);
+
+            // A converter is found by its exact pair, so one registered for the declared type is
+            // still the one to use when nothing is configured for the instance's own type.
+            if (plan.Converter is null && plan.TypeMap is null)
+            {
+                var declared = GetPlan<TDest>(sourceType);
+                if (declared.Converter != null) return declared;
+            }
+
+            sourceType = held;
+            return plan;
+        }
+
+        private TDest? MapInScope<TDest>(object source, Type sourceType, OverridePlan? plan)
+        {
+            var scope = _copyScope ??= new CopyScope();
+            scope.Depth++;
+
+            try
+            {
+                return MapInternal<TDest>(source, sourceType, plan);
+            }
+            finally
+            {
+                scope.Leave();
+            }
         }
 
         public TDest Map<TSource, TDest>(TSource source, TDest destination)
         {
             if (source is null || destination is null) return destination;
 
-            var plan = GetInPlacePlan(typeof(TSource), typeof(TDest));
+            // The instance decides which pair applies, as it does on the constructing doors.
+            var plan = GetInPlacePlan(typeof(TSource).IsValueType ? typeof(TSource) : source.GetType(), typeof(TDest));
             var typeMap = plan.TypeMap;
 
             // A member that maps back through this mapper can lead to this source again, so the
@@ -578,8 +651,18 @@ namespace Mapsicle.Fluent
             object? counted = plan.RoutesNested ? source : null;
             if (counted != null && !Mapper.IncrementDepth(counted)) return destination;
 
+            CopyScope? copies = null;
+            if (_copiesOnce)
+            {
+                copies = _copyScope ??= new CopyScope();
+                copies.Depth++;
+            }
+
             try
             {
+                // A member that points back at this source receives this destination.
+                if (plan.CopiesOnce) copies!.Add(this, source, typeof(TDest), destination);
+
                 typeMap?.GetBeforeMap()?.Invoke(source, destination);
 
                 if (typeof(TDest).IsValueType)
@@ -601,6 +684,7 @@ namespace Mapsicle.Fluent
             }
             finally
             {
+                copies?.Leave();
                 if (counted != null) Mapper.DecrementDepth(counted);
             }
         }
@@ -625,15 +709,19 @@ namespace Mapsicle.Fluent
             /// <summary>Some member of this pair maps back through this mapper.</summary>
             internal readonly bool RoutesNested;
 
+            /// <summary>The pair maps an instance onto its own kind. See <see cref="CopyScope"/>.</summary>
+            internal readonly bool CopiesOnce;
+
             internal InPlacePlan(
                 int version, ITypeMapConfiguration? typeMap, Action<object, object> convention, Action<object, object>? overrides,
-                bool routesNested)
+                bool routesNested, bool copiesOnce)
             {
                 Version = version;
                 TypeMap = typeMap;
                 Convention = convention;
                 Overrides = overrides;
                 RoutesNested = routesNested;
+                CopiesOnce = copiesOnce;
             }
         }
 
@@ -649,7 +737,11 @@ namespace Mapsicle.Fluent
                 return existing;
             }
 
-            var typeMap = _config.GetTypeMap(sourceType, destType);
+            // The pair for a base type applies to a derived instance, as it does when constructing.
+            // Only the exact pair was looked up here, so Map(admin, view) skipped an Ignore that
+            // Map<UserView>(admin) applied.
+            var typeMap = _config.GetTypeMap(sourceType, destType)
+                ?? FindPolymorphicTypeMap(sourceType, destType, ontoExisting: true);
             var memberConverters = MemberConverters(sourceType, destType);
             var routes = RoutesFor(sourceType, destType);
 
@@ -705,7 +797,8 @@ namespace Mapsicle.Fluent
                 typeMap,
                 ConventionFor(sourceType, destType, skip, routes),
                 Combine(actions),
-                routes != null);
+                routes != null,
+                CopiesOnceFor(typeMap, sourceType, destType));
 
             _inPlacePlans[key] = plan;
             return plan;
@@ -844,9 +937,21 @@ namespace Mapsicle.Fluent
                 return source.MapTo<TDest>();
             }
 
+            if (typeof(TDest).IsValueType)
+            {
+                return MapValue<TDest>(source, plan);
+            }
+
             if (plan.Routed != null)
             {
                 return MapRouted<TDest>(source, plan);
+            }
+
+            CopyScope? copies = null;
+            if (plan.CopiesOnce)
+            {
+                copies = _copyScope;
+                if (copies != null && copies.TryGet(this, source, typeof(TDest), out var known)) return (TDest)known;
             }
 
             var typeMap = plan.TypeMap;
@@ -879,6 +984,7 @@ namespace Mapsicle.Fluent
                         overrides(source, result);
                     }
                     typeMap?.GetAfterMap()?.Invoke(source, result);
+                    copies?.Add(this, source, typeof(TDest), result);
                     return result;
                 }
             }
@@ -910,7 +1016,51 @@ namespace Mapsicle.Fluent
             // 5. AfterMap
             typeMap?.GetAfterMap()?.Invoke(source, result);
 
+            copies?.Add(this, source, typeof(TDest), result);
             return result;
+        }
+
+        /// <summary>
+        /// Maps into a value type.
+        /// </summary>
+        /// <remarks>
+        /// A struct passed to the member pass, the override pass or a hook is a copy, so whatever
+        /// they wrote was lost and <c>Map&lt;UserViewS&gt;(user)</c> came back all default for any
+        /// pair with a <c>CreateMap</c>. The core builds the value, which also covers a struct
+        /// filled through its constructor, and it is boxed once so the passes after it write to
+        /// the instance that is returned.
+        /// </remarks>
+        private TDest? MapValue<TDest>(object source, OverridePlan plan)
+        {
+            var typeMap = plan.TypeMap;
+            var factory = typeMap?.GetConstructorFactory();
+
+            object? boxed = factory != null ? factory(source) : source.MapTo<TDest>();
+            if (boxed is null) return default;
+
+            // The core filled every member by convention, so a value whose members could not be
+            // mapped again through this mapper is not returned at all.
+            var counted = plan.Routed != null;
+            if (counted && !Mapper.IncrementDepth(source)) return default;
+
+            try
+            {
+                typeMap?.GetBeforeMap()?.Invoke(source, boxed);
+                plan.Routed?.Invoke(source, boxed);
+
+                if (plan.Apply is Action<object, object> overrides)
+                {
+                    overrides(source, boxed);
+                }
+
+                typeMap?.GetAfterMap()?.Invoke(source, boxed);
+
+                return (TDest)boxed;
+            }
+            finally
+            {
+                if (counted) Mapper.DecrementDepth(source);
+            }
         }
 
         /// <summary>
@@ -978,6 +1128,9 @@ namespace Mapsicle.Fluent
             /// </summary>
             internal bool BuiltByCore;
 
+            /// <summary>The pair maps an instance onto its own kind. See <see cref="CopyScope"/>.</summary>
+            internal bool CopiesOnce;
+
             internal OverridePlan(int version, Delegate? apply, string[]? skip, Action<object, object>? convention)
             {
                 Version = version;
@@ -1031,9 +1184,9 @@ namespace Mapsicle.Fluent
                     var skip = UnconditionallyOverwritten<TDest>(typeMap, memberConverters);
                     plan = new OverridePlan(
                         version,
-                        BuildOverrideAction<TDest>(typeMap, memberConverters),
+                        OverridesFor<TDest>(typeMap, memberConverters, null),
                         skip,
-                        Mapper.GetInPlaceMapper(sourceType, destType, skip));
+                        destType.IsValueType ? null : Mapper.GetInPlaceMapper(sourceType, destType, skip));
                 }
                 else
                 {
@@ -1043,6 +1196,7 @@ namespace Mapsicle.Fluent
 
             plan.Converter = converter;
             plan.TypeMap = typeMap;
+            plan.CopiesOnce = CopiesOnceFor(typeMap, sourceType, destType);
             _overridePlans[key] = plan;
             return plan;
         }
@@ -1084,10 +1238,23 @@ namespace Mapsicle.Fluent
         }
 
         /// <summary>
+        /// The override action for a pair, in the shape its destination needs: typed for a
+        /// reference type, and over the box for a value type, which a typed action would copy.
+        /// </summary>
+        private static Delegate? OverridesFor<TDest>(
+            ITypeMapConfiguration? typeMap, Dictionary<string, Func<object, object?>>? memberConverters, HashSet<string>? decided) =>
+            typeof(TDest).IsValueType
+                ? BuildBoxedOverrideAction(typeof(TDest), typeMap, memberConverters, decided)
+                : BuildOverrideAction<TDest>(typeMap, memberConverters, decided);
+
+        /// <summary>
         /// Builds the override action, or null when no member on this pair has one.
         /// </summary>
+        /// <param name="typeMap">The pair's configuration, if it has one.</param>
+        /// <param name="memberConverters">Registered converters that apply to members of the pair.</param>
+        /// <param name="decided">Members whose condition an earlier pass has already acted on.</param>
         private static Action<object, TDest>? BuildOverrideAction<TDest>(
-            ITypeMapConfiguration? typeMap, Dictionary<string, Func<object, object?>>? memberConverters)
+            ITypeMapConfiguration? typeMap, Dictionary<string, Func<object, object?>>? memberConverters, HashSet<string>? decided)
         {
             var destProps = typeof(TDest).GetProperties(BindingFlags.Public | BindingFlags.Instance);
             var actions = new List<Action<object, TDest>>();
@@ -1095,6 +1262,7 @@ namespace Mapsicle.Fluent
             foreach (var destProp in destProps)
             {
                 if (!destProp.CanWrite) continue;
+                if (decided != null && decided.Contains(destProp.Name)) continue;
 
                 if (typeMap?.IsIgnored(destProp.Name) == true)
                 {
@@ -1134,6 +1302,50 @@ namespace Mapsicle.Fluent
             {
                 for (var i = 0; i < steps.Length; i++) steps[i](s, d);
             };
+        }
+
+        /// <summary>
+        /// The same overrides as <see cref="BuildOverrideAction{TDest}"/>, written to a boxed value.
+        /// </summary>
+        private static Action<object, object>? BuildBoxedOverrideAction(
+            Type destType, ITypeMapConfiguration? typeMap, Dictionary<string, Func<object, object?>>? memberConverters,
+            HashSet<string>? decided)
+        {
+            var actions = new List<Action<object, object>>();
+
+            foreach (var destProp in destType.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (!destProp.CanWrite) continue;
+                if (decided != null && decided.Contains(destProp.Name)) continue;
+
+                var ignored = typeMap?.IsIgnored(destProp.Name) == true;
+                var condition = ignored ? null : typeMap?.GetCondition(destProp.Name);
+                var customMapping = ignored ? null : ResolverFor(typeMap, memberConverters, destProp.Name);
+
+                if (!ignored && condition is null && customMapping is null) continue;
+
+                var set = CompileSetter(destType, destProp);
+                var defaultValue = GetDefault(destProp.PropertyType);
+
+                if (ignored)
+                {
+                    actions.Add((s, d) => set(d, defaultValue));
+                }
+                else if (condition != null && customMapping != null)
+                {
+                    actions.Add((s, d) => set(d, condition(s) ? customMapping(s) : defaultValue));
+                }
+                else if (condition != null)
+                {
+                    actions.Add((s, d) => { if (!condition(s)) set(d, defaultValue); });
+                }
+                else
+                {
+                    actions.Add((s, d) => set(d, customMapping!(s)));
+                }
+            }
+
+            return Combine(actions);
         }
 
         /// <summary>
@@ -1355,12 +1567,26 @@ namespace Mapsicle.Fluent
                 Type? resolvedFor = null;
                 OverridePlan? plan = null;
 
-                foreach (var item in source)
+                // A List<T> or an array is read by index. Enumerating either through the
+                // non-generic interface allocates an enumerator, 40 bytes for a list, on every
+                // collection mapped, and nested collections now come through here too.
+                if (source is System.Collections.IList indexed && IsListOrVector(source))
+                {
+                    for (var i = 0; i < indexed.Count; i++) Append(indexed[i]);
+                }
+                else
+                {
+                    foreach (var item in source) Append(item);
+                }
+
+                return result;
+
+                void Append(object? item)
                 {
                     if (item is null)
                     {
                         result.Add(default!);
-                        continue;
+                        return;
                     }
 
                     var itemType = item.GetType();
@@ -1378,8 +1604,14 @@ namespace Mapsicle.Fluent
                         ? mapper.MapInternal<TElement>(item, itemType)!
                         : mapper.MapResolved<TElement>(item, plan)!);
                 }
+            }
 
-                return result;
+            private static bool IsListOrVector(object source)
+            {
+                if (source is Array array) return array.Rank == 1;
+
+                var type = source.GetType();
+                return type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>);
             }
         }
 
@@ -1405,6 +1637,13 @@ namespace Mapsicle.Fluent
             var typeMap = plan.TypeMap;
             TDest? result = default;
 
+            CopyScope? copies = null;
+            if (plan.CopiesOnce)
+            {
+                copies = _copyScope;
+                if (copies != null && copies.TryGet(this, source, typeof(TDest), out var known)) return (TDest)known;
+            }
+
             // The core counts its own level while it builds the destination, so it has to finish
             // before this level is counted. Counting first would show the core an instance that is
             // already on the path, and past the ceiling it would take that for a cycle.
@@ -1424,18 +1663,12 @@ namespace Mapsicle.Fluent
                     if (result is null) return default;
                 }
 
-                typeMap?.GetBeforeMap()?.Invoke(source, result!);
+                // Before any member is mapped, so a member that points back at this source finds
+                // this copy rather than starting another.
+                copies?.Add(this, source, typeof(TDest), result!);
 
-                if (typeof(TDest).IsValueType)
-                {
-                    object boxed = result!;
-                    plan.Routed!(source, boxed);
-                    result = (TDest)boxed;
-                }
-                else
-                {
-                    plan.Routed!(source, result!);
-                }
+                typeMap?.GetBeforeMap()?.Invoke(source, result!);
+                plan.Routed!(source, result!);
 
                 if (plan.Apply is Action<object, TDest> overrides)
                 {
@@ -1460,6 +1693,7 @@ namespace Mapsicle.Fluent
             var skip = UnconditionallyOverwritten<TDest>(typeMap, memberConverters);
             var handled = skip is null ? new List<string>() : new List<string>(skip);
             var passes = new List<Action<object, object>>();
+            var decided = ConditionalPasses(sourceType, destType, typeMap, memberConverters, routes, handled, passes);
 
             if (routes.Members != null)
             {
@@ -1472,13 +1706,13 @@ namespace Mapsicle.Fluent
                 }
             }
 
-            // A pair nothing configures was mapped whole by the core. It still is wherever
-            // constructing it here and filling it in place would not come to the same thing: a
-            // struct, which the in-place pass would fill as a boxed copy, and a collection type,
-            // whose elements the in-place pass does not map.
+            // The core builds what cannot be constructed empty and filled in place: a type with no
+            // parameterless constructor, and a collection class nothing configures, which the core
+            // fills through its IEnumerable<T> constructor where the in-place pass would leave it
+            // empty. A value type is always built by the core (see MapValue).
             var unconfigured = typeMap is null && memberConverters is null;
             var builtByCore = Constructor<TDest>.Compiled is null
-                || (unconfigured && (destType.IsValueType || typeof(System.Collections.IEnumerable).IsAssignableFrom(destType)));
+                || (unconfigured && typeof(System.Collections.IEnumerable).IsAssignableFrom(destType));
 
             if (!builtByCore)
             {
@@ -1499,13 +1733,69 @@ namespace Mapsicle.Fluent
 
             return new OverridePlan(
                 version,
-                BuildOverrideAction<TDest>(typeMap, memberConverters),
+                OverridesFor<TDest>(typeMap, memberConverters, decided),
                 skip,
-                routed is null ? Mapper.GetInPlaceMapper(sourceType, destType, skip) : null)
+                routed is null && !destType.IsValueType ? Mapper.GetInPlaceMapper(sourceType, destType, skip) : null)
             {
                 Routed = routed,
                 BuiltByCore = builtByCore,
             };
+        }
+
+        /// <summary>
+        /// Adds the pass for each member that carries a condition and maps back through this
+        /// mapper, and returns the members whose condition those passes have fully dealt with.
+        /// </summary>
+        /// <remarks>
+        /// Elsewhere a condition picks between the value the convention pass produced and the
+        /// default, so the convention pass maps the member first. For a member that is itself a
+        /// configured pair that meant mapping it, running its BeforeMap and AfterMap, and throwing
+        /// the result away when the condition was false, which mapping onto an existing
+        /// destination never did. Here the condition is asked first and the member is mapped only
+        /// when it holds.
+        /// </remarks>
+        private HashSet<string>? ConditionalPasses(
+            Type sourceType, Type destType, ITypeMapConfiguration? typeMap,
+            Dictionary<string, Func<object, object?>>? memberConverters, NestedRoutes routes,
+            List<string> handled, List<Action<object, object>> passes)
+        {
+            if (typeMap is null) return null;
+
+            HashSet<string>? decided = null;
+
+            foreach (var destProp in Mapper.GetCachedProperties(destType))
+            {
+                var name = destProp.Name;
+                if (!destProp.CanWrite || handled.Contains(name, StringComparer.OrdinalIgnoreCase)) continue;
+
+                var condition = typeMap.GetCondition(name);
+                if (condition is null) continue;
+
+                Action<object, object>? single = null;
+                if (routes.Members != null && routes.Members.TryGetValue(name, out var routed))
+                {
+                    single = routed;
+                }
+                else if (routes.Hooked != null && routes.Hooked.Contains(name, StringComparer.OrdinalIgnoreCase))
+                {
+                    single = ConventionFor(sourceType, destType, EveryMemberBut(destType, name), routes);
+                }
+
+                if (single is null) continue;
+
+                handled.Add(name);
+
+                // The override pass writes the resolver's value or the default, so all that is
+                // left to do here is keep the convention pass away from the member.
+                if (ResolverFor(typeMap, memberConverters, name) != null) continue;
+
+                var set = CompileSetter(destType, destProp);
+                var unmapped = GetDefault(destProp.PropertyType);
+                passes.Add((s, d) => { if (condition(s)) single(s, d); else set(d, unmapped); });
+                (decided ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase)).Add(name);
+            }
+
+            return decided;
         }
 
         /// <summary>
@@ -1566,13 +1856,29 @@ namespace Mapsicle.Fluent
                     if (!ReachesConfiguration(memberType)) continue;
                     if (!MemberResolution.TryResolveSource(destProp, sourceProps, out var sourceProp) || sourceProp is null) continue;
 
+                    object? holder;
+
                     if (!memberType.IsAssignableFrom(sourceProp.PropertyType))
                     {
-                        (hooked ??= new List<string>()).Add(destProp.Name);
-                        continue;
+                        if (!PropertyConversion.IsComplexStruct(memberType))
+                        {
+                            (hooked ??= new List<string>()).Add(destProp.Name);
+                            continue;
+                        }
+
+                        // The convention pass has no rule for a member that is a struct of another
+                        // type and leaves it at its default, so there is no nested call to take
+                        // over. A struct member is mapped here when a pair in the configuration
+                        // applies to what the source member holds, and left alone otherwise.
+                        if (!IsConfiguredDestination(memberType) || !PropertyConversion.IsMappableSource(sourceProp.PropertyType)) continue;
+
+                        holder = NewHolder(memberType, Unconfigured.Left);
+                    }
+                    else
+                    {
+                        holder = SharedMemberHolder(sourceProp.PropertyType, memberType);
                     }
 
-                    var holder = SharedMemberHolder(sourceProp.PropertyType, memberType);
                     if (holder is null) continue;
 
                     var map = holder.GetType().GetMethod(nameof(NestedMember<object>.Map))!;
@@ -1593,7 +1899,7 @@ namespace Mapsicle.Fluent
                 bound ??= Mapper.GetBoundMembers(sourceType, destType);
                 if (!bound.TryGetValue(destProp.Name, out var path) || path.Count != 1 || path[0] is not PropertyInfo filledFrom) continue;
 
-                var filler = NewHolder(item, sharesUnconfigured: true);
+                var filler = NewHolder(item, Unconfigured.Shared);
                 var fill = filler.GetType().GetMethod(nameof(NestedMember<object>.Fill))!;
                 members ??= new Dictionary<string, Action<object, object>>(StringComparer.OrdinalIgnoreCase);
                 members[destProp.Name] = CompileMemberPass(sourceType, destType, (s, d) =>
@@ -1633,7 +1939,7 @@ namespace Mapsicle.Fluent
                 // Otherwise an element with none would come back as a copy made by convention,
                 // where today it is the same instance.
                 return ElementsAlwaysHaveAMap(sourceMember, destMember)
-                    ? NewHolder(destMember, sharesUnconfigured: false)
+                    ? NewHolder(destMember, Unconfigured.ByConvention)
                     : null;
             }
 
@@ -1647,7 +1953,7 @@ namespace Mapsicle.Fluent
                 if (map.SourceType.IsAssignableFrom(sourceMember) || sourceMember.IsAssignableFrom(map.SourceType)
                     || map.SourceType.IsInterface || sourceMember.IsInterface)
                 {
-                    return NewHolder(destMember, sharesUnconfigured: true);
+                    return NewHolder(destMember, Unconfigured.Shared);
                 }
             }
 
@@ -1690,8 +1996,21 @@ namespace Mapsicle.Fluent
             return false;
         }
 
-        private object NewHolder(Type destType, bool sharesUnconfigured) =>
-            Activator.CreateInstance(typeof(NestedMember<>).MakeGenericType(destType), this, sharesUnconfigured)!;
+        /// <summary>What a nested call does with an instance no pair in the configuration applies to.</summary>
+        private enum Unconfigured
+        {
+            /// <summary>Maps it by convention, as the core's nested call would.</summary>
+            ByConvention,
+
+            /// <summary>Hands the instance over as it is, for a member the convention pass assigns by reference.</summary>
+            Shared,
+
+            /// <summary>Leaves the member at its default, for a member the convention pass does not map.</summary>
+            Left,
+        }
+
+        private object NewHolder(Type destType, Unconfigured unconfigured) =>
+            Activator.CreateInstance(typeof(NestedMember<>).MakeGenericType(destType), this, unconfigured)!;
 
         /// <summary>
         /// The convention pass for a pair, compiled with this mapper's nested call when a member
@@ -1725,7 +2044,7 @@ namespace Mapsicle.Fluent
         {
             if (!ReachesConfiguration(targetType)) return Mapper.BuildNestedMapCall(value, targetType);
 
-            var holder = NewHolder(targetType, sharesUnconfigured: false);
+            var holder = NewHolder(targetType, Unconfigured.ByConvention);
 
             return Expression.Call(
                 Expression.Constant(holder),
@@ -1755,12 +2074,18 @@ namespace Mapsicle.Fluent
             while (pending.Count > 0)
             {
                 var next = pending.Pop();
-                next = Nullable.GetUnderlyingType(next) ?? next;
                 if (!seen.Add(next)) continue;
 
-                // A generic type whose member is a larger instance of itself never runs out of new
-                // types to visit. Past the cap the answer is yes, the one that cannot leak.
-                if (IsConfiguredDestination(next) || seen.Count > MaxTypesWalked)
+                // The type is asked about as it is declared. A converter is registered for an exact
+                // destination, and one to decimal? was missed while this looked at decimal instead,
+                // so a converter that masks a nested value was skipped. A nullable's own type is
+                // still reached below, as its generic argument.
+                //
+                // A generic type holding a larger instance of itself, G<T> with a G<List<T>>
+                // member, never runs out of new types to visit, and each one costs the runtime a
+                // type to load. Past a nesting no real graph has, the answer is yes, the one that
+                // cannot leak.
+                if (IsConfiguredDestination(next) || Nesting(next) > MaxNesting)
                 {
                     _reachesConfiguration[type] = true;
                     return true;
@@ -1805,7 +2130,22 @@ namespace Mapsicle.Fluent
             return false;
         }
 
-        private const int MaxTypesWalked = 4096;
+        private const int MaxNesting = 8;
+
+        /// <summary>How many generic arguments or array elements deep a type is built.</summary>
+        private static int Nesting(Type type)
+        {
+            if (type.IsArray) return 1 + Nesting(type.GetElementType()!);
+            if (!type.IsGenericType) return 0;
+
+            var deepest = 0;
+            foreach (var argument in type.GetGenericArguments())
+            {
+                deepest = Math.Max(deepest, Nesting(argument));
+            }
+
+            return 1 + deepest;
+        }
 
         private bool IsConfiguredDestination(Type type)
         {
@@ -1843,19 +2183,20 @@ namespace Mapsicle.Fluent
             }
 
             private readonly FluentMapper _mapper;
+            private readonly Unconfigured _unconfigured;
 
-            // The member is one the convention pass assigns by reference, so an instance with no
-            // map and no converter is handed over as it is rather than copied.
-            private readonly bool _sharesUnconfigured;
+            // What the convention pass called for this member before it called here. An instance
+            // nothing in the configuration applies to still goes to it, so it costs what it did.
+            private readonly Mapper.NestedMemberMapper<TDest> _core = new();
 
             // One reference, read and written whole. Two threads resolving at once compute the same
             // answer, so the loser overwriting the winner costs nothing.
             private volatile Resolved? _resolved;
 
-            public NestedMember(FluentMapper mapper, bool sharesUnconfigured)
+            public NestedMember(FluentMapper mapper, Unconfigured unconfigured)
             {
                 _mapper = mapper;
-                _sharesUnconfigured = sharesUnconfigured;
+                _unconfigured = unconfigured;
             }
 
             public TDest? Map(object? source)
@@ -1875,15 +2216,17 @@ namespace Mapsicle.Fluent
 
                 var plan = resolved.Plan;
 
-                if (_sharesUnconfigured && plan.Converter is null && plan.TypeMap is null)
+                if (plan.Converter is null && plan.TypeMap is null)
                 {
-                    return (TDest)source;
+                    if (_unconfigured == Unconfigured.Shared) return (TDest)source;
+                    if (_unconfigured == Unconfigured.Left) return default;
+                    if (plan.ByConvention) return _core.Map(source);
                 }
 
                 // Straight to where the entry point would end up for such a plan. Each level of a
                 // nested chain is this call again, and the two frames in between came out of how
                 // deep a chain maps before the stack guard stops it.
-                return plan.Routed != null
+                return plan.Routed != null && !typeof(TDest).IsValueType
                     ? _mapper.MapRouted<TDest>(source, plan)
                     : _mapper.MapInternal<TDest>(source, sourceType, plan);
             }
@@ -1925,6 +2268,121 @@ namespace Mapsicle.Fluent
             }
         }
 
+        private static bool HasPairOntoItsOwnKind(MapperConfiguration config)
+        {
+            foreach (var map in config.GetAllTypeMaps())
+            {
+                var from = map.SourceType;
+                var to = map.DestinationType;
+
+                // An instance can only be mapped onto its own kind by a pair whose two types can
+                // both describe it: one derives from the other, or one is an interface.
+                if (to.IsAssignableFrom(from) || from.IsAssignableFrom(to) || from.IsInterface || to.IsInterface) return true;
+            }
+
+            return false;
+        }
+
+        private bool CopiesOnceFor(ITypeMapConfiguration? typeMap, Type sourceType, Type destType) =>
+            _copiesOnce && typeMap != null && !sourceType.IsValueType && destType.IsAssignableFrom(sourceType);
+
+        [ThreadStatic]
+        private static CopyScope? _copyScope;
+
+        /// <summary>
+        /// The copies the call in progress on this thread has made of instances mapped onto their
+        /// own kind.
+        /// </summary>
+        /// <remarks>
+        /// A pair from a type to itself copies a member the convention pass used to hand over by
+        /// reference, and graphs of one type point back at themselves: a child holds its parent.
+        /// Mapped one reference at a time, a root with three children was copied again under each
+        /// child, and again under each child of each of those copies, until the depth ceiling
+        /// stopped it sixteen rounds later. That is 3 to the 16th copies, and it did not return.
+        ///
+        /// So within one call an instance is copied once, and every other reference to it receives
+        /// that copy. The destination graph keeps the shape of the source graph, a reference back
+        /// to an instance still being mapped included, and the work is one copy per instance.
+        ///
+        /// Kept per thread like the core's depth count. The mapper is part of the key because a
+        /// hook can call a second mapper, with other rules, on an instance the first is mapping.
+        /// </remarks>
+        private sealed class CopyScope
+        {
+            // The first copy of a call is kept here and the rest in the dictionary, so a call that
+            // makes one copy, Map<User, User>(user) being the usual one, allocates nothing for it.
+            private Key _first;
+            private object? _firstCopy;
+            private Dictionary<Key, object>? _copies;
+
+            /// <summary>How many calls deep this thread is. The copies last until it is back at zero.</summary>
+            internal int Depth;
+
+            internal bool TryGet(FluentMapper mapper, object source, Type destType, out object copy)
+            {
+                var key = new Key(mapper, source, destType);
+
+                if (_firstCopy != null && KeyComparer.Instance.Equals(_first, key))
+                {
+                    copy = _firstCopy;
+                    return true;
+                }
+
+                copy = null!;
+                return _copies != null && _copies.TryGetValue(key, out copy!);
+            }
+
+            internal void Add(FluentMapper mapper, object source, Type destType, object copy)
+            {
+                var key = new Key(mapper, source, destType);
+
+                if (_firstCopy is null || KeyComparer.Instance.Equals(_first, key))
+                {
+                    _first = key;
+                    _firstCopy = copy;
+                    return;
+                }
+
+                (_copies ??= new Dictionary<Key, object>(KeyComparer.Instance))[key] = copy;
+            }
+
+            internal void Leave()
+            {
+                if (--Depth != 0) return;
+
+                _first = default;
+                _firstCopy = null;
+                _copies = null;
+            }
+
+            private readonly struct Key
+            {
+                internal readonly FluentMapper Mapper;
+                internal readonly object Source;
+                internal readonly Type DestType;
+
+                internal Key(FluentMapper mapper, object source, Type destType)
+                {
+                    Mapper = mapper;
+                    Source = source;
+                    DestType = destType;
+                }
+            }
+
+            // By instance. A record, or anything else that overrides Equals, would make two
+            // distinct sources look like one.
+            private sealed class KeyComparer : IEqualityComparer<Key>
+            {
+                internal static readonly KeyComparer Instance = new();
+
+                public bool Equals(Key x, Key y) =>
+                    ReferenceEquals(x.Source, y.Source) && ReferenceEquals(x.DestType, y.DestType) && ReferenceEquals(x.Mapper, y.Mapper);
+
+                public int GetHashCode(Key key) =>
+                    System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(key.Source) ^ key.DestType.GetHashCode();
+            }
+        }
+
         #endregion
 
         private static object? GetDefault(Type type)
@@ -1936,7 +2394,13 @@ namespace Mapsicle.Fluent
         /// Finds a polymorphic type map for the given source and destination types.
         /// Checks if the source type is a derived type of any registered Include mapping.
         /// </summary>
-        private ITypeMapConfiguration? FindPolymorphicTypeMap(Type sourceType, Type destType)
+        /// <param name="sourceType">The type of the instance being mapped.</param>
+        /// <param name="destType">The destination type asked for.</param>
+        /// <param name="ontoExisting">
+        /// The destination already exists, so a pair registered with <c>Include</c> applies only
+        /// when that instance is what the pair would have built.
+        /// </param>
+        private ITypeMapConfiguration? FindPolymorphicTypeMap(Type sourceType, Type destType, bool ontoExisting = false)
         {
             // Check all registered type maps for derived type mappings
             foreach (var registeredMap in _config.GetAllTypeMaps())
@@ -1950,7 +2414,8 @@ namespace Mapsicle.Fluent
                     foreach (var (derivedSource, derivedDest) in derivedMappings)
                     {
                         // Check if our source type matches or is derived from the derived source
-                        if (derivedSource.IsAssignableFrom(sourceType))
+                        if (derivedSource.IsAssignableFrom(sourceType)
+                            && (!ontoExisting || derivedDest.IsAssignableFrom(destType)))
                         {
                             // Look for a registered map for this derived type
                             var derivedMap = _config.GetTypeMap(derivedSource, derivedDest);
