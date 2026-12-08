@@ -119,6 +119,23 @@ namespace Mapsicle.Docs.Tests
             Assert.Equal(4, dto!.Id);
         }
 
+        // ---- Package 2: Mapsicle.Fluent, nested pairs ------------------------------------------
+
+        [Fact]
+        public void Fluent_NestedPairSample_KeepsTheIgnoredMemberOutOfEveryNestedCopy()
+        {
+            var config = new MapperConfiguration(cfg =>
+                cfg.CreateMap<DocMember, DocMemberDto>().ForMember(d => d.Password, opt => opt.Ignore()));
+            var user = new DocMember { Name = "arnel", Password = "hunter2" };
+
+            var order = config.CreateMapper().Map<DocPurchaseDto>(new DocPurchase { Customer = user, Watchers = { user } })!;
+
+            Assert.Equal("arnel", order.Customer!.Name);
+            Assert.Null(order.Customer.Password);
+            Assert.Equal("arnel", order.Watchers[0].Name);
+            Assert.Null(order.Watchers[0].Password);
+        }
+
         // ---- Migration table: ConstructUsing ---------------------------------------------------
 
         [Fact]
@@ -304,6 +321,11 @@ namespace Mapsicle.Docs.Tests
             public string? Email { get; set; }
             public string? Stamp { get; set; }
         }
+
+        public class DocMember { public string? Name { get; set; } public string? Password { get; set; } }
+        public class DocMemberDto { public string? Name { get; set; } public string? Password { get; set; } }
+        public class DocPurchase { public DocMember? Customer { get; set; } public List<DocMember> Watchers { get; set; } = new(); }
+        public class DocPurchaseDto { public DocMemberDto? Customer { get; set; } public List<DocMemberDto> Watchers { get; set; } = new(); }
 
         public class DocNode { public string? Name { get; set; } public DocNode? Next { get; set; } }
         public class DocNodeDto { public string? Name { get; set; } public DocNodeDto? Next { get; set; } }

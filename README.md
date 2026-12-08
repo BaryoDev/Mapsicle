@@ -990,6 +990,121 @@ config.AssertConfigurationIsValid();
 var mapper = config.CreateMapper();
 ```
 
+### Nested pairs
+
+A configured pair maps through its configuration wherever it sits in the graph, not only when it
+is the pair handed to `Map`:
+
+```csharp
+var config = new MapperConfiguration(cfg =>
+    cfg.CreateMap<User, UserDto>().ForMember(d => d.Password, opt => opt.Ignore()));
+
+var order = config.CreateMapper().Map<OrderDto>(new Order { Customer = user, Watchers = { user } });
+// order.Customer.Password and order.Watchers[0].Password are both null
+```
+
+That holds for a member, for an element of a `List<T>`, an array, a `HashSet<T>` or a collection
+interface, for a dictionary value, for a collection with no setter, at any depth, and through a
+parent pair that has no `CreateMap` of its own. `Ignore`, `MapFrom`, `ResolveUsing`, `Condition`,
+`BeforeMap`, `AfterMap`, `ConstructUsing`, `Include`, `ReverseMap` and `CreateConverter` all apply.
+The destination of the pair can be a class, a record, a struct or a record struct.
+
+The instance decides which pair applies, not the type it is declared as. A member declared as a
+base type goes through the pair for the instance it holds. So does the source of
+`Map<TSource, TDest>(source)` and of `Map(source, destination)` when `TSource` is a base class, an
+interface or `object`, the same as `Map<TDest>(object)`. `Map(source, destination)` also chooses
+the pair by the type of the destination object handed in, not by `TDest`. The members it writes
+are still those of `TDest`, or of the pair's destination type when the pair is registered for a
+type below `TDest`. The mapper registered by `AddMapsicle` behaves the same way.
+
+When more than one pair fits an instance, the nearest one applies, on every entry point and for a
+nested member alike. The order of the `CreateMap` lines does not matter.
+
+1. The pair registered for the instance's own type.
+2. Otherwise the pair for the nearest type above it. A base class is as far as the steps up to it.
+   An interface is as far as the class that brought it in, so a pair for `IUser`, implemented by
+   `User`, applies to an `Admin` before a pair for `Person` does. Of two interfaces at the same
+   distance, the one that extends the other applies.
+3. When a pair for a class and a pair for an interface are equally near, the one registered for
+   the type the caller named applies: `TSource`, or the declared type of the member, of the
+   collection's elements or of the dictionary's values. A collection's own element type comes
+   first, so a `List<Member>` in a member declared `IEnumerable<IMember>` goes by `Member`. What
+   the holder declares is used when no tied pair is registered for that type, and one level deep
+   only: a `List<List<Owner>>` held as an `IEnumerable<IEnumerable<Member>>` is not settled by it.
+4. When that does not settle it, the map throws an `InvalidOperationException` that names the
+   pairs. This is found the first time such an instance is mapped, not when the configuration is
+   built. A `CreateMap` for the instance's own type settles it.
+
+Of two pairs registered for the same source type, one for the destination type that was asked
+for applies before one reached through `Include`. An included pair whose source type is nearer
+the instance applies first. Up to 2.5.0 `Map<TDest>(object)` took the first registered pair that
+fit, so swapping two `CreateMap` lines could change which configuration a derived instance got.
+
+A pair registered for a base class or an interface reads the members of that type and no others.
+`CreateMap<Person, PersonDto>()` applied to a `User` copies what a `Person` has and leaves
+`User.Password` out, and a pair on an interface reads the interface's own members, including ones
+the instance implements explicitly. Members an interface inherits from another interface are not
+read. Configured pairs nested under those members still apply. An instance that no pair fits is
+mapped by convention from its own type, as `MapTo<T>()` maps it.
+
+Up to 2.5.0 only the top-level pair and the elements of a top-level collection used the
+configuration, and a nested pair was mapped by convention. If an application has a `CreateMap`
+for a pair that also appears as a member of another mapped type, its output for that member
+changes: what the configuration says now happens there too.
+
+A map from a type to itself, such as `CreateMap<User, User>()`, makes a copy. A member of that
+type gets its own instance in the destination, mapped through the pair. Within one `Map` call each
+source instance is copied once: two members that held the same object hold the same copy, and a
+child that points back at its parent points at the copy of the parent. Two members whose declared
+types pick different pairs for that object (rule 3 above) each get the copy their pair makes.
+
+What is not covered:
+
+- Any destination collection other than `List<T>`, an array, `HashSet<T>`, a collection interface
+  or `Dictionary<,>` is left to the core mapper, at the top level and nested alike, so its
+  elements are mapped by convention and the element pair's configuration is skipped. That includes
+  `Queue<T>`, `Stack<T>`, `LinkedList<T>`, `ObservableCollection<T>`, `SortedSet<T>`,
+  `ConcurrentBag<T>` and `ConcurrentQueue<T>`.
+- A member that reaches its destination only through a constructor parameter, with no setter, is
+  built by the core mapper. A positional record is not this case: its members have `init` setters.
+- A member whose type is the same on both sides is handed over by reference unless a pair in the
+  configuration applies to the instance it holds. A collection whose type is the same on both
+  sides is handed over as it is unless the configuration has a pair from its declared element
+  type: a pair from a derived type or from an interface does not reach its elements. A public
+  field and a flattened member are always handed over by reference.
+- A destination declared as a nullable struct stays null even when a pair onto the struct is
+  configured: a `UserDto?` member, a `List<UserDto?>` and `Map<UserDto?>(user)`, where `UserDto`
+  is a struct. Nothing is copied into it. Declare it as the struct.
+- A cycle through a pair whose destination is a struct stops at the depth limit like any other
+  cycle, and the element where it stops is a struct with every member at its default, because a
+  struct cannot be null.
+- A pair whose destination is a struct is built by the core mapper before its hooks run. `BeforeMap`
+  runs after the source's members have been read, and the source getter of a member the pair
+  ignores is still called. The same holds for a class with no parameterless constructor, a
+  positional record included. A pair whose destination is a class with a parameterless
+  constructor runs `BeforeMap` first and does not read an ignored member.
+- A nested member the core mapper has no rule for is left as it was, even when the configuration
+  could map it: a member declared as an interface whose pair has a `ConstructUsing`, and a
+  `List<string>` into a `List<Guid>` with a `CreateConverter<string, Guid>`. `Map<IUserView>(user)`
+  and `Map<List<Guid>>(list)` at the top level apply both.
+- A member of a value type goes through the converter registered for its declared type. A `Coin?`
+  member that holds a value uses a `CreateConverter<Coin?, View>`, where `Map<Coin?, View>(coin)`
+  unwraps the value and applies a pair for `Coin`. A member that is null stays null, and no
+  converter is called for it.
+- A hook that runs in the map of one instance and maps another instance onto an existing
+  destination loses the copy of that other instance when the map the hook runs in then fails. A
+  later reference to it in the same call gets a new copy. When the map that fails is the map of
+  the instance itself, the destination it was mapped onto stays its copy.
+- A destination handed in as `object`, `Map<TSource, object>(source, destination)`, is kept as the
+  copy under `object`. A member that points back at the source gets a second copy and not the
+  destination. Name the destination type.
+- Past `Mapper.MaxDepth` levels, a member with a converter that holds the instance already being
+  mapped and goes through a pair with a `ConstructUsing` comes back null: the instance is on the
+  path and is taken for a cycle. Nearer the top it is mapped through the pair.
+
+A nested member that holds another runtime type than on the call before allocates 32 B to remember
+the plan for the new type. One that keeps holding the same type allocates nothing for it.
+
 ### DI Integration (NEW!)
 ```csharp
 // In Program.cs
@@ -1522,8 +1637,82 @@ var cached = new CachedMapper(mapper, memoryCache);
 var dto = cached.Map<UserDto>(user);
 ```
 
+`CachedMapper` and `MapToCachedAuto` cache a source only when its public properties and fields are
+all of its state, all the way down. Anything else is mapped on every call and never stored, because
+two such values can show the same public members and still differ, and no key can tell them apart:
+
+- a `JsonElement`, `JsonDocument` or `JsonNode`, a stream, a delegate;
+- a type with a private or internal field that is not the backing field of a public C#
+  auto-property. A property written by hand over a field counts, with or without the `field`
+  keyword, and so does a third-party value type that keeps its state private;
+- a lazy sequence (a LINQ query, an iterator) and an array of more than one dimension;
+- a dictionary, set or sorted collection whose comparer is not the default for its key type,
+  `StringComparer.Ordinal`, `OrdinalIgnoreCase`, `InvariantCulture`, `InvariantCultureIgnoreCase`
+  or `ReferenceEqualityComparer.Instance`. Any other comparer might compare in a way only it knows,
+  and that includes the default comparer of another type, such as `EqualityComparer<object>.Default`
+  in a `HashSet<Customer>`;
+- a framework collection that holds more than its items and its comparer: `BlockingCollection`,
+  `ConcurrentBag`, `ObservableCollection`, `PriorityQueue`, `FrozenSet`, `FrozenDictionary`, the
+  non-generic `SortedList`, the immutable builders and everything in
+  `System.Collections.Specialized`;
+- a view the framework hands out over another collection, other than the ones listed below:
+  `Hashtable.Synchronized`, `ArrayList.ReadOnly` and `ArrayList.Adapter`,
+  `SortedSet.GetViewBetween`, and the `Keys` and `Values` of a `Hashtable` and of the sorted,
+  read-only and immutable dictionaries;
+- a `Collection<T>`, `ReadOnlyCollection<T>` or `ReadOnlyDictionary<,>` around a list or dictionary
+  that is itself on this list;
+- your own type built on a framework collection, when it has an enumerator of its own or overrides
+  a member of that collection. The key is built from what the collection holds, and such a type can
+  show something else;
+- a `Uri` built with `UriCreationOptions.DangerousDisablePathAndQueryCanonicalization`.
+
+What is cached:
+
+- classes, records and structs of auto-properties, anonymous types, tuples and `KeyValuePair`;
+- arrays, `List`, `LinkedList`, `Queue`, `Stack`, `ArrayList`, `BitArray`, `ConcurrentQueue` and
+  `ConcurrentStack`;
+- `Dictionary`, `HashSet`, `SortedSet`, `SortedDictionary`, `SortedList<,>`, `ConcurrentDictionary`
+  and `Hashtable`, each together with its comparer, so a set that ignores case and one that does
+  not are cached apart even with the same items. A collection EF Core creates for a navigation
+  compares by reference and is cached;
+- the immutable collections, `Collection<T>` and the read-only wrappers over any of the above, the
+  `Keys` and the `Values` of a `Dictionary<,>`, and a collection expression assigned to
+  `IEnumerable<T>`, `IReadOnlyCollection<T>` or `IReadOnlyList<T>`;
+- your own type built on one of these, when the members it adds are auto-properties and it leaves
+  the collection's enumerator and members as they are;
+- `BigInteger`, `Complex`, `Version`, `Uri`, `IPAddress`, `DateOnly` and `TimeOnly`, and in an app
+  on .NET 8 or later `Half`, `Int128` and `UInt128`.
+
+`GenerateCacheKey` throws `NotSupportedException` for a source that is not cached.
+
+What the key does not cover:
+
+- **A cached result can share objects with the source it was mapped from.** A member whose type the
+  destination uses as it is (a `List<string>`, a nested object) is copied by reference, so the
+  cached result holds the first source's list. If that source changes the list later, every caller
+  served from the cache sees the change. Give the destination its own types for such members, or do
+  not change a source after it has been cached.
+- Capacity, for every collection listed above. Two lists, sets, dictionaries or queues with the same
+  items and different capacity share a result.
+- The array behind an `ImmutableArray<T>`. `ImmutableArray.Create<object>("a")` and
+  `ImmutableArray.Create("a").As<object>()` share a result, and only the second casts back with
+  `As<string>()`.
+- The culture of the thread. A destination that sorts by culture, such as a `SortedSet<string>` with
+  the default comparer filled from a list, keeps the order of the culture it was first mapped under.
+- `[CompilerGenerated]` written by hand on a getter. The attribute is how a getter the compiler
+  wrote is told from one written by hand over the `field` keyword, so a getter that carries it is
+  taken to return its field unchanged.
+- Whether two members hold one instance or two equal ones of a `string`, `Version`, `Uri` or
+  `IPAddress`. Those are keyed by their text, so a resolver that compares two such members by
+  reference gets the cached answer of the first source.
+
 The async methods (`MapToCachedAsync`, `MapCollectionToCachedAsync`) work against
-`IDistributedCache` and store the mapped value as JSON.
+`IDistributedCache` and store the mapped value as JSON, and only when it reads back identical. A
+destination that is not cacheable by the rules above is mapped on every call, and so is one whose
+dictionary or set has a comparer JSON does not carry. That is every comparer but the default,
+`StringComparer.Ordinal` included. An entry stored by 2.5.0 or earlier is not read, so the first
+call for its key after an upgrade maps again, and replaces it when the result is one that is
+stored. Otherwise the old entry stays in the cache and is not used.
 
 ---
 
@@ -1903,8 +2092,30 @@ var dto = body.MapTo<AccountUpdateDto>();
 dto.Map(existingAccount);            // reaches nothing the DTO does not declare
 ```
 
-Where a shared type is unavoidable, `[IgnoreMap]` is an enforceable control and is honoured on
-every entry point, including the dictionary path.
+Where a shared type is unavoidable, `[IgnoreMap]` is an enforceable control. It is honoured on
+every entry point, including the dictionary path, for a member filled through its setter and for
+one filled through a constructor parameter of the same name, as in a positional record. It has
+three limits:
+
+- The attribute is found through the property named like the parameter. A constructor that takes
+  `admin` and assigns it to an `[IgnoreMap] IsAdmin` is still filled, because the constructor body
+  is not read. Name the parameter after the property, or keep the member out of the constructor.
+- `MapFromJsonElement` and `MapFromJsonDocument` in Mapsicle.Json throw `InvalidOperationException`
+  when the serializer contract has a property that can write and that they cannot tie to a member
+  of the type, instead of deserializing unchecked. That is a property a resolver modifier adds
+  under a name no member has. One with no setter is passed over when the type has a parameterless
+  constructor and nothing asks the serializer to populate. With a System.Text.Json 8 generated
+  context (net8.0) it is also a property a modifier renames to such a name, every type in an app
+  published with NativeAOT, and, in an app trimmed without NativeAOT, a class built through a
+  constructor with parameters that has a `[JsonIgnore]` property nothing else reads. Rooting the
+  assembly that holds the types with `TrimmerRootAssembly` lifts the two trimmed cases.
+- With a System.Text.Json 8 generated context the member behind a JSON property is found by name.
+  Where two members the serializer reads share a JSON name and one is marked `[IgnoreMap]`, as
+  when a public `new` property hides an ignored one, neither is filled. A resolver modifier that
+  removes one member's property and gives its name to the property of an `[IgnoreMap]` member has
+  that member written, so do not rename onto another member's name. In an app trimmed without
+  NativeAOT, an ignored constructor member gets the default of its type, not the default its
+  parameter declares, when the payload carries its key, unless the assembly is rooted.
 
 What Mapsicle does guarantee about untrusted values:
 
@@ -1925,7 +2136,9 @@ One thing this list deliberately does not claim is a deep copy. A destination me
 the source instance as it is receives that instance, on every entry point, so mutating the source
 afterwards reaches into the destination. That is the same choice AutoMapper makes and it is what
 keeps mapping allocation-free beyond the destination object, but if you map onto a long-lived
-domain entity it is worth knowing. `DataIntegrityTests` pins it.
+domain entity it is worth knowing. `DataIntegrityTests` pins it. The one exception is a
+`Mapsicle.Fluent` configuration holding a map from that member's type to itself: the member is
+then mapped through that map, as AutoMapper does, and the destination gets its own instance.
 
 All of this is covered by `UntrustedInputTests` and `DataIntegrityTests` in `tests/Mapsicle.Tests`.
 A failure there means one of these statements stopped being true.

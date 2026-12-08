@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Mapsicle;
+using Mapsicle.Json;
 
 [assembly: MapsicleGenerate(typeof(AotOrder), typeof(AotOrderDto))]
 [assembly: MapsicleGenerate(typeof(AotShelf), typeof(AotShelfDto))]
@@ -59,6 +62,21 @@ Refused("declared list as object", () => ((object)new List<AotOrder> { order }).
 Refused("dictionary", () => new Dictionary<string, object?> { ["Name"] = "Rex" }.MapTo<AotPetDto>(),
     "has no generated form");
 
+// The Json lane, which deserializes straight into the destination. The converter that skips an
+// ignored constructor member was once built with MakeGenericType, which has no native code for a
+// bool or an int, so these threw NotSupportedException here and nowhere else.
+var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true, TypeInfoResolver = AotJson.Default };
+JsonElement Json(string json) { using var doc = JsonDocument.Parse(json); return doc.RootElement.Clone(); }
+
+Check("json ignored bool on a record", () => Json("{\"owner\":{\"name\":\"Ana\",\"isAdmin\":true,\"level\":9}}")
+    .MapFromJsonElement<AotEnvelope>(jsonOptions)?.Owner?.ToString(), "AotOwner { Name = Ana, IsAdmin = False, Level = 1 }");
+Check("json ignored int, key absent", () => Json("{\"owner\":{\"name\":\"Ana\"}}")
+    .MapFromJsonElement<AotEnvelope>(jsonOptions)?.Owner?.ToString(), "AotOwner { Name = Ana, IsAdmin = False, Level = 1 }");
+Check("json ignored setter", () => Json("{\"name\":\"Ana\",\"isAdmin\":true}")
+    .MapFromJsonElement<AotFlags>(jsonOptions)?.IsAdmin.ToString(), "False");
+Check("json member without the attribute", () => Json("{\"open\":{\"name\":\"Ana\",\"isAdmin\":true}}")
+    .MapFromJsonElement<AotEnvelope>(jsonOptions)?.Open?.ToString(), "AotOpenOwner { Name = Ana, IsAdmin = True }");
+
 Console.WriteLine(failures == 0 ? "all passed" : $"{failures} failed");
 return failures == 0 ? 0 : 1;
 
@@ -68,3 +86,11 @@ public class AotPet { public string? Name { get; set; } }
 public class AotPetDto { public string? Name { get; set; } }
 public class AotShelf { public List<AotOrder> Orders { get; set; } = new(); public List<AotOrder> Frozen => Orders; }
 public class AotShelfDto { public IReadOnlyList<AotOrderDto>? Orders { get; set; } public System.Collections.Immutable.ImmutableList<AotOrderDto>? Frozen { get; set; } }
+public record AotOwner(string Name, [property: IgnoreMap] bool IsAdmin, [property: IgnoreMap] int Level = 1);
+public record AotOpenOwner(string Name, bool IsAdmin);
+public class AotEnvelope { public AotOwner? Owner { get; set; } public AotOpenOwner? Open { get; set; } }
+public class AotFlags { public string? Name { get; set; } [IgnoreMap] public bool IsAdmin { get; set; } }
+
+[JsonSerializable(typeof(AotEnvelope))]
+[JsonSerializable(typeof(AotFlags))]
+public partial class AotJson : JsonSerializerContext { }

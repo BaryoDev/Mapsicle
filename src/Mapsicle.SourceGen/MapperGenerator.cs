@@ -546,17 +546,36 @@ namespace Mapsicle.SourceGen
             _ => unchecked((ulong)System.Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture)),
         };
 
+        /// <summary>Whether the member, or a property it overrides, carries the attribute.</summary>
+        /// <remarks>
+        /// <c>GetAttributes</c> returns what is written on the symbol itself. Reflection, which the
+        /// engine asks, also returns what is written on the property an override replaces. So an
+        /// <c>[IgnoreMap]</c> on a virtual IsAdmin was honoured by the engine and dropped here the
+        /// moment the destination overrode the property, and the generated mapper copied IsAdmin
+        /// from the source. <c>[MapFrom]</c> was lost the same way and the decoy member was read.
+        /// </remarks>
         private static bool HasAttribute(ISymbol symbol, string fullName) =>
-            symbol.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == fullName);
+            FindAttribute(symbol, fullName) is not null;
 
         /// <summary>The member name a <c>[MapFrom]</c> points at, or null.</summary>
         private static string? MapFromName(ISymbol symbol)
         {
-            foreach (var attribute in symbol.GetAttributes())
+            var attribute = FindAttribute(symbol, "Mapsicle.MapFromAttribute");
+
+            if (attribute is null || attribute.ConstructorArguments.Length == 0) return null;
+
+            return attribute.ConstructorArguments[0].Value as string;
+        }
+
+        /// <summary>The attribute nearest the symbol, walking up the properties it overrides.</summary>
+        private static AttributeData? FindAttribute(ISymbol symbol, string fullName)
+        {
+            for (var current = symbol; current is not null; current = (current as IPropertySymbol)?.OverriddenProperty)
             {
-                if (attribute.AttributeClass?.ToDisplayString() != "Mapsicle.MapFromAttribute") continue;
-                if (attribute.ConstructorArguments.Length == 0) continue;
-                if (attribute.ConstructorArguments[0].Value is string name) return name;
+                foreach (var attribute in current.GetAttributes())
+                {
+                    if (attribute.AttributeClass?.ToDisplayString() == fullName) return attribute;
+                }
             }
 
             return null;
