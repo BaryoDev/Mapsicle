@@ -620,6 +620,11 @@ namespace Mapsicle.Fluent
                 if (!ReferenceEquals(held, sourceType))
                 {
                     plan = PlanForInstance<TDest>(held, ref sourceType);
+
+                    if (CollectionShapeFor<TDest>.Shape != null)
+                    {
+                        return MapCollectionDeclaredAs<TDest>(source, sourceType, plan, typeof(TSource));
+                    }
                 }
             }
 
@@ -645,6 +650,41 @@ namespace Mapsicle.Fluent
 
             sourceType = held;
             return plan;
+        }
+
+        /// <summary>
+        /// Maps a collection held as another type than its own: an <c>Owner[]</c> passed as a
+        /// <c>Member[]</c>, or a <c>List&lt;Owner&gt;</c> as an <c>IEnumerable&lt;Member&gt;</c>.
+        /// </summary>
+        /// <remarks>
+        /// What the holder declares settles a tie between the pairs for an element when the
+        /// collection's own element type names neither. Only the collection's own type was asked,
+        /// so such a collection threw on a tie its declaration settles.
+        /// </remarks>
+        private TDest? MapCollectionDeclaredAs<TDest>(object source, Type sourceType, OverridePlan plan, Type declared)
+        {
+            if (plan.Converter is null && source is System.Collections.IEnumerable sequence && source is not string)
+            {
+                CopyScope? scope = null;
+                if (_copiesOnce)
+                {
+                    scope = _copyScope ??= new CopyScope();
+                    scope.Depth++;
+                }
+
+                try
+                {
+                    if (CollectionShapeFor<TDest>.Shape!.Map(this, sequence, declared) is { } filled) return (TDest)filled;
+                }
+                finally
+                {
+                    scope?.Leave();
+                }
+            }
+
+            return _copiesOnce
+                ? MapInScope<TDest>(source, sourceType, plan)
+                : MapInternal<TDest>(source, sourceType, plan);
         }
 
         private TDest? MapInScope<TDest>(object source, Type sourceType, OverridePlan? plan)
@@ -1714,12 +1754,16 @@ namespace Mapsicle.Fluent
         {
             private static readonly ConcurrentDictionary<Type, CollectionShape?> Shapes = new();
 
-            private readonly Func<FluentMapper, System.Collections.IEnumerable, object?> _map;
+            private readonly Func<FluentMapper, System.Collections.IEnumerable, Type?, object?> _map;
 
-            private CollectionShape(Func<FluentMapper, System.Collections.IEnumerable, object?> map) => _map = map;
+            private CollectionShape(Func<FluentMapper, System.Collections.IEnumerable, Type?, object?> map) => _map = map;
 
             /// <summary>The filled collection, or null when the source is not a shape this fills.</summary>
-            internal object? Map(FluentMapper mapper, System.Collections.IEnumerable source) => _map(mapper, source);
+            /// <param name="mapper">The mapper the elements go through.</param>
+            /// <param name="source">The collection to read.</param>
+            /// <param name="declared">What the holder of the collection declares it as, when that is not its own type.</param>
+            internal object? Map(FluentMapper mapper, System.Collections.IEnumerable source, Type? declared = null) =>
+                _map(mapper, source, declared);
 
             internal static CollectionShape? Of(Type destType) => Shapes.GetOrAdd(destType, Build);
 
@@ -1783,17 +1827,18 @@ namespace Mapsicle.Fluent
             {
                 if (asArray)
                 {
-                    return new CollectionShape(static (mapper, source) => Collect<TElement>(mapper, source).ToArray());
+                    return new CollectionShape(static (mapper, source, declared) => Collect<TElement>(mapper, source, declared).ToArray());
                 }
                 if (asSet)
                 {
-                    return new CollectionShape(static (mapper, source) => new HashSet<TElement>(Collect<TElement>(mapper, source)));
+                    return new CollectionShape(static (mapper, source, declared) => new HashSet<TElement>(Collect<TElement>(mapper, source, declared)));
                 }
-                return new CollectionShape(static (mapper, source) => Collect<TElement>(mapper, source));
+                return new CollectionShape(static (mapper, source, declared) => Collect<TElement>(mapper, source, declared));
             }
 
+            // A dictionary is not covariant in its values, so its own type is all there is to ask.
             private static CollectionShape BuildDictionaryFor<TKey, TValue>() where TKey : notnull =>
-                new CollectionShape(static (mapper, source) =>
+                new CollectionShape(static (mapper, source, _) =>
                     source is System.Collections.IDictionary dictionary ? Fill<TKey, TValue>(mapper, dictionary) : null);
 
             private static Dictionary<TKey, TValue> Fill<TKey, TValue>(FluentMapper mapper, System.Collections.IDictionary source)
@@ -1835,7 +1880,7 @@ namespace Mapsicle.Fluent
                 return null;
             }
 
-            private static List<TElement> Collect<TElement>(FluentMapper mapper, System.Collections.IEnumerable source)
+            private static List<TElement> Collect<TElement>(FluentMapper mapper, System.Collections.IEnumerable source, Type? declared)
             {
                 var result = source is System.Collections.ICollection sized
                     ? new List<TElement>(sized.Count)
@@ -1881,7 +1926,7 @@ namespace Mapsicle.Fluent
                         // declared to hold is the type the caller named.
                         if (plan.Tied != null)
                         {
-                            plan = mapper.Untie<TElement>(plan, itemType, PropertyConversion.ElementTypeOf(source.GetType()));
+                            plan = mapper.Untie<TElement>(plan, itemType, ElementNamed(plan.Tied, source.GetType(), declared));
                         }
                     }
 
@@ -1892,6 +1937,27 @@ namespace Mapsicle.Fluent
                         ? mapper.MapInternal<TElement>(item, itemType)!
                         : mapper.MapResolved<TElement>(item, plan)!);
                 }
+            }
+
+            /// <summary>
+            /// The element type that settles a tie: the collection's own when a tied pair is
+            /// registered for it, otherwise the one its holder declares.
+            /// </summary>
+            /// <remarks>
+            /// An <c>Owner[]</c> in a member declared <c>Member[]</c> has Owner for its own
+            /// element type, which names neither a pair for Member nor one for an interface.
+            /// </remarks>
+            private static Type? ElementNamed(ITypeMapConfiguration[] tied, Type held, Type? declared)
+            {
+                var own = PropertyConversion.ElementTypeOf(held);
+                if (declared is null) return own;
+
+                foreach (var pair in tied)
+                {
+                    if (pair.SourceType == own) return own;
+                }
+
+                return PropertyConversion.ElementTypeOf(declared) ?? own;
             }
 
             private static bool IsListOrVector(object source)
@@ -2188,7 +2254,7 @@ namespace Mapsicle.Fluent
                     holder = SharedMemberHolder(sourceProp.PropertyType, memberType);
                     if (holder is null) continue;
 
-                    var map = holder.GetType().GetMethod(nameof(NestedMember<object>.Map))!;
+                    var map = NestedMapMethod(holder, memberType);
                     members ??= new Dictionary<string, Action<object, object>>(StringComparer.OrdinalIgnoreCase);
                     members[destProp.Name] = CompileMemberPass(sourceType, destType, (s, d) =>
                         Expression.Assign(
@@ -2353,9 +2419,14 @@ namespace Mapsicle.Fluent
 
             return Expression.Call(
                 Expression.Constant(holder),
-                holder.GetType().GetMethod(nameof(NestedMember<object>.Map))!,
+                NestedMapMethod(holder, targetType),
                 Expression.Convert(value, typeof(object)));
         }
+
+        private static MethodInfo NestedMapMethod(object holder, Type destType) =>
+            holder.GetType().GetMethod(CollectionShape.Of(destType) != null
+                ? nameof(NestedMember<object>.MapCollection)
+                : nameof(NestedMember<object>.Map))!;
 
         /// <summary>
         /// Whether mapping into this type can come to a pair the configuration has something to
@@ -2551,6 +2622,52 @@ namespace Mapsicle.Fluent
                 return plan.Routed != null && !typeof(TDest).IsValueType
                     ? _mapper.MapRouted<TDest>(source, plan)
                     : _mapper.MapInternal<TDest>(source, sourceType, plan);
+            }
+
+            /// <summary>
+            /// <see cref="Map"/> for a member that is a collection, which can hold a collection of
+            /// another type than it declares: an <c>Owner[]</c> in a <c>Member[]</c>, or a
+            /// <c>List&lt;Owner&gt;</c> in an <c>IEnumerable&lt;Member&gt;</c>.
+            /// </summary>
+            // A method of its own, so that Map, one frame of every level of a nested chain, holds
+            // nothing for a case only a collection has.
+            public TDest? MapCollection(object? source)
+            {
+                if (source is null) return default;
+
+                var sourceType = source.GetType();
+                if (!ReferenceEquals(sourceType, _named)) return MapHeldAs(source, sourceType);
+
+                var plan = PlanFor(sourceType);
+
+                return _unconfigured == Unconfigured.Shared && plan.Converter is null && plan.TypeMap is null
+                    ? (TDest)source
+                    : _mapper.MapInternal<TDest>(source, sourceType, plan);
+            }
+
+            /// <summary>
+            /// Maps a collection held as another type than its own, so that what the member
+            /// declares can settle a tie between the pairs for an element.
+            /// </summary>
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+            private TDest? MapHeldAs(object source, Type sourceType)
+            {
+                var plan = PlanFor(sourceType);
+
+                if (_unconfigured == Unconfigured.Shared && plan.Converter is null && plan.TypeMap is null)
+                {
+                    return (TDest)source;
+                }
+
+                if (plan.Converter is null
+                    && source is System.Collections.IEnumerable sequence
+                    && source is not string
+                    && CollectionShapeFor<TDest>.Shape!.Map(_mapper, sequence, _named) is { } filled)
+                {
+                    return (TDest)filled;
+                }
+
+                return _mapper.MapInternal<TDest>(source, sourceType, plan);
             }
 
             /// <summary>

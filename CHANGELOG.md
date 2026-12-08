@@ -194,7 +194,7 @@ change a major version exists to signal.
   - How deep a chain with no cycle maps before the stack guard stops it has moved, because a
     nested pair now runs through the fluent mapper's frames. On a 1 MB stack on .NET 8 a chain
     through a member stops at 2,633 levels (1,566 on a first call and 6,438 on a warm one before),
-    through a list at 604 (33 before), through a dictionary value at 610 (816 before) and through a
+    through a list at 586 (33 before), through a dictionary value at 610 (816 before) and through a
     collection with no setter at 805 (1,656 before). Nothing overflows the stack.
 - `Mapsicle.Fluent`: cost of these fixes, measured on .NET 8 on arm64. A pair with no member that
   can reach a configured pair allocates what it did, and so does a configured pair with a nested

@@ -3118,6 +3118,51 @@ namespace Mapsicle.Fluent.Tests
             Assert.Contains("CreateMap<IFncPatron, FncGoldCard>", refused.Message);
         }
 
+        // A collection held as a collection of a base type.
+
+        /// <summary>
+        /// An array of owners fits a member declared as an array of members, and a list of owners
+        /// an <c>IEnumerable</c> of members. The collection's own element type then names neither
+        /// tied pair, and what the holder declares picks one. Only the collection was asked, so
+        /// these threw.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ACollectionHeldAsOneOfABaseTypeGoesByWhatItsHolderDeclares(bool reversed)
+        {
+            var mapper = Registered(reversed, InterfacePair, MemberPairIgnoring);
+            FncMember[] array = new FncOwner[] { Owner() };
+            IEnumerable<FncMember> list = new List<FncOwner> { Owner() };
+
+            foreach (var card in new[]
+            {
+                mapper.Map<FncSlot<FncCard[]>>(new FncSlot<FncMember[]> { Held = array })!.Held![0],
+                mapper.Map<FncSlot<List<FncCard>>>(new FncSlot<IEnumerable<FncMember>> { Held = list })!.Held![0],
+                mapper.Map<FncMember[], FncCard[]>(array)![0],
+                mapper.Map<IEnumerable<FncMember>, List<FncCard>>(list)![0],
+            })
+            {
+                Assert.Equal("Member", card.Pair);
+                Assert.Equal("ann", card.Name);
+                Assert.Null(card.Password);
+            }
+
+            var asInterface = mapper.Map<FncSlot<List<FncCard>>>(
+                new FncSlot<IEnumerable<IFncMember>> { Held = new List<FncOwner> { Owner() } })!.Held![0];
+            Assert.Equal("IMember", asInterface.Pair);
+            Assert.Equal("hunter2", asInterface.Password);
+
+            // The collection's own element type still comes first when a pair is registered for it.
+            var ownType = mapper.Map<FncSlot<List<FncCard>>>(
+                new FncSlot<IEnumerable<IFncMember>> { Held = new List<FncMember> { Owner() } })!.Held![0];
+            Assert.Equal("Member", ownType.Pair);
+
+            // With no holder, and an element type that names no pair, there is nothing to go by.
+            Assert.Throws<InvalidOperationException>(() => mapper.Map<List<FncCard>>(new List<FncOwner> { Owner() }));
+            Assert.Throws<InvalidOperationException>(() => mapper.Map<object, List<FncCard>>(new List<FncOwner> { Owner() }));
+        }
+
         // An array is read by index only when it starts at zero.
 
         [Fact]
