@@ -1435,6 +1435,39 @@ namespace Mapsicle.Caching.Tests
         }
 
         [Fact]
+        public async Task MapToCachedAsync_AnEntryStoredBeforeTheComparerCheck_IsMappedAgain()
+        {
+            // 2.5.0 stored a dictionary whatever its comparer, under a header that still matched,
+            // so its entry came back after the upgrade as a dictionary that tells "ANN" from "ann".
+            IDistributedCache cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+            var name = typeof(FpDto<Dictionary<string, int>>).AssemblyQualifiedName!;
+            var stored = System.Text.Encoding.UTF8.GetBytes(
+                "mapsicle:1:" + name.Length + ":" + name + "\n{\"Id\":0,\"Value\":{\"ann\":1}}");
+            await cache.SetAsync("fp-legacy", stored);
+
+            var source = Src(new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["ann"] = 2 });
+            var mapped = await source.MapToCachedAsync<FpDto<Dictionary<string, int>>>(cache, "fp-legacy");
+
+            Assert.Equal(2, mapped!.Value["ANN"]);
+        }
+
+        [Fact]
+        public async Task MapToCachedAsync_AnEntryStoredByAnEarlierVersion_IsReplaced()
+        {
+            IDistributedCache cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+            var name = typeof(FpPlainDto).AssemblyQualifiedName!;
+            var stored = System.Text.Encoding.UTF8.GetBytes(
+                "mapsicle:1:" + name.Length + ":" + name + "\n{\"Id\":1,\"Name\":\"old\"}");
+            await cache.SetAsync("fp-legacy-plain", stored);
+
+            var miss = await new FpPlain { Id = 1, Name = "new" }.MapToCachedAsync<FpPlainDto>(cache, "fp-legacy-plain");
+            var hit = await new FpPlain { Id = 1, Name = "newer" }.MapToCachedAsync<FpPlainDto>(cache, "fp-legacy-plain");
+
+            Assert.Equal("new", miss!.Name);
+            Assert.Equal("new", hit!.Name);
+        }
+
+        [Fact]
         public async Task Control_MapToCachedAsync_CollectionsJsonRebuildsAsTheyWere_AreStillStored()
         {
             IDistributedCache cache = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));

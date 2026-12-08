@@ -103,7 +103,9 @@ change a major version exists to signal.
 - `MapToCachedAsync` no longer stores a destination whose state its public members do not show, or
   one holding a dictionary or set whose comparer JSON does not carry, which is every comparer but
   the default. A hit rebuilt from JSON could lack what the miss returned, and the check that
-  compares the two could not see it.
+  compares the two could not see it. An entry 2.5.0 or earlier stored was written without that
+  check, so it is no longer read: the first call for its key after the upgrade maps again and
+  replaces it.
 - `Mapsicle.Caching`, not covered: a cached result still shares with its source any member the
   mapper copied by reference (a `List<string>` both types declare, a nested object). If that source
   changes the member later, every caller served from the cache sees the change. The key also leaves

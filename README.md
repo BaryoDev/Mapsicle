@@ -1676,7 +1676,8 @@ The async methods (`MapToCachedAsync`, `MapCollectionToCachedAsync`) work agains
 `IDistributedCache` and store the mapped value as JSON, and only when it reads back identical. A
 destination that is not cacheable by the rules above is mapped on every call, and so is one whose
 dictionary or set has a comparer JSON does not carry. That is every comparer but the default,
-`StringComparer.Ordinal` included.
+`StringComparer.Ordinal` included. An entry stored by 2.5.0 or earlier is not read, so the first
+call for its key after an upgrade maps again and replaces it.
 
 ---
 
