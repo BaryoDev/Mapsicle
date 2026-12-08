@@ -122,6 +122,16 @@ namespace Mapsicle.Fluent
 
         internal bool HasTypeConverters => _typeConverters.Count > 0;
 
+        internal bool HasTypeConverterTo(Type destType)
+        {
+            foreach (var pair in _typeConverters.Keys)
+            {
+                if (pair.Item2 == destType) return true;
+            }
+
+            return false;
+        }
+
         internal Func<object, object>? GetTypeConverter(Type sourceType, Type destType)
         {
             _typeConverters.TryGetValue((sourceType, destType), out var converter);
@@ -523,7 +533,8 @@ namespace Mapsicle.Fluent
         /// <summary>Maps onto an existing destination instead of constructing one.</summary>
         /// <remarks>
         /// A directly-assignable reference-typed member is shared with the source rather than
-        /// copied, so mutating the source afterwards reaches into the destination.
+        /// copied, so mutating the source afterwards reaches into the destination. A member whose
+        /// pair has a map in the configuration is mapped through that map instead.
         /// </remarks>
         /// <typeparam name="TSource">The source type.</typeparam>
         /// <typeparam name="TDest">The destination type.</typeparam>
@@ -561,24 +572,37 @@ namespace Mapsicle.Fluent
             var plan = GetInPlacePlan(typeof(TSource), typeof(TDest));
             var typeMap = plan.TypeMap;
 
-            typeMap?.GetBeforeMap()?.Invoke(source, destination);
+            // A member that maps back through this mapper can lead to this source again, so the
+            // level is counted the way the core counts its own. A plan with no such member cannot
+            // recurse here and pays nothing.
+            object? counted = plan.RoutesNested ? source : null;
+            if (counted != null && !Mapper.IncrementDepth(counted)) return destination;
 
-            if (typeof(TDest).IsValueType)
+            try
             {
-                object boxed = destination;
-                plan.Convention(source, boxed);
-                plan.Overrides?.Invoke(source, boxed);
-                destination = (TDest)boxed;
+                typeMap?.GetBeforeMap()?.Invoke(source, destination);
+
+                if (typeof(TDest).IsValueType)
+                {
+                    object boxed = destination;
+                    plan.Convention(source, boxed);
+                    plan.Overrides?.Invoke(source, boxed);
+                    destination = (TDest)boxed;
+                }
+                else
+                {
+                    plan.Convention(source, destination);
+                    plan.Overrides?.Invoke(source, destination);
+                }
+
+                typeMap?.GetAfterMap()?.Invoke(source, destination);
+
+                return destination;
             }
-            else
+            finally
             {
-                plan.Convention(source, destination);
-                plan.Overrides?.Invoke(source, destination);
+                if (counted != null) Mapper.DecrementDepth(counted);
             }
-
-            typeMap?.GetAfterMap()?.Invoke(source, destination);
-
-            return destination;
         }
 
         /// <summary>
@@ -598,12 +622,18 @@ namespace Mapsicle.Fluent
             internal readonly Action<object, object> Convention;
             internal readonly Action<object, object>? Overrides;
 
-            internal InPlacePlan(int version, ITypeMapConfiguration? typeMap, Action<object, object> convention, Action<object, object>? overrides)
+            /// <summary>Some member of this pair maps back through this mapper.</summary>
+            internal readonly bool RoutesNested;
+
+            internal InPlacePlan(
+                int version, ITypeMapConfiguration? typeMap, Action<object, object> convention, Action<object, object>? overrides,
+                bool routesNested)
             {
                 Version = version;
                 TypeMap = typeMap;
                 Convention = convention;
                 Overrides = overrides;
+                RoutesNested = routesNested;
             }
         }
 
@@ -621,6 +651,7 @@ namespace Mapsicle.Fluent
 
             var typeMap = _config.GetTypeMap(sourceType, destType);
             var memberConverters = MemberConverters(sourceType, destType);
+            var routes = RoutesFor(sourceType, destType);
 
             List<string>? skip = null;
             var actions = new List<Action<object, object>>();
@@ -651,28 +682,45 @@ namespace Mapsicle.Fluent
                 }
                 else
                 {
-                    var single = Mapper.GetInPlaceMapper(sourceType, destType, EveryMemberBut(destType, name));
+                    var single = routes?.Members != null && routes.Members.TryGetValue(name, out var routed)
+                        ? routed
+                        : ConventionFor(sourceType, destType, EveryMemberBut(destType, name), routes);
                     actions.Add((s, d) => { if (condition!(s)) single(s, d); });
+                }
+            }
+
+            if (routes?.Members != null)
+            {
+                foreach (var member in routes.Members)
+                {
+                    if (skip != null && skip.Contains(member.Key, StringComparer.OrdinalIgnoreCase)) continue;
+
+                    (skip ??= new List<string>()).Add(member.Key);
+                    actions.Add(member.Value);
                 }
             }
 
             var plan = new InPlacePlan(
                 version,
                 typeMap,
-                Mapper.GetInPlaceMapper(sourceType, destType, skip),
-                Combine(actions));
+                ConventionFor(sourceType, destType, skip, routes),
+                Combine(actions),
+                routes != null);
 
             _inPlacePlans[key] = plan;
             return plan;
         }
 
-        private static string[] EveryMemberBut(Type destType, string name)
+        private static string[] EveryMemberBut(Type destType, string name) =>
+            EveryMemberBut(destType, new[] { name });
+
+        private static string[] EveryMemberBut(Type destType, IReadOnlyCollection<string> kept)
         {
             var names = new List<string>();
             foreach (var member in destType.GetMembers(BindingFlags.Public | BindingFlags.Instance))
             {
                 if (member is PropertyInfo or FieldInfo
-                    && !string.Equals(member.Name, name, StringComparison.OrdinalIgnoreCase))
+                    && !kept.Contains(member.Name, StringComparer.OrdinalIgnoreCase))
                 {
                     names.Add(member.Name);
                 }
@@ -743,13 +791,13 @@ namespace Mapsicle.Fluent
             return Expression.Lambda<Func<object, object?>>(body, source).Compile();
         }
 
-        private TDest? MapInternal<TDest>(object source, Type sourceType)
+        private TDest? MapInternal<TDest>(object source, Type sourceType, OverridePlan? resolved = null)
         {
             // One lookup, not four. This used to ask the configuration for a converter, then ask
             // whether the destination was a collection, then ask for a type map, then ask for the
             // override plan, on every map. All four answers depend only on the pair and the
             // configuration version, so they are settled together and kept together.
-            var plan = GetPlan<TDest>(sourceType);
+            var plan = resolved ?? GetPlan<TDest>(sourceType);
 
             if (plan.Converter != null)
             {
@@ -794,6 +842,11 @@ namespace Mapsicle.Fluent
             if (plan.ByConvention)
             {
                 return source.MapTo<TDest>();
+            }
+
+            if (plan.Routed != null)
+            {
+                return MapRouted<TDest>(source, plan);
             }
 
             var typeMap = plan.TypeMap;
@@ -910,6 +963,21 @@ namespace Mapsicle.Fluent
             /// </summary>
             internal readonly Action<object, object>? Convention;
 
+            /// <summary>
+            /// The member pass for a pair with a member that maps back through this mapper, or null.
+            /// </summary>
+            /// <remarks>
+            /// It is the convention pass plus the members convention never maps, and it runs with
+            /// the level counted, because it is the only pass that can lead back to its own source.
+            /// </remarks>
+            internal Action<object, object>? Routed;
+
+            /// <summary>
+            /// The core builds the destination, and <see cref="Routed"/> then maps only the members
+            /// that go back through this mapper.
+            /// </summary>
+            internal bool BuiltByCore;
+
             internal OverridePlan(int version, Delegate? apply, string[]? skip, Action<object, object>? convention)
             {
                 Version = version;
@@ -952,12 +1020,13 @@ namespace Mapsicle.Fluent
             else
             {
                 var memberConverters = MemberConverters(sourceType, destType);
+                var routes = typeMap?.GetConstructorFactory() is null ? RoutesFor(sourceType, destType) : null;
 
-                if (typeMap is null && memberConverters is null)
+                if (typeMap is null && memberConverters is null && routes is null)
                 {
                     plan = new OverridePlan(version, null, null, null) { ByConvention = true };
                 }
-                else
+                else if (routes is null)
                 {
                     var skip = UnconditionallyOverwritten<TDest>(typeMap, memberConverters);
                     plan = new OverridePlan(
@@ -965,6 +1034,10 @@ namespace Mapsicle.Fluent
                         BuildOverrideAction<TDest>(typeMap, memberConverters),
                         skip,
                         Mapper.GetInPlaceMapper(sourceType, destType, skip));
+                }
+                else
+                {
+                    plan = RoutedPlan<TDest>(version, sourceType, typeMap, memberConverters, routes);
                 }
             }
 
@@ -1309,6 +1382,550 @@ namespace Mapsicle.Fluent
                 return result;
             }
         }
+
+        #region Nested configuration
+
+        /// <summary>
+        /// Maps a pair that has a member mapping back through this mapper.
+        /// </summary>
+        /// <remarks>
+        /// The convention pass belongs to the core, and the core maps a nested object with its own
+        /// static mapper, which has never heard of this configuration. So an <c>Ignore</c> on the
+        /// user pair kept a password out of <c>Map&lt;UserView&gt;(user)</c> and copied it into
+        /// <c>Map&lt;OrderView&gt;(order).Customer</c>, and into every element of
+        /// <c>order.Watchers</c>. The member pass here is compiled with this mapper's nested call
+        /// instead, so a nested pair is mapped exactly as it would be at the top level.
+        ///
+        /// The level is counted with the core's own counter, because this is the one pass that can
+        /// lead back to its own source. Order to Customer to Orders used to stop inside the core,
+        /// and it now never leaves this mapper, so without the count it would not stop at all.
+        /// </remarks>
+        private TDest? MapRouted<TDest>(object source, OverridePlan plan)
+        {
+            var typeMap = plan.TypeMap;
+            TDest? result = default;
+
+            // The core counts its own level while it builds the destination, so it has to finish
+            // before this level is counted. Counting first would show the core an instance that is
+            // already on the path, and past the ceiling it would take that for a cycle.
+            if (plan.BuiltByCore)
+            {
+                result = source.MapTo<TDest>();
+                if (result is null) return default;
+            }
+
+            if (!Mapper.IncrementDepth(source)) return default;
+
+            try
+            {
+                if (!plan.BuiltByCore)
+                {
+                    result = Constructor<TDest>.Compiled!();
+                    if (result is null) return default;
+                }
+
+                typeMap?.GetBeforeMap()?.Invoke(source, result!);
+
+                if (typeof(TDest).IsValueType)
+                {
+                    object boxed = result!;
+                    plan.Routed!(source, boxed);
+                    result = (TDest)boxed;
+                }
+                else
+                {
+                    plan.Routed!(source, result!);
+                }
+
+                if (plan.Apply is Action<object, TDest> overrides)
+                {
+                    overrides(source, result!);
+                }
+
+                typeMap?.GetAfterMap()?.Invoke(source, result!);
+
+                return result;
+            }
+            finally
+            {
+                Mapper.DecrementDepth(source);
+            }
+        }
+
+        private OverridePlan RoutedPlan<TDest>(
+            int version, Type sourceType, ITypeMapConfiguration? typeMap,
+            Dictionary<string, Func<object, object?>>? memberConverters, NestedRoutes routes)
+        {
+            var destType = typeof(TDest);
+            var skip = UnconditionallyOverwritten<TDest>(typeMap, memberConverters);
+            var handled = skip is null ? new List<string>() : new List<string>(skip);
+            var passes = new List<Action<object, object>>();
+
+            if (routes.Members != null)
+            {
+                foreach (var member in routes.Members)
+                {
+                    if (handled.Contains(member.Key, StringComparer.OrdinalIgnoreCase)) continue;
+
+                    handled.Add(member.Key);
+                    passes.Add(member.Value);
+                }
+            }
+
+            // A pair nothing configures was mapped whole by the core. It still is wherever
+            // constructing it here and filling it in place would not come to the same thing: a
+            // struct, which the in-place pass would fill as a boxed copy, and a collection type,
+            // whose elements the in-place pass does not map.
+            var unconfigured = typeMap is null && memberConverters is null;
+            var builtByCore = Constructor<TDest>.Compiled is null
+                || (unconfigured && (destType.IsValueType || typeof(System.Collections.IEnumerable).IsAssignableFrom(destType)));
+
+            if (!builtByCore)
+            {
+                passes.Insert(0, ConventionFor(sourceType, destType, handled, routes));
+            }
+            else if (routes.Hooked != null)
+            {
+                // The core has already filled every member, so only the ones that have to go back
+                // through this mapper are mapped again.
+                var again = routes.Hooked.Where(name => !handled.Contains(name, StringComparer.OrdinalIgnoreCase)).ToList();
+                if (again.Count > 0)
+                {
+                    passes.Insert(0, ConventionFor(sourceType, destType, EveryMemberBut(destType, again), routes));
+                }
+            }
+
+            var routed = Combine(passes);
+
+            return new OverridePlan(
+                version,
+                BuildOverrideAction<TDest>(typeMap, memberConverters),
+                skip,
+                routed is null ? Mapper.GetInPlaceMapper(sourceType, destType, skip) : null)
+            {
+                Routed = routed,
+                BuiltByCore = builtByCore,
+            };
+        }
+
+        /// <summary>
+        /// The members of one pair that have to map back through this mapper.
+        /// </summary>
+        private sealed class NestedRoutes
+        {
+            /// <summary>
+            /// Members the convention pass maps with a nested call, which has to be this mapper's.
+            /// </summary>
+            internal readonly List<string>? Hooked;
+
+            /// <summary>
+            /// Members the convention pass hands over without a nested call, each with the pass
+            /// that maps it here instead, keyed by destination member name.
+            /// </summary>
+            /// <remarks>
+            /// Two shapes. A member whose source type is already the destination type is assigned by
+            /// reference, and a collection with no setter is copied element by element by the core.
+            /// Neither goes through the nested call the convention pass can be given.
+            /// </remarks>
+            internal readonly Dictionary<string, Action<object, object>>? Members;
+
+            internal NestedRoutes(List<string>? hooked, Dictionary<string, Action<object, object>>? members)
+            {
+                Hooked = hooked;
+                Members = members;
+            }
+        }
+
+        // Which pairs exist is fixed once the configuration is built: AddTypeMap, AddReverseMap and
+        // AddTypeConverter all throw on a sealed configuration, and a mapper cannot exist before
+        // then. What a member routes to depends only on those pairs and on the two types, never on
+        // what a pair says about its members, so these three caches do not carry a version. The
+        // plans that use them do, and the call a routed member makes resolves a plan every time.
+        private readonly ConcurrentDictionary<(Type, Type), NestedRoutes?> _routes = new();
+        private readonly ConcurrentDictionary<Type, bool> _reachesConfiguration = new();
+        private readonly ConcurrentDictionary<(Type, Type, string), Action<object, object>> _routedConventions = new();
+
+        private NestedRoutes? RoutesFor(Type sourceType, Type destType) =>
+            _routes.GetOrAdd((sourceType, destType), key => BuildRoutes(key.Item1, key.Item2));
+
+        private NestedRoutes? BuildRoutes(Type sourceType, Type destType)
+        {
+            if (_config.GetAllTypeMaps().Count == 0 && !_config.HasTypeConverters) return null;
+
+            List<string>? hooked = null;
+            Dictionary<string, Action<object, object>>? members = null;
+            Dictionary<string, IReadOnlyList<MemberInfo>>? bound = null;
+            var sourceProps = Mapper.GetCachedReadableProperties(sourceType);
+
+            foreach (var destProp in Mapper.GetCachedProperties(destType))
+            {
+                var memberType = destProp.PropertyType;
+
+                if (destProp.CanWrite)
+                {
+                    if (!ReachesConfiguration(memberType)) continue;
+                    if (!MemberResolution.TryResolveSource(destProp, sourceProps, out var sourceProp) || sourceProp is null) continue;
+
+                    if (!memberType.IsAssignableFrom(sourceProp.PropertyType))
+                    {
+                        (hooked ??= new List<string>()).Add(destProp.Name);
+                        continue;
+                    }
+
+                    var holder = SharedMemberHolder(sourceProp.PropertyType, memberType);
+                    if (holder is null) continue;
+
+                    var map = holder.GetType().GetMethod(nameof(NestedMember<object>.Map))!;
+                    members ??= new Dictionary<string, Action<object, object>>(StringComparer.OrdinalIgnoreCase);
+                    members[destProp.Name] = CompileMemberPass(sourceType, destType, (s, d) =>
+                        Expression.Assign(
+                            Expression.Property(d, destProp),
+                            Expression.Call(
+                                Expression.Constant(holder),
+                                map,
+                                Expression.Convert(Expression.Property(s, sourceProp), typeof(object)))));
+                    continue;
+                }
+
+                // A collection with no setter. The core fills it with its own static mapper.
+                if (PropertyConversion.ElementTypeOf(memberType) is not { } item || !ReachesConfiguration(item)) continue;
+
+                bound ??= Mapper.GetBoundMembers(sourceType, destType);
+                if (!bound.TryGetValue(destProp.Name, out var path) || path.Count != 1 || path[0] is not PropertyInfo filledFrom) continue;
+
+                var filler = NewHolder(item, sharesUnconfigured: true);
+                var fill = filler.GetType().GetMethod(nameof(NestedMember<object>.Fill))!;
+                members ??= new Dictionary<string, Action<object, object>>(StringComparer.OrdinalIgnoreCase);
+                members[destProp.Name] = CompileMemberPass(sourceType, destType, (s, d) =>
+                    Expression.Call(
+                        Expression.Constant(filler),
+                        fill,
+                        Expression.Convert(Expression.Property(s, filledFrom), typeof(System.Collections.IEnumerable)),
+                        Expression.TypeAs(Expression.Property(d, destProp), typeof(ICollection<>).MakeGenericType(item))));
+            }
+
+            return hooked is null && members is null ? null : new NestedRoutes(hooked, members);
+        }
+
+        private static Action<object, object> CompileMemberPass(
+            Type sourceType, Type destType, Func<Expression, Expression, Expression> body)
+        {
+            var source = Expression.Parameter(typeof(object), "s");
+            var dest = Expression.Parameter(typeof(object), "d");
+
+            var typedDest = destType.IsValueType
+                ? Expression.Unbox(dest, destType)
+                : (Expression)Expression.Convert(dest, destType);
+
+            return Expression.Lambda<Action<object, object>>(
+                body(Expression.Convert(source, sourceType), typedDest), source, dest).Compile();
+        }
+
+        /// <summary>
+        /// The holder for a member the convention pass would assign by reference, or null when no
+        /// pair in the configuration can apply to it and the reference is all there is to do.
+        /// </summary>
+        private object? SharedMemberHolder(Type sourceMember, Type destMember)
+        {
+            if (CollectionShape.Of(destMember) != null)
+            {
+                // A collection is rebuilt only when every element is certain to have a map.
+                // Otherwise an element with none would come back as a copy made by convention,
+                // where today it is the same instance.
+                return ElementsAlwaysHaveAMap(sourceMember, destMember)
+                    ? NewHolder(destMember, sharesUnconfigured: false)
+                    : null;
+            }
+
+            foreach (var map in _config.GetAllTypeMaps())
+            {
+                if (!map.DestinationType.IsAssignableFrom(destMember)) continue;
+
+                // The declared type is only what the member can hold, so a map for a derived type
+                // or for an interface the value may implement counts, and the holder checks the
+                // instance it is actually given.
+                if (map.SourceType.IsAssignableFrom(sourceMember) || sourceMember.IsAssignableFrom(map.SourceType)
+                    || map.SourceType.IsInterface || sourceMember.IsInterface)
+                {
+                    return NewHolder(destMember, sharesUnconfigured: true);
+                }
+            }
+
+            return null;
+        }
+
+        private bool ElementsAlwaysHaveAMap(Type sourceType, Type destType)
+        {
+            var sourceItem = PropertyConversion.ElementTypeOf(sourceType);
+            if (sourceItem is null) return false;
+
+            Type destItem;
+            if (destType.IsArray)
+            {
+                destItem = destType.GetElementType()!;
+            }
+            else
+            {
+                var arguments = destType.GetGenericArguments();
+                destItem = arguments[arguments.Length - 1];
+
+                // A dictionary is filled value by value, and enumerates as key and value pairs.
+                if (arguments.Length == 2)
+                {
+                    if (!sourceItem.IsGenericType || sourceItem.GetGenericTypeDefinition() != typeof(KeyValuePair<,>)) return false;
+                    sourceItem = sourceItem.GetGenericArguments()[1];
+                }
+            }
+
+            if (CollectionShape.Of(destItem) != null)
+            {
+                return destItem.IsAssignableFrom(sourceItem) && ElementsAlwaysHaveAMap(sourceItem, destItem);
+            }
+
+            foreach (var map in _config.GetAllTypeMaps())
+            {
+                if (map.DestinationType.IsAssignableFrom(destItem) && map.SourceType.IsAssignableFrom(sourceItem)) return true;
+            }
+
+            return false;
+        }
+
+        private object NewHolder(Type destType, bool sharesUnconfigured) =>
+            Activator.CreateInstance(typeof(NestedMember<>).MakeGenericType(destType), this, sharesUnconfigured)!;
+
+        /// <summary>
+        /// The convention pass for a pair, compiled with this mapper's nested call when a member
+        /// needs it and taken from the core's cache when none does.
+        /// </summary>
+        private Action<object, object> ConventionFor(
+            Type sourceType, Type destType, IReadOnlyCollection<string>? excluded, NestedRoutes? routes)
+        {
+            if (routes?.Hooked is null) return Mapper.GetInPlaceMapper(sourceType, destType, excluded);
+
+            return _routedConventions.GetOrAdd(
+                (sourceType, destType, ExclusionKey(excluded)),
+                _ => Mapper.BuildInPlaceMapper(sourceType, destType, excluded, NestedCall));
+        }
+
+        private static string ExclusionKey(IReadOnlyCollection<string>? excluded)
+        {
+            if (excluded is null || excluded.Count == 0) return string.Empty;
+
+            var names = new List<string>(excluded.Count);
+            foreach (var name in excluded) names.Add(name.ToLowerInvariant());
+            names.Sort(StringComparer.Ordinal);
+            return string.Join("\u001f", names);
+        }
+
+        /// <summary>
+        /// The nested call the convention pass makes for one member: this mapper's when the
+        /// destination can lead to a configured pair, and the core's own when it cannot.
+        /// </summary>
+        private Expression NestedCall(Expression value, Type targetType)
+        {
+            if (!ReachesConfiguration(targetType)) return Mapper.BuildNestedMapCall(value, targetType);
+
+            var holder = NewHolder(targetType, sharesUnconfigured: false);
+
+            return Expression.Call(
+                Expression.Constant(holder),
+                holder.GetType().GetMethod(nameof(NestedMember<object>.Map))!,
+                Expression.Convert(value, typeof(object)));
+        }
+
+        /// <summary>
+        /// Whether mapping into this type can come to a pair the configuration has something to
+        /// say about: the type itself, an element of it, or a member at any depth.
+        /// </summary>
+        /// <remarks>
+        /// Asked of the destination type alone. The source side is only known as a declared type,
+        /// and a member declared as a base type can hold an instance with members the base does
+        /// not have, so an answer that read the source could say no where the instance says yes.
+        /// A yes that turns out to be unneeded costs one plan lookup per call. A wrong no would
+        /// put the member back on the core mapper, which is the defect.
+        /// </remarks>
+        private bool ReachesConfiguration(Type type)
+        {
+            if (_reachesConfiguration.TryGetValue(type, out var known)) return known;
+
+            var seen = new HashSet<Type>();
+            var pending = new Stack<Type>();
+            pending.Push(type);
+
+            while (pending.Count > 0)
+            {
+                var next = pending.Pop();
+                next = Nullable.GetUnderlyingType(next) ?? next;
+                if (!seen.Add(next)) continue;
+
+                // A generic type whose member is a larger instance of itself never runs out of new
+                // types to visit. Past the cap the answer is yes, the one that cannot leak.
+                if (IsConfiguredDestination(next) || seen.Count > MaxTypesWalked)
+                {
+                    _reachesConfiguration[type] = true;
+                    return true;
+                }
+
+                if (next == typeof(object) || PropertyConversion.IsScalar(next) || next.IsPointer) continue;
+
+                if (next.IsArray)
+                {
+                    pending.Push(next.GetElementType()!);
+                    continue;
+                }
+
+                // Covers every collection, and a dictionary through the key and value of the pair
+                // it enumerates as.
+                if (next.IsGenericType)
+                {
+                    foreach (var argument in next.GetGenericArguments()) pending.Push(argument);
+                }
+
+                foreach (var contract in next.GetInterfaces())
+                {
+                    if (contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IEnumerable<>))
+                    {
+                        pending.Push(contract.GetGenericArguments()[0]);
+                    }
+                }
+
+                foreach (var member in Mapper.GetCachedProperties(next))
+                {
+                    if (member.CanWrite || PropertyConversion.ElementTypeOf(member.PropertyType) != null)
+                    {
+                        pending.Push(member.PropertyType);
+                    }
+                }
+            }
+
+            // Nothing the walk saw leads anywhere either, since each of them leads only to types
+            // the walk also saw.
+            foreach (var visited in seen) _reachesConfiguration[visited] = false;
+            _reachesConfiguration[type] = false;
+            return false;
+        }
+
+        private const int MaxTypesWalked = 4096;
+
+        private bool IsConfiguredDestination(Type type)
+        {
+            foreach (var map in _config.GetAllTypeMaps())
+            {
+                if (map.DestinationType.IsAssignableFrom(type)) return true;
+            }
+
+            return _config.HasTypeConverterTo(type);
+        }
+
+        /// <summary>
+        /// Maps one nested member of one compiled pair through this mapper, remembering the plan
+        /// it resolved last time.
+        /// </summary>
+        /// <remarks>
+        /// The same shape as the core's own nested call, for the same reason: a given member of a
+        /// given parent nearly always holds the same runtime type, so the plan is looked up when
+        /// that type or the configuration version changes rather than on every call. The runtime
+        /// type is still read every time, so a member declared as a base type maps as whatever it
+        /// holds, which is what <c>Map&lt;TDest&gt;(object)</c> does at the top level.
+        /// </remarks>
+        private sealed class NestedMember<TDest>
+        {
+            private sealed class Resolved
+            {
+                internal readonly Type SourceType;
+                internal readonly OverridePlan Plan;
+
+                internal Resolved(Type sourceType, OverridePlan plan)
+                {
+                    SourceType = sourceType;
+                    Plan = plan;
+                }
+            }
+
+            private readonly FluentMapper _mapper;
+
+            // The member is one the convention pass assigns by reference, so an instance with no
+            // map and no converter is handed over as it is rather than copied.
+            private readonly bool _sharesUnconfigured;
+
+            // One reference, read and written whole. Two threads resolving at once compute the same
+            // answer, so the loser overwriting the winner costs nothing.
+            private volatile Resolved? _resolved;
+
+            public NestedMember(FluentMapper mapper, bool sharesUnconfigured)
+            {
+                _mapper = mapper;
+                _sharesUnconfigured = sharesUnconfigured;
+            }
+
+            public TDest? Map(object? source)
+            {
+                if (source is null) return default;
+
+                var sourceType = source.GetType();
+                var resolved = _resolved;
+
+                if (resolved is null
+                    || !ReferenceEquals(resolved.SourceType, sourceType)
+                    || resolved.Plan.Version != _mapper._config.Version)
+                {
+                    resolved = new Resolved(sourceType, _mapper.GetPlan<TDest>(sourceType));
+                    _resolved = resolved;
+                }
+
+                var plan = resolved.Plan;
+
+                if (_sharesUnconfigured && plan.Converter is null && plan.TypeMap is null)
+                {
+                    return (TDest)source;
+                }
+
+                // Straight to where the entry point would end up for such a plan. Each level of a
+                // nested chain is this call again, and the two frames in between came out of how
+                // deep a chain maps before the stack guard stops it.
+                return plan.Routed != null
+                    ? _mapper.MapRouted<TDest>(source, plan)
+                    : _mapper.MapInternal<TDest>(source, sourceType, plan);
+            }
+
+            /// <summary>
+            /// Fills a collection that has no setter, the way the core does, with each element
+            /// mapped through this mapper.
+            /// </summary>
+            public void Fill(System.Collections.IEnumerable? source, ICollection<TDest>? destination)
+            {
+                if (destination is null || destination.IsReadOnly) return;
+
+                destination.Clear();
+                if (source is null) return;
+
+                Type? resolvedFor = null;
+                OverridePlan? plan = null;
+
+                foreach (var item in source)
+                {
+                    if (item is null)
+                    {
+                        destination.Add(default!);
+                        continue;
+                    }
+
+                    var itemType = item.GetType();
+
+                    if (!ReferenceEquals(itemType, resolvedFor))
+                    {
+                        resolvedFor = itemType;
+                        plan = _mapper.GetPlan<TDest>(itemType);
+                    }
+
+                    destination.Add(item is TDest same && plan!.Converter is null && plan.TypeMap is null
+                        ? same
+                        : _mapper.MapInternal<TDest>(item, itemType, plan)!);
+                }
+            }
+        }
+
+        #endregion
 
         private static object? GetDefault(Type type)
         {

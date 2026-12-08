@@ -238,5 +238,79 @@ namespace Mapsicle.Performance.Tests
             Assert.Equal(first.Email, hundredth.Email);
             Assert.Equal(first.IsActive, hundredth.IsActive);
         }
+
+        public class FluentOwner
+        {
+            public string Name { get; set; } = "";
+            public string? Secret { get; set; }
+        }
+
+        public class FluentOwnerDto
+        {
+            public string Name { get; set; } = "";
+            public string? Secret { get; set; }
+        }
+
+        public class FluentParent
+        {
+            public int Id { get; set; }
+            public FluentOwner? Owner { get; set; }
+        }
+
+        public class FluentParentDto
+        {
+            public int Id { get; set; }
+            public FluentOwnerDto? Owner { get; set; }
+        }
+
+        private static Mapsicle.Fluent.IMapper FluentIgnoringTheNestedSecret() =>
+            new Mapsicle.Fluent.MapperConfiguration(c =>
+            {
+                c.CreateMap<FluentOwner, FluentOwnerDto>().ForMember(d => d.Secret, o => o.Ignore());
+                c.CreateMap<FluentParent, FluentParentDto>();
+            }).CreateMapper();
+
+        /// <summary>
+        /// A nested member whose pair is configured maps through that configuration, and doing so
+        /// allocates the two destinations and nothing else.
+        /// </summary>
+        /// <remarks>
+        /// The nested member used to go to the core mapper, which skipped the configuration and
+        /// also allocated exactly the two destinations. Applying the configuration must not cost a
+        /// plan lookup result, a closure or a box per call on top of that.
+        /// </remarks>
+        [Fact]
+        public void FluentNestedConfiguredMember_AllocatesOnlyTheTwoDestinations()
+        {
+            var mapper = FluentIgnoringTheNestedSecret();
+            var source = new FluentParent { Id = 1, Owner = new FluentOwner { Name = "Ada", Secret = "s" } };
+
+            var mapped = mapper.Map<FluentParentDto>(source)!;
+            Assert.Equal("Ada", mapped.Owner!.Name);
+            Assert.Null(mapped.Owner.Secret);
+
+            var bytes = BytesPerCall(() => mapper.Map<FluentParentDto>(source));
+
+            // FluentParentDto and FluentOwnerDto are 32 B each. Measured 64 B, the same as before
+            // the nested member went through the configuration.
+            Assert.True(bytes <= 80, $"Fluent Map with a nested configured member allocated {bytes} B/call, budget 80 B");
+        }
+
+        [Fact]
+        public void FluentInPlaceMapWithANestedConfiguredMember_AllocatesOnlyTheNestedDestination()
+        {
+            var mapper = FluentIgnoringTheNestedSecret();
+            var source = new FluentParent { Id = 1, Owner = new FluentOwner { Name = "Ada", Secret = "s" } };
+            var destination = new FluentParentDto();
+
+            mapper.Map(source, destination);
+            Assert.Equal("Ada", destination.Owner!.Name);
+            Assert.Null(destination.Owner.Secret);
+
+            var bytes = BytesPerCall(() => mapper.Map(source, destination));
+
+            // The nested FluentOwnerDto is constructed on every call and is 32 B. Measured 32 B.
+            Assert.True(bytes <= 48, $"Fluent Map(source, destination) with a nested configured member allocated {bytes} B/call, budget 48 B");
+        }
     }
 }

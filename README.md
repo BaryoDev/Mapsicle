@@ -990,6 +990,44 @@ config.AssertConfigurationIsValid();
 var mapper = config.CreateMapper();
 ```
 
+### Nested pairs
+
+A configured pair maps through its configuration wherever it sits in the graph, not only when it
+is the pair handed to `Map`:
+
+```csharp
+var config = new MapperConfiguration(cfg =>
+    cfg.CreateMap<User, UserDto>().ForMember(d => d.Password, opt => opt.Ignore()));
+
+var order = config.CreateMapper().Map<OrderDto>(new Order { Customer = user, Watchers = { user } });
+// order.Customer.Password and order.Watchers[0].Password are both null
+```
+
+That holds for a member, for an element of a `List<T>`, an array, a `HashSet<T>` or a collection
+interface, for a dictionary value, for a collection with no setter, at any depth, and through a
+parent pair that has no `CreateMap` of its own. `Ignore`, `MapFrom`, `ResolveUsing`, `Condition`,
+`BeforeMap`, `AfterMap`, `ConstructUsing`, `Include`, `ReverseMap` and `CreateConverter` all apply.
+A member declared as a base type is mapped as the instance it holds, the same as
+`Map<TDest>(object)` does at the top level. `Map(source, destination)` and the mapper registered
+by `AddMapsicle` behave the same way.
+
+Up to 2.5.0 only the top-level pair and the elements of a top-level collection used the
+configuration, and a nested pair was mapped by convention. If an application has a `CreateMap`
+for a pair that also appears as a member of another mapped type, its output for that member
+changes: what the configuration says now happens there too.
+
+What is not covered:
+
+- A destination collection type the fluent mapper does not fill itself (`Queue<T>`, `Stack<T>`,
+  `ObservableCollection<T>`, `SortedSet<T>`, a custom collection class) is filled by the core
+  mapper, at the top level and nested alike, so its elements are mapped by convention and the
+  element pair's configuration is skipped.
+- A member that reaches its destination only through a constructor parameter, with no setter, is
+  built by the core mapper. A positional record is not this case: its members have `init` setters.
+- A member whose type is the same on both sides is handed over by reference. If the configuration
+  has a map from that type to itself, a property is mapped through it and the destination gets its
+  own instance. A public field and a flattened member are still handed over by reference.
+
 ### DI Integration (NEW!)
 ```csharp
 // In Program.cs
@@ -1925,7 +1963,9 @@ One thing this list deliberately does not claim is a deep copy. A destination me
 the source instance as it is receives that instance, on every entry point, so mutating the source
 afterwards reaches into the destination. That is the same choice AutoMapper makes and it is what
 keeps mapping allocation-free beyond the destination object, but if you map onto a long-lived
-domain entity it is worth knowing. `DataIntegrityTests` pins it.
+domain entity it is worth knowing. `DataIntegrityTests` pins it. The one exception is a
+`Mapsicle.Fluent` configuration holding a map from that member's type to itself: the member is
+then mapped through that map, as AutoMapper does, and the destination gets its own instance.
 
 All of this is covered by `UntrustedInputTests` and `DataIntegrityTests` in `tests/Mapsicle.Tests`.
 A failure there means one of these statements stopped being true.

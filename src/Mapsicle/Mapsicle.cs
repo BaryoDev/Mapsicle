@@ -457,7 +457,7 @@ namespace Mapsicle
         /// on a genuine repeat rather than on an arbitrary number. A cycle repeats within one loop of
         /// itself so it still terminates promptly, and a long chain never repeats so it completes.
         /// </remarks>
-        private static bool IncrementDepth(object? source = null)
+        internal static bool IncrementDepth(object? source = null)
         {
             // OPTIMIZATION: ThreadStatic access is much faster than AsyncLocal
             if (_mappingDepth < MaxDepth)
@@ -521,7 +521,7 @@ namespace Mapsicle
 #endif
         }
 
-        private static void DecrementDepth(object? source = null)
+        internal static void DecrementDepth(object? source = null)
         {
             if (_mappingDepth > 0) _mappingDepth--;
 
@@ -2804,7 +2804,7 @@ namespace Mapsicle
         /// <see cref="ArgumentException"/> from <c>MakeGenericMethod</c> for any destination
         /// without a public parameterless constructor.
         /// </remarks>
-        private static Expression BuildNestedMapCall(Expression propExp, Type targetType)
+        internal static Expression BuildNestedMapCall(Expression propExp, Type targetType)
         {
             // One holder per nested member per compiled parent, captured as a constant in the
             // expression tree. It outlives nothing the parent delegate does not.
