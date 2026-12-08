@@ -3118,6 +3118,57 @@ namespace Mapsicle.Fluent.Tests
             Assert.Contains("CreateMap<IFncPatron, FncGoldCard>", refused.Message);
         }
 
+        // One instance under two declarations, each of which picks another pair.
+
+        public class FncSeats
+        {
+            public IFncMember? AsInterface { get; set; }
+            public FncMember? AsMember { get; set; }
+            public FncMember? AsMemberAgain { get; set; }
+        }
+
+        public class FncSeatCopies
+        {
+            public FncMember? AsInterface { get; set; }
+            public FncMember? AsMember { get; set; }
+            public FncMember? AsMemberAgain { get; set; }
+        }
+
+        /// <summary>
+        /// A copy is handed out again only for the pair that made it. The copies of a call were
+        /// kept by source and destination type alone, so the member declared as the class
+        /// received the copy the interface pair had made, with the password its own pair ignores.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void OneInstanceUnderTwoDeclarationsIsCopiedByThePairEachDeclarationPicks(bool reversed)
+        {
+            var mapper = Registered(
+                reversed,
+                c => c.CreateMap<FncMember, FncMember>().ForMember(d => d.Password, o => o.Ignore()).AfterMap((s, d) => d.Name = "by Member"),
+                c => c.CreateMap<IFncMember, FncMember>().AfterMap((s, d) => d.Name = "by IMember"));
+            var owner = Owner();
+
+            var copies = mapper.Map<FncSeatCopies>(new FncSeats { AsInterface = owner, AsMember = owner, AsMemberAgain = owner })!;
+
+            Assert.Equal("by Member", copies.AsMember!.Name);
+            Assert.Null(copies.AsMember.Password);
+            Assert.Equal("by IMember", copies.AsInterface!.Name);
+            Assert.Equal("hunter2", copies.AsInterface.Password);
+            Assert.NotSame(copies.AsMember, copies.AsInterface);
+
+            // Two members that pick the same pair still share one copy.
+            Assert.Same(copies.AsMember, copies.AsMemberAgain);
+
+            // The same holds onto an existing destination.
+            var filled = mapper.Map(new FncSeats { AsInterface = owner, AsMember = owner, AsMemberAgain = owner }, new FncSeatCopies());
+
+            Assert.Null(filled.AsMember!.Password);
+            Assert.Equal("hunter2", filled.AsInterface!.Password);
+            Assert.Same(filled.AsMember, filled.AsMemberAgain);
+        }
+
         // A collection held as a collection of a base type.
 
         /// <summary>

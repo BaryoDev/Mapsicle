@@ -739,8 +739,8 @@ namespace Mapsicle.Fluent
                 // object handed in, so that is what the destination is kept as.
                 if (plan.CopiesOnce)
                 {
-                    copies!.TryGet(this, source, typeof(TDest), out replaced!);
-                    copies.Add(this, source, typeof(TDest), destination);
+                    copies!.TryGet(plan.CopiedFor, source, typeof(TDest), out replaced!);
+                    copies.Add(plan.CopiedFor, source, typeof(TDest), destination);
                     recorded = true;
                 }
 
@@ -768,7 +768,7 @@ namespace Mapsicle.Fluent
             {
                 // A destination this call did not finish filling is not handed to anyone who asks
                 // for this source later in the same outer call.
-                if (recorded && !finished) copies!.Undo(this, source, typeof(TDest), destination, replaced);
+                if (recorded && !finished) copies!.Undo(plan.CopiedFor, source, typeof(TDest), destination, replaced);
 
                 copies?.Leave();
                 if (counted != null) Mapper.DecrementDepth(counted);
@@ -801,9 +801,12 @@ namespace Mapsicle.Fluent
             /// <summary>The pairs that fit equally well, when the instance alone cannot pick one.</summary>
             internal readonly ITypeMapConfiguration[]? Tied;
 
+            /// <summary>What the copies made through this plan are kept by. See <see cref="CopyScope"/>.</summary>
+            internal readonly object CopiedFor;
+
             internal InPlacePlan(
                 int version, ITypeMapConfiguration? typeMap, Action<object, object> convention, Action<object, object>? overrides,
-                bool routesNested, bool copiesOnce)
+                bool routesNested, bool copiesOnce, object copiedFor)
             {
                 Version = version;
                 TypeMap = typeMap;
@@ -811,6 +814,7 @@ namespace Mapsicle.Fluent
                 Overrides = overrides;
                 RoutesNested = routesNested;
                 CopiesOnce = copiesOnce;
+                CopiedFor = copiedFor;
             }
 
             internal InPlacePlan(int version, ITypeMapConfiguration[] tied)
@@ -818,11 +822,13 @@ namespace Mapsicle.Fluent
                 Version = version;
                 Tied = tied;
                 Convention = static (_, _) => { };
+                CopiedFor = tied;
             }
         }
 
         private readonly ConcurrentDictionary<(Type, Type), InPlacePlan> _inPlacePlans = new();
         private readonly ConcurrentDictionary<(Type, Type, ITypeMapConfiguration), InPlacePlan> _inPlacePlansByPair = new();
+        private readonly ConcurrentDictionary<(Type, Type, ITypeMapConfiguration), InPlacePlan> _inPlacePlansByNamedPair = new();
         private readonly ConcurrentDictionary<(Type, Type), (int Version, PairChoice Choice)> _pairsOnto = new();
 
         /// <summary>
@@ -859,10 +865,14 @@ namespace Mapsicle.Fluent
             var written = pair.DestinationType.IsAssignableFrom(declaredDest) ? declaredDest : pair.DestinationType;
             var byPair = (sourceType, written, pair);
 
-            if (!_inPlacePlansByPair.TryGetValue(byPair, out var plan) || plan.Version != version)
+            // A pair the named type picked keeps its copies apart, so its plans are kept apart too.
+            var picked = chosen.Choice.Tied != null;
+            var plans = picked ? _inPlacePlansByNamedPair : _inPlacePlansByPair;
+
+            if (!plans.TryGetValue(byPair, out var plan) || plan.Version != version)
             {
-                plan = InPlacePlanFor(version, sourceType, written, pair);
-                _inPlacePlansByPair[byPair] = plan;
+                plan = InPlacePlanFor(version, sourceType, written, pair, picked ? CopiesOfNamedPair(pair) : this);
+                plans[byPair] = plan;
             }
 
             return plan;
@@ -885,7 +895,7 @@ namespace Mapsicle.Fluent
 
                 plan = choice.Tied != null
                     ? new InPlacePlan(version, choice.Tied)
-                    : InPlacePlanFor(version, sourceType, destType, choice.Pair);
+                    : InPlacePlanFor(version, sourceType, destType, choice.Pair, this);
                 _inPlacePlans[key] = plan;
             }
 
@@ -894,16 +904,22 @@ namespace Mapsicle.Fluent
             var pair = PairNamed(plan.Tied, named, sourceType, destType);
             var byPair = (sourceType, destType, pair);
 
-            if (!_inPlacePlansByPair.TryGetValue(byPair, out var chosen) || chosen.Version != version)
+            if (!_inPlacePlansByNamedPair.TryGetValue(byPair, out var chosen) || chosen.Version != version)
             {
-                chosen = InPlacePlanFor(version, sourceType, destType, pair);
-                _inPlacePlansByPair[byPair] = chosen;
+                chosen = InPlacePlanFor(version, sourceType, destType, pair, CopiesOfNamedPair(pair));
+                _inPlacePlansByNamedPair[byPair] = chosen;
             }
 
             return chosen;
         }
 
-        private InPlacePlan InPlacePlanFor(int version, Type sourceType, Type destType, ITypeMapConfiguration? typeMap)
+        /// <param name="version">The configuration version the plan is built under.</param>
+        /// <param name="sourceType">The type of the instance being mapped.</param>
+        /// <param name="destType">The type whose members are written.</param>
+        /// <param name="typeMap">The pair that applies, or null for none.</param>
+        /// <param name="copiedFor">What the copies made through the plan are kept by.</param>
+        private InPlacePlan InPlacePlanFor(
+            int version, Type sourceType, Type destType, ITypeMapConfiguration? typeMap, object copiedFor)
         {
             // A pair registered for a base class or an interface of the instance speaks for the
             // members of that type, so the plan is the one for the pair's own source type.
@@ -912,13 +928,13 @@ namespace Mapsicle.Fluent
                 var ownKey = (typeMap.SourceType, destType, typeMap);
                 if (!_inPlacePlansByPair.TryGetValue(ownKey, out var own) || own.Version != version)
                 {
-                    own = InPlacePlanFor(version, typeMap.SourceType, destType, typeMap);
+                    own = InPlacePlanFor(version, typeMap.SourceType, destType, typeMap, this);
                     _inPlacePlansByPair[ownKey] = own;
                 }
 
                 return new InPlacePlan(
                     version, typeMap, own.Convention, own.Overrides, own.RoutesNested,
-                    CopiesOnceFor(typeMap, sourceType, destType));
+                    CopiesOnceFor(typeMap, sourceType, destType), copiedFor);
             }
 
             var memberConverters = MemberConverters(sourceType, destType);
@@ -977,7 +993,8 @@ namespace Mapsicle.Fluent
                 ConventionFor(sourceType, destType, skip, routes),
                 Combine(actions),
                 routes != null,
-                CopiesOnceFor(typeMap, sourceType, destType));
+                CopiesOnceFor(typeMap, sourceType, destType),
+                copiedFor);
 
             return plan;
         }
@@ -1129,7 +1146,7 @@ namespace Mapsicle.Fluent
             if (plan.CopiesOnce)
             {
                 copies = _copyScope;
-                if (copies != null && copies.TryGet(this, source, typeof(TDest), out var known)) return (TDest)known;
+                if (copies != null && copies.TryGet(plan, source, typeof(TDest), out var known)) return (TDest)known;
             }
 
             var typeMap = plan.TypeMap;
@@ -1162,7 +1179,7 @@ namespace Mapsicle.Fluent
                         overrides(source, result);
                     }
                     typeMap?.GetAfterMap()?.Invoke(source, result);
-                    copies?.Add(this, source, typeof(TDest), result);
+                    copies?.Add(plan, source, typeof(TDest), result);
                     return result;
                 }
             }
@@ -1194,7 +1211,7 @@ namespace Mapsicle.Fluent
             // 5. AfterMap
             typeMap?.GetAfterMap()?.Invoke(source, result);
 
-            copies?.Add(this, source, typeof(TDest), result);
+            copies?.Add(plan, source, typeof(TDest), result);
             return result;
         }
 
@@ -1311,6 +1328,9 @@ namespace Mapsicle.Fluent
             /// <summary>The pair maps an instance onto its own kind. See <see cref="CopyScope"/>.</summary>
             internal bool CopiesOnce;
 
+            /// <summary>What the copies made through this plan are kept by. See <see cref="CopyScope"/>.</summary>
+            internal object CopiedFor = null!;
+
             /// <summary>
             /// Builds the whole destination through the core from the pair's source type, for a
             /// pair registered for a base class or an interface of the instance. Null when the pair
@@ -1334,6 +1354,22 @@ namespace Mapsicle.Fluent
 
         private readonly ConcurrentDictionary<(Type, Type), OverridePlan> _overridePlans = new();
         private readonly ConcurrentDictionary<(Type, Type, ITypeMapConfiguration), OverridePlan> _overridePlansByPair = new();
+        private readonly ConcurrentDictionary<(Type, Type, ITypeMapConfiguration), OverridePlan> _overridePlansByNamedPair = new();
+        private readonly ConcurrentDictionary<ITypeMapConfiguration, object> _copiesOfNamedPair = new();
+
+        /// <summary>
+        /// What the copies made through a pair are kept by when the type the caller named picked
+        /// that pair from several that fit.
+        /// </summary>
+        /// <remarks>
+        /// Copies are kept by mapper, source and destination type, which says which pair made
+        /// them only while the instance alone decides the pair. One owner in a member declared
+        /// as its class and in another declared as its interface goes through two pairs, and the
+        /// second member received the copy the first pair had made, a member the second pair
+        /// ignores included.
+        /// </remarks>
+        private object CopiesOfNamedPair(ITypeMapConfiguration pair) =>
+            _copiesOfNamedPair.GetOrAdd(pair, static _ => new object());
 
         /// <param name="sourceType">The type of the instance being mapped.</param>
         /// <param name="named">
@@ -1351,10 +1387,11 @@ namespace Mapsicle.Fluent
             var pair = PairNamed(tied.Tied!, named, sourceType, typeof(TDest));
             var key = (sourceType, typeof(TDest), pair);
 
-            if (!_overridePlansByPair.TryGetValue(key, out var plan) || plan.Version != tied.Version)
+            if (!_overridePlansByNamedPair.TryGetValue(key, out var plan) || plan.Version != tied.Version)
             {
                 plan = PlanFor<TDest>(tied.Version, sourceType, null, pair);
-                _overridePlansByPair[key] = plan;
+                plan.CopiedFor = CopiesOfNamedPair(pair);
+                _overridePlansByNamedPair[key] = plan;
             }
 
             return plan;
@@ -1452,6 +1489,7 @@ namespace Mapsicle.Fluent
             plan.Converter = converter;
             plan.TypeMap = typeMap;
             plan.CopiesOnce = CopiesOnceFor(typeMap, sourceType, destType);
+            plan.CopiedFor = this;
             return plan;
         }
 
@@ -2003,7 +2041,7 @@ namespace Mapsicle.Fluent
             if (plan.CopiesOnce)
             {
                 copies = _copyScope;
-                if (copies != null && copies.TryGet(this, source, typeof(TDest), out var known)) return (TDest)known;
+                if (copies != null && copies.TryGet(plan, source, typeof(TDest), out var known)) return (TDest)known;
             }
 
             // The core counts its own level while it builds the destination, so it has to finish
@@ -2027,7 +2065,7 @@ namespace Mapsicle.Fluent
 
                 // Before any member is mapped, so a member that points back at this source finds
                 // this copy rather than starting another.
-                copies?.Add(this, source, typeof(TDest), result!);
+                copies?.Add(plan, source, typeof(TDest), result!);
 
                 typeMap?.GetBeforeMap()?.Invoke(source, result!);
                 plan.Routed!(source, result!);
@@ -2046,7 +2084,7 @@ namespace Mapsicle.Fluent
             finally
             {
                 // Still set when the map left by exception, and the copy it recorded is taken back.
-                copies?.Undo(this, source, typeof(TDest), result, null);
+                copies?.Undo(plan, source, typeof(TDest), result, null);
 
                 Mapper.DecrementDepth(source);
             }
@@ -2745,6 +2783,9 @@ namespace Mapsicle.Fluent
         ///
         /// Kept per thread like the core's depth count. The mapper is part of the key because a
         /// hook can call a second mapper, with other rules, on an instance the first is mapping.
+        /// For a pair the named type picked from several that fit, a token for that pair stands
+        /// in for the mapper, because the same instance under another declaration goes through
+        /// another pair.
         /// </remarks>
         private sealed class CopyScope
         {
@@ -2761,9 +2802,20 @@ namespace Mapsicle.Fluent
             /// <summary>How many calls deep this thread is. The copies last until it is back at zero.</summary>
             internal int Depth;
 
-            internal bool TryGet(FluentMapper mapper, object source, Type destType, out object copy)
+            // The plan is handed over whole and read here. MapRouted is one frame of every level
+            // of a nested chain, and reading the field there cost that frame two more slots.
+            internal bool TryGet(OverridePlan plan, object source, Type destType, out object copy) =>
+                TryGet(plan.CopiedFor, source, destType, out copy);
+
+            internal void Add(OverridePlan plan, object source, Type destType, object copy) =>
+                Add(plan.CopiedFor, source, destType, copy);
+
+            internal void Undo(OverridePlan plan, object source, Type destType, object? copy, object? replaced) =>
+                Undo(plan.CopiedFor, source, destType, copy, replaced);
+
+            internal bool TryGet(object owner, object source, Type destType, out object copy)
             {
-                var key = new Key(mapper, source, destType);
+                var key = new Key(owner, source, destType);
 
                 if (_firstCopy != null && KeyComparer.Instance.Equals(_first, key))
                 {
@@ -2781,9 +2833,9 @@ namespace Mapsicle.Fluent
                 return false;
             }
 
-            internal void Add(FluentMapper mapper, object source, Type destType, object copy)
+            internal void Add(object owner, object source, Type destType, object copy)
             {
-                var key = new Key(mapper, source, destType);
+                var key = new Key(owner, source, destType);
                 var order = ++_order;
 
                 if (_firstCopy is null || KeyComparer.Instance.Equals(_first, key))
@@ -2807,16 +2859,16 @@ namespace Mapsicle.Fluent
             /// for the same source without mapping it. The copies made under it go with it,
             /// because a finished child still points at the half-built parent.
             /// </remarks>
-            /// <param name="mapper">The mapper the copy was recorded for.</param>
+            /// <param name="owner">What the copy was recorded for: the mapper, or the token of a named pair.</param>
             /// <param name="source">The source instance.</param>
             /// <param name="destType">The destination type it was recorded as.</param>
             /// <param name="copy">The copy the failed map recorded, or null when it had not built one.</param>
             /// <param name="replaced">The copy it took the place of, which is the copy again.</param>
-            internal void Undo(FluentMapper mapper, object source, Type destType, object? copy, object? replaced)
+            internal void Undo(object owner, object source, Type destType, object? copy, object? replaced)
             {
                 if (copy is null) return;
 
-                var key = new Key(mapper, source, destType);
+                var key = new Key(owner, source, destType);
                 int from;
 
                 if (_firstCopy != null && KeyComparer.Instance.Equals(_first, key) && ReferenceEquals(_firstCopy, copy))
@@ -2852,7 +2904,7 @@ namespace Mapsicle.Fluent
                     }
                 }
 
-                if (replaced != null) Add(mapper, source, destType, replaced);
+                if (replaced != null) Add(owner, source, destType, replaced);
             }
 
             internal void Leave()
@@ -2879,13 +2931,13 @@ namespace Mapsicle.Fluent
 
             private readonly struct Key
             {
-                internal readonly FluentMapper Mapper;
+                internal readonly object Owner;
                 internal readonly object Source;
                 internal readonly Type DestType;
 
-                internal Key(FluentMapper mapper, object source, Type destType)
+                internal Key(object owner, object source, Type destType)
                 {
-                    Mapper = mapper;
+                    Owner = owner;
                     Source = source;
                     DestType = destType;
                 }
@@ -2898,7 +2950,7 @@ namespace Mapsicle.Fluent
                 internal static readonly KeyComparer Instance = new();
 
                 public bool Equals(Key x, Key y) =>
-                    ReferenceEquals(x.Source, y.Source) && ReferenceEquals(x.DestType, y.DestType) && ReferenceEquals(x.Mapper, y.Mapper);
+                    ReferenceEquals(x.Source, y.Source) && ReferenceEquals(x.DestType, y.DestType) && ReferenceEquals(x.Owner, y.Owner);
 
                 public int GetHashCode(Key key) =>
                     System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(key.Source) ^ key.DestType.GetHashCode();
