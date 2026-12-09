@@ -457,8 +457,7 @@ namespace Mapsicle
             // default, which is what silently emptied a HashSet destination. Guarded the same way
             // too: a SortedSet of items with no ordering threw from the factory and not from the
             // static mapper.
-            var fromEnumerable = destType.GetConstructor(
-                new[] { typeof(IEnumerable<>).MakeGenericType(targetItemType) });
+            var fromEnumerable = Mapper.FindCollectionConstructor(destType, targetItemType);
 
             if (fromEnumerable != null)
             {

@@ -1111,6 +1111,15 @@ namespace Mapsicle
                 }
             }
 
+            // A collection pair has no members to bind, its items are the content. This door had
+            // no branch for one, so List<Order> into List<OrderDto> went to the member path and
+            // came back empty, and an array pair came back with length zero, with nothing thrown.
+            // The untyped door maps the items, so the pair is handed to it.
+            if (IsCollectionPair(sourceType, destType))
+            {
+                return static source => ((object)source!).MapTo<TDest>()!;
+            }
+
             var sourceProps = GetCachedReadableProperties(sourceType);
             var destProps = GetCachedWritableProperties(destType);
 
@@ -1145,6 +1154,26 @@ namespace Mapsicle
             // Fallback to constructor-based mapping
             return BuildConstructorBasedMapper<TSource, TDest>(sourceParam, sourceProps);
         }
+
+        /// <summary>Whether both sides are sequences, which the untyped door maps item by item.</summary>
+        private static bool IsCollectionPair(Type sourceType, Type destType) =>
+            typeof(System.Collections.IEnumerable).IsAssignableFrom(sourceType)
+            && typeof(System.Collections.IEnumerable).IsAssignableFrom(destType)
+            && sourceType != typeof(string) && destType != typeof(string);
+
+        /// <summary>The constructor that builds a collection destination from the mapped items.</summary>
+        /// <remarks>
+        /// Most collections take <c>IEnumerable&lt;T&gt;</c>: HashSet, SortedSet, Queue, Stack and
+        /// ObservableCollection. <c>Collection&lt;T&gt;</c> and <c>ReadOnlyCollection&lt;T&gt;</c>
+        /// take <c>IList&lt;T&gt;</c> and nothing else. Looking for the first shape alone sent a
+        /// <c>Collection&lt;T&gt;</c> to the member path, which built it and added nothing, and a
+        /// <c>ReadOnlyCollection&lt;T&gt;</c> to the constructor path, which passed null for the
+        /// parameter named list and threw ArgumentNullException out of the compiled delegate. The
+        /// items arrive as a <c>List&lt;T&gt;</c>, which is both.
+        /// </remarks>
+        internal static ConstructorInfo? FindCollectionConstructor(Type destType, Type itemType) =>
+            destType.GetConstructor(new[] { typeof(IEnumerable<>).MakeGenericType(itemType) })
+            ?? destType.GetConstructor(new[] { typeof(IList<>).MakeGenericType(itemType) });
 
         private static MemberBinding? CreateTypedPropertyBinding<TSource>(PropertyInfo destProp, PropertyInfo sourceProp, ParameterExpression sourceParam)
         {
@@ -1428,10 +1457,9 @@ namespace Mapsicle
                     // and populated nothing. A HashSet<string> came back non-null and empty, so the
                     // destination looked mapped while every item had been dropped.
                     //
-                    // Most collections take IEnumerable<T>: HashSet, SortedSet, Queue, Stack,
-                    // Collection and ObservableCollection.
-                    var fromEnumerable = destType.GetConstructor(
-                        new[] { typeof(IEnumerable<>).MakeGenericType(targetItemType) });
+                    // Most collections take IEnumerable<T>: HashSet, SortedSet, Queue, Stack and
+                    // ObservableCollection. Collection and ReadOnlyCollection take IList<T>.
+                    var fromEnumerable = FindCollectionConstructor(destType, targetItemType);
 
                     if (fromEnumerable != null)
                     {
