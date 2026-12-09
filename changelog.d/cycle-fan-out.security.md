@@ -7,6 +7,7 @@
   `MapTo<T>(object)`, `MapTo<TSource, TDest>()`, `MapperFactory` and the fluent mapper. The
   example maps one customer and its orders. **The member that points back at an instance already
   being mapped is now null**, where it used to hold nested copies down to `MaxDepth`: a node whose
-  `Next` is itself maps to one node, not 33. A tree deeper than `MaxDepth` through lists, with no
+  `Next` is itself maps to one node, not 33. A cycle that closes through a class derived from a
+  member's declared type, in that type's assembly, is caught the same way. A tree deeper than `MaxDepth` through lists, with no
   cycle in it, now maps whole instead of stopping at 32 levels. Types that cannot reach their own
   type keep the depth counter and allocate nothing more.

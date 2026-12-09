@@ -1033,7 +1033,8 @@ namespace Mapsicle
             if (requiresDepthTracking)
             {
                 bool checksInstances = CanReachItself(sourceType);
-                if (!IncrementDepth(source, typeof(TDest), checksInstances)) return default;
+                // The public entry point returned for a null source before getting here.
+                if (!IncrementDepth(source!, typeof(TDest), checksInstances)) return default;
                 try
                 {
                     return mapper(source);
@@ -1074,8 +1075,13 @@ namespace Mapsicle
         /// is data, so the cost has to be decided by the graph and not by a power of it.
         ///
         /// The walk reads declared types, so it answers yes for a member declared as object, an
-        /// interface or an abstract class, which can hold anything. It can miss a cycle that closes
-        /// only through members two different derived types add. Those keep the depth ceiling.
+        /// interface or an abstract class, which can hold anything. A member declared as a class
+        /// can also hold a class derived from it, with members of its own: an owner whose pet,
+        /// declared Pet, is a Dog that points back at the owner. Missing that let the owner repeat
+        /// once before the dog did, and an owner with n such pets built about n factorial owners
+        /// (eight pets, 109,601). So the classes derived from a member's type in that type's own
+        /// assembly are walked too. One declared in another assembly is not seen, and that cycle
+        /// stops one turn later, at the derived instance.
         /// </remarks>
         private static bool ReachesItself(Type type)
         {
@@ -1098,11 +1104,56 @@ namespace Mapsicle
                     // Nothing in the core library holds a caller's type except through a type argument.
                     if (!held.IsGenericType && held.Assembly == typeof(object).Assembly) continue;
 
-                    if (seen.Add(held)) pending.Push(held);
+                    if (!seen.Add(held)) continue;
+                    pending.Push(held);
+
+                    foreach (var derived in DerivedClassesOf(held))
+                    {
+                        if (derived.IsAssignableFrom(type)) return true;
+                        if (seen.Add(derived)) pending.Push(derived);
+                    }
                 }
             }
 
             return false;
+        }
+
+        private static readonly ConcurrentDictionary<System.Reflection.Assembly, Dictionary<Type, List<Type>>> _derivedByAssembly = new();
+
+        /// <summary>The classes in <paramref name="type"/>'s own assembly that derive from it, at any depth.</summary>
+        /// <remarks>Read once per assembly, when a pair is first planned.</remarks>
+        private static IReadOnlyList<Type> DerivedClassesOf(Type type)
+        {
+            if (type.IsSealed || type.IsValueType || type.IsInterface) return Array.Empty<Type>();
+
+            var byBase = _derivedByAssembly.GetOrAdd(type.Assembly, static assembly =>
+            {
+                Type?[] types;
+                try
+                {
+                    types = assembly.GetTypes();
+                }
+                catch (ReflectionTypeLoadException ex)
+                {
+                    types = ex.Types;
+                }
+
+                var found = new Dictionary<Type, List<Type>>();
+                foreach (var candidate in types)
+                {
+                    if (candidate is null || !candidate.IsClass) continue;
+
+                    for (var at = candidate.BaseType; at != null && at.Assembly == assembly; at = at.BaseType)
+                    {
+                        if (!found.TryGetValue(at, out var list)) found[at] = list = new List<Type>();
+                        list.Add(candidate);
+                    }
+                }
+
+                return found;
+            });
+
+            return byBase.TryGetValue(type, out var derived) ? derived : (IReadOnlyList<Type>)Array.Empty<Type>();
         }
 
         /// <summary>The type a member can hold an instance of, or null when it holds no reference.</summary>

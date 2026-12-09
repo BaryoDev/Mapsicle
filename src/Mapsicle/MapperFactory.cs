@@ -146,6 +146,8 @@ namespace Mapsicle
         /// conformance suite compares against, so a lane that truncates here hides a lane that
         /// does not.
         /// </remarks>
+        /// <param name="source">The instance entering the level.</param>
+        /// <param name="depth">The level it enters at.</param>
         /// <param name="checksInstances">
         /// Set for a type that can hold its own type again. Its instances are checked from the
         /// first level, because below the ceiling a cycle through a collection otherwise expands

@@ -559,5 +559,56 @@ namespace Mapsicle.Tests
             Assert.Equal(60, levels);
             Assert.Equal("59", walk.Name);
         }
+
+        // ---- A cycle that closes only through a derived instance -----------------------------------
+        // The owner's Pet is declared as a class with no way back, and the Dog held there adds one.
+        // Judged by declared types alone the owner could not reach itself, so it repeated once
+        // before the dog did, and an owner with eight such pets built 109,601 owners.
+
+        public class FanPet { public string Name { get; set; } = ""; }
+        public class FanDog : FanPet { public FanOwner? Owner { get; set; } }
+        public class FanOwner { public FanPet? Pet { get; set; } }
+        public class FanPetDto { public string Name { get; set; } = ""; public FanOwnerDto? Owner { get; set; } }
+        public class FanOwnerDto { public FanPetDto? Pet { get; set; } }
+
+        public class FanHerdDog : FanPet { public FanHerd? Owner { get; set; } }
+        public class FanHerd { public List<FanPet> Pets { get; set; } = new(); }
+        public class FanHerdPetDto { public string Name { get; set; } = ""; public FanHerdDto? Owner { get; set; } }
+        public class FanHerdDto
+        {
+            public static int Built;
+            public FanHerdDto() { Built++; }
+            public List<FanHerdPetDto> Pets { get; set; } = new();
+        }
+
+        [Fact]
+        public void ACycleThroughADerivedInstanceStopsAtTheFirstRepeatOnEveryDoor()
+        {
+            Mapper.ClearCache();
+            var owner = new FanOwner();
+            owner.Pet = new FanDog { Name = "Rex", Owner = owner };
+            using var factory = MapperFactory.Create();
+
+            foreach (var dto in new[] { ((object)owner).MapTo<FanOwnerDto>(), owner.MapTo<FanOwner, FanOwnerDto>(), factory.MapTo<FanOwnerDto>(owner) })
+            {
+                Assert.Equal("Rex", dto!.Pet!.Name);
+                Assert.Null(dto.Pet.Owner);
+            }
+        }
+
+        [Fact]
+        public void ManyDerivedInstancesPointingBackDoNotMultiply()
+        {
+            Mapper.ClearCache();
+            var herd = new FanHerd();
+            for (var i = 0; i < 8; i++) herd.Pets.Add(new FanHerdDog { Name = "p" + i, Owner = herd });
+            FanHerdDto.Built = 0;
+
+            var dto = ((object)herd).MapTo<FanHerdDto>();
+
+            Assert.Equal(1, FanHerdDto.Built);
+            Assert.Equal(8, dto!.Pets.Count);
+            Assert.All(dto.Pets, p => Assert.Null(p.Owner));
+        }
     }
 }
