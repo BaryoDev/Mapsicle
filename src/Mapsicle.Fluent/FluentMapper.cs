@@ -1973,10 +1973,35 @@ namespace Mapsicle.Fluent
             {
                 var result = new Dictionary<TKey, TValue>(source.Count);
 
+                // A key goes through the pair or converter that applies to it, as a value does. It
+                // used to be handed over as it was whenever it already had the key type, so an
+                // Admin used as a key kept the password its pair ignores.
+                Type? keyResolvedFor = null;
+                OverridePlan? keyPlan = null;
+
                 foreach (System.Collections.DictionaryEntry entry in source)
                 {
-                    var key = entry.Key is TKey same ? same : mapper.MapInternal<TKey>(entry.Key, entry.Key.GetType());
+                    var keyType = entry.Key.GetType();
+                    if (!ReferenceEquals(keyType, keyResolvedFor))
+                    {
+                        keyResolvedFor = keyType;
+                        keyPlan = mapper.PlanOrTie<TKey>(keyType);
+                        if (keyPlan.Tied != null) keyPlan = mapper.Untie<TKey>(keyPlan, keyType, DeclaredArgument(source.GetType(), 0));
+                    }
+
+                    var keyPaired = keyPlan!.Converter != null || keyPlan.TypeMap != null;
+                    var key = !keyPaired && entry.Key is TKey same ? same : mapper.MapInternal<TKey>(entry.Key, keyType, keyPlan);
                     if (key is null) continue;
+
+                    // Two keys the source tells apart can map to one the destination does not, a
+                    // record with fewer members for instance. The second used to replace the
+                    // first without a word.
+                    if (keyPaired && result.ContainsKey(key))
+                    {
+                        throw new InvalidOperationException(
+                            $"Two keys of the source dictionary map to the same {typeof(TKey).Name} key in " +
+                            $"Dictionary<{typeof(TKey).Name}, {typeof(TValue).Name}>, so one entry would replace the other.");
+                    }
 
                     if (entry.Value is null)
                     {
@@ -1986,7 +2011,7 @@ namespace Mapsicle.Fluent
 
                     var valueType = entry.Value.GetType();
                     var plan = mapper.PlanOrTie<TValue>(valueType);
-                    if (plan.Tied != null) plan = mapper.Untie<TValue>(plan, valueType, DeclaredValueType(source.GetType()));
+                    if (plan.Tied != null) plan = mapper.Untie<TValue>(plan, valueType, DeclaredArgument(source.GetType(), 1));
 
                     result[key] = keepUnpaired && plan.Converter is null && plan.TypeMap is null && entry.Value is TValue kept
                         ? kept
@@ -1996,13 +2021,14 @@ namespace Mapsicle.Fluent
                 return result;
             }
 
-            private static Type? DeclaredValueType(Type dictionaryType)
+            /// <summary>The key (0) or value (1) type the dictionary declares.</summary>
+            private static Type? DeclaredArgument(Type dictionaryType, int index)
             {
                 foreach (var contract in dictionaryType.GetInterfaces())
                 {
                     if (contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IDictionary<,>))
                     {
-                        return contract.GetGenericArguments()[1];
+                        return contract.GetGenericArguments()[index];
                     }
                 }
 
@@ -2507,8 +2533,16 @@ namespace Mapsicle.Fluent
         private bool ElementsMayHaveAMap(Type sourceType, Type destType)
         {
             if (!TryElementTypes(sourceType, destType, out var sourceItem, out var destItem)) return false;
-            if (CollectionShape.Of(destItem) != null) return false;
 
+            // A dictionary's keys are mapped through their pair as its values are, so a pair for
+            // the key type is reason enough to rebuild it.
+            if (PairedKeyTypes(sourceType, destType) is { } keys && MayHaveAMap(keys.Source, keys.Dest)) return true;
+
+            return CollectionShape.Of(destItem) == null && MayHaveAMap(sourceItem, destItem);
+        }
+
+        private bool MayHaveAMap(Type sourceItem, Type destItem)
+        {
             foreach (var map in _config.GetAllTypeMaps())
             {
                 if (!map.DestinationType.IsAssignableFrom(destItem)) continue;
@@ -2521,6 +2555,17 @@ namespace Mapsicle.Fluent
             }
 
             return false;
+        }
+
+        /// <summary>The key types of a dictionary pair, or null when the pair is not two dictionaries.</summary>
+        private static (Type Source, Type Dest)? PairedKeyTypes(Type sourceType, Type destType)
+        {
+            if (destType.IsArray || destType.GetGenericArguments().Length != 2) return null;
+
+            var sourcePair = PropertyConversion.ElementTypeOf(sourceType);
+            if (sourcePair is null || !sourcePair.IsGenericType || sourcePair.GetGenericTypeDefinition() != typeof(KeyValuePair<,>)) return null;
+
+            return (sourcePair.GetGenericArguments()[0], destType.GetGenericArguments()[0]);
         }
 
         /// <summary>What each side of a collection pair holds, the value for a dictionary.</summary>
