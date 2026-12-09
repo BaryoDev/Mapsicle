@@ -167,7 +167,7 @@ namespace Mapsicle.Docs.Tests
         // ---- Comparison table and Known Limitations: cycles and flattening ----------------------
 
         [Fact]
-        public void ASelfReferencingNode_IsExpandedToMaxDepthCopies_ThenStops()
+        public void ASelfReferencingNode_StopsAtTheRepeatedInstance()
         {
             var node = new DocNode { Name = "self" };
             node.Next = node;
@@ -177,8 +177,8 @@ namespace Mapsicle.Docs.Tests
             var copies = 0;
             for (var n = dto; n != null; n = n.Next) copies++;
 
-            Assert.Equal(Mapper.MaxDepth + 1, copies);
-            Assert.Equal(33, copies);
+            Assert.Equal("self", dto!.Name);
+            Assert.Equal(1, copies);
         }
 
         [Fact]

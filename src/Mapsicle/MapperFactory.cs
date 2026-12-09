@@ -122,7 +122,8 @@ namespace Mapsicle
             }
 
             var depth = _currentDepth.Value;
-            if (!TryEnter(source, depth)) return default;
+            var checksInstances = Mapper.CanReachItself(key.Item1);
+            if (!TryEnter(source, depth, checksInstances)) return default;
 
             _currentDepth.Value = depth + 1;
             try
@@ -134,7 +135,7 @@ namespace Mapsicle
             finally
             {
                 _currentDepth.Value = depth;
-                Leave(source, depth);
+                Leave(source, depth, checksInstances);
             }
         }
 
@@ -145,17 +146,23 @@ namespace Mapsicle
         /// conformance suite compares against, so a lane that truncates here hides a lane that
         /// does not.
         /// </remarks>
-        private bool TryEnter(object source, int depth)
+        /// <param name="checksInstances">
+        /// Set for a type that can hold its own type again. Its instances are checked from the
+        /// first level, because below the ceiling a cycle through a collection otherwise expands
+        /// once per element at every level.
+        /// </param>
+        private bool TryEnter(object source, int depth, bool checksInstances)
         {
-            if (depth < _options.MaxDepth) return true;
-
-            if (depth >= Mapper.StackGuardDepth)
+            if (depth < _options.MaxDepth)
+            {
+                if (!checksInstances) return true;
+            }
+            else if (depth >= Mapper.StackGuardDepth)
             {
                 _options.Logger?.Invoke($"[Mapsicle] Depth {Mapper.StackGuardDepth} reached, stopping to protect the stack");
                 return false;
             }
-
-            if (!Mapper.HasStackHeadroom())
+            else if (!Mapper.HasStackHeadroom())
             {
                 _options.Logger?.Invoke($"[Mapsicle] Stack nearly exhausted at depth {depth}, stopping to protect the process");
                 return false;
@@ -171,12 +178,12 @@ namespace Mapsicle
             return true;
         }
 
-        private void Leave(object source, int depth)
+        private void Leave(object source, int depth, bool checksInstances)
         {
             var path = _onPath.Value;
             if (path is null) return;
 
-            if (depth >= _options.MaxDepth) path.Remove(source);
+            if (checksInstances || depth >= _options.MaxDepth) path.Remove(source);
             if (depth == 0) path.Clear();
         }
 
@@ -200,6 +207,9 @@ namespace Mapsicle
             Type? itemType = null;
             Func<object, T>? itemMapper = null;
 
+            // Items that can lead back to their own type are entered one instance at a time.
+            bool perItem = false;
+
             foreach (var item in source)
             {
                 if (item is null)
@@ -211,7 +221,7 @@ namespace Mapsicle
                 // Same reason as the static Mapper: the cached delegate casts to one runtime type,
                 // so a mixed collection threw InvalidCastException on the first item of a different
                 // type. Map that item through its own delegate instead.
-                if (itemMapper is not null && item.GetType() != itemType)
+                if (itemMapper is not null && (perItem || item.GetType() != itemType))
                 {
                     result.Add(MapTo<T>(item)!);
                     continue;
@@ -223,9 +233,10 @@ namespace Mapsicle
                     itemType = item.GetType();
                     var key = (itemType, typeof(T));
                     itemMapper = (Func<object, T>)_mapToCache.GetOrAdd(key, k => BuildMapToDelegate<T>(k.Item1, k.Item2));
+                    perItem = Mapper.CanReachItself(itemType);
                 }
 
-                result.Add(itemMapper(item)!);
+                result.Add(perItem ? MapTo<T>(item)! : itemMapper(item)!);
             }
 
             return result;

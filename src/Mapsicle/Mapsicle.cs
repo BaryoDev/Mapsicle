@@ -124,7 +124,14 @@ namespace Mapsicle
         private static readonly ConcurrentDictionary<ConstructorInfo, ConstructorParameterRule[]> _constructorRuleCache = new();
 
         // Per-type "can this type participate in a cycle" answers so warm paths can skip depth tracking safely
-        private static readonly ConcurrentDictionary<Type, bool> _needsDepthTrackingCache = new();
+        private static readonly ConcurrentDictionary<Type, int> _needsDepthTrackingCache = new();
+
+        // What the cache above holds. A type with no nested reference counts nothing. A type that
+        // holds one counts depth. A type that can hold its own type again, some members down, also
+        // has its instances checked against the path from the first level.
+        private const int NoDepth = 0;
+        private const int CountsDepth = 1;
+        private const int ChecksInstances = 2;
 
         // OPTIMIZATION: Use ThreadStatic instead of AsyncLocal for zero-allocation depth tracking
         [ThreadStatic]
@@ -510,6 +517,84 @@ namespace Mapsicle
             return true;
         }
 
+        /// <summary>A source instance and what it is being mapped for.</summary>
+        /// <remarks>
+        /// The core gives the destination type. The fluent mapper gives the plan of the pair, so a
+        /// step of its own never collides with the one the core takes for the same pair.
+        /// </remarks>
+        private readonly struct PathStep
+        {
+            internal readonly object Source;
+            internal readonly object Scope;
+
+            internal PathStep(object source, object scope)
+            {
+                Source = source;
+                Scope = scope;
+            }
+        }
+
+        private sealed class PathStepIdentity : IEqualityComparer<PathStep>
+        {
+            internal static readonly PathStepIdentity Instance = new();
+
+            public bool Equals(PathStep x, PathStep y) =>
+                ReferenceEquals(x.Source, y.Source) && ReferenceEquals(x.Scope, y.Scope);
+
+            public int GetHashCode(PathStep step) =>
+                System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(step.Source)
+                ^ System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(step.Scope);
+        }
+
+        /// <summary>Instances of types that can reach themselves, on the current path at any depth.</summary>
+        /// <remarks>
+        /// Reused for the lifetime of the thread like <see cref="_onPath"/>, so a warm map allocates
+        /// nothing for it. Keyed with what the instance is mapped for, because a resolver may map
+        /// the instance it was handed into something else, and that is not a cycle.
+        /// </remarks>
+        [ThreadStatic]
+        private static HashSet<PathStep>? _stepsOnPath;
+
+        /// <summary>
+        /// Enters one level for an instance whose type may lead back to itself.
+        /// </summary>
+        /// <remarks>
+        /// When <paramref name="checksInstances"/> is set the instance is refused as soon as it is
+        /// already being mapped for the same <paramref name="scope"/> further up, whatever the
+        /// depth. A type that cannot reach itself takes the plain counter and touches no set.
+        /// </remarks>
+        internal static bool IncrementDepth(object source, object scope, bool checksInstances)
+        {
+            if (!checksInstances) return IncrementDepth(source);
+
+            var steps = _stepsOnPath ??= new HashSet<PathStep>(PathStepIdentity.Instance);
+            var step = new PathStep(source, scope);
+
+            if (!steps.Add(step))
+            {
+                Logger?.Invoke("[Mapsicle] Circular reference reached, the same instance is already being mapped");
+                return false;
+            }
+
+            if (IncrementDepth(source)) return true;
+
+            steps.Remove(step);
+            return false;
+        }
+
+        internal static void DecrementDepth(object source, object scope, bool checksInstances)
+        {
+            DecrementDepth(source);
+
+            if (!checksInstances) return;
+
+            var steps = _stepsOnPath;
+            if (steps is null) return;
+
+            if (_mappingDepth == 0) steps.Clear();
+            else steps.Remove(new PathStep(source, scope));
+        }
+
         internal static bool HasStackHeadroom()
         {
 #if NETSTANDARD2_0
@@ -763,10 +848,12 @@ namespace Mapsicle
         {
             public readonly Func<TSource, TDest> CompiledMapper;
             public readonly bool RequiresDepthTracking;
+            public readonly bool ChecksInstances;
             public TypedMapperCacheEntry(Func<TSource, TDest> mapper, bool requiresDepthTracking)
             {
                 CompiledMapper = mapper;
                 RequiresDepthTracking = requiresDepthTracking;
+                ChecksInstances = requiresDepthTracking && CanReachItself(typeof(TSource));
             }
         }
 
@@ -913,14 +1000,14 @@ namespace Mapsicle
             {
                 if (entry.RequiresDepthTracking)
                 {
-                    if (!IncrementDepth(source)) return default;
+                    if (!IncrementDepth(source, typeof(TDest), entry.ChecksInstances)) return default;
                     try
                     {
                         return entry.CompiledMapper(source);
                     }
                     finally
                     {
-                        DecrementDepth(source);
+                        DecrementDepth(source, typeof(TDest), entry.ChecksInstances);
                     }
                 }
                 return entry.CompiledMapper(source);
@@ -945,22 +1032,93 @@ namespace Mapsicle
             // Execute with depth tracking if needed
             if (requiresDepthTracking)
             {
-                if (!IncrementDepth(source)) return default;
+                bool checksInstances = CanReachItself(sourceType);
+                if (!IncrementDepth(source, typeof(TDest), checksInstances)) return default;
                 try
                 {
                     return mapper(source);
                 }
                 finally
                 {
-                    DecrementDepth(source);
+                    DecrementDepth(source, typeof(TDest), checksInstances);
                 }
             }
             return mapper(source);
         }
 
-        private static bool NeedsDepthTracking(Type type)
+        private static bool NeedsDepthTracking(Type type) => DepthTracking(type) != NoDepth;
+
+        private static int DepthTracking(Type type)
         {
-            return _needsDepthTrackingCache.GetOrAdd(type, HasNestedComplexTypes);
+            return _needsDepthTrackingCache.GetOrAdd(type, ComputeDepthTracking);
+        }
+
+        private static int ComputeDepthTracking(Type type)
+        {
+            if (!HasNestedComplexTypes(type)) return NoDepth;
+            return ReachesItself(type) ? ChecksInstances : CountsDepth;
+        }
+
+        /// <summary>
+        /// Whether an instance of this type can hold, some members down, an instance of its own type.
+        /// </summary>
+        internal static bool CanReachItself(Type type) => DepthTracking(type) == ChecksInstances;
+
+        /// <summary>
+        /// Walks the declared member types from <paramref name="type"/> looking for a way back to it.
+        /// </summary>
+        /// <remarks>
+        /// A customer holding orders that each hold a customer is the shape this is for. Below
+        /// <see cref="MaxDepth"/> nothing was checked, so every order expanded the whole customer
+        /// again: two orders built 131,071 customers and three did not return. The number of orders
+        /// is data, so the cost has to be decided by the graph and not by a power of it.
+        ///
+        /// The walk reads declared types, so it answers yes for a member declared as object, an
+        /// interface or an abstract class, which can hold anything. It can miss a cycle that closes
+        /// only through members two different derived types add. Those keep the depth ceiling.
+        /// </remarks>
+        private static bool ReachesItself(Type type)
+        {
+            var seen = new HashSet<Type> { type };
+            var pending = new Stack<Type>();
+            pending.Push(type);
+
+            while (pending.Count > 0)
+            {
+                var props = pending.Pop().GetProperties(BindingFlags.Public | BindingFlags.Instance);
+                for (int i = 0; i < props.Length; i++)
+                {
+                    if (props[i].GetIndexParameters().Length != 0 || props[i].GetGetMethod() is null) continue;
+
+                    var held = HeldType(props[i].PropertyType);
+                    if (held is null) continue;
+
+                    if (held.IsAssignableFrom(type) || held.IsInterface || held.IsAbstract) return true;
+
+                    // Nothing in the core library holds a caller's type except through a type argument.
+                    if (!held.IsGenericType && held.Assembly == typeof(object).Assembly) continue;
+
+                    if (seen.Add(held)) pending.Push(held);
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>The type a member can hold an instance of, or null when it holds no reference.</summary>
+        private static Type? HeldType(Type memberType)
+        {
+            while (true)
+            {
+                if (memberType == typeof(string) || memberType.IsPrimitive || memberType.IsEnum) return null;
+                if (!typeof(System.Collections.IEnumerable).IsAssignableFrom(memberType)) return memberType;
+
+                // A collection is judged by what it holds, and one that does not say holds anything.
+                var element = GetEnumerableElementType(memberType);
+                if (element is null) return typeof(object);
+                if (element == memberType) return memberType;
+                memberType = element;
+            }
         }
 
         /// <summary>
@@ -1310,23 +1468,25 @@ namespace Mapsicle
                 // Depth tracking can only be skipped for types that cannot form cycles.
                 // Skipping based on _mappingDepth == 0 would also disable tracking in recursive
                 // calls (they see depth 0 too), turning circular graphs into stack overflows.
-                if (!NeedsDepthTracking(sourceType))
+                var tracking = DepthTracking(sourceType);
+                if (tracking == NoDepth)
                 {
                     return ((Func<object, T>)cached)(source);
                 }
-                if (!IncrementDepth(source)) return default;
+                if (!IncrementDepth(source, destType, tracking == ChecksInstances)) return default;
                 try
                 {
                     return ((Func<object, T>)cached)(source);
                 }
                 finally
                 {
-                    DecrementDepth(source);
+                    DecrementDepth(source, destType, tracking == ChecksInstances);
                 }
             }
 
             // Cold path with depth tracking
-            if (!IncrementDepth(source))
+            bool checksInstances = CanReachItself(sourceType);
+            if (!IncrementDepth(source, destType, checksInstances))
             {
                 return default;
             }
@@ -1530,7 +1690,7 @@ namespace Mapsicle
             }
             finally
             {
-                DecrementDepth(source);
+                DecrementDepth(source, destType, checksInstances);
             }
         }
 
@@ -1922,6 +2082,10 @@ namespace Mapsicle
 
             if (!elementType.IsVisible || elementType.IsValueType) return new ListLoop(null, needsDepth);
 
+            // An element that can lead back to itself is entered one instance at a time, so a list
+            // that holds one of its own ancestors stops there. The inlined body enters nothing.
+            if (CanReachItself(elementType)) return new ListLoop(null, needsDepth);
+
             // A declared element type nothing can actually be leaves every element failing the
             // runtime type check and taking the fallback, one entry point call each. List<object>
             // measured 10.9x slower that way than List<T>, and List<object> is the shape this
@@ -2126,6 +2290,10 @@ namespace Mapsicle
             Func<object, T>? cachedMapper = null;
             bool depthHeld = false;
 
+            // Set when the items can lead back to their own type. Each one then goes through the
+            // entry point, which checks the instance, and the loop holds no level of its own.
+            bool perItem = false;
+
             try
             {
                 // Resolution phase: walk items until the item delegate is cached and the depth
@@ -2175,7 +2343,9 @@ namespace Mapsicle
                     // ceiling is unchanged. Per item this used to cost an IncrementDepth, a
                     // try/finally and a DecrementDepth, on a loop body of about twenty
                     // nanoseconds.
-                    if (NeedsDepthTracking(itemType))
+                    perItem = CanReachItself(itemType);
+
+                    if (!perItem && NeedsDepthTracking(itemType))
                     {
                         if (!IncrementDepth())
                         {
@@ -2193,7 +2363,7 @@ namespace Mapsicle
 
                     if (!alreadyMapped)
                     {
-                        result.Add(cachedMapper(item)!);
+                        result.Add(perItem ? item.MapTo<T>()! : cachedMapper(item)!);
                     }
                     break;
                 }
@@ -2217,7 +2387,7 @@ namespace Mapsicle
                     // InvalidCastException from inside the compiled lambda. Fall back to the per-item
                     // path for the odd item out; the homogeneous case, which is nearly all of them,
                     // still pays only one reference comparison.
-                    else if (item.GetType() != itemType)
+                    else if (perItem || item.GetType() != itemType)
                     {
                         result.Add(item.MapTo<T>()!);
                     }
@@ -2855,6 +3025,7 @@ namespace Mapsicle
                 internal readonly Type SourceType;
                 internal readonly Func<object, TDest> Map;
                 internal readonly bool NeedsDepth;
+                internal readonly bool ChecksInstances;
                 internal readonly int Generation;
 
                 internal Resolved(Type sourceType, Func<object, TDest> map, bool needsDepth, int generation)
@@ -2862,6 +3033,7 @@ namespace Mapsicle
                     SourceType = sourceType;
                     Map = map;
                     NeedsDepth = needsDepth;
+                    ChecksInstances = needsDepth && CanReachItself(sourceType);
                     Generation = generation;
                 }
             }
@@ -2890,14 +3062,14 @@ namespace Mapsicle
                     return resolved.Map(source);
                 }
 
-                if (!IncrementDepth(source)) return default;
+                if (!IncrementDepth(source, typeof(TDest), resolved.ChecksInstances)) return default;
                 try
                 {
                     return resolved.Map(source);
                 }
                 finally
                 {
-                    DecrementDepth(source);
+                    DecrementDepth(source, typeof(TDest), resolved.ChecksInstances);
                 }
             }
 
