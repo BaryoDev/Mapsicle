@@ -110,7 +110,7 @@ namespace Mapsicle.Audit
             // Collect property mappings
             if (mapped is not null)
             {
-                var configuration = (mapper as FluentMapper)?.Configuration;
+                var configuration = (mapper as IConfiguredMapper)?.Configuration;
                 var typeMap = configuration?.GetTypeMap(typeof(TSource), typeof(TDest));
                 RecordPropertyMappings(audit, source, mapped, GetCachedProperties(typeof(TDest)), typeMap, configuration);
             }

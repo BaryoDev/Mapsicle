@@ -169,6 +169,20 @@ namespace Mapsicle.EntityFramework
                 if (destProp.GetCustomAttribute<IgnoreMapAttribute>() != null) continue;
                 if (typeMap?.IsIgnored(destProp.Name) == true) continue;
 
+                // A Condition and a ResolveUsing resolver are delegates, and a query cannot carry
+                // one. Such a member used to fall through to the by name binding below, so the
+                // stored column was selected: a password behind ResolveUsing(_ => "***") came
+                // back in full, and a member whose Condition was false came back filled. Map on
+                // the same configuration returned the mask and nothing. The member is left out
+                // of the projection, as an ignored one is, and named through the logger.
+                if (typeMap != null && UntranslatableRule(typeMap, destProp.Name) is { } rule)
+                {
+                    Mapper.Logger?.Invoke(
+                        $"[Mapsicle] ProjectTo left {destType.Name}.{destProp.Name} out of the projection: " +
+                        $"its {rule} is a delegate and cannot be translated into the query.");
+                    continue;
+                }
+
                 Expression? valueExpression = null;
 
                 // First check for expression mapping from ForMember/MapFrom (translatable to SQL)
@@ -208,6 +222,24 @@ namespace Mapsicle.EntityFramework
             }
 
             return Expression.MemberInit(Expression.New(destType), bindings);
+        }
+
+        /// <summary>
+        /// Names the configured rule for a member that only runs in memory, or null when the
+        /// member can be projected.
+        /// </summary>
+        /// <remarks>
+        /// A Condition is asked before anything else on <c>Map</c>, so it decides even when the
+        /// member also has a MapFrom expression. A MapFrom without one is an expression and is
+        /// translated.
+        /// </remarks>
+        private static string? UntranslatableRule(ITypeMapConfiguration typeMap, string memberName)
+        {
+            if (typeMap.GetCondition(memberName) != null) return "Condition";
+
+            return typeMap.HasCustomMapping(memberName) && typeMap.GetExpressionMapping(memberName) == null
+                ? "ResolveUsing"
+                : null;
         }
 
         private static Expression? BuildPropertyExpression(
