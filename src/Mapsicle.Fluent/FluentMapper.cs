@@ -1364,6 +1364,13 @@ namespace Mapsicle.Fluent
             /// </summary>
             internal bool BuiltByCore;
 
+            /// <summary>
+            /// Builds a destination with no parameterless constructor through its constructor,
+            /// with each nested member the configuration reaches mapped through this mapper. Set
+            /// only where the core would have built it, and counted as this level when it runs.
+            /// </summary>
+            internal Func<object, object?>? Constructed;
+
             /// <summary>The pair maps an instance onto its own kind. See <see cref="CopyScope"/>.</summary>
             internal bool CopiesOnce;
 
@@ -2132,7 +2139,7 @@ namespace Mapsicle.Fluent
             // The core counts its own level while it builds the destination, so it has to finish
             // before this level is counted. Counting first would show the core an instance that is
             // already on the path, and past the ceiling it would take that for a cycle.
-            if (plan.BuiltByCore)
+            if (plan.BuiltByCore && plan.Constructed is null)
             {
                 result = BuiltByCore<TDest>(source, plan);
                 if (result is null) return default;
@@ -2142,7 +2149,14 @@ namespace Mapsicle.Fluent
 
             try
             {
-                if (!plan.BuiltByCore)
+                // Built here and not by the core, so the level is counted while the constructor's
+                // members are mapped, and a cycle in the source stops.
+                if (plan.Constructed != null)
+                {
+                    result = (TDest?)plan.Constructed(source);
+                    if (result is null) return default;
+                }
+                else if (!plan.BuiltByCore)
                 {
                     result = Constructor<TDest>.Compiled!();
                     if (result is null) return default;
@@ -2204,11 +2218,20 @@ namespace Mapsicle.Fluent
             var builtByCore = Constructor<TDest>.Compiled is null
                 || (unconfigured && typeof(System.Collections.IEnumerable).IsAssignableFrom(destType));
 
+            // A destination with no parameterless constructor, a record for instance, is built
+            // through its constructor with this mapper's nested call. It used to be built whole by
+            // the core, nested members by convention, and the members the configuration reaches
+            // were then mapped again: each level of a chain of records built everything below it
+            // twice and threw one away, 80,600 reads of one source property for 400 levels.
+            var constructed = builtByCore && Constructor<TDest>.Compiled is null && !destType.IsValueType
+                ? Mapper.BuildConstructingMapper(sourceType, destType, NestedCall)
+                : null;
+
             if (!builtByCore)
             {
                 passes.Insert(0, ConventionFor(sourceType, destType, handled, routes));
             }
-            else if (routes.Hooked != null)
+            else if (constructed is null && routes.Hooked != null)
             {
                 // The core has already filled every member, so only the ones that have to go back
                 // through this mapper are mapped again.
@@ -2221,6 +2244,10 @@ namespace Mapsicle.Fluent
 
             var routed = Combine(passes);
 
+            // The constructor maps the members this plan is for, and nothing is left to do after
+            // it. The plan still has to go the routed way, or the core would build it instead.
+            if (constructed != null) routed ??= static (_, _) => { };
+
             return new OverridePlan(
                 version,
                 OverridesFor<TDest>(typeMap, memberConverters, decided),
@@ -2229,6 +2256,7 @@ namespace Mapsicle.Fluent
             {
                 Routed = routed,
                 BuiltByCore = builtByCore,
+                Constructed = constructed,
             };
         }
 
