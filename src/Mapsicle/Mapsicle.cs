@@ -1072,6 +1072,14 @@ namespace Mapsicle
 
         private static bool NeedsDepthTracking(Type type) => DepthTracking(type) != NoDepth;
 
+        /// <summary>Whether a type needs its level counted, and whether its instances are checked.</summary>
+        internal static bool TracksDepth(Type type, out bool checksInstances)
+        {
+            var tracking = DepthTracking(type);
+            checksInstances = tracking == ChecksInstances;
+            return tracking != NoDepth;
+        }
+
         private static int DepthTracking(Type type)
         {
             return _needsDepthTrackingCache.GetOrAdd(type, ComputeDepthTracking);
@@ -1186,13 +1194,14 @@ namespace Mapsicle
             return false;
         }
 
-        private static bool IsFrameworkAssembly(Assembly assembly)
+        internal static bool IsFrameworkAssembly(Assembly assembly)
         {
             if (assembly == typeof(object).Assembly) return true;
 
+            // By whole name parts: a caller's SystemsCo.Model or Microsofty is not the framework.
             var name = assembly.GetName().Name ?? "";
-            return name == "netstandard" || name == "mscorlib"
-                || name.StartsWith("System", StringComparison.Ordinal)
+            return name == "netstandard" || name == "mscorlib" || name == "System"
+                || name.StartsWith("System.", StringComparison.Ordinal)
                 || name.StartsWith("Microsoft.", StringComparison.Ordinal);
         }
 
