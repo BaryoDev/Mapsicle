@@ -60,7 +60,8 @@ change a major version exists to signal.
   pair ignores, in a member and at the top level, and a dictionary whose only configured type was
   its key was not rebuilt at all. Keys now go through the pair or converter that applies to them,
   and are kept as they are only when none does. When two source keys map to one destination key,
-  `Map` throws `InvalidOperationException` instead of letting the second entry replace the first.
+  whether or not either went through a pair, `Map` throws `InvalidOperationException` instead of
+  letting the second entry replace the first.
 - `Mapsicle.Fluent`: a destination with no parameterless constructor, such as a positional record,
   was built twice at every level when the configuration reached one of its members. The core
   built it whole with every nested member mapped by convention, and the fluent mapper then mapped

@@ -2091,8 +2091,9 @@ namespace Mapsicle.Fluent
 
                     // Two keys the source tells apart can map to one the destination does not, a
                     // record with fewer members for instance. The second used to replace the
-                    // first without a word.
-                    if (keyPaired && result.ContainsKey(key))
+                    // first without a word. Asked of every key: one with no pair can equal one
+                    // a pair has mapped.
+                    if (result.ContainsKey(key))
                     {
                         throw new InvalidOperationException(
                             $"Two keys of the source dictionary map to the same {typeof(TKey).Name} key in " +

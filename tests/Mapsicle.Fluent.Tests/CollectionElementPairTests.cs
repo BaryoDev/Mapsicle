@@ -176,6 +176,42 @@ namespace Mapsicle.Fluent.Tests
             Assert.Contains("same CepDestKey key", thrown.Message);
         }
 
+        public class CepIdKey
+        {
+            public int Id { get; set; }
+
+            public override bool Equals(object? obj) => obj is CepIdKey other && other.Id == Id;
+
+            public override int GetHashCode() => Id;
+        }
+
+        public class CepIdAdminKey : CepIdKey
+        {
+        }
+
+        public class CepIdKeyed
+        {
+            public Dictionary<CepIdKey, string>? Names { get; set; }
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AKeyWithNoPairThatLandsOnAMappedKeyThrowsInsteadOfOverwriting(bool pairedFirst)
+        {
+            // The check ran only for a key that went through a pair, so a mapped key followed by
+            // an equal one with no pair was replaced without a word, and the other order threw.
+            var mapper = new MapperConfiguration(c => c.CreateMap<CepIdAdminKey, CepIdKey>()
+                .ForMember(d => d.Id, o => o.MapFrom(s => s.Id + 1))).CreateMapper();
+            var source = new Dictionary<CepIdKey, string>();
+            if (pairedFirst) source[new CepIdAdminKey { Id = 1 }] = "admin";
+            source[new CepIdKey { Id = 2 }] = "user";
+            if (!pairedFirst) source[new CepIdAdminKey { Id = 1 }] = "admin";
+
+            Assert.Throws<InvalidOperationException>(() => mapper.Map<Dictionary<CepIdKey, string>>(source));
+            Assert.Throws<InvalidOperationException>(() => mapper.Map<CepIdKeyed>(new CepIdKeyed { Names = source }));
+        }
+
         [Fact]
         public void AKeyNoPairAppliesToIsStillTheSameInstance()
         {
