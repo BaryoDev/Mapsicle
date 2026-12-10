@@ -16,7 +16,7 @@ namespace Mapsicle.Fluent.Tests
     /// with no setter that the constructor took from the source's own list of the same type. The
     /// pass that filled it cleared it first, so 2.6.0 emptied the source and returned nothing; it
     /// is now a new list mapped through the pairs that apply to its elements. Where that list leads
-    /// back to its owner, it is copied again at each level down to MaxDepth.
+    /// back to an object still being constructed, that element is null.
     ///
     /// A nested pair's hooks run once for a member that is mapped and never for one a rule leaves
     /// out. In 2.6.0 that held because the core built the destination with its own mapper and the
@@ -606,12 +606,12 @@ namespace Mapsicle.Fluent.Tests
                     }
 
                 // A collection given to the constructor that leads back to its owner. 2.6.0 cleared
-                // the source's list and returned none. Its elements are mapped before the copy is
-                // recorded, so each level is a new copy, down to MaxDepth, and the source is left
-                // as it was.
+                // the source's list and returned none, or copied it again at each level. The
+                // element that leads back to an object still being constructed is null, as a
+                // back-reference is elsewhere, and the source is left as it was.
                 case "self-containing collection":
                 case "mutual collection":
-                    AssertBounded(
+                    AssertCut(
                         Ring(kind, () => new CmtLoop(new List<CmtLoop> { null! }) { Secret = "pw" }, (a, b) => a.Children[0] = b),
                         entry, mapper, x => x.Children, x => x.Secret);
                     break;
@@ -636,28 +636,28 @@ namespace Mapsicle.Fluent.Tests
 
                 case "validating, self":
                 case "validating, mutual":
-                    AssertBounded(
+                    AssertCut(
                         Ring(kind, () => new CmtValidatingLoop(new List<CmtValidatingLoop> { null! }) { Secret = "pw" }, (a, b) => a.Children[0] = b),
                         entry, mapper, x => x.Children, x => x.Secret);
                     break;
 
                 case "copying, self":
                 case "copying, mutual":
-                    AssertBounded(
+                    AssertCut(
                         Ring(kind, () => new CmtCopyingLoop(new List<CmtCopyingLoop> { null! }) { Secret = "pw" }, (a, b) => a.Children[0] = b),
                         entry, mapper, x => x.Children, x => x.Secret);
                     break;
 
                 case "array, self":
                 case "array, mutual":
-                    AssertBounded(
+                    AssertCut(
                         Ring(kind, () => new CmtArrayLoop(new CmtArrayLoop[1]) { Secret = "pw" }, (a, b) => ((CmtArrayLoop[])a.Children)[0] = b),
                         entry, mapper, x => x.Children, x => x.Secret);
                     break;
 
                 case "enumerable, self":
                 case "enumerable, mutual":
-                    AssertBounded(
+                    AssertCut(
                         Ring(kind, () => new CmtEnumerableLoop(new List<CmtEnumerableLoop> { null! }) { Secret = "pw" }, (a, b) => ((List<CmtEnumerableLoop>)a.Children)[0] = b),
                         entry, mapper, x => x.Children, x => x.Secret);
                     break;
@@ -692,25 +692,22 @@ namespace Mapsicle.Fluent.Tests
             return ring;
         }
 
-        // Each level is a new copy with the ignored member left out, never the source and never a
-        // level seen before, and the chain ends at MaxDepth with no element mapped. The source
-        // still holds what it held.
-        private static void AssertBounded<T>(
+        // Each object in the ring is copied once, with the ignored member left out, and the last
+        // copy holds null where the ring closes. The source still holds what it held.
+        private static void AssertCut<T>(
             T[] ring, string entry, IMapper mapper, Func<T, IEnumerable<T>> children, Func<T, string?> secret)
             where T : class
         {
-            var limit = global::Mapsicle.Mapper.MaxDepth + ring.Length + 2;
-            var seen = new HashSet<T>(ReferenceEqualityComparer.Instance);
-            var levels = 0;
-            for (T? at = SameType(mapper, ring[0], entry); at != null; at = Assert.Single(children(at)))
+            T? at = SameType(mapper, ring[0], entry);
+            for (var level = 0; level < ring.Length; level++)
             {
-                Assert.True(seen.Add(at));
+                Assert.NotNull(at);
                 Assert.DoesNotContain(ring, node => ReferenceEquals(node, at));
-                Assert.Null(secret(at));
-                Assert.True(++levels <= limit, $"more than {limit} levels");
+                Assert.Null(secret(at!));
+                at = Assert.Single(children(at!));
             }
 
-            Assert.InRange(levels, global::Mapsicle.Mapper.MaxDepth, limit);
+            Assert.Null(at);
             for (var i = 0; i < ring.Length; i++)
             {
                 Assert.Same(ring[(i + 1) % ring.Length], Assert.Single(children(ring[i])));
