@@ -104,7 +104,9 @@ change a major version exists to signal.
   Each object is now constructed once (1 constructor call for an object that holds itself, 2 for
   two that hold each other), and the source is not changed. A constructor that rejects a null
   element throws its own exception for this shape, and one that keeps a read-only view holds the
-  null. A record, whose collection has a setter, holds the copy there instead, as in 2.6.0.
+  null. A collection with a setter, a record's for one, holds the copy instead, as in 2.6.0,
+  unless it is filled while the object it leads back to is still being constructed: then it
+  holds null too.
 - `Mapsicle.EntityFramework`: `ProjectTo` selected the stored column for a member configured with
   `ResolveUsing` or `Condition`. With `ForMember(d => d.Password, o => o.ResolveUsing(_ => "***"))`
   the projection returned the password, and a member whose `Condition` was false came back filled,

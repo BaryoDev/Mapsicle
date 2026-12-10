@@ -165,8 +165,56 @@ namespace Mapsicle.Fluent.Tests
             public string? Secret { get; set; }
         }
 
+        public class CcChild
+        {
+            public string Name { get; set; } = "";
+            public string? Secret { get; set; }
+        }
+
+        public class CcParent
+        {
+            public static bool ThrowNext;
+
+            public CcParent(CcChild[] children)
+            {
+                if (ThrowNext)
+                {
+                    ThrowNext = false;
+                    throw new InvalidOperationException("constructor");
+                }
+
+                Children = children.ToList();
+            }
+
+            public List<CcChild> Children { get; }
+            public string? Secret { get; set; }
+        }
+
+        // Its hook catches a failed map of the parent, changes the source and maps it again,
+        // within the same outer call.
+        public class CcHolder
+        {
+            public CcParent? Parent { get; set; }
+            public string? Secret { get; set; }
+        }
+
         private static readonly IMapper Mapper = new MapperConfiguration(c =>
         {
+            c.CreateMap<CcChild, CcChild>().ForMember(d => d.Secret, o => o.Ignore());
+            c.CreateMap<CcParent, CcParent>().ForMember(d => d.Secret, o => o.Ignore());
+            c.CreateMap<CcHolder, CcHolder>().ForMember(d => d.Secret, o => o.Ignore()).ForMember(d => d.Parent, o => o.Ignore())
+                .AfterMap((s, d) =>
+                {
+                    try
+                    {
+                        d.Parent = Mapper.Map<CcParent>(s.Parent);
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        s.Parent!.Children[0].Name = "new";
+                        d.Parent = Mapper.Map<CcParent>(s.Parent);
+                    }
+                });
             c.CreateMap<CcList, CcList>().ForMember(d => d.Secret, o => o.Ignore());
             c.CreateMap<CcArray, CcArray>().ForMember(d => d.Secret, o => o.Ignore());
             c.CreateMap<CcReadOnly, CcReadOnly>().ForMember(d => d.Secret, o => o.Ignore());
@@ -204,6 +252,8 @@ namespace Mapsicle.Fluent.Tests
             from shape in Shapes
             from entry in Entries
             select new object[] { kind, shape.Name, entry };
+
+        public static IEnumerable<object[]> EntryCells() => Entries.Select(entry => new object[] { entry });
 
         public static IEnumerable<object[]> ShapeCells() =>
             from shape in Shapes
@@ -293,6 +343,41 @@ namespace Mapsicle.Fluent.Tests
 
             AssertCut(ring, Map(ring[0], entry), x => x.Children, x => x.Secret);
         }
+
+        // The child was copied before the parent's constructor threw. That copy was kept for the
+        // rest of the call, so the retry got the child as it was before the hook changed it.
+        [Theory]
+        [MemberData(nameof(EntryCells))]
+        public void ARetryAfterAConstructorThrowsMapsTheChildAgain(string entry)
+        {
+            var holder = new CcHolder { Parent = new CcParent(new[] { new CcChild { Name = "old", Secret = "pw" } }) };
+
+            CcParent.ThrowNext = true;
+            var copy = Map(holder, entry);
+
+            var child = Assert.Single(copy.Parent!.Children);
+            Assert.Equal("new", child.Name);
+            Assert.Null(child.Secret);
+            Assert.NotSame(holder.Parent!.Children[0], child);
+        }
+
+        // The set of objects being constructed is kept for the next call on the thread, so a warm
+        // map allocates the copy and nothing more. Measured 97 B a call; 321 B when the set was
+        // allocated on every call.
+        [Fact]
+        public void AWarmMapOfAnObjectThatHoldsItselfAllocatesOnlyTheCopy()
+        {
+            var ring = Ring("self", n => new CcList(Slots<CcList>(n)), (a, i, b) => a.Children[i] = b);
+            for (var i = 0; i < 100; i++) Mapper.Map<CcList>(ring[0]);
+
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 100; i++) Mapper.Map<CcList>(ring[0]);
+            var perCall = (GC.GetAllocatedBytesForCurrentThread() - before) / 100;
+
+            Assert.True(perCall <= WarmSelfMapBudget, $"A warm map allocated {perCall} B, budget {WarmSelfMapBudget} B");
+        }
+
+        private const long WarmSelfMapBudget = 160;
 
         private static void Check<T>(
             string shape, string entry, Func<int, T> make, Action<T, int, T> link,

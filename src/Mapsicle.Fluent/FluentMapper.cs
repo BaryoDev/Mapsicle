@@ -2265,16 +2265,25 @@ namespace Mapsicle.Fluent
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static TDest? Construct<TDest>(object source, OverridePlan plan, CopyScope? copies)
         {
-            if (copies is null) return (TDest?)plan.Constructed!(source);
+            // A constructor that throws has no copy for MapRouted to take back, so the copies made
+            // while its arguments were mapped are taken back here. Left in place, a hook that
+            // caught the failure and mapped the source again got those copies, mapped from the
+            // source as it was before the hook changed it.
+            var scope = _copyScope;
+            var mark = scope?.Recorded ?? 0;
+            var built = false;
 
-            copies.StartConstructing(plan, source, typeof(TDest));
+            copies?.StartConstructing(plan, source, typeof(TDest));
             try
             {
-                return (TDest?)plan.Constructed!(source);
+                var result = (TDest?)plan.Constructed!(source);
+                built = true;
+                return result;
             }
             finally
             {
-                copies.EndConstructing(plan, source, typeof(TDest));
+                copies?.EndConstructing(plan, source, typeof(TDest));
+                if (!built) scope?.TakeBackAfter(mark);
             }
         }
 
@@ -3385,6 +3394,19 @@ namespace Mapsicle.Fluent
                     return;
                 }
 
+                RemoveFrom(from);
+
+                if (replaced != null) Put(key, replaced, replacedOrder);
+            }
+
+            /// <summary>How many copies this call has recorded so far.</summary>
+            internal int Recorded => _order;
+
+            /// <summary>Takes back every copy recorded after the first <paramref name="mark"/>.</summary>
+            internal void TakeBackAfter(int mark) => RemoveFrom(mark + 1);
+
+            private void RemoveFrom(int from)
+            {
                 if (_firstCopy != null && _firstOrder >= from)
                 {
                     _first = default;
@@ -3404,8 +3426,6 @@ namespace Mapsicle.Fluent
                         foreach (var stale in later) _copies.Remove(stale);
                     }
                 }
-
-                if (replaced != null) Put(key, replaced, replacedOrder);
             }
 
             internal bool IsConstructing(OverridePlan plan, object source, Type destType) =>
@@ -3421,7 +3441,8 @@ namespace Mapsicle.Fluent
             {
                 if (--Depth != 0) return;
 
-                _constructing = null;
+                // Kept for the next call on this thread, emptied so it holds no source.
+                _constructing?.Clear();
 
                 _first = default;
                 _firstCopy = null;
