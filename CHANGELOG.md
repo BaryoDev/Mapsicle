@@ -42,7 +42,8 @@ change a major version exists to signal.
   instance into the same destination type: the same source mapped into a second type on its own
   path is mapped. A cycle that closes through a class derived from a member's declared type, in
   that type's assembly, is caught the same way, a generic one such as `Dog<T> : Pet<T>` included,
-  and so is one through a collection class of the caller's own that is mapped as an object. A derived class in
+  and so is one through a collection class of the caller's own that is mapped as an object (told
+  from the framework's by the key its assembly is signed with, not its name). A derived class in
   another assembly than the member's declared type is not seen from that type, so the cycle is
   caught at the derived instance's own repeat: for owner, dog, owner, the owner is copied once
   more first. A tree deeper than `MaxDepth` through lists, with no cycle in it, now maps whole

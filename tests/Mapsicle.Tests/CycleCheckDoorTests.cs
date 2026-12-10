@@ -288,12 +288,90 @@ namespace Mapsicle.Tests
                 System.Reflection.Emit.AssemblyBuilder.DefineDynamicAssembly(
                     new System.Reflection.AssemblyName(name), System.Reflection.Emit.AssemblyBuilderAccess.Run);
 
+            // Any assembly can be called System or Microsoft.Contoso.Models. The framework is told
+            // apart by the key its assemblies are signed with.
             Assert.False(Mapper.IsFrameworkAssembly(Named("SystemsCo.Model")));
-            Assert.False(Mapper.IsFrameworkAssembly(Named("SystemWare")));
             Assert.False(Mapper.IsFrameworkAssembly(Named("Microsofty.Tools")));
-            Assert.True(Mapper.IsFrameworkAssembly(Named("System")));
+            Assert.False(Mapper.IsFrameworkAssembly(Named("System")));
+            Assert.False(Mapper.IsFrameworkAssembly(Named("System.Collections")));
+            Assert.False(Mapper.IsFrameworkAssembly(Named("Microsoft.Contoso.Models")));
+            Assert.False(Mapper.IsFrameworkAssembly(typeof(CycleCheckDoorTests).Assembly));
+            Assert.False(Mapper.IsFrameworkAssembly(typeof(Assert).Assembly));
+
+            Assert.True(Mapper.IsFrameworkAssembly(typeof(object).Assembly));
             Assert.True(Mapper.IsFrameworkAssembly(typeof(Uri).Assembly));
             Assert.True(Mapper.IsFrameworkAssembly(typeof(List<int>).Assembly));
+            Assert.True(Mapper.IsFrameworkAssembly(typeof(LinkedList<int>).Assembly));
+            Assert.True(Mapper.IsFrameworkAssembly(typeof(System.Collections.ObjectModel.ObservableCollection<int>).Assembly));
+            Assert.True(Mapper.IsFrameworkAssembly(typeof(Enumerable).Assembly));
+            Assert.True(Mapper.IsFrameworkAssembly(typeof(ConcurrentBag<int>).Assembly));
+        }
+
+        public class MxContosoOwner { public string Name { get; set; } = ""; public List<int>? Pet { get; set; } }
+
+        public class MxContosoOwnerDto
+        {
+            public static int Built;
+            public MxContosoOwnerDto() { Built++; }
+            public string Name { get; set; } = "";
+            public MxContosoPetDto? Pet { get; set; }
+        }
+
+        public class MxContosoPetDto { public string Name { get; set; } = ""; public MxContosoOwnerDto? Owner { get; set; } }
+
+        /// <summary>A List&lt;int&gt; with a Name and an Owner, in an assembly of the given name.</summary>
+        private static Type PetIn(string assemblyName)
+        {
+            var assembly = System.Reflection.Emit.AssemblyBuilder.DefineDynamicAssembly(
+                new System.Reflection.AssemblyName(assemblyName), System.Reflection.Emit.AssemblyBuilderAccess.Run);
+            var type = assembly.DefineDynamicModule(assemblyName).DefineType(
+                assemblyName + ".Pet", System.Reflection.TypeAttributes.Public | System.Reflection.TypeAttributes.Class, typeof(List<int>));
+            Property(type, "Name", typeof(string));
+            Property(type, "Owner", typeof(MxContosoOwner));
+            return type.CreateTypeInfo()!.AsType();
+
+            static void Property(System.Reflection.Emit.TypeBuilder type, string name, Type propertyType)
+            {
+                const System.Reflection.MethodAttributes accessor =
+                    System.Reflection.MethodAttributes.Public | System.Reflection.MethodAttributes.SpecialName | System.Reflection.MethodAttributes.HideBySig;
+                var field = type.DefineField("_" + name, propertyType, System.Reflection.FieldAttributes.Private);
+                var get = type.DefineMethod("get_" + name, accessor, propertyType, Type.EmptyTypes);
+                var il = get.GetILGenerator();
+                il.Emit(System.Reflection.Emit.OpCodes.Ldarg_0);
+                il.Emit(System.Reflection.Emit.OpCodes.Ldfld, field);
+                il.Emit(System.Reflection.Emit.OpCodes.Ret);
+                var set = type.DefineMethod("set_" + name, accessor, null, new[] { propertyType });
+                il = set.GetILGenerator();
+                il.Emit(System.Reflection.Emit.OpCodes.Ldarg_0);
+                il.Emit(System.Reflection.Emit.OpCodes.Ldarg_1);
+                il.Emit(System.Reflection.Emit.OpCodes.Stfld, field);
+                il.Emit(System.Reflection.Emit.OpCodes.Ret);
+                var property = type.DefineProperty(name, System.Reflection.PropertyAttributes.None, propertyType, null);
+                property.SetGetMethod(get);
+                property.SetSetMethod(set);
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void ACollectionClassInAnAssemblyNamedLikeTheFrameworkIsWalkedAsTheCallersOwn(Door door)
+        {
+            // Taken for the framework by its name, the pet was judged by its int elements alone,
+            // its Owner went unread, and the owner repeated down to MaxDepth. Walked as a class of
+            // the caller's own, the pet's repeat is caught. The pet is declared as List<int>, a type
+            // in another assembly, so the owner is copied once before that.
+            var pet = (List<int>)Activator.CreateInstance(PetIn("Microsoft.Contoso.Models"))!;
+            var owner = new MxContosoOwner { Name = "o", Pet = pet };
+            pet.GetType().GetProperty("Name")!.SetValue(pet, "d");
+            pet.GetType().GetProperty("Owner")!.SetValue(pet, owner);
+
+            MxContosoOwnerDto.Built = 0;
+            var dto = Through<MxContosoOwner, MxContosoOwnerDto>(door, owner, NewFactory());
+
+            Assert.Equal("d", dto!.Pet?.Name);
+            Assert.Equal("o", dto.Pet!.Owner?.Name);
+            Assert.Null(dto.Pet.Owner!.Pet);
+            Assert.Equal(2, MxContosoOwnerDto.Built);
         }
 
         // ---- A throwing hook or logger -------------------------------------------------------------

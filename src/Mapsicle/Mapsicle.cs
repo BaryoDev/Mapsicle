@@ -1186,16 +1186,39 @@ namespace Mapsicle
             return false;
         }
 
+        /// <summary>
+        /// Whether an assembly is the core library or signed with one of the framework's keys.
+        /// </summary>
+        /// <remarks>
+        /// Not by name: any assembly can be called System or Microsoft.Contoso.Models, and a
+        /// collection class in one was judged by its elements alone, so a member that pointed back
+        /// went unread. An assembly this does not know is walked as the caller's own, which checks
+        /// more, not less.
+        /// </remarks>
         internal static bool IsFrameworkAssembly(Assembly assembly)
         {
             if (assembly == typeof(object).Assembly) return true;
+            if (assembly.IsDynamic) return false;
 
-            // By whole name parts: a caller's SystemsCo.Model or Microsofty is not the framework.
-            var name = assembly.GetName().Name ?? "";
-            return name == "netstandard" || name == "mscorlib" || name == "System"
-                || name.StartsWith("System.", StringComparison.Ordinal)
-                || name.StartsWith("Microsoft.", StringComparison.Ordinal);
+            var token = assembly.GetName().GetPublicKeyToken();
+            if (token is null || token.Length != 8) return false;
+
+            var key = 0UL;
+            for (var i = 0; i < 8; i++) key = (key << 8) | token[i];
+            return Array.IndexOf(FrameworkKeyTokens, key) >= 0;
         }
+
+        // The public key tokens of the .NET runtime, the BCL packages, netstandard and
+        // Microsoft.Extensions / ASP.NET Core.
+        private static readonly ulong[] FrameworkKeyTokens =
+        {
+            0xb77a5c561934e089, // ECMA: mscorlib, System, System.Core
+            0xb03f5f7f11d50a3a, // Microsoft: most System.* assemblies
+            0x7cec85d7bea7798e, // System.Private.CoreLib and its siblings
+            0xcc7b13ffcd2ddd51, // netstandard and the .NET Foundation packages
+            0xadb9793829ddae60, // Microsoft.Extensions.*, Microsoft.AspNetCore.*
+            0x31bf3856ad364e35, // Microsoft shared assemblies
+        };
 
         // Weak on the assembly, so a collectible one that is unloaded is not kept alive by this.
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<System.Reflection.Assembly, Dictionary<Type, List<Type>>> _derivedByAssembly = new();
