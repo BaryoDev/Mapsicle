@@ -1615,7 +1615,7 @@ namespace Mapsicle
 
                 if (value != null)
                 {
-                    if (memberRule != null) value = memberRule(destProp.Name, typedSource, sourceValue, value);
+                    if (memberRule != null) value = memberRule(destProp.Name, typedSource, sourceValue, value, out _);
                     (bindings ??= new List<MemberBinding>()).Add(Expression.Bind(destProp, value));
                 }
             }
@@ -1915,6 +1915,7 @@ namespace Mapsicle
             var ctorParams = ctor.GetParameters();
             var rules = MemberResolution.ResolveConstructor(ctor);
             var args = new List<Expression>(ctorParams.Length);
+            List<(ParameterExpression Passed, Func<Expression, Expression, Expression> After)>? afters = null;
             for (int paramIdx = 0; paramIdx < ctorParams.Length; paramIdx++)
             {
                 var param = ctorParams[paramIdx];
@@ -1932,7 +1933,19 @@ namespace Mapsicle
                     var propExp = Expression.Property(typedSource, sourceProp);
                     var value = PropertyConversion.TryBuild(
                         propExp, sourceProp.PropertyType, param.ParameterType, nestedMapCall);
-                    if (value != null && memberRule != null) value = memberRule(param.Name ?? string.Empty, typedSource, propExp, value);
+                    if (value != null && memberRule != null)
+                    {
+                        value = memberRule(param.Name ?? string.Empty, typedSource, propExp, value, out var after);
+
+                        // Kept, in argument order, for a step after construction that the rule
+                        // supplies, such as checking that the constructor stored it.
+                        if (after != null)
+                        {
+                            var passed = Expression.Variable(value.Type, param.Name);
+                            (afters ??= new()).Add((passed, after));
+                            value = Expression.Assign(passed, value);
+                        }
+                    }
                     args.Add(value ?? Expression.Default(param.ParameterType));
                 }
                 else
@@ -1941,8 +1954,20 @@ namespace Mapsicle
                 }
             }
             var newExp = Expression.New(ctor, args);
-            return CompleteConstructedDestination(
+            var body = CompleteConstructedDestination(
                 ctor, newExp, GetCachedWritableProperties(destType), typedSource, sourceProps, nestedMapCall, memberRule);
+            if (afters is null) return body;
+
+            var built = Expression.Variable(destType, "built");
+            var steps = new List<Expression> { Expression.Assign(built, body) };
+            var variables = new List<ParameterExpression> { built };
+            foreach (var (passed, after) in afters)
+            {
+                variables.Add(passed);
+                steps.Add(after(built, passed));
+            }
+            steps.Add(built);
+            return Expression.Block(destType, variables, steps);
         }
 
         /// <summary>
@@ -1984,7 +2009,14 @@ namespace Mapsicle
         /// Replaces the value a constructed destination's member is given: the member's name, the
         /// typed source, the source member read, and the value mapped from it.
         /// </summary>
-        internal delegate Expression ConstructedMember(string member, Expression source, Expression sourceValue, Expression mapped);
+        /// <remarks>
+        /// For a constructor argument, <paramref name="after"/> can name a step to run once the
+        /// destination is built, given the destination and the value the constructor was passed.
+        /// A constructor does not have to store what it takes.
+        /// </remarks>
+        internal delegate Expression ConstructedMember(
+            string member, Expression source, Expression sourceValue, Expression mapped,
+            out Func<Expression, Expression, Expression>? after);
 
         #region Map - Update Existing
 
