@@ -1104,6 +1104,12 @@ namespace Mapsicle
                     // Nothing in the core library holds a caller's type except through a type argument.
                     if (!held.IsGenericType && held.Assembly == typeof(object).Assembly) continue;
 
+                    // A generic type holding a larger instance of itself, G<T> with a G<List<T>>
+                    // member, never runs out of new types to visit, and the walk did not return.
+                    // Past a nesting no real graph has, the answer is yes, which only costs the
+                    // instance check.
+                    if (GenericNesting(held) > MaxGenericNesting) return true;
+
                     if (!seen.Add(held)) continue;
                     pending.Push(held);
 
@@ -1120,6 +1126,23 @@ namespace Mapsicle
 
         // Weak on the assembly, so a collectible one that is unloaded is not kept alive by this.
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<System.Reflection.Assembly, Dictionary<Type, List<Type>>> _derivedByAssembly = new();
+
+        private const int MaxGenericNesting = 8;
+
+        /// <summary>How many generic arguments or array elements deep a type is built.</summary>
+        private static int GenericNesting(Type type)
+        {
+            if (type.IsArray) return 1 + GenericNesting(type.GetElementType()!);
+            if (!type.IsGenericType) return 0;
+
+            var deepest = 0;
+            foreach (var argument in type.GetGenericArguments())
+            {
+                deepest = Math.Max(deepest, GenericNesting(argument));
+            }
+
+            return 1 + deepest;
+        }
 
         /// <summary>The classes in <paramref name="type"/>'s own assembly that derive from it, at any depth.</summary>
         /// <remarks>Read once per assembly, when a pair is first planned.</remarks>
