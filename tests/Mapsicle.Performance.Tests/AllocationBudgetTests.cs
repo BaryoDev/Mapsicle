@@ -195,6 +195,25 @@ namespace Mapsicle.Performance.Tests
             Assert.True(bytes <= 5_672, $"Untyped collection of 100 allocated {bytes} B/call, budget 5,672 B");
         }
 
+        public class LinkNode { public string Name { get; set; } = ""; public LinkNode? Next { get; set; } }
+        public class LinkNodeDto { public string Name { get; set; } = ""; public LinkNodeDto? Next { get; set; } }
+
+        [Fact]
+        public void FactoryListOfATypeThatCanHoldItself_AllocatesWhatTheCoreDoes()
+        {
+            // A node can hold a node, so the factory checks each item for a cycle. These hold no
+            // next node, so that check has nothing to record, and the factory sent every item
+            // through its single-object door instead, at about 330 B an item beyond the core.
+            var nodes = Enumerable.Range(0, 100).Select(i => new LinkNode { Name = "n" + i }).ToList();
+            var factory = MapperFactory.Create();
+
+            var core = BytesPerCall(() => nodes.MapTo<LinkNodeDto>(), iterations: 200);
+            var instance = BytesPerCall(() => factory.MapTo<LinkNodeDto>(nodes), iterations: 200);
+
+            // The two differ by the list enumerator the factory boxes and the capacity it sizes.
+            Assert.True(instance <= core + 256, $"Factory list of 100 nodes allocated {instance} B/call, the core {core} B/call");
+        }
+
         [Fact]
         public void WarmMapping_DoesNotGrowTheCache()
         {

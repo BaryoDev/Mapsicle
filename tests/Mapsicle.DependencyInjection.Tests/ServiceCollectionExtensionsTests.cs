@@ -63,6 +63,28 @@ namespace Mapsicle.DependencyInjection.Tests
         }
 
         [Fact]
+        public void AddMapsicle_WithOptions_TheConfiguredDepthReachesTheMapper()
+        {
+            // The test above passes with any MaxDepth, because a node is checked from the first
+            // level. An echo holds no member of its own type, so a repeat of it is caught only
+            // past MaxDepth, and how often it is read shows which MaxDepth the mapper has.
+            int ReadsWith(int maxDepth)
+            {
+                var mapper = new ServiceCollection()
+                    .AddMapsicle(o => o.MaxDepth = maxDepth)
+                    .BuildServiceProvider()
+                    .GetRequiredService<IMapperInstance>();
+                var echo = new Echo { Name = "e" };
+                echo.Again = self => mapper.MapTo<EchoDto>(self);
+                mapper.MapTo<EchoDto>(echo);
+                return echo.Reads;
+            }
+
+            Assert.Equal(3, ReadsWith(2));
+            Assert.Equal(6, ReadsWith(5));
+        }
+
+        [Fact]
         public void AddMapsicle_WithOptions_StillMapsNormally()
         {
             // Positive control for the test above: a depth ceiling that broke ordinary mapping
@@ -93,5 +115,23 @@ namespace Mapsicle.DependencyInjection.Tests
         public class UserDto { public int Id { get; set; } public string? Name { get; set; } }
         public class Node { public string? Name { get; set; } public Node? Child { get; set; } }
         public class NodeDto { public string? Name { get; set; } public NodeDto? Child { get; set; } }
+
+        public class Echo
+        {
+            [IgnoreMap] public Func<Echo, EchoDto?>? Again { get; set; }
+            [IgnoreMap] public int Reads { get; set; }
+            public string? Name { get; set; }
+
+            public string? Back
+            {
+                get
+                {
+                    Reads++;
+                    return Again?.Invoke(this)?.Name;
+                }
+            }
+        }
+
+        public class EchoDto { public string? Name { get; set; } public string? Back { get; set; } }
     }
 }

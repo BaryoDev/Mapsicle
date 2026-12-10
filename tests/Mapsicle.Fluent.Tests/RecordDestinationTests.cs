@@ -147,9 +147,10 @@ namespace Mapsicle.Fluent.Tests
 
             var view = mapper.Map<RdLinkView>(link);
 
+            Assert.NotNull(view);
             var levels = 0;
             for (var at = view; at != null; at = at.Next) levels++;
-            Assert.InRange(levels, 1, Mapper.MaxDepth + 2);
+            Assert.Equal(1, levels);
         }
     }
 }

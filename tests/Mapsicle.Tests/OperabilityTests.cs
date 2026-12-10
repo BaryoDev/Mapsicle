@@ -157,6 +157,43 @@ namespace Mapsicle.Tests
             Assert.Null(result.Child!.Child);
         }
 
+        [Fact]
+        public void MapperOptions_ALowMaxDepth_IsTheOneTheMapperUses()
+        {
+            // The test above passes at any MaxDepth, because a node is checked from the first
+            // level. This type holds no member of its own type, so a repeat of it is caught only
+            // past MaxDepth, and the number of reads shows which MaxDepth the mapper used.
+            int ReadsWith(int maxDepth)
+            {
+                using var mapper = MapperFactory.Create(new MapperOptions { MaxDepth = maxDepth });
+                var echo = new DepthEcho { Name = "e" };
+                echo.Again = self => mapper.MapTo<DepthEchoDto>(self);
+                mapper.MapTo<DepthEchoDto>(echo);
+                return echo.Reads;
+            }
+
+            Assert.Equal(3, ReadsWith(2));
+            Assert.Equal(33, ReadsWith(32));
+        }
+
+        public class DepthEcho
+        {
+            [IgnoreMap] public Func<DepthEcho, DepthEchoDto?>? Again { get; set; }
+            [IgnoreMap] public int Reads { get; set; }
+            public string Name { get; set; } = "";
+
+            public string? Back
+            {
+                get
+                {
+                    Reads++;
+                    return Again?.Invoke(this)?.Name;
+                }
+            }
+        }
+
+        public class DepthEchoDto { public string Name { get; set; } = ""; public string? Back { get; set; } }
+
         // ---- Types, unique to this file ----------------------------------------------------------
 
         public class StatsSource { public int Value { get; set; } }
