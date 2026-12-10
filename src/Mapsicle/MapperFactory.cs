@@ -391,8 +391,10 @@ namespace Mapsicle
 
             // The frame of the item being mapped. Each item's frame replaces the last one's on the
             // path, so an item costs one write; the list's own context is put back before anything
-            // else runs: a refusal's logger, an item of another type, the end, a throw.
+            // else runs: a refusal's logger, an item of another type, the end, a throw. Stale: the
+            // path still holds an item that has ended, until the next item's frame replaces it.
             PathFrame? open = null;
+            var stale = false;
             var holds = UsesPathCache;
             if (holds) (_cache ??= new PathCache()).OpenMaps++;
 
@@ -411,7 +413,7 @@ namespace Mapsicle
                     // different type. Map that item through its own delegate instead.
                     if (itemMapper is not null && item.GetType() != itemType)
                     {
-                        Restore(ref open, context);
+                        Restore(ref open, ref stale, context);
                         result.Add(MapTo<T>(item)!);
                         continue;
                     }
@@ -431,26 +433,34 @@ namespace Mapsicle
                         continue;
                     }
 
+                    // The last item ends first, so the cache describes the list's context again.
+                    if (open != null)
+                    {
+                        Closed(open);
+                        open = null;
+                        stale = true;
+                    }
+
                     var depth = context is null ? 0 : context.Depth + 1;
                     var refusal = Refusal(context, item, typeof(T), depth, true);
                     if (refusal != null)
                     {
-                        Restore(ref open, context);
+                        Restore(ref open, ref stale, context);
                         _options.Logger?.Invoke(refusal);
                         result.Add(default!);
                         continue;
                     }
 
-                    if (open != null) Closed(open);
                     open = new PathFrame(item, typeof(T), context, depth, true);
                     Opened(open);
                     _path.Value = open;
+                    stale = false;
                     result.Add(itemMapper(item)!);
                 }
             }
             finally
             {
-                Restore(ref open, context);
+                Restore(ref open, ref stale, context);
                 if (holds && _cache is { } cache && --cache.OpenMaps <= 0)
                 {
                     cache.OpenMaps = 0;
@@ -461,12 +471,13 @@ namespace Mapsicle
             return result;
         }
 
-        private void Restore(ref PathFrame? open, PathFrame? context)
+        private void Restore(ref PathFrame? open, ref bool stale, PathFrame? context)
         {
-            if (open is null) return;
+            if (open is null && !stale) return;
             _path.Value = context;
-            Closed(open);
+            if (open != null) Closed(open);
             open = null;
+            stale = false;
         }
 
         public TDest Map<TDest>(object? source, TDest destination)
