@@ -1112,42 +1112,88 @@ namespace Mapsicle
             var pending = new Stack<Type>();
             pending.Push(type);
 
+            bool Visit(Type held)
+            {
+                if (held.IsAssignableFrom(type) || held.IsInterface || held.IsAbstract) return true;
+
+                // Nothing in the core library holds a caller's type except through a type argument.
+                if (!held.IsGenericType && held.Assembly == typeof(object).Assembly) return false;
+
+                // A generic type holding a larger instance of itself, G<T> with a G<List<T>>
+                // member, never runs out of new types to visit, and the walk did not return.
+                // Past a nesting no real graph has, the answer is yes, which only costs the
+                // instance check.
+                if (GenericNesting(held) > MaxGenericNesting) return true;
+
+                if (!seen.Add(held)) return false;
+                pending.Push(held);
+
+                var derivedClasses = DerivedClassesOf(held);
+                if (derivedClasses is null) return true;
+
+                foreach (var derived in derivedClasses)
+                {
+                    if (derived.IsAssignableFrom(type)) return true;
+                    if (seen.Add(derived)) pending.Push(derived);
+                }
+
+                return false;
+            }
+
             while (pending.Count > 0)
             {
-                var props = pending.Pop().GetProperties(BindingFlags.Public | BindingFlags.Instance);
+                var current = pending.Pop();
+                var ownCollection = IsOwnCollection(current);
+                var props = current.GetProperties(BindingFlags.Public | BindingFlags.Instance);
                 for (int i = 0; i < props.Length; i++)
                 {
                     if (props[i].GetIndexParameters().Length != 0 || props[i].GetGetMethod() is null) continue;
 
-                    var held = HeldType(props[i].PropertyType);
-                    if (held is null) continue;
+                    // What the framework gives a collection, Count or Comparer, holds nothing of the caller's.
+                    if (ownCollection && IsFrameworkAssembly(props[i].DeclaringType!.Assembly)) continue;
 
-                    if (held.IsAssignableFrom(type) || held.IsInterface || held.IsAbstract) return true;
+                    var memberType = props[i].PropertyType;
+                    var held = HeldType(memberType);
+                    if (held is not null && Visit(held)) return true;
 
-                    // Nothing in the core library holds a caller's type except through a type argument.
-                    if (!held.IsGenericType && held.Assembly == typeof(object).Assembly) continue;
-
-                    // A generic type holding a larger instance of itself, G<T> with a G<List<T>>
-                    // member, never runs out of new types to visit, and the walk did not return.
-                    // Past a nesting no real graph has, the answer is yes, which only costs the
-                    // instance check.
-                    if (GenericNesting(held) > MaxGenericNesting) return true;
-
-                    if (!seen.Add(held)) continue;
-                    pending.Push(held);
-
-                    var derivedClasses = DerivedClassesOf(held);
-                    if (derivedClasses is null) return true;
-
-                    foreach (var derived in derivedClasses)
-                    {
-                        if (derived.IsAssignableFrom(type)) return true;
-                        if (seen.Add(derived)) pending.Push(derived);
-                    }
+                    // A collection class of the caller's own is mapped as an object when the
+                    // destination member is not a collection, and then its own members are read.
+                    // Judged only by its elements, Pet : IEnumerable<int> holding an Owner was
+                    // passed over and the owner repeated down to MaxDepth.
+                    if (held != memberType && IsOwnCollection(memberType) && Visit(memberType)) return true;
                 }
             }
 
             return false;
+        }
+
+        private static bool IsOwnCollection(Type type) =>
+            type != typeof(string) && !type.IsArray && !type.IsInterface
+            && typeof(System.Collections.IEnumerable).IsAssignableFrom(type)
+            && !IsFrameworkAssembly(type.Assembly);
+
+        private static bool HasOwnReadableMember(Type type)
+        {
+            foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (property.GetIndexParameters().Length == 0 && property.GetGetMethod() != null
+                    && !IsFrameworkAssembly(property.DeclaringType!.Assembly))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsFrameworkAssembly(Assembly assembly)
+        {
+            if (assembly == typeof(object).Assembly) return true;
+
+            var name = assembly.GetName().Name ?? "";
+            return name == "netstandard" || name == "mscorlib"
+                || name.StartsWith("System", StringComparison.Ordinal)
+                || name.StartsWith("Microsoft.", StringComparison.Ordinal);
         }
 
         // Weak on the assembly, so a collectible one that is unloaded is not kept alive by this.
@@ -1361,6 +1407,10 @@ namespace Mapsicle
 
             if (typeof(System.Collections.IEnumerable).IsAssignableFrom(propType))
             {
+                // A collection class of the caller's own with members of its own can be mapped as
+                // an object, and a class derived from it can hold anything. See ReachesItself.
+                if (IsOwnCollection(propType) && HasOwnReadableMember(propType)) return true;
+
                 var element = GetEnumerableElementType(propType);
 
                 // A non-generic IEnumerable advertises nothing about what it holds, so it has to be
