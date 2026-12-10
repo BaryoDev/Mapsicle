@@ -15,7 +15,8 @@ namespace Mapsicle.Fluent.Tests
     /// The expected value in every cell is what 2.6.0 returned, with one exception: a collection
     /// with no setter that the constructor took from the source's own list of the same type. The
     /// pass that filled it cleared it first, so 2.6.0 emptied the source and returned nothing; it
-    /// is now a new list mapped through the pairs that apply to its elements.
+    /// is now a new list mapped through the pairs that apply to its elements. Where that list leads
+    /// back to an object still being constructed, that element is null.
     ///
     /// A nested pair's hooks run once for a member that is mapped and never for one a rule leaves
     /// out. In 2.6.0 that held because the core built the destination with its own mapper and the
@@ -250,7 +251,7 @@ namespace Mapsicle.Fluent.Tests
         }
 
         // Pairs onto the same type whose constructor takes a collection: one that rejects an
-        // empty one, one that copies it, an array and an IEnumerable, each also holding itself.
+        // empty one, one that copies it, an array and an IEnumerable, each also holding itself or one that holds it.
         public class CmtItem
         {
             public string Name { get; set; } = "";
@@ -341,6 +342,7 @@ namespace Mapsicle.Fluent.Tests
             "write-only member", "self-containing collection",
             "validating", "copying", "array", "enumerable",
             "validating, self", "copying, self", "array, self", "enumerable, self",
+            "mutual collection", "validating, mutual", "copying, mutual", "array, mutual", "enumerable, mutual",
         };
 
         public static IEnumerable<object[]> Cells() =>
@@ -603,26 +605,16 @@ namespace Mapsicle.Fluent.Tests
                         break;
                     }
 
+                // A collection given to the constructor that leads back to its owner. 2.6.0 cleared
+                // the source's list and returned none, or copied it again at each level. The
+                // element that leads back to an object still being constructed is null, as a
+                // back-reference is elsewhere, and the source is left as it was.
                 case "self-containing collection":
-                    {
-                        // 2.6.0 cleared the source's list and returned none. Mapped while the
-                        // constructor was given its argument, before the copy was recorded, the
-                        // element was copied again down to MaxDepth.
-                        var loop = new CmtLoop(new List<CmtLoop>()) { Name = "root", Secret = "pw" };
-                        loop.Children.Add(loop);
-                        var copy = entry switch
-                        {
-                            "Map<T>" => mapper.Map<CmtLoop>(loop)!,
-                            "Map<S,D>" => mapper.Map<CmtLoop, CmtLoop>(loop)!,
-                            _ => mapper.Map<List<CmtLoop>, List<CmtLoop>>(new List<CmtLoop> { loop })![0],
-                        };
-
-                        Assert.NotSame(loop, copy);
-                        Assert.Null(copy.Secret);
-                        Assert.Same(copy, Assert.Single(copy.Children));
-                        Assert.Same(loop, Assert.Single(loop.Children));
-                        break;
-                    }
+                case "mutual collection":
+                    AssertCut(
+                        Ring(kind, () => new CmtLoop(new List<CmtLoop> { null! }) { Secret = "pw" }, (a, b) => a.Children[0] = b),
+                        entry, mapper, x => x.Children, x => x.Secret);
+                    break;
 
                 // The constructor is given the mapped elements, as in 2.6.0: an empty collection made
                 // a constructor that rejects one throw, and one that copies it kept nothing.
@@ -642,45 +634,33 @@ namespace Mapsicle.Fluent.Tests
                     AssertItems(SameType(mapper, new CmtEnumerable(new List<CmtItem> { Item() }), entry).Items);
                     break;
 
-                // A collection that holds its own source holds the copy, and ends there.
                 case "validating, self":
-                    {
-                        var children = new List<CmtValidatingLoop>();
-                        children.Add(null!);
-                        var loop = new CmtValidatingLoop(children) { Secret = "pw" };
-                        children[0] = loop;
-                        var copy = SameType(mapper, loop, entry);
-                        AssertSelf(loop, copy, copy.Children, loop.Children);
-                        break;
-                    }
+                case "validating, mutual":
+                    AssertCut(
+                        Ring(kind, () => new CmtValidatingLoop(new List<CmtValidatingLoop> { null! }) { Secret = "pw" }, (a, b) => a.Children[0] = b),
+                        entry, mapper, x => x.Children, x => x.Secret);
+                    break;
 
                 case "copying, self":
-                    {
-                        var loop = new CmtCopyingLoop(new List<CmtCopyingLoop>()) { Secret = "pw" };
-                        loop.Children.Add(loop);
-                        var copy = SameType(mapper, loop, entry);
-                        AssertSelf(loop, copy, copy.Children, loop.Children);
-                        break;
-                    }
+                case "copying, mutual":
+                    AssertCut(
+                        Ring(kind, () => new CmtCopyingLoop(new List<CmtCopyingLoop> { null! }) { Secret = "pw" }, (a, b) => a.Children[0] = b),
+                        entry, mapper, x => x.Children, x => x.Secret);
+                    break;
 
                 case "array, self":
-                    {
-                        var children = new CmtArrayLoop[1];
-                        var loop = new CmtArrayLoop(children) { Secret = "pw" };
-                        children[0] = loop;
-                        var copy = SameType(mapper, loop, entry);
-                        AssertSelf(loop, copy, copy.Children, loop.Children);
-                        break;
-                    }
+                case "array, mutual":
+                    AssertCut(
+                        Ring(kind, () => new CmtArrayLoop(new CmtArrayLoop[1]) { Secret = "pw" }, (a, b) => ((CmtArrayLoop[])a.Children)[0] = b),
+                        entry, mapper, x => x.Children, x => x.Secret);
+                    break;
 
                 case "enumerable, self":
-                    {
-                        var loop = new CmtEnumerableLoop(new List<CmtEnumerableLoop>()) { Secret = "pw" };
-                        ((List<CmtEnumerableLoop>)loop.Children).Add(loop);
-                        var copy = SameType(mapper, loop, entry);
-                        AssertSelf(loop, copy, copy.Children, loop.Children);
-                        break;
-                    }
+                case "enumerable, mutual":
+                    AssertCut(
+                        Ring(kind, () => new CmtEnumerableLoop(new List<CmtEnumerableLoop> { null! }) { Secret = "pw" }, (a, b) => ((List<CmtEnumerableLoop>)a.Children)[0] = b),
+                        entry, mapper, x => x.Children, x => x.Secret);
+                    break;
 
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind));
@@ -704,12 +684,35 @@ namespace Mapsicle.Fluent.Tests
             Assert.Null(item.Secret);
         }
 
-        private static void AssertSelf<T>(T source, T copy, IEnumerable<T> copied, IEnumerable<T> held)
+        // One instance that holds itself, or two that hold each other, each holding one element.
+        private static T[] Ring<T>(string kind, Func<T> make, Action<T, T> link)
+        {
+            var ring = Enumerable.Range(0, kind.Contains("mutual") ? 2 : 1).Select(_ => make()).ToArray();
+            for (var i = 0; i < ring.Length; i++) link(ring[i], ring[(i + 1) % ring.Length]);
+            return ring;
+        }
+
+        // Each object in the ring is copied once, with the ignored member left out, and the last
+        // copy holds null where the ring closes. The source still holds what it held.
+        private static void AssertCut<T>(
+            T[] ring, string entry, IMapper mapper, Func<T, IEnumerable<T>> children, Func<T, string?> secret)
             where T : class
         {
-            Assert.NotSame(source, copy);
-            Assert.Same(copy, Assert.Single(copied));
-            Assert.Same(source, Assert.Single(held));
+            T? at = SameType(mapper, ring[0], entry);
+            for (var level = 0; level < ring.Length; level++)
+            {
+                Assert.NotNull(at);
+                Assert.DoesNotContain(ring, node => ReferenceEquals(node, at));
+                Assert.Null(secret(at!));
+                at = Assert.Single(children(at!));
+            }
+
+            Assert.Null(at);
+            for (var i = 0; i < ring.Length; i++)
+            {
+                Assert.Same(ring[(i + 1) % ring.Length], Assert.Single(children(ring[i])));
+                Assert.Equal("pw", secret(ring[i]));
+            }
         }
 
         private static void AssertHome(CmtAddrView? home, CmtCount count)

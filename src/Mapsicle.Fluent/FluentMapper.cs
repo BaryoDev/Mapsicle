@@ -2252,6 +2252,32 @@ namespace Mapsicle.Fluent
         private static TDest? BuiltByCore<TDest>(object source, OverridePlan plan) =>
             plan.Whole != null ? (TDest?)plan.Whole(source) : source.MapTo<TDest>();
 
+        /// <summary>
+        /// Builds the destination through its constructor, with the source marked as under
+        /// construction while the arguments are mapped.
+        /// </summary>
+        /// <remarks>
+        /// The copy is recorded only once the constructor returns, so an argument that leads back
+        /// to the source found no copy and started another, and that one another, down to
+        /// MaxDepth. A list that held its owner k times made k to the MaxDepth copies.
+        /// </remarks>
+        // Kept out of line, for the same reason as BuiltByCore.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static TDest? Construct<TDest>(object source, OverridePlan plan, CopyScope? copies)
+        {
+            if (copies is null) return (TDest?)plan.Constructed!(source);
+
+            copies.StartConstructing(plan, source, typeof(TDest));
+            try
+            {
+                return (TDest?)plan.Constructed!(source);
+            }
+            finally
+            {
+                copies.EndConstructing(plan, source, typeof(TDest));
+            }
+        }
+
         private TDest? MapRouted<TDest>(object source, OverridePlan plan)
         {
             var typeMap = plan.TypeMap;
@@ -2262,6 +2288,10 @@ namespace Mapsicle.Fluent
             {
                 copies = _copyScope;
                 if (copies != null && copies.TryGet(plan, source, typeof(TDest), out var known)) return (TDest)known;
+
+                // Met again while its constructor arguments are still being mapped, before there
+                // is a copy to hand out: a back-reference, left null as one is elsewhere.
+                if (copies != null && copies.IsConstructing(plan, source, typeof(TDest))) return default;
             }
 
             // The core counts its own level while it builds the destination, so it has to finish
@@ -2281,7 +2311,7 @@ namespace Mapsicle.Fluent
                 // members are mapped, and a cycle in the source stops.
                 if (plan.Constructed != null)
                 {
-                    result = (TDest?)plan.Constructed(source);
+                    result = Construct<TDest>(source, plan, copies);
                     if (result is null) return default;
                 }
                 else if (!plan.BuiltByCore)
@@ -2340,12 +2370,6 @@ namespace Mapsicle.Fluent
             // were then mapped again: each level of a chain of records built everything below it
             // twice and threw one away, 80,600 reads of one source property for 400 levels.
             HashSet<string>? populated = null;
-
-            // A pair onto the same type records its copy before any member is mapped, so a member
-            // that leads back to the source finds that copy. A constructor argument is mapped
-            // before there is a copy to record, so such a pair maps what this mapper would give
-            // the constructor after construction instead, as 2.6.0 did.
-            var copiesOnce = CopiesOnceFor(typeMap, sourceType, destType);
             var constructed = builtByCore && Constructor<TDest>.Compiled is null && !destType.IsValueType
                 ? Mapper.BuildConstructingMapper(sourceType, destType, NestedCall, ConstructedMemberRule)
                 : null;
@@ -2439,40 +2463,14 @@ namespace Mapsicle.Fluent
                         Expression.TypeAs(passed, typeof(IEnumerable<>).MakeGenericType(item)),
                         Expression.TypeAs(Expression.Property(built, held), typeof(ICollection<>).MakeGenericType(item)));
 
-                    var elements = sourceValue;
+                    // An element that leads back to a source still under construction is null.
+                    // See Construct.
+                    if (!mapped.Type.IsAssignableFrom(sourceValue.Type) || SharedMemberHolder(sourceValue.Type, mapped.Type) is not { } holder) return mapped;
 
-                    // A list that holds its own source, mapped onto the same type. The copy is
-                    // recorded only once the constructor has returned, so mapping that element now
-                    // started another copy, and so on down to MaxDepth. The constructor is given
-                    // every other element mapped, the source's place held by null, and the copy
-                    // is put in that place once it exists.
-                    if (copiesOnce && sourceValue is MemberExpression { Member: PropertyInfo read })
-                    {
-                        elements = Expression.Convert(
-                            Expression.Call(
-                                typeof(FluentMapper).GetMethod(nameof(WithoutSelf), BindingFlags.NonPublic | BindingFlags.Static)!,
-                                Expression.Convert(sourceValue, typeof(object)),
-                                Expression.Convert(source, typeof(object))),
-                            sourceValue.Type);
-
-                        var patched = member;
-                        passes.Add(CompileMemberPass(sourceType, destType, (s, d) => Expression.Call(
-                            typeof(FluentMapper).GetMethod(nameof(PatchSelf), BindingFlags.NonPublic | BindingFlags.Static)!,
-                            Expression.Convert(Expression.Property(s, read), typeof(object)),
-                            Expression.Convert(Expression.Property(d, patched), typeof(object)),
-                            Expression.Convert(s, typeof(object)),
-                            Expression.Convert(d, typeof(object)))));
-                    }
-
-                    if (mapped.Type.IsAssignableFrom(sourceValue.Type) && SharedMemberHolder(sourceValue.Type, mapped.Type) is { } holder
-                        && NestedMapMethod(holder, mapped.Type) is { } map && map.ReturnType == mapped.Type)
-                    {
-                        return Expression.Call(Expression.Constant(holder), map, Expression.Convert(elements, typeof(object)));
-                    }
-
-                    return ReferenceEquals(elements, sourceValue)
-                        ? mapped
-                        : PropertyConversion.TryBuild(elements, sourceValue.Type, mapped.Type, NestedCall) ?? mapped;
+                    var map = NestedMapMethod(holder, mapped.Type);
+                    return map.ReturnType == mapped.Type
+                        ? Expression.Call(Expression.Constant(holder), map, Expression.Convert(sourceValue, typeof(object)))
+                        : mapped;
                 }
 
                 if (typeMap?.IsIgnored(name) == true || typeMap?.GetCondition(name) != null
@@ -2482,11 +2480,6 @@ namespace Mapsicle.Fluent
                 }
 
                 if (routes.Hooked is null || !routes.Hooked.Contains(member.Name, StringComparer.OrdinalIgnoreCase)) return mapped;
-
-                if (copiesOnce)
-                {
-                    return PropertyConversion.TryBuild(sourceValue, sourceValue.Type, mapped.Type, Mapper.BuildNestedMapCall) ?? mapped;
-                }
 
                 // The routed pass is left out for this member, so a constructor that took the value
                 // and did not store it, or stored something else, gets it written to the member, as
@@ -2504,49 +2497,6 @@ namespace Mapsicle.Fluent
                         : Expression.IfThen(Expression.Not(Expression.ReferenceEqual(property, passed)), write);
                 };
                 return mapped;
-            }
-        }
-
-        /// <summary>
-        /// The list or array with each element that is <paramref name="self"/> set to null, or the
-        /// collection itself when it holds no such element.
-        /// </summary>
-        private static object? WithoutSelf(object? collection, object self)
-        {
-            if (collection is not System.Collections.IList list || !IsListOrArray(collection)) return collection;
-
-            System.Collections.IList? copy = null;
-            for (var i = 0; i < list.Count; i++)
-            {
-                if (!ReferenceEquals(list[i], self)) continue;
-
-                copy ??= collection is Array array
-                    ? (System.Collections.IList)array.Clone()
-                    : (System.Collections.IList)Activator.CreateInstance(collection.GetType(), collection)!;
-                copy[i] = null;
-            }
-
-            return copy ?? collection;
-        }
-
-        private static bool IsListOrArray(object collection)
-        {
-            var type = collection.GetType();
-            return type.IsArray ? type.GetArrayRank() == 1 : type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>);
-        }
-
-        /// <summary>
-        /// Puts the copy in each place of the member that the source held itself in, once the
-        /// copy exists. See <see cref="WithoutSelf"/>.
-        /// </summary>
-        private static void PatchSelf(object? sourceCollection, object? held, object self, object copy)
-        {
-            if (sourceCollection is not System.Collections.IList source || held is not System.Collections.IList target) return;
-            if (target.IsReadOnly || source.Count != target.Count) return;
-
-            for (var i = 0; i < source.Count; i++)
-            {
-                if (ReferenceEquals(source[i], self)) target[i] = copy;
             }
         }
 
@@ -3328,6 +3278,9 @@ namespace Mapsicle.Fluent
             private int _firstOrder;
             private Dictionary<Key, Entry>? _copies;
 
+            // The sources whose constructor arguments are being mapped, which have no copy yet.
+            private HashSet<Key>? _constructing;
+
             // Counts the copies this call has recorded, so each one knows which came after it.
             private int _order;
 
@@ -3455,9 +3408,20 @@ namespace Mapsicle.Fluent
                 if (replaced != null) Put(key, replaced, replacedOrder);
             }
 
+            internal bool IsConstructing(OverridePlan plan, object source, Type destType) =>
+                _constructing?.Contains(new Key(plan.CopiedFor, source, destType)) == true;
+
+            internal void StartConstructing(OverridePlan plan, object source, Type destType) =>
+                (_constructing ??= new HashSet<Key>(KeyComparer.Instance)).Add(new Key(plan.CopiedFor, source, destType));
+
+            internal void EndConstructing(OverridePlan plan, object source, Type destType) =>
+                _constructing?.Remove(new Key(plan.CopiedFor, source, destType));
+
             internal void Leave()
             {
                 if (--Depth != 0) return;
+
+                _constructing = null;
 
                 _first = default;
                 _firstCopy = null;
