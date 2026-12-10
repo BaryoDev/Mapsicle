@@ -2340,6 +2340,12 @@ namespace Mapsicle.Fluent
             // were then mapped again: each level of a chain of records built everything below it
             // twice and threw one away, 80,600 reads of one source property for 400 levels.
             HashSet<string>? populated = null;
+
+            // A pair onto the same type records its copy before any member is mapped, so a member
+            // that leads back to the source finds that copy. A constructor argument is mapped
+            // before there is a copy to record, so such a pair maps what this mapper would give
+            // the constructor after construction instead, as 2.6.0 did.
+            var copiesOnce = CopiesOnceFor(typeMap, sourceType, destType);
             var constructed = builtByCore && Constructor<TDest>.Compiled is null && !destType.IsValueType
                 ? Mapper.BuildConstructingMapper(sourceType, destType, NestedCall, ConstructedMemberRule)
                 : null;
@@ -2424,6 +2430,11 @@ namespace Mapsicle.Fluent
                     if (routes.Members is null || !routes.Members.ContainsKey(member.Name)) return mapped;
                     if (PropertyConversion.ElementTypeOf(member.PropertyType) is not { } item) return mapped;
 
+                    // An empty collection, so the pass that fills it after construction does not
+                    // clear the source's own list. A list holding its own source came back as
+                    // nested copies down to MaxDepth instead of holding the copy.
+                    if (copiesOnce && EmptyCollection(mapped.Type, item) is { } empty) return empty;
+
                     // A constructor that did not keep the list it was given gets its elements
                     // copied in, as that pass would have filled it, without mapping them again.
                     handled.Add(member.Name);
@@ -2449,6 +2460,11 @@ namespace Mapsicle.Fluent
 
                 if (routes.Hooked is null || !routes.Hooked.Contains(member.Name, StringComparer.OrdinalIgnoreCase)) return mapped;
 
+                if (copiesOnce)
+                {
+                    return PropertyConversion.TryBuild(sourceValue, sourceValue.Type, mapped.Type, Mapper.BuildNestedMapCall) ?? mapped;
+                }
+
                 // The routed pass is left out for this member, so a constructor that took the value
                 // and did not store it, or stored something else, gets it written to the member, as
                 // that pass did in 2.6.0. An initialiser binds the member itself and needs no check.
@@ -2458,12 +2474,25 @@ namespace Mapsicle.Fluent
                 {
                     var property = Expression.Property(built, target);
                     var write = Expression.Assign(property, Expression.Convert(passed, target.PropertyType));
-                    return target.PropertyType.IsValueType || passed.Type.IsValueType
+                    // A member with no getter cannot be compared, so it is written, as the routed
+                    // pass did.
+                    return target.PropertyType.IsValueType || passed.Type.IsValueType || !target.CanRead
                         ? write
                         : Expression.IfThen(Expression.Not(Expression.ReferenceEqual(property, passed)), write);
                 };
                 return mapped;
             }
+        }
+
+        /// <summary>A new empty collection of the type a constructor takes, or null when none can be made.</summary>
+        private static Expression? EmptyCollection(Type taken, Type item)
+        {
+            var list = typeof(List<>).MakeGenericType(item);
+            if (taken.IsAssignableFrom(list)) return Expression.Convert(Expression.New(list), taken);
+
+            return !taken.IsAbstract && !taken.IsInterface && taken.GetConstructor(Type.EmptyTypes) != null
+                ? Expression.New(taken)
+                : null;
         }
 
         /// <summary>
