@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -138,6 +139,118 @@ namespace Mapsicle.Tests
             var dto = Through<MxSpawner, MxSpawnerDto>(door, spawner, factory);
 
             Assert.Equal("c/c", dto!.Pair);
+        }
+
+        // ---- Parallel bodies -----------------------------------------------------------------------
+
+        public class MxShared
+        {
+            [IgnoreMap] public int OwnerThread { get; set; }
+            [IgnoreMap] public ManualResetEventSlim OwnerInside { get; } = new();
+            [IgnoreMap] public ManualResetEventSlim PoolDone { get; } = new();
+            public string Name { get; set; } = "s";
+            public MxShared? Next { get; set; }
+
+            // On the thread that started the loop, holds this map open until the body on the
+            // other thread has mapped the same instance.
+            public string Gate
+            {
+                get
+                {
+                    if (Environment.CurrentManagedThreadId == OwnerThread)
+                    {
+                        OwnerInside.Set();
+                        if (!PoolDone.Wait(TimeSpan.FromSeconds(5))) throw new TimeoutException("The other body never mapped the node.");
+                    }
+
+                    return "g";
+                }
+            }
+        }
+
+        public class MxSharedDto { public string Name { get; set; } = ""; public MxSharedDto? Next { get; set; } public string Gate { get; set; } = ""; }
+
+        public class MxLooper
+        {
+            [IgnoreMap] public Action? Loop { get; set; }
+            public string Name { get; set; } = "l";
+            public MxLooper? Next { get; set; }
+            public string? Fire { get { Loop?.Invoke(); return "f"; } }
+        }
+
+        public class MxLooperDto { public string Name { get; set; } = ""; public string? Fire { get; set; } }
+
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void ParallelBodiesEachMapTheSameNode(Door door)
+        {
+            // Parallel.ForEach runs one body on the thread that called it and one on a pool thread.
+            // The first is inside the shared node when the second maps it. The node is not an
+            // ancestor of the second, but the factory's path was shared with the calling thread,
+            // so the second read it as a repeat and got null.
+            var factory = MapperFactory.Create();
+            var shared = new MxShared();
+            var nulls = 0;
+            var looper = new MxLooper();
+            looper.Loop = () =>
+            {
+                shared.OwnerThread = Environment.CurrentManagedThreadId;
+                var items = Partitioner.Create(new[] { 0, 1 }, EnumerablePartitionerOptions.NoBuffering);
+                Parallel.ForEach(items, new ParallelOptions { MaxDegreeOfParallelism = 2 }, _ =>
+                {
+                    if (Environment.CurrentManagedThreadId != shared.OwnerThread)
+                    {
+                        if (!shared.OwnerInside.Wait(TimeSpan.FromSeconds(5))) throw new TimeoutException("The calling thread's body never entered the node.");
+                    }
+
+                    if (Through<MxShared, MxSharedDto>(door, shared, factory) is null) Interlocked.Increment(ref nulls);
+                    if (Environment.CurrentManagedThreadId != shared.OwnerThread) shared.PoolDone.Set();
+                });
+            };
+
+            Through<MxLooper, MxLooperDto>(door, looper, factory);
+
+            Assert.True(shared.OwnerInside.IsSet && shared.PoolDone.IsSet, "The two bodies did not run on two threads at once.");
+            Assert.Equal(0, nulls);
+        }
+
+        [Fact]
+        public void ManyParallelBodiesMapTheSameNode()
+        {
+            // The same without the orchestration, as a caller would write it.
+            var factory = MapperFactory.Create();
+            var shared = new MxNode { Name = "s" };
+            var nulls = 0;
+            var looper = new MxLooper();
+            looper.Loop = () =>
+            {
+                var results = new ConcurrentBag<MxNodeDto?>();
+                Parallel.For(0, 400, _ =>
+                {
+                    Thread.SpinWait(5000);
+                    results.Add(factory.MapTo<MxNodeDto>(shared));
+                });
+                Interlocked.Add(ref nulls, results.Count(dto => dto is null));
+            };
+
+            for (var round = 0; round < 10; round++) factory.MapTo<MxLooperDto>(looper);
+
+            Assert.Equal(0, nulls);
+        }
+
+        [Fact]
+        public void AnAssemblyNamedLikeTheFrameworkIsNotTheFramework()
+        {
+            static System.Reflection.Assembly Named(string name) =>
+                System.Reflection.Emit.AssemblyBuilder.DefineDynamicAssembly(
+                    new System.Reflection.AssemblyName(name), System.Reflection.Emit.AssemblyBuilderAccess.Run);
+
+            Assert.False(Mapper.IsFrameworkAssembly(Named("SystemsCo.Model")));
+            Assert.False(Mapper.IsFrameworkAssembly(Named("SystemWare")));
+            Assert.False(Mapper.IsFrameworkAssembly(Named("Microsofty.Tools")));
+            Assert.True(Mapper.IsFrameworkAssembly(Named("System")));
+            Assert.True(Mapper.IsFrameworkAssembly(typeof(Uri).Assembly));
+            Assert.True(Mapper.IsFrameworkAssembly(typeof(List<int>).Assembly));
         }
 
         // ---- A throwing hook or logger -------------------------------------------------------------
