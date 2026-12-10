@@ -2180,7 +2180,7 @@ A failure there means one of these statements stopped being true.
 
 ⚠️ **Partial Support:**
 - Cycles are not preserved. A self-referencing object maps once, and the member that points back at it is left null, where AutoMapper keeps the reference. A fluent self-map such as `CreateMap<Node, Node>()` keeps it, pointing at the copy.
-- A collection passed to a constructor that leads back to its owner is copied down to `Mapper.MaxDepth`, not cut at the first repeat, even under a fluent self-map. The deepest copy holds null where the next level would be, so a constructor that rejects null elements throws there. The source is not changed.
+- An element of a collection passed to a constructor that leads back to an object still being constructed is null, as a back-reference is elsewhere, even under a fluent self-map: the copy does not exist until the constructor returns. A constructor that rejects null elements throws for this shape. A member with a setter, such as a record's, holds the copy instead.
 - EF Core ProjectTo works with `ForMember` expressions. A member with a `ResolveUsing` delegate or a `Condition` is left out of the projection
 
 ### Behavioral Differences from AutoMapper

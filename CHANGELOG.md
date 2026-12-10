@@ -95,10 +95,16 @@ change a major version exists to signal.
   that refill used to clear the source (2.6.0 did too); it is now a new list mapped through the
   pairs that apply to its elements. **Not covered**: a constructor parameter whose member has no
   setter is still mapped by the core when nothing else on the destination reaches the
-  configuration, so a pair for its type is not applied to it (as in 2.6.0). A collection passed to
-  a constructor that leads back to its owner is copied down to `Mapper.MaxDepth`, not cut at the
-  first repeat. The deepest copy holds null where the next level would be, so a constructor that
-  rejects null elements throws there.
+  configuration, so a pair for its type is not applied to it (as in 2.6.0).
+- `Mapsicle.Fluent`: an element of a collection given to a constructor, through a pair onto the
+  same type, that leads back to an object still being constructed is now null, as a
+  back-reference is elsewhere. The copy is recorded only once the constructor returns, so such an
+  element started another copy at each level down to `Mapper.MaxDepth`, with the ignored member
+  copied into every level below the first: a list that held its owner 8 times did not return.
+  Each object is now constructed once (1 constructor call for an object that holds itself, 2 for
+  two that hold each other), and the source is not changed. A constructor that rejects a null
+  element throws its own exception for this shape, and one that keeps a read-only view holds the
+  null. A record, whose collection has a setter, holds the copy there instead, as in 2.6.0.
 - `Mapsicle.EntityFramework`: `ProjectTo` selected the stored column for a member configured with
   `ResolveUsing` or `Condition`. With `ForMember(d => d.Password, o => o.ResolveUsing(_ => "***"))`
   the projection returned the password, and a member whose `Condition` was false came back filled,
