@@ -49,7 +49,7 @@ change a major version exists to signal.
   mapped through it, and every other element is the same instance it was. Such a member is a new
   collection instead of the source's own; a rebuilt `HashSet` or `Dictionary` keeps the source's
   comparer. **Not covered**: only a member holding exactly a `List<T>`, an array, a `HashSet<T>`
-  or a `Dictionary<TKey, TValue>` is rebuilt. `Stack<T>`, `Queue<T>`, `LinkedList<T>`,
+  or a `Dictionary<TKey, TValue>` is rebuilt. A list interface member holding an array is handed over whole. `Stack<T>`, `Queue<T>`, `LinkedList<T>`,
   `Collection<T>`, `ReadOnlyCollection<T>`, `ObservableCollection<T>`, `SortedSet<T>`,
   `SortedDictionary`, `ConcurrentDictionary`, `ReadOnlyDictionary`, the immutable collections, a
   subclass of `List<T>`, nested collections (`List<List<T>>`, `Dictionary<TKey, List<T>>`,

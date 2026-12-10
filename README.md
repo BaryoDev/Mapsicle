@@ -1076,7 +1076,8 @@ What is not covered:
   key goes through the pair that applies to it as a value does, and two source keys that map to
   one destination key throw `InvalidOperationException`. Only a `List<T>`, an array, a
   `HashSet<T>` or a `Dictionary<TKey, TValue>` is rebuilt, and only when the member holds exactly
-  that type. Every other collection is still handed over whole, with the pair not applied to its
+  that type. A list interface member (`IList<T>`, `IEnumerable<T>` and the like) is rebuilt when it
+  holds a `List<T>` and handed over whole when it holds an array. Every other collection is still handed over whole, with the pair not applied to its
   elements: `Stack<T>`, `Queue<T>`, `LinkedList<T>`, `Collection<T>`, `ReadOnlyCollection<T>`,
   `ObservableCollection<T>`, `SortedSet<T>`, `SortedDictionary<TKey, TValue>`,
   `ConcurrentDictionary<TKey, TValue>`, `ReadOnlyDictionary<TKey, TValue>`, the immutable
