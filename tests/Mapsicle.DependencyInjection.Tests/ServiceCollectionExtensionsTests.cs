@@ -37,23 +37,29 @@ namespace Mapsicle.DependencyInjection.Tests
         [Fact]
         public void AddMapsicle_WithOptions_AppliesThem()
         {
+            var logged = new System.Collections.Generic.List<string>();
             var provider = new ServiceCollection()
-                .AddMapsicle(o => o.MaxDepth = 2)
+                .AddMapsicle(o =>
+                {
+                    o.MaxDepth = 2;
+                    o.Logger = logged.Add;
+                })
                 .BuildServiceProvider();
 
             var mapper = provider.GetRequiredService<IMapperInstance>();
 
-            // A cycle, because MaxDepth decides when the mapper starts checking for a repeat, not
-            // where it stops. An acyclic chain maps whole at any setting, as it does on the static
-            // mapper. With 2 the repeat is caught after four nodes; the default of 32 gives 34.
+            // A cycle, because an acyclic chain maps whole at any setting. A node can hold a node,
+            // so its instances are checked from the first level and the repeat is caught where it
+            // happens, whatever MaxDepth says. The logger shows the options reached the mapper.
             var root = new Node { Name = "0" };
             root.Child = new Node { Name = "1", Child = root };
 
             var result = mapper.MapTo<NodeDto>(root);
 
             Assert.NotNull(result);
-            Assert.NotNull(result!.Child?.Child?.Child);
-            Assert.Null(result!.Child?.Child?.Child?.Child);
+            Assert.Equal("1", result!.Child?.Name);
+            Assert.Null(result.Child!.Child);
+            Assert.Contains(logged, line => line.Contains("Circular reference"));
         }
 
         [Fact]
