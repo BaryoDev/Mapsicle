@@ -42,13 +42,17 @@ change a major version exists to signal.
   instance into the same destination type: the same source mapped into a second type on its own
   path is mapped. A cycle that closes through a class derived from a member's declared type, in
   that type's assembly, is caught the same way, a generic one such as `Dog<T> : Pet<T>` included,
-  and so is one through a collection class of the caller's own that is mapped as an object. A
-  derived class in another assembly is not seen by this check; such a cycle still stops at
-  `MaxDepth`. A tree deeper than `MaxDepth` through lists, with no cycle in it, now maps whole
+  and so is one through a collection class of the caller's own that is mapped as an object. A derived class in
+  another assembly than the member's declared type is not seen from that type, so the cycle is
+  caught at the derived instance's own repeat: for owner, dog, owner, the owner is copied once
+  more first. A tree deeper than `MaxDepth` through lists, with no cycle in it, now maps whole
   instead of stopping at 32 levels, as long as the stack guards allow: the mapper still stops
-  when the thread is close to running out of stack, or at 10,000 levels. Types that cannot reach
-  their own type keep the depth counter and allocate nothing more. Tasks and parallel bodies a
-  `MapperFactory` map starts each see the maps open when they started, not each other's.
+  when the thread is close to running out of stack, or at 10,000 levels. On the static and fluent
+  mappers, types that cannot reach their own type keep the depth counter and allocate nothing
+  more. A `MapperFactory` keeps its path in an async local: each map, and each list item of a
+  type that can reach itself, adds one frame, about 120 B. Tasks, parallel bodies and threads a
+  map starts, list items included, each see the maps open when they started, not each other's,
+  and a map through a second factory neither resets the first one's depth nor adds to it.
 - `Mapsicle.Fluent`: a list, array, set or dictionary member whose type is the same on both sides
   was handed over whole unless every element was certain to have a pair. With
   `CreateMap<Admin, User>().ForMember(d => d.Password, o => o.Ignore())`, an `Admin` held in a

@@ -199,35 +199,36 @@ namespace Mapsicle.Performance.Tests
         public class LinkNodeDto { public string Name { get; set; } = ""; public LinkNodeDto? Next { get; set; } }
 
         [Fact]
-        public void FactoryListOfATypeThatCanHoldItself_AllocatesWhatTheCoreDoes()
+        public void FactoryListOfATypeThatCanHoldItself_AllocatesOneFrameAnItem()
         {
-            // A node can hold a node, so the factory checks each item for a cycle. These hold no
-            // next node, so that check has nothing to record, and the factory sent every item
-            // through its single-object door instead, at about 330 B an item beyond the core.
+            // A node can hold a node, so each item is a level on the factory's path, with a frame
+            // and a copy of the execution context, so a task started inside an item sees it:
+            // measured 121 B an item beyond the core. 2.6.0 spent nothing per item and kept the
+            // item where a task, a captured context or a second factory lost it. A list of a type
+            // that cannot reach itself pays nothing per item.
             var nodes = Enumerable.Range(0, 100).Select(i => new LinkNode { Name = "n" + i }).ToList();
             var factory = MapperFactory.Create();
 
             var core = BytesPerCall(() => nodes.MapTo<LinkNodeDto>(), iterations: 200);
             var instance = BytesPerCall(() => factory.MapTo<LinkNodeDto>(nodes), iterations: 200);
 
-            // The two differ by the list enumerator the factory boxes and the capacity it sizes.
-            Assert.True(instance <= core + 256, $"Factory list of 100 nodes allocated {instance} B/call, the core {core} B/call");
+            // 125 B an item, and 256 B for the list enumerator the factory boxes and the capacity it sizes.
+            Assert.True(instance <= core + 100 * 125 + 256, $"Factory list of 100 nodes allocated {instance} B/call, the core {core} B/call");
         }
 
         [Fact]
-        public void FactorySingleMap_AllocatesWhatTheCoreDoes()
+        public void FactorySingleMap_AllocatesOneFrame()
         {
-            // Each map used to put a frame on the factory's path, and set the path through an
-            // async local, which copies the execution context: 257 B a call against the core's 32 B
-            // for a destination with nothing nested.
+            // Every map is a level on the factory's path, so the depth a getter that maps again
+            // reaches is on the path and not only on one thread: one frame and one copy of the
+            // execution context, measured 121 B beyond the core. 2.6.0 spent 257 B.
             var factory = MapperFactory.Create();
             var source = NewSource();
 
             var core = BytesPerCall(() => source.MapTo<Dest>());
             var instance = BytesPerCall(() => factory.MapTo<Dest>(source));
 
-            // Eight bytes for amortised noise, far below the 48 B frame or the context copy.
-            Assert.True(instance <= core + 8, $"Factory MapTo allocated {instance} B/call, the core {core} B/call");
+            Assert.True(instance <= core + 128, $"Factory MapTo allocated {instance} B/call, the core {core} B/call");
         }
 
         [Fact]

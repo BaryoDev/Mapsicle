@@ -1072,14 +1072,6 @@ namespace Mapsicle
 
         private static bool NeedsDepthTracking(Type type) => DepthTracking(type) != NoDepth;
 
-        /// <summary>Whether a type needs its level counted, and whether its instances are checked.</summary>
-        internal static bool TracksDepth(Type type, out bool checksInstances)
-        {
-            var tracking = DepthTracking(type);
-            checksInstances = tracking == ChecksInstances;
-            return tracking != NoDepth;
-        }
-
         private static int DepthTracking(Type type)
         {
             return _needsDepthTrackingCache.GetOrAdd(type, ComputeDepthTracking);

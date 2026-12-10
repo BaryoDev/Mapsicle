@@ -17,6 +17,39 @@ namespace Mapsicle.Tests
     [Collection("StaticMapperTests")]
     public class CycleCheckDoorTests
     {
+        private readonly bool _usesPathCache;
+
+        public CycleCheckDoorTests() : this(usesPathCache: true) { }
+
+        protected CycleCheckDoorTests(bool usesPathCache) => _usesPathCache = usesPathCache;
+
+        /// <summary>A factory whose path cache is on or off as this run of the class asks.</summary>
+        private IMapperInstance NewFactory(MapperOptions? options = null)
+        {
+            var factory = (MapperInstance)MapperFactory.Create(options);
+            factory.UsesPathCache = _usesPathCache;
+            return factory;
+        }
+
+        /// <summary>
+        /// Runs both on threads of their own, each started with the caller's execution context, so
+        /// both run at once however busy the thread pool is. With Task.Run, a busy pool left both
+        /// tasks queued and Task.WaitAll ran them inline one after the other.
+        /// </summary>
+        internal static (T First, T Second) OnTwoThreads<T>(Func<T> first, Func<T> second)
+        {
+            T a = default!, b = default!;
+            Exception? failure = null;
+            var one = new Thread(() => { try { a = first(); } catch (Exception ex) { failure = ex; } });
+            var two = new Thread(() => { try { b = second(); } catch (Exception ex) { failure = ex; } });
+            one.Start();
+            two.Start();
+            one.Join();
+            two.Join();
+            if (failure != null) throw new InvalidOperationException("A map on one of the two threads threw.", failure);
+            return (a, b);
+        }
+
         public enum Door
         {
             CoreUntyped,
@@ -72,7 +105,7 @@ namespace Mapsicle.Tests
             var node = new MxNode { Name = "n" };
             node.Next = node;
 
-            var dto = Through<MxNode, MxOuterDto>(door, node, MapperFactory.Create());
+            var dto = Through<MxNode, MxOuterDto>(door, node, NewFactory());
 
             Assert.Equal("n", dto!.Next?.Name);
         }
@@ -87,8 +120,9 @@ namespace Mapsicle.Tests
             {
                 get
                 {
-                    // A timeout means the two maps did not overlap, and then the test proves nothing.
-                    if (Barrier != null && !Barrier.SignalAndWait(TimeSpan.FromSeconds(5)))
+                    // Each map runs on a thread of its own, so the other always arrives. The
+                    // timeout only ends the test if a map never gets here.
+                    if (Barrier != null && !Barrier.SignalAndWait(TimeSpan.FromSeconds(60)))
                     {
                         throw new TimeoutException("The two child maps were not inside the child at the same time.");
                     }
@@ -117,10 +151,8 @@ namespace Mapsicle.Tests
 
                     // Both tasks are inside the child at once: each waits at the barrier for the other.
                     Child.Barrier = new Barrier(2);
-                    var first = Task.Run(() => MapChild(Child));
-                    var second = Task.Run(() => MapChild(Child));
-                    Task.WaitAll(first, second);
-                    return $"{first.Result?.Name}/{second.Result?.Name}";
+                    var (first, second) = OnTwoThreads(() => MapChild(Child), () => MapChild(Child));
+                    return $"{first?.Name}/{second?.Name}";
                 }
             }
         }
@@ -132,7 +164,7 @@ namespace Mapsicle.Tests
         public void SiblingTasksBothMapTheSameChild(Door door)
         {
             // A child that one task is mapping is not on the path of its sibling.
-            var factory = MapperFactory.Create();
+            var factory = NewFactory();
             var spawner = new MxSpawner { Name = "p", Child = new MxGate { Name = "c" } };
             spawner.MapChild = child => Through<MxGate, MxGateDto>(door, child, factory);
 
@@ -147,12 +179,12 @@ namespace Mapsicle.Tests
         {
             [IgnoreMap] public int OwnerThread { get; set; }
             [IgnoreMap] public ManualResetEventSlim OwnerInside { get; } = new();
-            [IgnoreMap] public ManualResetEventSlim PoolDone { get; } = new();
+            [IgnoreMap] public ManualResetEventSlim OtherDone { get; } = new();
             public string Name { get; set; } = "s";
             public MxShared? Next { get; set; }
 
-            // On the thread that started the loop, holds this map open until the body on the
-            // other thread has mapped the same instance.
+            // On the calling thread, holds this map open until the other thread has mapped the
+            // same instance. The timeout only ends the test if the other map never gets here.
             public string Gate
             {
                 get
@@ -160,7 +192,7 @@ namespace Mapsicle.Tests
                     if (Environment.CurrentManagedThreadId == OwnerThread)
                     {
                         OwnerInside.Set();
-                        if (!PoolDone.Wait(TimeSpan.FromSeconds(5))) throw new TimeoutException("The other body never mapped the node.");
+                        if (!OtherDone.Wait(TimeSpan.FromSeconds(60))) throw new TimeoutException("The other body never mapped the node.");
                     }
 
                     return "g";
@@ -182,35 +214,46 @@ namespace Mapsicle.Tests
 
         [Theory]
         [MemberData(nameof(Doors))]
-        public void ParallelBodiesEachMapTheSameNode(Door door)
+        public void TwoBodiesWithOneContextEachMapTheSameNode(Door door)
         {
-            // Parallel.ForEach runs one body on the thread that called it and one on a pool thread.
-            // The first is inside the shared node when the second maps it. The node is not an
-            // ancestor of the second, but the factory's path was shared with the calling thread,
-            // so the second read it as a repeat and got null.
-            var factory = MapperFactory.Create();
+            // What Parallel.ForEach does when it runs one body inline: one body on the calling
+            // thread and one on another thread, both under the calling map's context. The first is
+            // inside the shared node when the second maps it. The node is not an ancestor of the
+            // second, but the factory's path was shared with the calling thread, so the second read
+            // it as a repeat and got null. Both bodies are started by hand, so they always overlap.
+            var factory = NewFactory();
             var shared = new MxShared();
             var nulls = 0;
             var looper = new MxLooper();
             looper.Loop = () =>
             {
                 shared.OwnerThread = Environment.CurrentManagedThreadId;
-                var items = Partitioner.Create(new[] { 0, 1 }, EnumerablePartitionerOptions.NoBuffering);
-                Parallel.ForEach(items, new ParallelOptions { MaxDegreeOfParallelism = 2 }, _ =>
+                Exception? failure = null;
+                var other = new Thread(() =>
                 {
-                    if (Environment.CurrentManagedThreadId != shared.OwnerThread)
+                    try
                     {
-                        if (!shared.OwnerInside.Wait(TimeSpan.FromSeconds(5))) throw new TimeoutException("The calling thread's body never entered the node.");
+                        if (!shared.OwnerInside.Wait(TimeSpan.FromSeconds(60))) throw new TimeoutException("The calling thread's body never entered the node.");
+                        if (Through<MxShared, MxSharedDto>(door, shared, factory) is null) Interlocked.Increment(ref nulls);
                     }
-
-                    if (Through<MxShared, MxSharedDto>(door, shared, factory) is null) Interlocked.Increment(ref nulls);
-                    if (Environment.CurrentManagedThreadId != shared.OwnerThread) shared.PoolDone.Set();
+                    catch (Exception ex)
+                    {
+                        failure = ex;
+                    }
+                    finally
+                    {
+                        shared.OtherDone.Set();
+                    }
                 });
+                other.Start();
+                if (Through<MxShared, MxSharedDto>(door, shared, factory) is null) Interlocked.Increment(ref nulls);
+                other.Join();
+                if (failure != null) throw new InvalidOperationException("The body on the other thread threw.", failure);
             };
 
             Through<MxLooper, MxLooperDto>(door, looper, factory);
 
-            Assert.True(shared.OwnerInside.IsSet && shared.PoolDone.IsSet, "The two bodies did not run on two threads at once.");
+            Assert.True(shared.OwnerInside.IsSet, "The calling thread's body never entered the node.");
             Assert.Equal(0, nulls);
         }
 
@@ -218,7 +261,7 @@ namespace Mapsicle.Tests
         public void ManyParallelBodiesMapTheSameNode()
         {
             // The same without the orchestration, as a caller would write it.
-            var factory = MapperFactory.Create();
+            var factory = NewFactory();
             var shared = new MxNode { Name = "s" };
             var nulls = 0;
             var looper = new MxLooper();
@@ -278,7 +321,7 @@ namespace Mapsicle.Tests
         [MemberData(nameof(Doors))]
         public void AMapThatThrowsLeavesNothingOnThePath(Door door)
         {
-            var factory = MapperFactory.Create();
+            var factory = NewFactory();
             var child = new MxFragile { Name = "b", Fail = true };
             var root = new MxFragile { Name = "a", Next = child };
 
@@ -301,7 +344,7 @@ namespace Mapsicle.Tests
                 throw new InvalidOperationException(message);
             }
 
-            var factory = MapperFactory.Create(new MapperOptions { Logger = Log });
+            var factory = NewFactory(new MapperOptions { Logger = Log });
             var node = new MxNode { Name = "n" };
             node.Next = node;
 
@@ -343,7 +386,7 @@ namespace Mapsicle.Tests
         [MemberData(nameof(Doors))]
         public void PastMaxDepthASourceMapsIntoASecondType(Door door)
         {
-            var factory = MapperFactory.Create(new MapperOptions { MaxDepth = 1 });
+            var factory = NewFactory(new MapperOptions { MaxDepth = 1 });
             var inner = new MxTwoWay { Name = "s" };
             inner.MapSecond = self => Through<MxTwoWay, MxSecondDto>(door, self, factory);
 
@@ -432,14 +475,15 @@ namespace Mapsicle.Tests
             // it, 719,400 comparisons for this chain; a lookup per level is what it should cost.
             var nodes = Enumerable.Range(0, 1200).Select(i => new MxNode { Name = "n" + i }).ToArray();
             for (var i = 0; i + 1 < nodes.Length; i++) nodes[i].Next = nodes[i + 1];
-            var factory = (MapperInstance)MapperFactory.Create();
+            var factory = NewFactory();
 
             var length = 0;
             long lookups = 0;
             var worker = new Thread(() =>
             {
+                var before = MapperInstance.PathLookupsOnThisThread;
                 for (var at = factory.MapTo<MxNodeDto>(nodes[0]); at != null; at = at.Next) length++;
-                lookups = factory.PathLookups;
+                lookups = MapperInstance.PathLookupsOnThisThread - before;
             }, 64 * 1024 * 1024);
             worker.Start();
             worker.Join();
@@ -484,11 +528,11 @@ namespace Mapsicle.Tests
             }
 
             MxOwnerDto.Built = 0;
-            Through<MxPlainOwner, MxOwnerDto>(door, plain, MapperFactory.Create());
+            Through<MxPlainOwner, MxOwnerDto>(door, plain, NewFactory());
             var plainBuilt = MxOwnerDto.Built;
 
             MxOwnerDto.Built = 0;
-            var dto = Through<MxOwner<int>, MxOwnerDto>(door, generic, MapperFactory.Create());
+            var dto = Through<MxOwner<int>, MxOwnerDto>(door, generic, NewFactory());
 
             Assert.Equal(6, dto!.Pets.Count);
             Assert.Equal(plainBuilt, MxOwnerDto.Built);
@@ -525,12 +569,22 @@ namespace Mapsicle.Tests
             owner.Pet = new MxCountedDog { Name = "d", Owner = owner };
 
             MxCountedOwnerDto.Built = 0;
-            var dto = Through<MxCountedOwner, MxCountedOwnerDto>(door, owner, MapperFactory.Create());
+            var dto = Through<MxCountedOwner, MxCountedOwnerDto>(door, owner, NewFactory());
 
             Assert.Equal("d", dto!.Pet?.Name);
-            // Two where the door maps onto an existing destination, which does not put the root on
-            // the path, so the owner is copied once more before it repeats.
-            Assert.True(MxCountedOwnerDto.Built <= 2, $"{MxCountedOwnerDto.Built} owners built");
+            if (door is Door.CoreOnto or Door.FactoryOnto)
+            {
+                // Mapping onto an existing destination does not put the root on the path, so the
+                // owner is copied once, and that copy's pet is the repeat.
+                Assert.Equal(2, MxCountedOwnerDto.Built);
+                Assert.Equal("o", dto.Pet!.Owner?.Name);
+                Assert.Null(dto.Pet.Owner!.Pet);
+            }
+            else
+            {
+                Assert.Equal(1, MxCountedOwnerDto.Built);
+                Assert.Null(dto.Pet!.Owner);
+            }
         }
 
         // ---- Collection types that hold themselves -------------------------------------------------
@@ -557,7 +611,7 @@ namespace Mapsicle.Tests
             // The member is null. Planning the map is what hung, walking A, B, A, B for good.
             MxPairHolderDto? dto = null;
 
-            Assert.True(Finishes(() => dto = Through<MxPairHolder, MxPairHolderDto>(door, new MxPairHolder { Name = "h" }, MapperFactory.Create())));
+            Assert.True(Finishes(() => dto = Through<MxPairHolder, MxPairHolderDto>(door, new MxPairHolder { Name = "h" }, NewFactory())));
             Assert.Equal("h", dto!.Name);
         }
 
@@ -573,7 +627,7 @@ namespace Mapsicle.Tests
             bag.Add(bag);
             MxBagHolderDto? dto = null;
 
-            Assert.True(Finishes(() => dto = Through<MxBagHolder, MxBagHolderDto>(door, new MxBagHolder { Name = "h", Bag = bag }, MapperFactory.Create())));
+            Assert.True(Finishes(() => dto = Through<MxBagHolder, MxBagHolderDto>(door, new MxBagHolder { Name = "h", Bag = bag }, NewFactory())));
             Assert.Equal("h", dto!.Name);
         }
 
@@ -605,7 +659,7 @@ namespace Mapsicle.Tests
         {
             int ReadsWith(MapperOptions options)
             {
-                var factory = MapperFactory.Create(options);
+                var factory = NewFactory(options);
                 var echo = new MxEcho { Name = "e" };
                 echo.Again = self => factory.MapTo<MxEchoDto>(self);
                 factory.MapTo<MxEchoDto>(echo);
@@ -618,5 +672,134 @@ namespace Mapsicle.Tests
             Assert.Equal(3, low);
             Assert.Equal(33, standard);
         }
+
+        // ---- The factory's path, against a second factory and a captured context ------------------
+
+        [Fact]
+        public void AMapThroughAnotherFactoryKeepsTheDepth()
+        {
+            // The second factory's map took over the thread's path state, and the first factory's
+            // depth went back to zero at every level: the echo never reached MaxDepth and ran
+            // until the stack overflowed. Stopped at 50 reads here, to fail instead.
+            var factory = NewFactory(new MapperOptions { MaxDepth = 2 });
+            var other = NewFactory();
+            var echo = new MxEcho { Name = "e" };
+            echo.Again = self =>
+            {
+                if (self.Reads > 50) return null;
+                other.MapTo<MxLeafDto>(new MxLeafDto { Name = "x" });
+                return factory.MapTo<MxEchoDto>(self);
+            };
+
+            factory.MapTo<MxEchoDto>(echo);
+
+            Assert.Equal(3, echo.Reads);
+        }
+
+        public class MxHook
+        {
+            // A field, like the others: see MxTwoWay.
+            public Func<MxHook, string?>? Hook;
+            public string Name { get; set; } = "";
+            public MxHook? Next { get; set; }
+            public string? Probe => Hook?.Invoke(this);
+        }
+
+        public class MxHookDto { public string Name { get; set; } = ""; public MxHookDto? Next { get; set; } public string? Probe { get; set; } }
+
+        [Fact]
+        public void AListItemIsNotOnThePathOfAContextCapturedBeforeTheList()
+        {
+            var factory = NewFactory();
+            var item = new MxHook { Name = "n" };
+            var saved = ExecutionContext.Capture()!;
+            MxHookDto? direct = null, underSaved = null;
+            item.Hook = self =>
+            {
+                self.Hook = null;
+                direct = factory.MapTo<MxHookDto>(self);
+                ExecutionContext.Run(saved, _ => underSaved = factory.MapTo<MxHookDto>(self), null);
+                return "read";
+            };
+
+            factory.MapTo<MxHookDto>((IEnumerable)new List<MxHook> { item });
+
+            Assert.Null(direct);
+            Assert.Equal("n", underSaved?.Name);
+        }
+
+        [Fact]
+        public void AListItemStaysOnThePathAcrossAMapThroughAnotherFactory()
+        {
+            // The second factory's map cleared the item, which lived only in the thread's state,
+            // and the item was copied again instead of refused.
+            var factory = NewFactory();
+            var other = NewFactory();
+            var item = new MxHook { Name = "n" };
+            var next = new MxHook { Name = "m" };
+            MxHookDto? again = new();
+            item.Hook = self =>
+            {
+                self.Hook = null;
+                other.MapTo<MxLeafDto>(new MxLeafDto { Name = "x" });
+                again = factory.MapTo<MxHookDto>(self);
+                return "read";
+            };
+
+            var list = factory.MapTo<MxHookDto>((IEnumerable)new List<MxHook> { item, next });
+
+            Assert.Null(again);
+            Assert.Equal(new[] { "n", "m" }, list.Select(dto => dto.Name));
+        }
+
+        [Fact]
+        public void AThreadStartedInsideAListItemSeesTheItem()
+        {
+            var factory = NewFactory();
+            var item = new MxHook { Name = "n" };
+            MxHookDto? onTheThread = new();
+            item.Hook = self =>
+            {
+                self.Hook = null;
+                var thread = new Thread(() => onTheThread = factory.MapTo<MxHookDto>(self));
+                thread.Start();
+                thread.Join();
+                return "read";
+            };
+
+            factory.MapTo<MxHookDto>((IEnumerable)new List<MxHook> { item });
+
+            Assert.Null(onTheThread);
+        }
+
+        [Fact]
+        public void AThreadThatMappedDoesNotKeepTheFactoryAlive()
+        {
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+            WeakReference MapOnceAndDispose()
+            {
+                var factory = NewFactory();
+                factory.MapTo<MxNodeDto>(new MxNode { Name = "n" });
+                factory.Dispose();
+                return new WeakReference(factory);
+            }
+
+            var weak = MapOnceAndDispose();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            Assert.False(weak.IsAlive);
+        }
+    }
+
+    /// <summary>
+    /// The same tests with the factory's path cache off, so every lookup walks the path. The
+    /// cache only makes lookups faster: every result has to be the same without it.
+    /// </summary>
+    [Collection("StaticMapperTests")]
+    public class CycleCheckDoorTestsWithoutThePathCache : CycleCheckDoorTests
+    {
+        public CycleCheckDoorTestsWithoutThePathCache() : base(usesPathCache: false) { }
     }
 }

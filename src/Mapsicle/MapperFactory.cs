@@ -103,6 +103,32 @@ namespace Mapsicle
             _mapCache = new LruCache<(Type, Type), Action<object, object>>(options.MaxCacheSize);
         }
 
+        // ---- The path the cycle and depth checks read ---------------------------------------------
+        //
+        // What holds, whatever the thread cache below contains:
+        //  1. The path is _path.Value, an immutable chain of PathFrame, one frame for each map open
+        //     on this logical branch, innermost first. It is the only record of the path.
+        //  2. Each map that enters MapTo<T>(object), and each item of MapTo<T>(IEnumerable) whose
+        //     type can reach its own type, pushes one frame and puts the parent back when it ends,
+        //     thrown or not. Not levels: the list itself, an item whose type cannot reach itself, a
+        //     value or string destination, and the root of Map(source, destination).
+        //  3. The next map's depth is the innermost frame's Depth + 1, or 0 with no frame.
+        //  4. A map is refused as a repeat when a Checked frame on the chain holds the same
+        //     instance and destination type. A frame is Checked when its type can reach itself, or
+        //     when it opened at MaxDepth or deeper.
+        //  5. A task, a Parallel body, a thread, or a callback run under a captured
+        //     ExecutionContext sees the chain as it was when its context was captured, and nothing
+        //     its parent or its siblings push afterwards. A list item has a frame, so this holds
+        //     inside list items too.
+        //  6. Each factory has its own _path. Another factory's maps are not on this one's path,
+        //     and a call through another factory neither resets this one's depth nor adds to it.
+        //
+        // The thread cache answers rule 4 faster and decides nothing: a hash set of the Checked
+        // frames of the one chain it was built from, used only when that chain is the one being
+        // asked about. It holds no factory, is emptied when the last map on the thread ends, and
+        // can be dropped at any time. UsesPathCache = false drops it, and the cycle door tests run
+        // both ways.
+
         public T? MapTo<T>(object? source)
         {
             ThrowIfDisposed();
@@ -120,8 +146,8 @@ namespace Mapsicle
                 }
             }
 
-            var entered = Enter(source, destType);
-            if (entered.Refused) return default;
+            var frame = Enter(source, destType);
+            if (frame is null) return default;
 
             try
             {
@@ -136,89 +162,42 @@ namespace Mapsicle
             }
             finally
             {
-                Leave(source, destType, entered);
+                Leave(frame);
             }
         }
 
-        private readonly struct Entered
-        {
-            internal static readonly Entered Refusal = new(null, -1, false);
-
-            internal readonly PathFrame? Frame;
-            internal readonly int Depth;
-            internal readonly bool Checked;
-
-            internal Entered(PathFrame? frame, int depth, bool isChecked)
-            {
-                Frame = frame;
-                Depth = depth;
-                Checked = isChecked;
-            }
-
-            internal bool Refused => Depth < 0;
-        }
-
-        /// <summary>Puts the map on the path, or refuses it.</summary>
+        /// <summary>Puts the map on the path, or refuses it with null.</summary>
         /// <remarks>
         /// Kept out of <see cref="MapTo{T}(object)"/>, which runs once per level of a deep graph: its
         /// locals there made each level take more stack, and a chain the stack guard let through
         /// whole was cut short.
         /// </remarks>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private Entered Enter(object source, Type destination)
+        private PathFrame? Enter(object source, Type destination)
         {
-            var published = _path.Value;
-            var cache = CacheFor(published);
-            var depth = cache.Depth;
-            var tracksDepth = Mapper.TracksDepth(source.GetType(), out var checksInstances);
-            if (!TryEnter(cache, source, destination, depth, checksInstances)) return Entered.Refusal;
-
-            var isChecked = checksInstances || depth >= _options.MaxDepth;
-            PathFrame? frame = null;
-
-            // Published for whatever a task started inside this map inherits. A type with nothing
-            // nested is left out below MaxDepth, so its warm map allocates nothing: it can start a
-            // map only from a getter, and a task started there counts one level fewer.
-            if (isChecked || tracksDepth)
+            var parent = _path.Value;
+            var depth = parent is null ? 0 : parent.Depth + 1;
+            var checksInstances = Mapper.CanReachItself(source.GetType());
+            var refusal = Refusal(parent, source, destination, depth, checksInstances);
+            if (refusal != null)
             {
-                frame = new PathFrame(source, destination, published, depth, isChecked);
-                _path.Value = frame;
-                cache.Published = frame;
+                _options.Logger?.Invoke(refusal);
+                return null;
             }
 
-            cache.Depth = depth + 1;
-            if (isChecked) cache.Checked.Add((source, destination));
-            return new Entered(frame, depth, isChecked);
+            var frame = new PathFrame(source, destination, parent, depth, checksInstances || depth >= _options.MaxDepth);
+            Opened(frame);
+            _path.Value = frame;
+            return frame;
         }
 
-        private void Leave(object source, Type destination, Entered entered)
+        private void Leave(PathFrame frame)
         {
-            if (entered.Frame != null) _path.Value = entered.Frame.Parent;
-
-            var cache = _cache;
-            if (cache is null) return;
-
-            if (ReferenceEquals(cache.Owner, this) && cache.Depth == entered.Depth + 1
-                && (entered.Frame is null || ReferenceEquals(cache.Published, entered.Frame)))
-            {
-                cache.Depth = entered.Depth;
-                if (entered.Checked) cache.Checked.Remove((source, destination));
-                if (entered.Frame != null) cache.Published = entered.Frame.Parent;
-            }
-            else
-            {
-                // Something in between left the cache describing another path. Rebuilt next time.
-                cache.Owner = null;
-            }
+            _path.Value = frame.Parent;
+            Closed(frame);
         }
 
-        /// <summary>One map on this mapper's path, as a task started inside it inherits it.</summary>
-        /// <remarks>
-        /// Never changed once made, so a task sees exactly the maps that were open when it started,
-        /// and nothing its siblings, inlined on this thread or running on others, add later. A
-        /// shared, changing path let one Parallel.For body see a node another body was mapping as
-        /// a repeat of its own.
-        /// </remarks>
+        /// <summary>One map on this mapper's path. Never changed once made.</summary>
         private sealed class PathFrame
         {
             internal readonly object Source;
@@ -237,43 +216,103 @@ namespace Mapsicle
             }
         }
 
-        /// <summary>The checked entries of a path, for lookups by hash instead of a walk.</summary>
-        /// <remarks>
-        /// One per thread, valid while it describes the frame the thread is mapping under. Entering
-        /// on that frame costs a hash lookup and nothing allocated; anything else, a task's first map
-        /// or another mapper on the same thread, rebuilds it from the frames once.
-        /// </remarks>
+        /// <summary>The Checked frames of one chain, for a lookup by hash instead of a walk.</summary>
         private sealed class PathCache
         {
-            internal MapperInstance? Owner;
-            internal PathFrame? Published;
-            internal int Depth;
-            internal long Lookups;
+            // The chain the set describes. Compared by reference: a frame never changes, so the
+            // same frame means the same chain.
+            internal PathFrame? Frame;
+
+            // Maps open on this thread, any mapper. At zero the set is emptied, so a pool thread
+            // does not keep a finished map's objects alive.
+            internal int OpenMaps;
+
             internal readonly HashSet<(object, Type)> Checked = new(PathKeyIdentity.Instance);
         }
 
         [ThreadStatic]
         private static PathCache? _cache;
 
-        private PathCache CacheFor(PathFrame? published)
-        {
-            var cache = _cache ??= new PathCache();
-            if (ReferenceEquals(cache.Owner, this) && ReferenceEquals(cache.Published, published)) return cache;
+        [ThreadStatic]
+        private static long _lookups;
 
-            cache.Owner = this;
-            cache.Published = published;
-            cache.Depth = published is null ? 0 : published.Depth + 1;
-            cache.Checked.Clear();
-            for (var at = published; at != null; at = at.Parent)
+        /// <summary>Off, each lookup walks the chain. Results do not change; for tests.</summary>
+        internal bool UsesPathCache { get; set; } = true;
+
+        /// <summary>How many path lookups this thread has made, through any mapper. For tests.</summary>
+        internal static long PathLookupsOnThisThread => _lookups;
+
+        private void Opened(PathFrame frame)
+        {
+            if (!UsesPathCache) return;
+
+            var cache = _cache ??= new PathCache();
+            cache.OpenMaps++;
+            if (!ReferenceEquals(cache.Frame, frame.Parent)) return;
+
+            if (frame.Checked && !cache.Checked.Add((frame.Source, frame.Destination)))
             {
-                if (at.Checked) cache.Checked.Add((at.Source, at.Destination));
+                // Rule 4 refused a repeat before a frame was made, so this cannot happen. If it
+                // does, the set no longer matches a chain: drop it.
+                Drop(cache);
+                return;
             }
 
-            return cache;
+            cache.Frame = frame;
         }
 
-        /// <summary>How many path lookups this thread has made for this mapper. For tests.</summary>
-        internal long PathLookups => _cache is { } cache && ReferenceEquals(cache.Owner, this) ? cache.Lookups : 0;
+        private void Closed(PathFrame frame)
+        {
+            if (!UsesPathCache) return;
+
+            var cache = _cache;
+            if (cache is null) return;
+
+            if (ReferenceEquals(cache.Frame, frame))
+            {
+                if (frame.Checked) cache.Checked.Remove((frame.Source, frame.Destination));
+                cache.Frame = frame.Parent;
+            }
+
+            if (--cache.OpenMaps <= 0)
+            {
+                cache.OpenMaps = 0;
+                if (cache.Frame != null) Drop(cache);
+            }
+        }
+
+        private static void Drop(PathCache cache)
+        {
+            cache.Frame = null;
+            cache.Checked.Clear();
+        }
+
+        private bool IsOnPath(PathFrame? parent, object source, Type destination)
+        {
+            if (!UsesPathCache)
+            {
+                for (var at = parent; at != null; at = at.Parent)
+                {
+                    if (at.Checked && ReferenceEquals(at.Source, source) && at.Destination == destination) return true;
+                }
+
+                return false;
+            }
+
+            var cache = _cache ??= new PathCache();
+            if (!ReferenceEquals(cache.Frame, parent))
+            {
+                cache.Checked.Clear();
+                for (var at = parent; at != null; at = at.Parent)
+                {
+                    if (at.Checked) cache.Checked.Add((at.Source, at.Destination));
+                }
+
+                cache.Frame = parent;
+            }
+
+            return cache.Checked.Contains((source, destination));
+        }
 
         private sealed class PathKeyIdentity : IEqualityComparer<(object, Type)>
         {
@@ -293,7 +332,7 @@ namespace Mapsicle
         /// conformance suite compares against, so a lane that truncates here hides a lane that
         /// does not.
         /// </remarks>
-        /// <param name="cache">The path it enters from.</param>
+        /// <param name="parent">The innermost open map, null at the root.</param>
         /// <param name="source">The instance entering the level.</param>
         /// <param name="destination">
         /// What it is mapped into. The same source into another type is a second map, not a repeat.
@@ -304,31 +343,26 @@ namespace Mapsicle
         /// first level, because below the ceiling a cycle through a collection otherwise expands
         /// once per element at every level.
         /// </param>
-        private bool TryEnter(PathCache cache, object source, Type destination, int depth, bool checksInstances)
+        /// <returns>Null to enter, or what to log for a refusal.</returns>
+        private string? Refusal(PathFrame? parent, object source, Type destination, int depth, bool checksInstances)
         {
             if (depth < _options.MaxDepth)
             {
-                if (!checksInstances) return true;
+                if (!checksInstances) return null;
             }
             else if (depth >= Mapper.StackGuardDepth)
             {
-                _options.Logger?.Invoke($"[Mapsicle] Depth {Mapper.StackGuardDepth} reached, stopping to protect the stack");
-                return false;
+                return $"[Mapsicle] Depth {Mapper.StackGuardDepth} reached, stopping to protect the stack";
             }
             else if (!Mapper.HasStackHeadroom())
             {
-                _options.Logger?.Invoke($"[Mapsicle] Stack nearly exhausted at depth {depth}, stopping to protect the process");
-                return false;
+                return $"[Mapsicle] Stack nearly exhausted at depth {depth}, stopping to protect the process";
             }
 
-            cache.Lookups++;
-            if (cache.Checked.Contains((source, destination)))
-            {
-                _options.Logger?.Invoke("[Mapsicle] Circular reference reached, the same instance is already being mapped");
-                return false;
-            }
-
-            return true;
+            _lookups++;
+            return IsOnPath(parent, source, destination)
+                ? "[Mapsicle] Circular reference reached, the same instance is already being mapped"
+                : null;
         }
 
         public List<T> MapTo<T>(System.Collections.IEnumerable? source)
@@ -355,71 +389,84 @@ namespace Mapsicle
             bool perItem = false;
             var context = _path.Value;
 
-            foreach (var item in source)
+            // The frame of the item being mapped. Each item's frame replaces the last one's on the
+            // path, so an item costs one write; the list's own context is put back before anything
+            // else runs: a refusal's logger, an item of another type, the end, a throw.
+            PathFrame? open = null;
+            var holds = UsesPathCache;
+            if (holds) (_cache ??= new PathCache()).OpenMaps++;
+
+            try
             {
-                if (item is null)
+                foreach (var item in source)
                 {
-                    result.Add(default!);
-                    continue;
-                }
-
-                // Same reason as the static Mapper: the cached delegate casts to one runtime
-                // type, so a mixed collection threw InvalidCastException on the first item of a
-                // different type. Map that item through its own delegate instead.
-                if (itemMapper is not null && item.GetType() != itemType)
-                {
-                    result.Add(MapTo<T>(item)!);
-                    continue;
-                }
-
-                // Lazily get mapper for first non-null item type
-                if (itemMapper is null)
-                {
-                    itemType = item.GetType();
-                    var key = (itemType, typeof(T));
-                    itemMapper = (Func<object, T>)_mapToCache.GetOrAdd(key, k => BuildMapToDelegate<T>(k.Item1, k.Item2));
-                    perItem = Mapper.CanReachItself(itemType);
-                }
-
-                if (!perItem)
-                {
-                    result.Add(itemMapper(item)!);
-                    continue;
-                }
-
-                // The item is on this thread's path for whatever it maps, through the cached
-                // delegate. It gets no frame: one per item cost about 330 B an item on a warm list.
-                // A task started inside the item does not see it, and a cycle back through such a
-                // task is caught one copy later, inside the task.
-                var cache = CacheFor(context);
-                var depth = cache.Depth;
-                if (!TryEnter(cache, item, typeof(T), depth, true))
-                {
-                    result.Add(default!);
-                    continue;
-                }
-
-                cache.Depth = depth + 1;
-                cache.Checked.Add((item, typeof(T)));
-                try
-                {
-                    result.Add(itemMapper(item)!);
-                }
-                finally
-                {
-                    if (ReferenceEquals(cache.Owner, this) && ReferenceEquals(cache.Published, context) && cache.Depth == depth + 1)
+                    if (item is null)
                     {
-                        cache.Depth = depth;
-                        cache.Checked.Remove((item, typeof(T)));
+                        result.Add(default!);
+                        continue;
                     }
-                    else
+
+                    // Same reason as the static Mapper: the cached delegate casts to one runtime
+                    // type, so a mixed collection threw InvalidCastException on the first item of a
+                    // different type. Map that item through its own delegate instead.
+                    if (itemMapper is not null && item.GetType() != itemType)
                     {
-                        cache.Owner = null;
+                        Restore(ref open, context);
+                        result.Add(MapTo<T>(item)!);
+                        continue;
                     }
+
+                    // Lazily get mapper for first non-null item type
+                    if (itemMapper is null)
+                    {
+                        itemType = item.GetType();
+                        var key = (itemType, typeof(T));
+                        itemMapper = (Func<object, T>)_mapToCache.GetOrAdd(key, k => BuildMapToDelegate<T>(k.Item1, k.Item2));
+                        perItem = Mapper.CanReachItself(itemType);
+                    }
+
+                    if (!perItem)
+                    {
+                        result.Add(itemMapper(item)!);
+                        continue;
+                    }
+
+                    var depth = context is null ? 0 : context.Depth + 1;
+                    var refusal = Refusal(context, item, typeof(T), depth, true);
+                    if (refusal != null)
+                    {
+                        Restore(ref open, context);
+                        _options.Logger?.Invoke(refusal);
+                        result.Add(default!);
+                        continue;
+                    }
+
+                    if (open != null) Closed(open);
+                    open = new PathFrame(item, typeof(T), context, depth, true);
+                    Opened(open);
+                    _path.Value = open;
+                    result.Add(itemMapper(item)!);
+                }
+            }
+            finally
+            {
+                Restore(ref open, context);
+                if (holds && _cache is { } cache && --cache.OpenMaps <= 0)
+                {
+                    cache.OpenMaps = 0;
+                    if (cache.Frame != null) Drop(cache);
                 }
             }
 
             return result;
+        }
+
+        private void Restore(ref PathFrame? open, PathFrame? context)
+        {
+            if (open is null) return;
+            _path.Value = context;
+            Closed(open);
+            open = null;
         }
 
         public TDest Map<TDest>(object? source, TDest destination)
