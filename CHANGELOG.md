@@ -23,7 +23,7 @@ generator, which adds to it. `[RequiresDynamicCode]` on the runtime fallback bel
 additive in the API listing and can still turn a consumer's AOT build noisy, which is the kind of
 change a major version exists to signal.
 
-## [2.6.1] - 2026-12-10
+## [2.6.1] - 2026-12-11
 
 ### Security
 
