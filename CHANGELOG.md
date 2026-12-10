@@ -23,6 +23,62 @@ generator, which adds to it. `[RequiresDynamicCode]` on the runtime fallback bel
 additive in the API listing and can still turn a consumer's AOT build noisy, which is the kind of
 change a major version exists to signal.
 
+## [2.6.1] - 2026-12-10
+
+### Security
+
+- A cycle that passes through a collection multiplied with every level. A customer whose orders
+  each point back at it, the shape entity framework hands back, built 131,071 customer DTOs for
+  two orders, and three orders did not return. Below `MaxDepth` the mapper checked nothing, so
+  each order expanded the whole customer again. The number of orders is data, so whoever could
+  add rows decided whether the request returned. A type that can hold its own type again, some
+  members down, now has its instances checked against the current path from the first level, on
+  `MapTo<T>(object)`, `MapTo<TSource, TDest>()`, `MapperFactory` and the fluent mapper. The
+  example maps one customer and its orders. **The member that points back at an instance already
+  being mapped is now null**, where it used to hold nested copies down to `MaxDepth`: a node whose
+  `Next` is itself maps to one node, not 33. A cycle that closes through a class derived from a
+  member's declared type, in that type's assembly, is caught the same way. A derived class in another assembly is not seen by this check; such a cycle still stops at `MaxDepth`. A tree deeper than `MaxDepth` through lists, with no
+  cycle in it, now maps whole instead of stopping at 32 levels. Types that cannot reach their own
+  type keep the depth counter and allocate nothing more.
+- `Mapsicle.Fluent`: a list, array, set or dictionary member whose type is the same on both sides
+  was handed over whole unless every element was certain to have a pair. With
+  `CreateMap<Admin, User>().ForMember(d => d.Password, o => o.Ignore())`, an `Admin` held in a
+  `List<User>` came back as the same `Admin` with its password, while the same `Admin` in a member
+  declared `User` was mapped and the password left out. The collection is now rebuilt when a pair
+  for a derived type or an interface of the element can apply: each element a pair applies to is
+  mapped through it, and every other element is the same instance it was. Such a member is a new
+  collection instead of the source's own.
+- `Mapsicle.Fluent`: a dictionary key was handed over as it was whenever it already had the key
+  type, so a pair that applied to it never ran. An `Admin` used as a key kept the password its
+  pair ignores, in a member and at the top level, and a dictionary whose only configured type was
+  its key was not rebuilt at all. Keys now go through the pair or converter that applies to them,
+  and are kept as they are only when none does. When two source keys map to one destination key,
+  `Map` throws `InvalidOperationException` instead of letting the second entry replace the first.
+- `Mapsicle.Fluent`: a destination with no parameterless constructor, such as a positional record,
+  was built twice at every level when the configuration reached one of its members. The core
+  built it whole with every nested member mapped by convention, and the fluent mapper then mapped
+  those members again and dropped the first copy. The cost grew with the square of the depth: a
+  chain of 400 records read one source property 80,600 times and allocated 5 MB, where the same
+  chain of classes read it 400 times. Since the depth of a linked request body is data, a deep
+  enough one cost seconds and gigabytes. Such a destination is now built once, through its
+  constructor, with each nested member the configuration reaches mapped by the fluent mapper.
+- `Mapsicle.EntityFramework`: `ProjectTo` selected the stored column for a member configured with
+  `ResolveUsing` or `Condition`. With `ForMember(d => d.Password, o => o.ResolveUsing(_ => "***"))`
+  the projection returned the password, and a member whose `Condition` was false came back filled,
+  at the top level, in a nested pair and in a collection element, while `Map` on the same
+  configuration returned the mask and nothing. Anyone projecting through a configuration that
+  masks or withholds a member with either was affected. Both are delegates and cannot be put in a
+  query, so such a member is now left out of the projection and keeps the value the destination
+  type gives it. `Mapper.Logger` names each one. **A member with a `Condition` that would have
+  been true is left out too**, since the query cannot ask it. Use `MapFrom` with an expression for
+  a member that has to be projected.
+- `Mapsicle.Audit` and `Mapsicle.NamingConventions`: a fluent mapper wrapped in `CachedMapper` was
+  treated as having no configuration. `MapWithAudit` reported a member the pair ignores as mapped
+  and put its source value, a password for example, in the audit entry. `MapWithConvention` copied
+  the ignored member into the result. Both now read the configuration of the mapper that
+  `CachedMapper` wraps. Not covered: an `IMapper` wrapper of your own. Neither package can see
+  the configuration behind one, so pass the fluent mapper or a `CachedMapper` to these two calls.
+
 ## [2.6.0] - 2026-12-08
 
 ### Changed
