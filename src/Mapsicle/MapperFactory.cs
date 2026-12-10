@@ -121,12 +121,8 @@ namespace Mapsicle
             }
 
             var current = _path.Value;
-            var parent = PendingItemOr(current);
-            var depth = parent is null ? 0 : parent.Depth + 1;
-            var checksInstances = Mapper.CanReachItself(key.Item1);
-            if (!TryEnter(source, destType, depth, checksInstances, parent)) return default;
+            if (!Enter(source, destType, current)) return default;
 
-            _path.Value = new PathFrame(source, destType, parent, depth, checksInstances || depth >= _options.MaxDepth);
             try
             {
                 // Use THIS instance's cache, not static Mapper
@@ -137,6 +133,24 @@ namespace Mapsicle
             {
                 _path.Value = current;
             }
+        }
+
+        /// <summary>Puts the map on the path, or refuses it.</summary>
+        /// <remarks>
+        /// Kept out of <see cref="MapTo{T}(object)"/>, which runs once per level of a deep graph: its
+        /// locals there made each level take more stack, and a chain the stack guard let through
+        /// whole was cut short.
+        /// </remarks>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private bool Enter(object source, Type destination, PathFrame? current)
+        {
+            var parent = PendingItemOr(current);
+            var depth = parent is null ? 0 : parent.Depth + 1;
+            var checksInstances = Mapper.CanReachItself(source.GetType());
+            if (!TryEnter(source, destination, depth, checksInstances, parent)) return false;
+
+            _path.Value = new PathFrame(source, destination, parent, depth, checksInstances || depth >= _options.MaxDepth);
+            return true;
         }
 
         /// <summary>One map on this mapper's current path.</summary>
