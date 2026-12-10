@@ -736,7 +736,7 @@ namespace Mapsicle.Fluent
             // recurse here and pays nothing.
             object? counted = plan.RoutesNested ? source : null;
             if (counted != null
-                && !(plan.Step is null ? Mapper.IncrementDepth(counted) : Mapper.IncrementDepth(counted, plan.Step, true)))
+                && !(plan.Step is null || plan.CopiesOnce ? Mapper.IncrementDepth(counted) : Mapper.IncrementDepth(counted, plan.Step, true)))
             {
                 return destination;
             }
@@ -794,7 +794,7 @@ namespace Mapsicle.Fluent
                 copies?.Leave();
                 if (counted != null)
                 {
-                    if (plan.Step is null) Mapper.DecrementDepth(counted);
+                    if (plan.Step is null || plan.CopiesOnce) Mapper.DecrementDepth(counted);
                     else Mapper.DecrementDepth(counted, plan.Step, true);
                 }
             }
@@ -1421,12 +1421,17 @@ namespace Mapsicle.Fluent
             internal object? Step;
 
             // The plan is handed over whole, as it is to CopyScope, so MapRouted holds nothing more.
+            // A pair onto its own kind keeps one copy per source for the call, and a member that
+            // points back finds that copy, so a cycle there ends without the instance check. The
+            // check would also refuse what such a pair allows on purpose: mapping a source that is
+            // still being mapped onto another destination from a hook, which makes that
+            // destination its copy.
             internal bool Enter(object source) =>
-                Step is null ? Mapper.IncrementDepth(source) : Mapper.IncrementDepth(source, Step, true);
+                Step is null || CopiesOnce ? Mapper.IncrementDepth(source) : Mapper.IncrementDepth(source, Step, true);
 
             internal void Leave(object source)
             {
-                if (Step is null) Mapper.DecrementDepth(source);
+                if (Step is null || CopiesOnce) Mapper.DecrementDepth(source);
                 else Mapper.DecrementDepth(source, Step, true);
             }
 
