@@ -215,6 +215,26 @@ namespace Mapsicle.Performance.Tests
         }
 
         [Fact]
+        public void FactorySingleMap_AllocatesWhatTheCoreDoes()
+        {
+            // Each map used to put a frame on the factory's path, and set the path through an
+            // async local, which copies the execution context: 257 B a call against the core's 32 B
+            // for a destination with nothing nested.
+            var factory = MapperFactory.Create();
+            var source = NewSource();
+            var node = new LinkNode { Name = "n" };
+
+            var core = BytesPerCall(() => source.MapTo<Dest>());
+            var instance = BytesPerCall(() => factory.MapTo<Dest>(source));
+            var coreNode = BytesPerCall(() => node.MapTo<LinkNodeDto>());
+            var instanceNode = BytesPerCall(() => factory.MapTo<LinkNodeDto>(node));
+
+            // Eight bytes for amortised noise, far below the 48 B frame or the context copy.
+            Assert.True(instance <= core + 8, $"Factory MapTo allocated {instance} B/call, the core {core} B/call");
+            Assert.True(instanceNode <= coreNode + 8, $"Factory MapTo of a node allocated {instanceNode} B/call, the core {coreNode} B/call");
+        }
+
+        [Fact]
         public void WarmMapping_DoesNotGrowTheCache()
         {
             Mapper.ClearCache();

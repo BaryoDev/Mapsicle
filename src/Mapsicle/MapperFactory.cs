@@ -90,7 +90,7 @@ namespace Mapsicle
         private readonly LruCache<(Type, Type), Delegate> _mapToCache;
         private readonly LruCache<(Type, Type), Action<object, object>> _mapCache;
         private readonly MapperOptions _options;
-        private readonly AsyncLocal<PathFrame?> _path = new();
+        private readonly AsyncLocal<PathBranch?> _branch = new();
         private bool _disposed;
 
         // PropertyInfo cache for this instance
@@ -120,18 +120,23 @@ namespace Mapsicle
                 }
             }
 
-            var current = _path.Value;
-            if (!Enter(source, destType, current)) return default;
+            var branch = Enter(source, destType);
+            if (branch is null) return default;
 
             try
             {
-                // Use THIS instance's cache, not static Mapper
-                var mapFunction = (Func<object, T>)_mapToCache.GetOrAdd(key, k => BuildMapToDelegate<T>(k.Item1, k.Item2));
-                return mapFunction(source);
+                // Use THIS instance's cache, not static Mapper. Asked first, because the factory
+                // lambda captures this mapper and so is a new delegate on every call.
+                if (!_mapToCache.TryGetValue(key, out var cached))
+                {
+                    cached = _mapToCache.GetOrAdd(key, k => BuildMapToDelegate<T>(k.Item1, k.Item2));
+                }
+
+                return ((Func<object, T>)cached)(source);
             }
             finally
             {
-                _path.Value = current;
+                branch.Leave();
             }
         }
 
@@ -142,68 +147,121 @@ namespace Mapsicle
         /// whole was cut short.
         /// </remarks>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private bool Enter(object source, Type destination, PathFrame? current)
+        private PathBranch? Enter(object source, Type destination)
         {
-            var parent = PendingItemOr(current);
-            var depth = parent is null ? 0 : parent.Depth + 1;
+            var branch = BranchHere();
+            var depth = branch.Count;
             var checksInstances = Mapper.CanReachItself(source.GetType());
-            if (!TryEnter(source, destination, depth, checksInstances, parent)) return false;
+            if (!TryEnter(branch, source, destination, depth, checksInstances)) return null;
 
-            _path.Value = new PathFrame(source, destination, parent, depth, checksInstances || depth >= _options.MaxDepth);
-            return true;
+            branch.Push(source, destination, checksInstances || depth >= _options.MaxDepth);
+            return branch;
         }
 
-        /// <summary>One map on this mapper's current path.</summary>
+        /// <summary>The path of the maps this thread is in, for this mapper.</summary>
         /// <remarks>
-        /// The path was a set shared by everything that inherited it, so two tasks started inside
-        /// one map saw each other's entries: a child one task was mapping came back null in the
-        /// other. A frame is never changed once made, so a task inherits its ancestors and nothing
-        /// its siblings add.
+        /// A branch is changed only by the thread that owns it, and only last in, first out, so it
+        /// holds exactly the maps below the current one. A task started inside a map inherits the
+        /// branch, finds it owned by another thread and starts its own from a copy, so it sees its
+        /// ancestors and nothing its siblings add. The branch stays with the flow after a map
+        /// returns, so a warm map allocates nothing for it.
         /// </remarks>
-        private sealed class PathFrame
+        private PathBranch BranchHere()
         {
-            internal readonly object Source;
-            internal readonly Type Destination;
-            internal readonly PathFrame? Parent;
-            internal readonly int Depth;
+            var branch = _branch.Value;
+            var thread = Environment.CurrentManagedThreadId;
+            if (branch != null && branch.Thread == thread) return branch;
 
-            /// <summary>Whether a later map looks for this one, as the static mapper records it.</summary>
-            internal readonly bool Checked;
+            var own = branch is null ? new PathBranch(thread) : branch.Fork(thread);
+            _branch.Value = own;
+            return own;
+        }
 
-            internal PathFrame(object source, Type destination, PathFrame? parent, int depth, bool isChecked)
+        /// <summary>How many path lookups the current branch has made. For tests.</summary>
+        internal long PathLookups => _branch.Value?.Lookups ?? 0;
+
+        private sealed class PathBranch
+        {
+            private struct Entry
             {
-                Source = source;
-                Destination = destination;
-                Parent = parent;
-                Depth = depth;
-                Checked = isChecked;
+                internal object Source;
+                internal Type Destination;
+                internal bool Checked;
+            }
+
+            internal readonly int Thread;
+            internal int Count;
+            internal long Lookups;
+            private Entry[] _entries;
+
+            // The entries a later map looks for: those of types that can reach themselves, and any
+            // past MaxDepth, as the static mapper records them. Keyed by instance and destination.
+            private readonly HashSet<(object, Type)> _checked = new(PathKeyIdentity.Instance);
+
+            internal PathBranch(int thread)
+            {
+                Thread = thread;
+                _entries = new Entry[16];
+            }
+
+            private PathBranch(int thread, Entry[] entries, int count)
+                : this(thread)
+            {
+                if (entries.Length > _entries.Length) _entries = new Entry[entries.Length];
+                Array.Copy(entries, _entries, count);
+                Count = count;
+                for (var i = 0; i < count; i++)
+                {
+                    if (_entries[i].Checked) _checked.Add((_entries[i].Source, _entries[i].Destination));
+                }
+            }
+
+            internal bool Contains(object source, Type destination)
+            {
+                Lookups++;
+                return _checked.Contains((source, destination));
+            }
+
+            // Locked only so a fork on another thread copies a consistent path. The owner never
+            // waits on anyone else, so the lock is uncontended unless a task forks right then.
+            internal void Push(object source, Type destination, bool isChecked)
+            {
+                lock (this)
+                {
+                    if (Count == _entries.Length) Array.Resize(ref _entries, Count * 2);
+                    _entries[Count++] = new Entry { Source = source, Destination = destination, Checked = isChecked };
+                    if (isChecked) _checked.Add((source, destination));
+                }
+            }
+
+            internal void Leave()
+            {
+                lock (this)
+                {
+                    var entry = _entries[--Count];
+                    _entries[Count] = default;
+                    if (entry.Checked) _checked.Remove((entry.Source, entry.Destination));
+                }
+            }
+
+            internal PathBranch Fork(int thread)
+            {
+                lock (this)
+                {
+                    return new PathBranch(thread, _entries, Count);
+                }
             }
         }
 
-        /// <summary>The list item this thread is mapping without a frame of its own yet.</summary>
-        /// <remarks>
-        /// A frame per item cost about 330 B an item on a warm list, where the static mapper pays
-        /// nothing. Most items map no member that comes back here, so the item's frame is made
-        /// only when one does.
-        /// </remarks>
-        private struct PendingItem
+        private sealed class PathKeyIdentity : IEqualityComparer<(object, Type)>
         {
-            internal MapperInstance? Owner;
-            internal PathFrame? Context;
-            internal object? Item;
-            internal Type? Destination;
-            internal int Depth;
-            internal PathFrame? Frame;
-        }
+            internal static readonly PathKeyIdentity Instance = new();
 
-        [ThreadStatic]
-        private static PendingItem _pending;
+            public bool Equals((object, Type) x, (object, Type) y) =>
+                ReferenceEquals(x.Item1, y.Item1) && x.Item2 == y.Item2;
 
-        private PathFrame? PendingItemOr(PathFrame? current)
-        {
-            if (!ReferenceEquals(_pending.Owner, this) || !ReferenceEquals(_pending.Context, current)) return current;
-
-            return _pending.Frame ??= new PathFrame(_pending.Item!, _pending.Destination!, current, _pending.Depth, true);
+            public int GetHashCode((object, Type) key) =>
+                System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(key.Item1) ^ key.Item2.GetHashCode();
         }
 
         /// <summary>The static mapper's depth rule: past MaxDepth, stop on a repeat, not a number.</summary>
@@ -213,6 +271,7 @@ namespace Mapsicle
         /// conformance suite compares against, so a lane that truncates here hides a lane that
         /// does not.
         /// </remarks>
+        /// <param name="branch">The path it enters from.</param>
         /// <param name="source">The instance entering the level.</param>
         /// <param name="destination">
         /// What it is mapped into. The same source into another type is a second map, not a repeat.
@@ -223,8 +282,7 @@ namespace Mapsicle
         /// first level, because below the ceiling a cycle through a collection otherwise expands
         /// once per element at every level.
         /// </param>
-        /// <param name="parent">The map it enters from.</param>
-        private bool TryEnter(object source, Type destination, int depth, bool checksInstances, PathFrame? parent)
+        private bool TryEnter(PathBranch branch, object source, Type destination, int depth, bool checksInstances)
         {
             if (depth < _options.MaxDepth)
             {
@@ -241,13 +299,10 @@ namespace Mapsicle
                 return false;
             }
 
-            for (var at = parent; at != null; at = at.Parent)
+            if (branch.Contains(source, destination))
             {
-                if (at.Checked && ReferenceEquals(at.Source, source) && at.Destination == destination)
-                {
-                    _options.Logger?.Invoke("[Mapsicle] Circular reference reached, the same instance is already being mapped");
-                    return false;
-                }
+                _options.Logger?.Invoke("[Mapsicle] Circular reference reached, the same instance is already being mapped");
+                return false;
             }
 
             return true;
@@ -275,60 +330,58 @@ namespace Mapsicle
 
             // Items that can lead back to their own type are checked one instance at a time.
             bool perItem = false;
-            var context = _path.Value;
-            var depth = context is null ? 0 : context.Depth + 1;
-            var saved = _pending;
+            PathBranch? branch = null;
 
-            try
+            foreach (var item in source)
             {
-                foreach (var item in source)
+                if (item is null)
                 {
-                    if (item is null)
-                    {
-                        result.Add(default!);
-                        continue;
-                    }
-
-                    // Same reason as the static Mapper: the cached delegate casts to one runtime
-                    // type, so a mixed collection threw InvalidCastException on the first item of a
-                    // different type. Map that item through its own delegate instead.
-                    if (itemMapper is not null && item.GetType() != itemType)
-                    {
-                        result.Add(MapTo<T>(item)!);
-                        continue;
-                    }
-
-                    // Lazily get mapper for first non-null item type
-                    if (itemMapper is null)
-                    {
-                        itemType = item.GetType();
-                        var key = (itemType, typeof(T));
-                        itemMapper = (Func<object, T>)_mapToCache.GetOrAdd(key, k => BuildMapToDelegate<T>(k.Item1, k.Item2));
-                        perItem = Mapper.CanReachItself(itemType);
-                    }
-
-                    if (!perItem)
-                    {
-                        result.Add(itemMapper(item)!);
-                        continue;
-                    }
-
-                    // The item is on the path for whatever it maps, but gets a frame only when
-                    // something it maps comes back to this mapper. See PendingItem.
-                    if (!TryEnter(item, typeof(T), depth, true, context))
-                    {
-                        result.Add(default!);
-                        continue;
-                    }
-
-                    _pending = new PendingItem { Owner = this, Context = context, Item = item, Destination = typeof(T), Depth = depth };
-                    result.Add(itemMapper(item)!);
-                    _pending = saved;
+                    result.Add(default!);
+                    continue;
                 }
-            }
-            finally
-            {
-                _pending = saved;
+
+                // Same reason as the static Mapper: the cached delegate casts to one runtime
+                // type, so a mixed collection threw InvalidCastException on the first item of a
+                // different type. Map that item through its own delegate instead.
+                if (itemMapper is not null && item.GetType() != itemType)
+                {
+                    result.Add(MapTo<T>(item)!);
+                    continue;
+                }
+
+                // Lazily get mapper for first non-null item type
+                if (itemMapper is null)
+                {
+                    itemType = item.GetType();
+                    var key = (itemType, typeof(T));
+                    itemMapper = (Func<object, T>)_mapToCache.GetOrAdd(key, k => BuildMapToDelegate<T>(k.Item1, k.Item2));
+                    perItem = Mapper.CanReachItself(itemType);
+                }
+
+                if (!perItem)
+                {
+                    result.Add(itemMapper(item)!);
+                    continue;
+                }
+
+                // The item is on the path for whatever it maps. Through the cached delegate,
+                // not the single-object door, which would look the delegate up again per item.
+                branch ??= BranchHere();
+                if (!TryEnter(branch, item, typeof(T), branch.Count, true))
+                {
+                    result.Add(default!);
+                    continue;
+                }
+
+                branch.Push(item, typeof(T), true);
+                try
+                {
+                    result.Add(itemMapper(item)!);
+                }
+                finally
+                {
+                    branch.Leave();
+                }
             }
 
             return result;
