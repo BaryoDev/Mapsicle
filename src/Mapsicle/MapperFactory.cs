@@ -90,8 +90,7 @@ namespace Mapsicle
         private readonly LruCache<(Type, Type), Delegate> _mapToCache;
         private readonly LruCache<(Type, Type), Action<object, object>> _mapCache;
         private readonly MapperOptions _options;
-        private readonly AsyncLocal<int> _currentDepth = new();
-        private readonly AsyncLocal<HashSet<object>?> _onPath = new();
+        private readonly AsyncLocal<PathFrame?> _path = new();
         private bool _disposed;
 
         // PropertyInfo cache for this instance
@@ -121,11 +120,13 @@ namespace Mapsicle
                 }
             }
 
-            var depth = _currentDepth.Value;
+            var current = _path.Value;
+            var parent = PendingItemOr(current);
+            var depth = parent is null ? 0 : parent.Depth + 1;
             var checksInstances = Mapper.CanReachItself(key.Item1);
-            if (!TryEnter(source, depth, checksInstances)) return default;
+            if (!TryEnter(source, destType, depth, checksInstances, parent)) return default;
 
-            _currentDepth.Value = depth + 1;
+            _path.Value = new PathFrame(source, destType, parent, depth, checksInstances || depth >= _options.MaxDepth);
             try
             {
                 // Use THIS instance's cache, not static Mapper
@@ -134,9 +135,61 @@ namespace Mapsicle
             }
             finally
             {
-                _currentDepth.Value = depth;
-                Leave(source, depth, checksInstances);
+                _path.Value = current;
             }
+        }
+
+        /// <summary>One map on this mapper's current path.</summary>
+        /// <remarks>
+        /// The path was a set shared by everything that inherited it, so two tasks started inside
+        /// one map saw each other's entries: a child one task was mapping came back null in the
+        /// other. A frame is never changed once made, so a task inherits its ancestors and nothing
+        /// its siblings add.
+        /// </remarks>
+        private sealed class PathFrame
+        {
+            internal readonly object Source;
+            internal readonly Type Destination;
+            internal readonly PathFrame? Parent;
+            internal readonly int Depth;
+
+            /// <summary>Whether a later map looks for this one, as the static mapper records it.</summary>
+            internal readonly bool Checked;
+
+            internal PathFrame(object source, Type destination, PathFrame? parent, int depth, bool isChecked)
+            {
+                Source = source;
+                Destination = destination;
+                Parent = parent;
+                Depth = depth;
+                Checked = isChecked;
+            }
+        }
+
+        /// <summary>The list item this thread is mapping without a frame of its own yet.</summary>
+        /// <remarks>
+        /// A frame per item cost about 330 B an item on a warm list, where the static mapper pays
+        /// nothing. Most items map no member that comes back here, so the item's frame is made
+        /// only when one does.
+        /// </remarks>
+        private struct PendingItem
+        {
+            internal MapperInstance? Owner;
+            internal PathFrame? Context;
+            internal object? Item;
+            internal Type? Destination;
+            internal int Depth;
+            internal PathFrame? Frame;
+        }
+
+        [ThreadStatic]
+        private static PendingItem _pending;
+
+        private PathFrame? PendingItemOr(PathFrame? current)
+        {
+            if (!ReferenceEquals(_pending.Owner, this) || !ReferenceEquals(_pending.Context, current)) return current;
+
+            return _pending.Frame ??= new PathFrame(_pending.Item!, _pending.Destination!, current, _pending.Depth, true);
         }
 
         /// <summary>The static mapper's depth rule: past MaxDepth, stop on a repeat, not a number.</summary>
@@ -147,13 +200,17 @@ namespace Mapsicle
         /// does not.
         /// </remarks>
         /// <param name="source">The instance entering the level.</param>
+        /// <param name="destination">
+        /// What it is mapped into. The same source into another type is a second map, not a repeat.
+        /// </param>
         /// <param name="depth">The level it enters at.</param>
         /// <param name="checksInstances">
         /// Set for a type that can hold its own type again. Its instances are checked from the
         /// first level, because below the ceiling a cycle through a collection otherwise expands
         /// once per element at every level.
         /// </param>
-        private bool TryEnter(object source, int depth, bool checksInstances)
+        /// <param name="parent">The map it enters from.</param>
+        private bool TryEnter(object source, Type destination, int depth, bool checksInstances, PathFrame? parent)
         {
             if (depth < _options.MaxDepth)
             {
@@ -170,23 +227,16 @@ namespace Mapsicle
                 return false;
             }
 
-            var path = _onPath.Value ??= new HashSet<object>(Mapper.ReferenceIdentity.Instance);
-            if (!path.Add(source))
+            for (var at = parent; at != null; at = at.Parent)
             {
-                _options.Logger?.Invoke("[Mapsicle] Circular reference reached, the same instance is already being mapped");
-                return false;
+                if (at.Checked && ReferenceEquals(at.Source, source) && at.Destination == destination)
+                {
+                    _options.Logger?.Invoke("[Mapsicle] Circular reference reached, the same instance is already being mapped");
+                    return false;
+                }
             }
 
             return true;
-        }
-
-        private void Leave(object source, int depth, bool checksInstances)
-        {
-            var path = _onPath.Value;
-            if (path is null) return;
-
-            if (checksInstances || depth >= _options.MaxDepth) path.Remove(source);
-            if (depth == 0) path.Clear();
         }
 
         public List<T> MapTo<T>(System.Collections.IEnumerable? source)
@@ -209,36 +259,62 @@ namespace Mapsicle
             Type? itemType = null;
             Func<object, T>? itemMapper = null;
 
-            // Items that can lead back to their own type are entered one instance at a time.
+            // Items that can lead back to their own type are checked one instance at a time.
             bool perItem = false;
+            var context = _path.Value;
+            var depth = context is null ? 0 : context.Depth + 1;
+            var saved = _pending;
 
-            foreach (var item in source)
+            try
             {
-                if (item is null)
+                foreach (var item in source)
                 {
-                    result.Add(default!);
-                    continue;
-                }
+                    if (item is null)
+                    {
+                        result.Add(default!);
+                        continue;
+                    }
 
-                // Same reason as the static Mapper: the cached delegate casts to one runtime type,
-                // so a mixed collection threw InvalidCastException on the first item of a different
-                // type. Map that item through its own delegate instead.
-                if (itemMapper is not null && (perItem || item.GetType() != itemType))
-                {
-                    result.Add(MapTo<T>(item)!);
-                    continue;
-                }
+                    // Same reason as the static Mapper: the cached delegate casts to one runtime
+                    // type, so a mixed collection threw InvalidCastException on the first item of a
+                    // different type. Map that item through its own delegate instead.
+                    if (itemMapper is not null && item.GetType() != itemType)
+                    {
+                        result.Add(MapTo<T>(item)!);
+                        continue;
+                    }
 
-                // Lazily get mapper for first non-null item type
-                if (itemMapper is null)
-                {
-                    itemType = item.GetType();
-                    var key = (itemType, typeof(T));
-                    itemMapper = (Func<object, T>)_mapToCache.GetOrAdd(key, k => BuildMapToDelegate<T>(k.Item1, k.Item2));
-                    perItem = Mapper.CanReachItself(itemType);
-                }
+                    // Lazily get mapper for first non-null item type
+                    if (itemMapper is null)
+                    {
+                        itemType = item.GetType();
+                        var key = (itemType, typeof(T));
+                        itemMapper = (Func<object, T>)_mapToCache.GetOrAdd(key, k => BuildMapToDelegate<T>(k.Item1, k.Item2));
+                        perItem = Mapper.CanReachItself(itemType);
+                    }
 
-                result.Add(perItem ? MapTo<T>(item)! : itemMapper(item)!);
+                    if (!perItem)
+                    {
+                        result.Add(itemMapper(item)!);
+                        continue;
+                    }
+
+                    // The item is on the path for whatever it maps, but gets a frame only when
+                    // something it maps comes back to this mapper. See PendingItem.
+                    if (!TryEnter(item, typeof(T), depth, true, context))
+                    {
+                        result.Add(default!);
+                        continue;
+                    }
+
+                    _pending = new PendingItem { Owner = this, Context = context, Item = item, Destination = typeof(T), Depth = depth };
+                    result.Add(itemMapper(item)!);
+                    _pending = saved;
+                }
+            }
+            finally
+            {
+                _pending = saved;
             }
 
             return result;
