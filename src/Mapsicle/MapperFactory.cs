@@ -90,7 +90,7 @@ namespace Mapsicle
         private readonly LruCache<(Type, Type), Delegate> _mapToCache;
         private readonly LruCache<(Type, Type), Action<object, object>> _mapCache;
         private readonly MapperOptions _options;
-        private readonly AsyncLocal<PathBranch?> _branch = new();
+        private readonly AsyncLocal<PathFrame?> _path = new();
         private bool _disposed;
 
         // PropertyInfo cache for this instance
@@ -120,8 +120,8 @@ namespace Mapsicle
                 }
             }
 
-            var branch = Enter(source, destType);
-            if (branch is null) return default;
+            var entered = Enter(source, destType);
+            if (entered.Refused) return default;
 
             try
             {
@@ -136,8 +136,26 @@ namespace Mapsicle
             }
             finally
             {
-                branch.Leave();
+                Leave(source, destType, entered);
             }
+        }
+
+        private readonly struct Entered
+        {
+            internal static readonly Entered Refusal = new(null, -1, false);
+
+            internal readonly PathFrame? Frame;
+            internal readonly int Depth;
+            internal readonly bool Checked;
+
+            internal Entered(PathFrame? frame, int depth, bool isChecked)
+            {
+                Frame = frame;
+                Depth = depth;
+                Checked = isChecked;
+            }
+
+            internal bool Refused => Depth < 0;
         }
 
         /// <summary>Puts the map on the path, or refuses it.</summary>
@@ -147,111 +165,115 @@ namespace Mapsicle
         /// whole was cut short.
         /// </remarks>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private PathBranch? Enter(object source, Type destination)
+        private Entered Enter(object source, Type destination)
         {
-            var branch = BranchHere();
-            var depth = branch.Count;
-            var checksInstances = Mapper.CanReachItself(source.GetType());
-            if (!TryEnter(branch, source, destination, depth, checksInstances)) return null;
+            var published = _path.Value;
+            var cache = CacheFor(published);
+            var depth = cache.Depth;
+            var tracksDepth = Mapper.TracksDepth(source.GetType(), out var checksInstances);
+            if (!TryEnter(cache, source, destination, depth, checksInstances)) return Entered.Refusal;
 
-            branch.Push(source, destination, checksInstances || depth >= _options.MaxDepth);
-            return branch;
+            var isChecked = checksInstances || depth >= _options.MaxDepth;
+            PathFrame? frame = null;
+
+            // Published for whatever a task started inside this map inherits. A type with nothing
+            // nested is left out below MaxDepth, so its warm map allocates nothing: it can start a
+            // map only from a getter, and a task started there counts one level fewer.
+            if (isChecked || tracksDepth)
+            {
+                frame = new PathFrame(source, destination, published, depth, isChecked);
+                _path.Value = frame;
+                cache.Published = frame;
+            }
+
+            cache.Depth = depth + 1;
+            if (isChecked) cache.Checked.Add((source, destination));
+            return new Entered(frame, depth, isChecked);
         }
 
-        /// <summary>The path of the maps this thread is in, for this mapper.</summary>
+        private void Leave(object source, Type destination, Entered entered)
+        {
+            if (entered.Frame != null) _path.Value = entered.Frame.Parent;
+
+            var cache = _cache;
+            if (cache is null) return;
+
+            if (ReferenceEquals(cache.Owner, this) && cache.Depth == entered.Depth + 1
+                && (entered.Frame is null || ReferenceEquals(cache.Published, entered.Frame)))
+            {
+                cache.Depth = entered.Depth;
+                if (entered.Checked) cache.Checked.Remove((source, destination));
+                if (entered.Frame != null) cache.Published = entered.Frame.Parent;
+            }
+            else
+            {
+                // Something in between left the cache describing another path. Rebuilt next time.
+                cache.Owner = null;
+            }
+        }
+
+        /// <summary>One map on this mapper's path, as a task started inside it inherits it.</summary>
         /// <remarks>
-        /// A branch is changed only by the thread that owns it, and only last in, first out, so it
-        /// holds exactly the maps below the current one. A task started inside a map inherits the
-        /// branch, finds it owned by another thread and starts its own from a copy, so it sees its
-        /// ancestors and nothing its siblings add. The branch stays with the flow after a map
-        /// returns, so a warm map allocates nothing for it.
+        /// Never changed once made, so a task sees exactly the maps that were open when it started,
+        /// and nothing its siblings, inlined on this thread or running on others, add later. A
+        /// shared, changing path let one Parallel.For body see a node another body was mapping as
+        /// a repeat of its own.
         /// </remarks>
-        private PathBranch BranchHere()
+        private sealed class PathFrame
         {
-            var branch = _branch.Value;
-            var thread = Environment.CurrentManagedThreadId;
-            if (branch != null && branch.Thread == thread) return branch;
+            internal readonly object Source;
+            internal readonly Type Destination;
+            internal readonly PathFrame? Parent;
+            internal readonly int Depth;
+            internal readonly bool Checked;
 
-            var own = branch is null ? new PathBranch(thread) : branch.Fork(thread);
-            _branch.Value = own;
-            return own;
+            internal PathFrame(object source, Type destination, PathFrame? parent, int depth, bool isChecked)
+            {
+                Source = source;
+                Destination = destination;
+                Parent = parent;
+                Depth = depth;
+                Checked = isChecked;
+            }
         }
 
-        /// <summary>How many path lookups the current branch has made. For tests.</summary>
-        internal long PathLookups => _branch.Value?.Lookups ?? 0;
-
-        private sealed class PathBranch
+        /// <summary>The checked entries of a path, for lookups by hash instead of a walk.</summary>
+        /// <remarks>
+        /// One per thread, valid while it describes the frame the thread is mapping under. Entering
+        /// on that frame costs a hash lookup and nothing allocated; anything else, a task's first map
+        /// or another mapper on the same thread, rebuilds it from the frames once.
+        /// </remarks>
+        private sealed class PathCache
         {
-            private struct Entry
-            {
-                internal object Source;
-                internal Type Destination;
-                internal bool Checked;
-            }
-
-            internal readonly int Thread;
-            internal int Count;
+            internal MapperInstance? Owner;
+            internal PathFrame? Published;
+            internal int Depth;
             internal long Lookups;
-            private Entry[] _entries;
-
-            // The entries a later map looks for: those of types that can reach themselves, and any
-            // past MaxDepth, as the static mapper records them. Keyed by instance and destination.
-            private readonly HashSet<(object, Type)> _checked = new(PathKeyIdentity.Instance);
-
-            internal PathBranch(int thread)
-            {
-                Thread = thread;
-                _entries = new Entry[16];
-            }
-
-            private PathBranch(int thread, Entry[] entries, int count)
-                : this(thread)
-            {
-                if (entries.Length > _entries.Length) _entries = new Entry[entries.Length];
-                Array.Copy(entries, _entries, count);
-                Count = count;
-                for (var i = 0; i < count; i++)
-                {
-                    if (_entries[i].Checked) _checked.Add((_entries[i].Source, _entries[i].Destination));
-                }
-            }
-
-            internal bool Contains(object source, Type destination)
-            {
-                Lookups++;
-                return _checked.Contains((source, destination));
-            }
-
-            // Locked only so a fork on another thread copies a consistent path. The owner never
-            // waits on anyone else, so the lock is uncontended unless a task forks right then.
-            internal void Push(object source, Type destination, bool isChecked)
-            {
-                lock (this)
-                {
-                    if (Count == _entries.Length) Array.Resize(ref _entries, Count * 2);
-                    _entries[Count++] = new Entry { Source = source, Destination = destination, Checked = isChecked };
-                    if (isChecked) _checked.Add((source, destination));
-                }
-            }
-
-            internal void Leave()
-            {
-                lock (this)
-                {
-                    var entry = _entries[--Count];
-                    _entries[Count] = default;
-                    if (entry.Checked) _checked.Remove((entry.Source, entry.Destination));
-                }
-            }
-
-            internal PathBranch Fork(int thread)
-            {
-                lock (this)
-                {
-                    return new PathBranch(thread, _entries, Count);
-                }
-            }
+            internal readonly HashSet<(object, Type)> Checked = new(PathKeyIdentity.Instance);
         }
+
+        [ThreadStatic]
+        private static PathCache? _cache;
+
+        private PathCache CacheFor(PathFrame? published)
+        {
+            var cache = _cache ??= new PathCache();
+            if (ReferenceEquals(cache.Owner, this) && ReferenceEquals(cache.Published, published)) return cache;
+
+            cache.Owner = this;
+            cache.Published = published;
+            cache.Depth = published is null ? 0 : published.Depth + 1;
+            cache.Checked.Clear();
+            for (var at = published; at != null; at = at.Parent)
+            {
+                if (at.Checked) cache.Checked.Add((at.Source, at.Destination));
+            }
+
+            return cache;
+        }
+
+        /// <summary>How many path lookups this thread has made for this mapper. For tests.</summary>
+        internal long PathLookups => _cache is { } cache && ReferenceEquals(cache.Owner, this) ? cache.Lookups : 0;
 
         private sealed class PathKeyIdentity : IEqualityComparer<(object, Type)>
         {
@@ -271,7 +293,7 @@ namespace Mapsicle
         /// conformance suite compares against, so a lane that truncates here hides a lane that
         /// does not.
         /// </remarks>
-        /// <param name="branch">The path it enters from.</param>
+        /// <param name="cache">The path it enters from.</param>
         /// <param name="source">The instance entering the level.</param>
         /// <param name="destination">
         /// What it is mapped into. The same source into another type is a second map, not a repeat.
@@ -282,7 +304,7 @@ namespace Mapsicle
         /// first level, because below the ceiling a cycle through a collection otherwise expands
         /// once per element at every level.
         /// </param>
-        private bool TryEnter(PathBranch branch, object source, Type destination, int depth, bool checksInstances)
+        private bool TryEnter(PathCache cache, object source, Type destination, int depth, bool checksInstances)
         {
             if (depth < _options.MaxDepth)
             {
@@ -299,7 +321,8 @@ namespace Mapsicle
                 return false;
             }
 
-            if (branch.Contains(source, destination))
+            cache.Lookups++;
+            if (cache.Checked.Contains((source, destination)))
             {
                 _options.Logger?.Invoke("[Mapsicle] Circular reference reached, the same instance is already being mapped");
                 return false;
@@ -330,7 +353,7 @@ namespace Mapsicle
 
             // Items that can lead back to their own type are checked one instance at a time.
             bool perItem = false;
-            PathBranch? branch = null;
+            var context = _path.Value;
 
             foreach (var item in source)
             {
@@ -364,23 +387,35 @@ namespace Mapsicle
                     continue;
                 }
 
-                // The item is on the path for whatever it maps. Through the cached delegate,
-                // not the single-object door, which would look the delegate up again per item.
-                branch ??= BranchHere();
-                if (!TryEnter(branch, item, typeof(T), branch.Count, true))
+                // The item is on this thread's path for whatever it maps, through the cached
+                // delegate. It gets no frame: one per item cost about 330 B an item on a warm list.
+                // A task started inside the item does not see it, and a cycle back through such a
+                // task is caught one copy later, inside the task.
+                var cache = CacheFor(context);
+                var depth = cache.Depth;
+                if (!TryEnter(cache, item, typeof(T), depth, true))
                 {
                     result.Add(default!);
                     continue;
                 }
 
-                branch.Push(item, typeof(T), true);
+                cache.Depth = depth + 1;
+                cache.Checked.Add((item, typeof(T)));
                 try
                 {
                     result.Add(itemMapper(item)!);
                 }
                 finally
                 {
-                    branch.Leave();
+                    if (ReferenceEquals(cache.Owner, this) && ReferenceEquals(cache.Published, context) && cache.Depth == depth + 1)
+                    {
+                        cache.Depth = depth;
+                        cache.Checked.Remove((item, typeof(T)));
+                    }
+                    else
+                    {
+                        cache.Owner = null;
+                    }
                 }
             }
 

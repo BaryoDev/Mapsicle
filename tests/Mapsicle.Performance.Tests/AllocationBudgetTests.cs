@@ -222,16 +222,27 @@ namespace Mapsicle.Performance.Tests
             // for a destination with nothing nested.
             var factory = MapperFactory.Create();
             var source = NewSource();
-            var node = new LinkNode { Name = "n" };
 
             var core = BytesPerCall(() => source.MapTo<Dest>());
             var instance = BytesPerCall(() => factory.MapTo<Dest>(source));
-            var coreNode = BytesPerCall(() => node.MapTo<LinkNodeDto>());
-            var instanceNode = BytesPerCall(() => factory.MapTo<LinkNodeDto>(node));
 
             // Eight bytes for amortised noise, far below the 48 B frame or the context copy.
             Assert.True(instance <= core + 8, $"Factory MapTo allocated {instance} B/call, the core {core} B/call");
-            Assert.True(instanceNode <= coreNode + 8, $"Factory MapTo of a node allocated {instanceNode} B/call, the core {coreNode} B/call");
+        }
+
+        [Fact]
+        public void FactorySingleMapOfATypeThatCanHoldItself_AllocatesOneFrame()
+        {
+            // A node can lead back to itself, so its map is published for any task a getter starts
+            // inside it: one frame and one copy of the execution context, measured 152 B with the
+            // 32 B destination. 2.6.0 spent 328 B. A frame per map is the price of a task seeing
+            // exactly the maps open when it started.
+            var factory = MapperFactory.Create();
+            var node = new LinkNode { Name = "n" };
+
+            var bytes = BytesPerCall(() => factory.MapTo<LinkNodeDto>(node));
+
+            Assert.True(bytes <= 200, $"Factory MapTo of a node allocated {bytes} B/call, budget 200 B");
         }
 
         [Fact]
