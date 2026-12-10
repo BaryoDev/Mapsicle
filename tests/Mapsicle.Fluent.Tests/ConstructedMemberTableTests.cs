@@ -27,6 +27,17 @@ namespace Mapsicle.Fluent.Tests
         {
             public int Child;
             public int Line;
+            public int Addr;
+        }
+
+        public class CmtAddr
+        {
+            public string City { get; set; } = "";
+        }
+
+        public class CmtAddrView
+        {
+            public string City { get; set; } = "";
         }
 
         public class CmtChild
@@ -64,6 +75,7 @@ namespace Mapsicle.Fluent.Tests
             public CmtUser? Owner { get; set; }
             public List<CmtLine> Lines { get; set; } = new();
             public List<CmtUser> Users { get; set; } = new();
+            public CmtAddr? Home { get; set; }
         }
 
         // A constructor parameter whose member has a setter, a positional record.
@@ -127,6 +139,92 @@ namespace Mapsicle.Fluent.Tests
             public List<CmtLineView> Lines { get; } = new();
         }
 
+        // A constructor that takes a parameter named like a member does not have to store it. 2.6.0
+        // mapped such a member again after construction, so what the constructor did with the
+        // parameter did not matter.
+        public class CmtParamDropped
+        {
+            public CmtParamDropped(CmtChildView child)
+            {
+            }
+
+            public CmtChildView? Child { get; set; }
+        }
+
+        public class CmtParamCopied
+        {
+            public CmtParamCopied(CmtChildView child) => Child = new CmtChildView { Name = child.Name + "!copy" };
+
+            public CmtChildView? Child { get; set; }
+        }
+
+        public class CmtCollectionDropped
+        {
+            public CmtCollectionDropped(List<CmtLineView> lines)
+            {
+            }
+
+            public List<CmtLineView> Lines { get; } = new();
+        }
+
+        public class CmtCollectionCopied
+        {
+            public CmtCollectionCopied(List<CmtLineView> lines) => Lines = new List<CmtLineView>(lines);
+
+            public List<CmtLineView> Lines { get; }
+        }
+
+        // Several parameters: the rule's member, one with a pair and a hook, and a plain one.
+        public class CmtTwoHomeDropped
+        {
+            public CmtTwoHomeDropped(CmtChildView child, CmtAddrView home) => Child = child;
+
+            public CmtChildView? Child { get; set; }
+            public CmtAddrView? Home { get; set; }
+        }
+
+        public class CmtTwoChildDropped
+        {
+            public CmtTwoChildDropped(CmtChildView child, CmtAddrView home) => Home = home;
+
+            public CmtChildView? Child { get; set; }
+            public CmtAddrView? Home { get; set; }
+        }
+
+        public class CmtThreeHomeStored
+        {
+            public CmtThreeHomeStored(CmtChildView child, CmtAddrView home, string name) => Home = home;
+
+            public CmtChildView? Child { get; set; }
+            public CmtAddrView? Home { get; set; }
+            public string? Name { get; set; }
+        }
+
+        public class CmtThreeAllStored
+        {
+            public CmtThreeAllStored(CmtChildView child, CmtAddrView home, string name)
+            {
+                Child = child;
+                Home = home;
+                Name = name;
+            }
+
+            public CmtChildView? Child { get; set; }
+            public CmtAddrView? Home { get; set; }
+            public string? Name { get; set; }
+        }
+
+        public class CmtThreeNoneStored
+        {
+            public CmtThreeNoneStored(CmtChildView child, CmtAddrView home, string name)
+            {
+            }
+
+            public CmtChildView? Child { get; set; }
+            public CmtAddrView? Home { get; set; }
+            public string? Name { get; set; }
+        }
+
         private static readonly string[] Rules = { "none", "Ignore", "ConditionTrue", "ConditionFalse", "MapFrom", "ResolveUsing" };
         private static readonly string[] Entries = { "Map<T>", "Map<S,D>", "list" };
 
@@ -134,6 +232,8 @@ namespace Mapsicle.Fluent.Tests
         {
             "param and setter", "setter only", "rejects null", "param of another type", "same-type pair",
             "param only", "collection taken", "same-type collection taken", "collection not taken",
+            "param dropped", "param copied", "collection dropped", "collection copied",
+            "two, home dropped", "two, child dropped", "three, home stored", "three, all stored", "three, none stored",
         };
 
         public static IEnumerable<object[]> Cells() =>
@@ -178,6 +278,20 @@ namespace Mapsicle.Fluent.Tests
             Apply(c.CreateMap<CmtSource, CmtCollectionTaken>(), d => d.Lines, rule, noLines, lines);
             Apply(c.CreateMap<CmtSource, CmtSameTypeCollectionTaken>(), d => d.Users, rule, noUsers, users);
             Apply(c.CreateMap<CmtSource, CmtCollectionNotTaken>(), d => d.Lines, rule, noLines, lines);
+            c.CreateMap<CmtAddr, CmtAddrView>().AfterMap((s, d) =>
+            {
+                count.Addr++;
+                d.City += "!hook";
+            });
+            Apply(c.CreateMap<CmtSource, CmtParamDropped>(), d => d.Child, rule, resolved, child);
+            Apply(c.CreateMap<CmtSource, CmtParamCopied>(), d => d.Child, rule, resolved, child);
+            Apply(c.CreateMap<CmtSource, CmtCollectionDropped>(), d => d.Lines, rule, noLines, lines);
+            Apply(c.CreateMap<CmtSource, CmtCollectionCopied>(), d => d.Lines, rule, noLines, lines);
+            Apply(c.CreateMap<CmtSource, CmtTwoHomeDropped>(), d => d.Child, rule, resolved, child);
+            Apply(c.CreateMap<CmtSource, CmtTwoChildDropped>(), d => d.Child, rule, resolved, child);
+            Apply(c.CreateMap<CmtSource, CmtThreeHomeStored>(), d => d.Child, rule, resolved, child);
+            Apply(c.CreateMap<CmtSource, CmtThreeAllStored>(), d => d.Child, rule, resolved, child);
+            Apply(c.CreateMap<CmtSource, CmtThreeNoneStored>(), d => d.Child, rule, resolved, child);
         }).CreateMapper();
 
         private static CmtSource Source() => new()
@@ -185,6 +299,7 @@ namespace Mapsicle.Fluent.Tests
             Name = "n",
             Child = new CmtChild { Name = "kid", Password = "pw" },
             Owner = new CmtUser { Name = "own", Password = "pw" },
+            Home = new CmtAddr { City = "c" },
             Lines = { new CmtLine { Sku = "a" }, new CmtLine { Sku = "b" } },
             Users = { new CmtUser { Name = "u", Password = "pw" } },
         };
@@ -288,9 +403,86 @@ namespace Mapsicle.Fluent.Tests
                         break;
                     }
 
+                case "param dropped":
+                    AssertChild(MapOne<CmtParamDropped>(mapper, source, entry).Child, rule, count, mapsChild);
+                    break;
+
+                case "param copied":
+                    // 2.6.0 mapped the member again after construction, over the constructor's copy.
+                    AssertChild(MapOne<CmtParamCopied>(mapper, source, entry).Child, rule, count, mapsChild);
+                    break;
+
+                case "collection dropped":
+                    {
+                        var lines = MapOne<CmtCollectionDropped>(mapper, source, entry).Lines;
+                        Assert.Equal(new[] { "a", "b" }, lines.Select(l => l.Sku));
+                        Assert.Equal(2, count.Line);
+                        break;
+                    }
+
+                case "collection copied":
+                    {
+                        var lines = MapOne<CmtCollectionCopied>(mapper, source, entry).Lines;
+                        Assert.Equal(new[] { "a", "b" }, lines.Select(l => l.Sku));
+                        Assert.Equal(2, count.Line);
+                        break;
+                    }
+
+                case "two, home dropped":
+                    {
+                        var view = MapOne<CmtTwoHomeDropped>(mapper, source, entry);
+                        AssertChild(view.Child, rule, count, mapsChild);
+                        AssertHome(view.Home, count);
+                        break;
+                    }
+
+                case "two, child dropped":
+                    {
+                        var view = MapOne<CmtTwoChildDropped>(mapper, source, entry);
+                        AssertChild(view.Child, rule, count, mapsChild);
+                        AssertHome(view.Home, count);
+                        break;
+                    }
+
+                case "three, home stored":
+                    {
+                        var view = MapOne<CmtThreeHomeStored>(mapper, source, entry);
+                        AssertChild(view.Child, rule, count, mapsChild);
+                        AssertHome(view.Home, count);
+
+                        // A plain member no pair reaches was never mapped again, so a parameter the
+                        // constructor drops leaves it unset, as in 2.6.0.
+                        Assert.Null(view.Name);
+                        break;
+                    }
+
+                case "three, all stored":
+                    {
+                        var view = MapOne<CmtThreeAllStored>(mapper, source, entry);
+                        AssertChild(view.Child, rule, count, mapsChild);
+                        AssertHome(view.Home, count);
+                        Assert.Equal("n", view.Name);
+                        break;
+                    }
+
+                case "three, none stored":
+                    {
+                        var view = MapOne<CmtThreeNoneStored>(mapper, source, entry);
+                        AssertChild(view.Child, rule, count, mapsChild);
+                        AssertHome(view.Home, count);
+                        Assert.Null(view.Name);
+                        break;
+                    }
+
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind));
             }
+        }
+
+        private static void AssertHome(CmtAddrView? home, CmtCount count)
+        {
+            Assert.Equal("c!hook", home?.City);
+            Assert.Equal(1, count.Addr);
         }
 
         private static void AssertChild(CmtChildView? child, string rule, CmtCount count, bool mapsChild)
