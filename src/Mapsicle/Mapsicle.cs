@@ -1432,7 +1432,8 @@ namespace Mapsicle
             PropertyInfo[] destProps,
             Expression typedSource,
             PropertyInfo[] sourceProps,
-            Func<Expression, Type, Expression> nestedMapCall)
+            Func<Expression, Type, Expression> nestedMapCall,
+            ConstructedMember? memberRule = null)
         {
             var fromConstructor = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var parameter in ctor.GetParameters())
@@ -1450,14 +1451,16 @@ namespace Mapsicle
                 if (!MemberResolution.TryResolveSource(destProp, sourceProps, out var sourceProp)) continue;
                 if (sourceProp is null) continue;
 
+                var sourceValue = Expression.Property(typedSource, sourceProp);
                 var value = PropertyConversion.TryBuild(
-                    Expression.Property(typedSource, sourceProp),
+                    sourceValue,
                     sourceProp.PropertyType,
                     destProp.PropertyType,
                     nestedMapCall);
 
                 if (value != null)
                 {
+                    if (memberRule != null) value = memberRule(destProp.Name, typedSource, sourceValue, value);
                     (bindings ??= new List<MemberBinding>()).Add(Expression.Bind(destProp, value));
                 }
             }
@@ -1736,7 +1739,7 @@ namespace Mapsicle
         /// </remarks>
         private static Expression? BuildConstructedDestination(
             Type destType, Expression typedSource, PropertyInfo[] sourceProps,
-            Func<Expression, Type, Expression> nestedMapCall)
+            Func<Expression, Type, Expression> nestedMapCall, ConstructedMember? memberRule = null)
         {
             // OPTIMIZATION: Find largest constructor without LINQ
             var ctors = destType.GetConstructors();
@@ -1774,6 +1777,7 @@ namespace Mapsicle
                     var propExp = Expression.Property(typedSource, sourceProp);
                     var value = PropertyConversion.TryBuild(
                         propExp, sourceProp.PropertyType, param.ParameterType, nestedMapCall);
+                    if (value != null && memberRule != null) value = memberRule(param.Name ?? string.Empty, typedSource, propExp, value);
                     args.Add(value ?? Expression.Default(param.ParameterType));
                 }
                 else
@@ -1783,7 +1787,7 @@ namespace Mapsicle
             }
             var newExp = Expression.New(ctor, args);
             return CompleteConstructedDestination(
-                ctor, newExp, GetCachedWritableProperties(destType), typedSource, sourceProps, nestedMapCall);
+                ctor, newExp, GetCachedWritableProperties(destType), typedSource, sourceProps, nestedMapCall, memberRule);
         }
 
         /// <summary>
@@ -1794,10 +1798,13 @@ namespace Mapsicle
         /// For the fluent mapper, which used to build such a destination through the core with
         /// every nested member mapped by convention and then map the members its configuration
         /// reaches a second time. Each level of a chain of records was built twice that way, and
-        /// the first build of everything below it was thrown away.
+        /// the first build of everything below it was thrown away. <paramref name="memberRule"/>
+        /// lets that caller apply its own rules for a member to the value the constructor or an
+        /// initialiser is given, so a member it leaves out is never mapped.
         /// </remarks>
         internal static Func<object, object?>? BuildConstructingMapper(
-            Type sourceType, Type destType, Func<Expression, Type, Expression> nestedMapCall)
+            Type sourceType, Type destType, Func<Expression, Type, Expression> nestedMapCall,
+            ConstructedMember? memberRule = null)
         {
             if (destType.IsValueType || destType.IsAbstract || destType.IsInterface
                 || sourceType.IsValueType || sourceType == typeof(string)
@@ -1811,11 +1818,18 @@ namespace Mapsicle
             var sourceParam = Expression.Parameter(typeof(object), "source");
             var typedSource = Expression.Convert(sourceParam, sourceType);
 
-            var body = BuildConstructedDestination(destType, typedSource, GetCachedReadableProperties(sourceType), nestedMapCall);
+            var body = BuildConstructedDestination(
+                destType, typedSource, GetCachedReadableProperties(sourceType), nestedMapCall, memberRule);
             if (body is null) return null;
 
             return Expression.Lambda<Func<object, object?>>(Expression.Convert(body, typeof(object)), sourceParam).Compile();
         }
+
+        /// <summary>
+        /// Replaces the value a constructed destination's member is given: the member's name, the
+        /// typed source, the source member read, and the value mapped from it.
+        /// </summary>
+        internal delegate Expression ConstructedMember(string member, Expression source, Expression sourceValue, Expression mapped);
 
         #region Map - Update Existing
 

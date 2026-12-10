@@ -70,6 +70,12 @@ change a major version exists to signal.
   chain of classes read it 400 times. Since the depth of a linked request body is data, a deep
   enough one cost seconds and gigabytes. Such a destination is now built once, through its
   constructor, with each nested member the configuration reaches mapped by the fluent mapper.
+  A member the pair ignores, gives a resolver, or whose `Condition` is false is not mapped for the
+  constructor, so a nested pair's `BeforeMap` and `AfterMap` do not run for it, and a member the
+  constructor takes is mapped once: its `Condition` is asked once, and a collection with no
+  setter is not cleared and filled again. Such a collection, handed the source's own list of the
+  same type, used to clear the source with it (as in 2.6.0); it is now a new list mapped through
+  the pairs that apply to its elements.
 - `Mapsicle.EntityFramework`: `ProjectTo` selected the stored column for a member configured with
   `ResolveUsing` or `Condition`. With `ForMember(d => d.Password, o => o.ResolveUsing(_ => "***"))`
   the projection returned the password, and a member whose `Condition` was false came back filled,
