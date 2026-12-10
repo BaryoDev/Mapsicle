@@ -249,6 +249,86 @@ namespace Mapsicle.Fluent.Tests
             public List<CmtLoop> Children { get; }
         }
 
+        // Pairs onto the same type whose constructor takes a collection: one that rejects an
+        // empty one, one that copies it, an array and an IEnumerable, each also holding itself.
+        public class CmtItem
+        {
+            public string Name { get; set; } = "";
+            public string? Secret { get; set; }
+        }
+
+        public class CmtValidating
+        {
+            public CmtValidating(List<CmtItem> items)
+            {
+                if (items.Count == 0) throw new ArgumentException("A batch needs an item.", nameof(items));
+                Items = items;
+            }
+
+            public List<CmtItem> Items { get; }
+            public string? Secret { get; set; }
+        }
+
+        public class CmtCopying
+        {
+            public CmtCopying(List<CmtItem> items) => Items = items.ToList();
+
+            public List<CmtItem> Items { get; }
+            public string? Secret { get; set; }
+        }
+
+        public class CmtArray
+        {
+            public CmtArray(CmtItem[] items) => Items = items;
+
+            public IReadOnlyList<CmtItem> Items { get; }
+            public string? Secret { get; set; }
+        }
+
+        public class CmtEnumerable
+        {
+            public CmtEnumerable(IEnumerable<CmtItem> items) => Items = items.ToList();
+
+            public IEnumerable<CmtItem> Items { get; }
+            public string? Secret { get; set; }
+        }
+
+        public class CmtValidatingLoop
+        {
+            public CmtValidatingLoop(List<CmtValidatingLoop> children)
+            {
+                if (children.Count == 0) throw new ArgumentException("A loop needs a child.", nameof(children));
+                Children = children;
+            }
+
+            public List<CmtValidatingLoop> Children { get; }
+            public string? Secret { get; set; }
+        }
+
+        public class CmtCopyingLoop
+        {
+            public CmtCopyingLoop(List<CmtCopyingLoop> children) => Children = children.ToList();
+
+            public List<CmtCopyingLoop> Children { get; }
+            public string? Secret { get; set; }
+        }
+
+        public class CmtArrayLoop
+        {
+            public CmtArrayLoop(CmtArrayLoop[] children) => Children = children;
+
+            public IReadOnlyList<CmtArrayLoop> Children { get; }
+            public string? Secret { get; set; }
+        }
+
+        public class CmtEnumerableLoop
+        {
+            public CmtEnumerableLoop(IEnumerable<CmtEnumerableLoop> children) => Children = children.ToList();
+
+            public IEnumerable<CmtEnumerableLoop> Children { get; }
+            public string? Secret { get; set; }
+        }
+
         private static readonly string[] Rules = { "none", "Ignore", "ConditionTrue", "ConditionFalse", "MapFrom", "ResolveUsing" };
         private static readonly string[] Entries = { "Map<T>", "Map<S,D>", "list" };
 
@@ -259,6 +339,8 @@ namespace Mapsicle.Fluent.Tests
             "param dropped", "param copied", "collection dropped", "collection copied",
             "two, home dropped", "two, child dropped", "three, home stored", "three, all stored", "three, none stored",
             "write-only member", "self-containing collection",
+            "validating", "copying", "array", "enumerable",
+            "validating, self", "copying, self", "array, self", "enumerable, self",
         };
 
         public static IEnumerable<object[]> Cells() =>
@@ -319,6 +401,15 @@ namespace Mapsicle.Fluent.Tests
             Apply(c.CreateMap<CmtSource, CmtThreeNoneStored>(), d => d.Child, rule, resolved, child);
             c.CreateMap<CmtSource, CmtWriteOnly>();
             c.CreateMap<CmtLoop, CmtLoop>().ForMember(d => d.Secret, o => o.Ignore());
+            c.CreateMap<CmtItem, CmtItem>().ForMember(d => d.Secret, o => o.Ignore());
+            c.CreateMap<CmtValidating, CmtValidating>().ForMember(d => d.Secret, o => o.Ignore());
+            c.CreateMap<CmtCopying, CmtCopying>().ForMember(d => d.Secret, o => o.Ignore());
+            c.CreateMap<CmtArray, CmtArray>().ForMember(d => d.Secret, o => o.Ignore());
+            c.CreateMap<CmtEnumerable, CmtEnumerable>().ForMember(d => d.Secret, o => o.Ignore());
+            c.CreateMap<CmtValidatingLoop, CmtValidatingLoop>().ForMember(d => d.Secret, o => o.Ignore());
+            c.CreateMap<CmtCopyingLoop, CmtCopyingLoop>().ForMember(d => d.Secret, o => o.Ignore());
+            c.CreateMap<CmtArrayLoop, CmtArrayLoop>().ForMember(d => d.Secret, o => o.Ignore());
+            c.CreateMap<CmtEnumerableLoop, CmtEnumerableLoop>().ForMember(d => d.Secret, o => o.Ignore());
         }).CreateMapper();
 
         private static CmtSource Source() => new()
@@ -533,9 +624,92 @@ namespace Mapsicle.Fluent.Tests
                         break;
                     }
 
+                // The constructor is given the mapped elements, as in 2.6.0: an empty collection made
+                // a constructor that rejects one throw, and one that copies it kept nothing.
+                case "validating":
+                    AssertItems(SameType(mapper, new CmtValidating(new List<CmtItem> { Item() }), entry).Items);
+                    break;
+
+                case "copying":
+                    AssertItems(SameType(mapper, new CmtCopying(new List<CmtItem> { Item() }), entry).Items);
+                    break;
+
+                case "array":
+                    AssertItems(SameType(mapper, new CmtArray(new[] { Item() }), entry).Items);
+                    break;
+
+                case "enumerable":
+                    AssertItems(SameType(mapper, new CmtEnumerable(new List<CmtItem> { Item() }), entry).Items);
+                    break;
+
+                // A collection that holds its own source holds the copy, and ends there.
+                case "validating, self":
+                    {
+                        var children = new List<CmtValidatingLoop>();
+                        children.Add(null!);
+                        var loop = new CmtValidatingLoop(children) { Secret = "pw" };
+                        children[0] = loop;
+                        var copy = SameType(mapper, loop, entry);
+                        AssertSelf(loop, copy, copy.Children, loop.Children);
+                        break;
+                    }
+
+                case "copying, self":
+                    {
+                        var loop = new CmtCopyingLoop(new List<CmtCopyingLoop>()) { Secret = "pw" };
+                        loop.Children.Add(loop);
+                        var copy = SameType(mapper, loop, entry);
+                        AssertSelf(loop, copy, copy.Children, loop.Children);
+                        break;
+                    }
+
+                case "array, self":
+                    {
+                        var children = new CmtArrayLoop[1];
+                        var loop = new CmtArrayLoop(children) { Secret = "pw" };
+                        children[0] = loop;
+                        var copy = SameType(mapper, loop, entry);
+                        AssertSelf(loop, copy, copy.Children, loop.Children);
+                        break;
+                    }
+
+                case "enumerable, self":
+                    {
+                        var loop = new CmtEnumerableLoop(new List<CmtEnumerableLoop>()) { Secret = "pw" };
+                        ((List<CmtEnumerableLoop>)loop.Children).Add(loop);
+                        var copy = SameType(mapper, loop, entry);
+                        AssertSelf(loop, copy, copy.Children, loop.Children);
+                        break;
+                    }
+
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind));
             }
+        }
+
+        private static CmtItem Item() => new() { Name = "i", Secret = "pw" };
+
+        private static T SameType<T>(IMapper mapper, T source, string entry)
+            where T : class => entry switch
+            {
+                "Map<T>" => mapper.Map<T>(source)!,
+                "Map<S,D>" => mapper.Map<T, T>(source)!,
+                _ => mapper.Map<List<T>, List<T>>(new List<T> { source })![0],
+            };
+
+        private static void AssertItems(IEnumerable<CmtItem> items)
+        {
+            var item = Assert.Single(items);
+            Assert.Equal("i", item.Name);
+            Assert.Null(item.Secret);
+        }
+
+        private static void AssertSelf<T>(T source, T copy, IEnumerable<T> copied, IEnumerable<T> held)
+            where T : class
+        {
+            Assert.NotSame(source, copy);
+            Assert.Same(copy, Assert.Single(copied));
+            Assert.Same(source, Assert.Single(held));
         }
 
         private static void AssertHome(CmtAddrView? home, CmtCount count)
