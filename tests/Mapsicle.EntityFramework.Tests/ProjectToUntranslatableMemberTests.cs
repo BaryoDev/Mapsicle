@@ -160,6 +160,50 @@ namespace Mapsicle.EntityFramework.Tests
         }
 
         [Fact]
+        public void AResolveUsingAfterAMapFromLeavesTheMemberOut()
+        {
+            // ResolveUsing replaced the resolver Map runs but kept the MapFrom expression, and
+            // ProjectTo took that expression for the active rule and selected the password.
+            var config = new MapperConfiguration(cfg =>
+            {
+                cfg.CreateMap<PtuUser, PtuUserView>()
+                    .ForMember(d => d.Password, o =>
+                    {
+                        o.MapFrom(s => s.Password);
+                        o.ResolveUsing(_ => "***");
+                    })
+                    .ForMember(d => d.Email, o => o.MapFrom(s => s.Email))
+                    .ForMember(d => d.Email, o => o.ResolveUsing(_ => "hidden"));
+                cfg.CreateMap<PtuOrder, PtuOrderView>();
+            });
+
+            var row = _db.Users.Where(u => u.Name == "ann").ProjectTo<PtuUser, PtuUserView>(config).Single();
+            var order = _db.Orders.ProjectTo<PtuOrder, PtuOrderView>(config).Single();
+
+            Assert.Null(row.Password);
+            Assert.Null(row.Email);
+            Assert.Null(order.Customer!.Password);
+            Assert.Null(Assert.Single(order.Watchers).Password);
+            Assert.Equal("***", config.CreateMapper().Map<PtuUserView>(new PtuUser { Password = "hunter2" })!.Password);
+        }
+
+        [Fact]
+        public void Control_AMapFromAfterAResolveUsingIsProjected()
+        {
+            var config = new MapperConfiguration(cfg => cfg.CreateMap<PtuUser, PtuUserView>()
+                .ForMember(d => d.Email, o =>
+                {
+                    o.ResolveUsing(_ => "hidden");
+                    o.MapFrom(s => s.Name);
+                }));
+
+            var row = _db.Users.Where(u => u.Name == "ann").ProjectTo<PtuUser, PtuUserView>(config).Single();
+
+            Assert.Equal("ann", row.Email);
+            Assert.Equal("ann", config.CreateMapper().Map<PtuUserView>(new PtuUser { Name = "ann" })!.Email);
+        }
+
+        [Fact]
         public void Control_TheOtherMembersOfThePairAreStillProjected()
         {
             var row = _db.Users.Where(u => u.Name == "ann").ProjectTo<PtuUser, PtuUserView>(Masked()).Single();

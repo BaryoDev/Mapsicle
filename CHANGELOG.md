@@ -76,7 +76,8 @@ change a major version exists to signal.
   configuration returned the mask and nothing. Anyone projecting through a configuration that
   masks or withholds a member with either was affected. Both are delegates and cannot be put in a
   query, so such a member is now left out of the projection and keeps the value the destination
-  type gives it. `Mapper.Logger` names each one. **A member with a `Condition` that would have
+  type gives it, also when a `ResolveUsing` replaces an earlier `MapFrom` on the same member.
+  `Mapper.Logger` names each one. **A member with a `Condition` that would have
   been true is left out too**, since the query cannot ask it. Use `MapFrom` with an expression for
   a member that has to be projected. **Not covered**: a nested member or a list whose type is the
   same on both sides is still projected as it is, so a pair onto that same type, such as

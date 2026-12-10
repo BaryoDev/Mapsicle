@@ -427,6 +427,10 @@ namespace Mapsicle.Fluent
             _parentConfig?.Touch();
         }
 
+        // ResolveUsing replaces an earlier MapFrom, and the expression has to go with it. Kept,
+        // ProjectTo took it for the active rule and selected the column the resolver masks.
+        internal void RemoveExpressionMapping(string memberName) => _expressionMappings.Remove(memberName);
+
         internal void AddCondition(string memberName, Func<object, bool> condition)
         {
             _conditions[memberName] = condition;
@@ -494,6 +498,7 @@ namespace Mapsicle.Fluent
 
         public void ResolveUsing<TResult>(Func<TSource, TResult> resolver)
         {
+            _typeMap.RemoveExpressionMapping(_memberName);
             _typeMap.AddCustomMapping(_memberName, src => resolver((TSource)src)!);
         }
 
