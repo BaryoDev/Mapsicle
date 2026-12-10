@@ -2184,7 +2184,7 @@ A failure there means one of these statements stopped being true.
 
 ### Behavioral Differences from AutoMapper
 
-- **Circular references**: The member that points back at an instance already being mapped is left null. Nothing throws, and the reference is not preserved
+- **Circular references**: The member that points back at an instance already being mapped into the same type is left null. Nothing throws, and the reference is not preserved
 - **Null safety**: More aggressive null-safe navigation (fewer NullReferenceException). A null
   reference-typed source mapped to a `string` destination yields `null` rather than throwing.
 - **`Map(destination)` is not atomic**: it writes properties in order, so a setter that throws
