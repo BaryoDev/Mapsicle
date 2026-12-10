@@ -204,6 +204,71 @@ namespace Mapsicle.Tests
 
         public class MxNodeDto { public string Name { get; set; } = ""; public MxNodeDto? Next { get; set; } }
 
+        public class MxSecondDto { public string Name { get; set; } = ""; public MxSecondDto? Next { get; set; } }
+
+        public class MxTwoWay
+        {
+            // A field: a delegate property can hold anything, so the type would be checked from the first level.
+            public Func<MxTwoWay, MxSecondDto?>? MapSecond;
+            public string Name { get; set; } = "";
+            public MxTwoWay? Next { get; set; }
+
+            // Past MaxDepth, maps itself into a second type. A throwing logger fails the first
+            // try, and the retry is a map that never started, so nothing should refuse it.
+            public string? Second
+            {
+                get
+                {
+                    if (MapSecond is null) return null;
+                    try
+                    {
+                        return MapSecond(this)?.Name;
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        return MapSecond(this)?.Name ?? "refused";
+                    }
+                }
+            }
+        }
+
+        public class MxTwoWayDto { public string Name { get; set; } = ""; public string? Second { get; set; } }
+        public class MxTwoWayHolder { public MxTwoWay? Inner { get; set; } }
+        public class MxTwoWayHolderDto { public MxTwoWayDto? Inner { get; set; } }
+
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void PastMaxDepthASourceMapsIntoASecondTypeEvenWhenTheLoggerThrows(Door door)
+        {
+            var thrown = false;
+            void Log(string message)
+            {
+                if (thrown) return;
+                thrown = true;
+                throw new InvalidOperationException(message);
+            }
+
+            var factory = MapperFactory.Create(new MapperOptions { MaxDepth = 1, Logger = Log });
+            var inner = new MxTwoWay { Name = "s" };
+            inner.MapSecond = self => Through<MxTwoWay, MxSecondDto>(door, self, factory);
+
+            var savedDepth = Mapper.MaxDepth;
+            var savedLogger = Mapper.Logger;
+            Mapper.MaxDepth = 1;
+            Mapper.Logger = Log;
+            try
+            {
+                var dto = Through<MxTwoWayHolder, MxTwoWayHolderDto>(door, new MxTwoWayHolder { Inner = inner }, factory);
+
+                Assert.Equal("s", dto!.Inner?.Second);
+            }
+            finally
+            {
+                Mapper.MaxDepth = savedDepth;
+                Mapper.Logger = savedLogger;
+            }
+        }
+
         // ---- Generic and derived classes -----------------------------------------------------------
 
         public class MxPet<T> { public string Name { get; set; } = ""; }
@@ -298,7 +363,8 @@ namespace Mapsicle.Tests
 
         public class MxEcho
         {
-            [IgnoreMap] public Func<MxEcho, MxEchoDto?>? Again { get; set; }
+            // A field: a delegate property can hold anything, so the type would be checked from the first level.
+            public Func<MxEcho, MxEchoDto?>? Again;
             [IgnoreMap] public int Reads { get; set; }
             public string Name { get; set; } = "";
 

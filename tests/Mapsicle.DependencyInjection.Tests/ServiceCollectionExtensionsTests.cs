@@ -118,7 +118,8 @@ namespace Mapsicle.DependencyInjection.Tests
 
         public class Echo
         {
-            [IgnoreMap] public Func<Echo, EchoDto?>? Again { get; set; }
+            // A field: a delegate property can hold anything, so the type would be checked from the first level.
+            public Func<Echo, EchoDto?>? Again;
             [IgnoreMap] public int Reads { get; set; }
             public string? Name { get; set; }
 

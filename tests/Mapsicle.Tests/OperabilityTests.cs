@@ -178,7 +178,8 @@ namespace Mapsicle.Tests
 
         public class DepthEcho
         {
-            [IgnoreMap] public Func<DepthEcho, DepthEchoDto?>? Again { get; set; }
+            // A field: a delegate property can hold anything, so the type would be checked from the first level.
+            public Func<DepthEcho, DepthEchoDto?>? Again;
             [IgnoreMap] public int Reads { get; set; }
             public string Name { get; set; } = "";
 
