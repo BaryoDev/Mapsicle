@@ -143,18 +143,18 @@ namespace Mapsicle.Tests
             // The other half of the control: the guard must not have quietly disabled depth limits.
             using var mapper = MapperFactory.Create(new MapperOptions { MaxDepth = 2 });
 
-            // A cycle, because MaxDepth decides when the mapper starts checking for a repeat, not
-            // where it stops. An acyclic chain maps whole at any setting, as it does on the static
-            // mapper. With 2 the repeat is caught after four nodes; the default of 32 gives 34.
+            // A cycle, because an acyclic chain maps whole at any setting, as it does on the static
+            // mapper. A node can hold a node, so its instances are checked from the first level
+            // and the repeat is caught where it happens, whatever MaxDepth says.
             var root = new DepthNode { Name = "0" };
             root.Child = new DepthNode { Name = "1", Child = root };
 
             var result = mapper.MapTo<DepthNodeDto>(root);
 
             Assert.NotNull(result);
-            Assert.NotNull(result!.Child?.Child?.Child);
-            // Two levels of depth means the graph is not walked all the way down.
-            Assert.Null(result!.Child?.Child?.Child?.Child);
+            Assert.Equal("1", result!.Child?.Name);
+            // The second node points back at the first, and that is where it ends.
+            Assert.Null(result.Child!.Child);
         }
 
         // ---- Types, unique to this file ----------------------------------------------------------

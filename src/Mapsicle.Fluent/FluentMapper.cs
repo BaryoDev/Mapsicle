@@ -735,7 +735,11 @@ namespace Mapsicle.Fluent
             // level is counted the way the core counts its own. A plan with no such member cannot
             // recurse here and pays nothing.
             object? counted = plan.RoutesNested ? source : null;
-            if (counted != null && !Mapper.IncrementDepth(counted)) return destination;
+            if (counted != null
+                && !(plan.Step is null ? Mapper.IncrementDepth(counted) : Mapper.IncrementDepth(counted, plan.Step, true)))
+            {
+                return destination;
+            }
 
             CopyScope? copies = null;
             if (_copiesOnce)
@@ -788,7 +792,11 @@ namespace Mapsicle.Fluent
                 if (recorded && !finished) copies!.Undo(plan.CopiedFor, source, typeof(TDest), destination, replaced, replacedOrder);
 
                 copies?.Leave();
-                if (counted != null) Mapper.DecrementDepth(counted);
+                if (counted != null)
+                {
+                    if (plan.Step is null) Mapper.DecrementDepth(counted);
+                    else Mapper.DecrementDepth(counted, plan.Step, true);
+                }
             }
         }
 
@@ -811,6 +819,9 @@ namespace Mapsicle.Fluent
 
             /// <summary>Some member of this pair maps back through this mapper.</summary>
             internal readonly bool RoutesNested;
+
+            /// <summary>See <see cref="OverridePlan.Step"/>.</summary>
+            internal object? Step;
 
             /// <summary>The pair maps an instance onto its own kind. See <see cref="CopyScope"/>.</summary>
             internal readonly bool CopiesOnce;
@@ -844,6 +855,15 @@ namespace Mapsicle.Fluent
         }
 
         private readonly ConcurrentDictionary<(Type, Type), InPlacePlan> _inPlacePlans = new();
+
+        // One object per destination type, for this mapper only. It is what an instance is on the
+        // path for, so a constructing map and a map onto an existing destination see each other's
+        // steps, and neither sees the step the core takes when it builds the same pair.
+        private readonly ConcurrentDictionary<Type, object> _steps = new();
+
+        /// <summary>The path key for a pair whose source can hold its own type again, or null.</summary>
+        private object? StepFor(Type sourceType, Type destType) =>
+            Mapper.CanReachItself(sourceType) ? _steps.GetOrAdd(destType, static _ => new object()) : null;
         private readonly ConcurrentDictionary<(Type, Type, ITypeMapConfiguration), InPlacePlan> _inPlacePlansByPair = new();
         private readonly ConcurrentDictionary<(Type, Type, ITypeMapConfiguration), InPlacePlan> _inPlacePlansByNamedPair = new();
         private readonly ConcurrentDictionary<(Type, Type), (int Version, PairChoice Choice)> _pairsOnto = new();
@@ -968,7 +988,10 @@ namespace Mapsicle.Fluent
 
                 return new InPlacePlan(
                     version, typeMap, own.Convention, own.Overrides, own.RoutesNested,
-                    CopiesOnceFor(typeMap, sourceType, destType), copiedFor);
+                    CopiesOnceFor(typeMap, sourceType, destType), copiedFor)
+                {
+                    Step = own.RoutesNested ? StepFor(sourceType, destType) : null,
+                };
             }
 
             var memberConverters = MemberConverters(sourceType, destType);
@@ -1028,7 +1051,10 @@ namespace Mapsicle.Fluent
                 Combine(actions),
                 routes != null,
                 CopiesOnceFor(typeMap, sourceType, destType),
-                copiedFor);
+                copiedFor)
+            {
+                Step = routes != null ? StepFor(sourceType, destType) : null,
+            };
 
             return plan;
         }
@@ -1386,6 +1412,23 @@ namespace Mapsicle.Fluent
             /// only where the core would have built it, and counted as this level when it runs.
             /// </summary>
             internal Func<object, object?>? Constructed;
+
+            /// <summary>
+            /// Set when the source type can hold its own type again. <see cref="Routed"/> then
+            /// refuses an instance this mapper is already mapping into the same destination type,
+            /// instead of expanding it once more for every element of a collection on the way.
+            /// </summary>
+            internal object? Step;
+
+            // The plan is handed over whole, as it is to CopyScope, so MapRouted holds nothing more.
+            internal bool Enter(object source) =>
+                Step is null ? Mapper.IncrementDepth(source) : Mapper.IncrementDepth(source, Step, true);
+
+            internal void Leave(object source)
+            {
+                if (Step is null) Mapper.DecrementDepth(source);
+                else Mapper.DecrementDepth(source, Step, true);
+            }
 
             /// <summary>The pair maps an instance onto its own kind. See <see cref="CopyScope"/>.</summary>
             internal bool CopiesOnce;
@@ -2199,7 +2242,7 @@ namespace Mapsicle.Fluent
                 if (result is null) return default;
             }
 
-            if (!Mapper.IncrementDepth(source)) return default;
+            if (!plan.Enter(source)) return default;
 
             try
             {
@@ -2239,7 +2282,7 @@ namespace Mapsicle.Fluent
                 // Still set when the map left by exception, and the copy it recorded is taken back.
                 copies?.Undo(plan, source, typeof(TDest), result);
 
-                Mapper.DecrementDepth(source);
+                plan.Leave(source);
             }
         }
 
@@ -2311,6 +2354,7 @@ namespace Mapsicle.Fluent
                 Routed = routed,
                 BuiltByCore = builtByCore,
                 Constructed = constructed,
+                Step = routed != null ? StepFor(sourceType, destType) : null,
             };
         }
 

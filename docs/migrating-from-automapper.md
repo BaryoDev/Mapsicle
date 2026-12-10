@@ -136,8 +136,8 @@ a like-for-like swap.
 ## Behaviour differences a migration will actually hit
 
 **Cycles.** AutoMapper needs `PreserveReferences()` or `MaxDepth(...)` and an unhandled cycle can
-still overflow the stack. Mapsicle returns the destination default once `MaxDepth` (32) is reached,
-with no configuration. If you configured `PreserveReferences`, note that Mapsicle does not preserve
+still overflow the stack. Mapsicle returns the destination default for the member that points back
+at an instance already being mapped, with no configuration. If you configured `PreserveReferences`, note that Mapsicle does not preserve
 identity: two references to the same object become two mapped objects.
 
 **Unconfigured pairs.** AutoMapper throws. Mapsicle maps by convention. Code that relied on the

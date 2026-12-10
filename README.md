@@ -72,7 +72,7 @@ configuring anything, and that an undeclared pair still maps instead of failing 
 | A collection whose items have different runtime types | Same: nothing to generate, and the shape is only known at runtime. |
 | Types arriving from plugins, reflection or configuration | Compile-time generation is not available at all. |
 | Hundreds of DTOs and no appetite for a `CreateMap` per pair | Mapsicle maps by convention with no setup. AutoMapper throws when it reaches an unconfigured pair. `AssertConfigurationIsValid()` validates the maps you configured, so it does not catch a pair you never registered. |
-| Object graphs that contain cycles | Mapsicle returns the default at `MaxDepth` with no configuration. AutoMapper needs `PreserveReferences()` or `MaxDepth(...)`, and an unhandled cycle can still overflow the stack. Mapperly needs `UseReferenceHandling` and Mapster needs `PreserveReference`; on default settings both abort the process. |
+| Object graphs that contain cycles | Mapsicle returns the default where the cycle closes, with no configuration. AutoMapper needs `PreserveReferences()` or `MaxDepth(...)`, and an unhandled cycle can still overflow the stack. Mapperly needs `UseReferenceHandling` and Mapster needs `PreserveReference`; on default settings both abort the process. |
 | The licence has to be permissive | Only AutoMapper is a problem here. Mapperly and Mapster are MIT too, so this rules out one of the four rather than picking Mapsicle. |
 
 **Reach for something else when:**
@@ -109,7 +109,7 @@ only by `--band` on an idle machine, which no workflow runs, and the Mapperly an
 | **Warm map, measured** | **1.00x hand written** when the pair is declared, 1.80x when it is not | 2.48x | 1.08x | 1.09x |
 | **Compile-time Safety** | Partial. A pair it cannot emit warns and falls back | No | **Full. It will not compile** | Partial |
 | **AOT Compatible**   | Declared pairs yes, undeclared no | No | **Yes, with no fallback to get wrong** | With its codegen tool |
-| **Circular Refs**    | Terminates and returns a usable object, with no configuration. The cycle is expanded to `MaxDepth` (32) copies before a repeated instance stops it | **Preserves the reference by default** (measured on 15.1.3 with a plain `CreateMap`) | Default settings **overflow the stack**; correct with `UseReferenceHandling` | Default settings **overflow the stack**; correct with `PreserveReference` |
+| **Circular Refs**    | Terminates and returns a usable object, with no configuration. The member that would repeat an instance already being mapped is left null | **Preserves the reference by default** (measured on 15.1.3 with a plain `CreateMap`) | Default settings **overflow the stack**; correct with `UseReferenceHandling` | Default settings **overflow the stack**; correct with `PreserveReference` |
 | **Memory Bounded**   | **LRU Option**   | No           | N/A          | No           |
 | **Cache Statistics** | **Yes**          | No           | N/A          | No           |
 | **Integrated Validation** | **Yes**     | No           | No           | No           |
@@ -243,7 +243,7 @@ loops side by side.
 | **The compiler must prove every pair maps** | **Mapperly** | A pair it cannot generate does not compile. Mapsicle warns and falls back, which is safer at run time and weaker as a guarantee |
 | **AOT, and nothing may fall back to reflection** | **Mapperly** | Mapsicle's declared pairs run under NativeAOT, but publishing reports trim and AOT analysis warnings from the runtime fallback, and an undeclared pair throws `NotSupportedException` at run time. Mapperly has no such path to leave open by accident |
 | **AOT, and you will declare every pair** | **Mapsicle** or **Mapperly** | Both work. Check the build for `MSG001` if you pick Mapsicle |
-| **An object graph with reference cycles** | **AutoMapper**, or **Mapsicle** | AutoMapper preserves the reference so the cycle survives intact. Mapsicle terminates and returns something usable, but expands the cycle to `MaxDepth` (32) nested copies before it stops. Mapperly and Mapster both abort the process on default settings, and both are correct with one line of configuration |
+| **An object graph with reference cycles** | **AutoMapper**, or **Mapsicle** | AutoMapper preserves the reference so the cycle survives intact. Mapsicle terminates and returns something usable, and leaves the member that closes the cycle null. Mapperly and Mapster both abort the process on default settings, and both are correct with one line of configuration |
 | **Quick prototyping, zero setup** | **Mapsicle** or **Mapster** | Neither asks for configuration. Mapsicle additionally lets you add the generator later without touching a call site |
 | **A large graph you do not want to declare** | **Mapsicle** or **Mapster** | Neither needs a line of setup. An undeclared Mapsicle pair is 1.80x hand written and still 1.4x faster than AutoMapper; Mapster is 1.09x with no declaration at all |
 | **Need integrated validation** | **Mapsicle** | `Mapsicle.Validation`, no equivalent in any of the other three |
@@ -2167,12 +2167,12 @@ A failure there means one of these statements stopped being true.
 - Post-mapping validation → `Mapsicle.Validation`
 
 ⚠️ **Partial Support:**
-- Cycles are not preserved. A self-referencing object maps as nested copies down to `MaxDepth`, then stops at the repeated instance, where AutoMapper keeps the reference.
+- Cycles are not preserved. A self-referencing object maps once, and the member that points back at it is left null, where AutoMapper keeps the reference.
 - EF Core ProjectTo works with `ForMember` expressions. A member with a `ResolveUsing` delegate or a `Condition` is left out of the projection
 
 ### Behavioral Differences from AutoMapper
 
-- **Circular references**: Expanded to `MaxDepth` nested copies, then the repeated member is left null. Nothing throws, and the reference is not preserved
+- **Circular references**: The member that points back at an instance already being mapped is left null. Nothing throws, and the reference is not preserved
 - **Null safety**: More aggressive null-safe navigation (fewer NullReferenceException). A null
   reference-typed source mapped to a `string` destination yields `null` rather than throwing.
 - **`Map(destination)` is not atomic**: it writes properties in order, so a setter that throws
