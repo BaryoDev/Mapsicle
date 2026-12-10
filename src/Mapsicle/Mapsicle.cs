@@ -1136,7 +1136,10 @@ namespace Mapsicle
                     if (!seen.Add(held)) continue;
                     pending.Push(held);
 
-                    foreach (var derived in DerivedClassesOf(held))
+                    var derivedClasses = DerivedClassesOf(held);
+                    if (derivedClasses is null) return true;
+
+                    foreach (var derived in derivedClasses)
                     {
                         if (derived.IsAssignableFrom(type)) return true;
                         if (seen.Add(derived)) pending.Push(derived);
@@ -1169,7 +1172,8 @@ namespace Mapsicle
 
         /// <summary>The classes in <paramref name="type"/>'s own assembly that derive from it, at any depth.</summary>
         /// <remarks>Read once per assembly, when a pair is first planned.</remarks>
-        private static IReadOnlyList<Type> DerivedClassesOf(Type type)
+        /// <returns>Null when a generic one cannot be closed over the arguments of <paramref name="type"/>.</returns>
+        private static IReadOnlyList<Type>? DerivedClassesOf(Type type)
         {
             if (type.IsSealed || type.IsValueType || type.IsInterface) return Array.Empty<Type>();
 
@@ -1192,7 +1196,8 @@ namespace Mapsicle
 
                     for (var at = candidate.BaseType; at != null && at.Assembly == assembly; at = at.BaseType)
                     {
-                        if (!found.TryGetValue(at, out var list)) found[at] = list = new List<Type>();
+                        var key = BaseKey(at);
+                        if (!found.TryGetValue(key, out var list)) found[key] = list = new List<Type>();
                         list.Add(candidate);
                     }
                 }
@@ -1200,7 +1205,79 @@ namespace Mapsicle
                 return found;
             });
 
-            return byBase.TryGetValue(type, out var derived) ? derived : (IReadOnlyList<Type>)Array.Empty<Type>();
+            if (!byBase.TryGetValue(BaseKey(type), out var candidates)) return Array.Empty<Type>();
+            if (!type.IsGenericType && !candidates.Exists(c => c.ContainsGenericParameters)) return candidates;
+
+            // Keyed by the generic definition, so Dog<T> : Pet<T> is found for Pet<int>. It is
+            // closed over the member's own arguments; one whose arguments cannot be read off its
+            // base could close over anything, and the caller then assumes the cycle.
+            var derived = new List<Type>();
+            foreach (var candidate in candidates)
+            {
+                var closed = candidate;
+                if (candidate.ContainsGenericParameters && !TryClose(candidate, type, out closed)) return null;
+                if (closed != null && closed != type && type.IsAssignableFrom(closed)) derived.Add(closed);
+            }
+
+            return derived;
+        }
+
+        private static Type BaseKey(Type type) =>
+            type.IsGenericType && !type.IsGenericTypeDefinition ? type.GetGenericTypeDefinition() : type;
+
+        /// <summary>
+        /// Closes an open derived class over the arguments of <paramref name="baseType"/>, or
+        /// leaves <paramref name="closed"/> null when it cannot derive from it.
+        /// </summary>
+        /// <returns>False when an argument of the derived class is not fixed by its base.</returns>
+        private static bool TryClose(Type candidate, Type baseType, out Type? closed)
+        {
+            closed = null;
+
+            var at = candidate.BaseType;
+            while (at != null && BaseKey(at) != BaseKey(baseType)) at = at.BaseType;
+            if (at is null) return true;
+
+            var parameters = candidate.GetGenericArguments();
+            var bound = new Type?[parameters.Length];
+            if (at.IsGenericType)
+            {
+                var declared = at.GetGenericArguments();
+                var actual = baseType.GetGenericArguments();
+                for (var i = 0; i < declared.Length; i++)
+                {
+                    if (declared[i].IsGenericParameter && declared[i].DeclaringType == candidate)
+                    {
+                        var position = declared[i].GenericParameterPosition;
+                        if (bound[position] != null && bound[position] != actual[i]) return true;
+                        bound[position] = actual[i];
+                    }
+                    else if (declared[i].ContainsGenericParameters)
+                    {
+                        return false;
+                    }
+                    else if (declared[i] != actual[i])
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            for (var i = 0; i < bound.Length; i++)
+            {
+                if (bound[i] is null) return false;
+            }
+
+            try
+            {
+                closed = candidate.MakeGenericType(bound!);
+            }
+            catch (ArgumentException)
+            {
+                // A constraint the arguments do not meet, so no such class can be held.
+            }
+
+            return true;
         }
 
         /// <summary>The type a member can hold an instance of, or null when it holds no reference.</summary>
