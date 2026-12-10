@@ -573,7 +573,21 @@ namespace Mapsicle.Fluent
         TDest Map<TSource, TDest>(TSource source, TDest destination);
     }
 
-    internal class FluentMapper : IMapper
+    /// <summary>A mapper that can say which configuration it maps by.</summary>
+    /// <remarks>
+    /// Audit and NamingConventions read the configuration to learn which members a pair ignores
+    /// or resolves. They used to ask whether the mapper was a <c>FluentMapper</c>, so a mapper
+    /// wrapped in <c>CachedMapper</c> looked like one with no configuration: the audit reported
+    /// an ignored member as mapped and carried its source value, and the convention pass filled
+    /// it. A wrapper passes the question on to the mapper it wraps.
+    /// </remarks>
+    internal interface IConfiguredMapper
+    {
+        /// <summary>The configuration, or null when the mapper cannot tell.</summary>
+        MapperConfiguration? Configuration { get; }
+    }
+
+    internal class FluentMapper : IMapper, IConfiguredMapper
     {
         private readonly MapperConfiguration _config;
         private readonly ConcurrentDictionary<(Type, Type), Delegate> _compiledMappers = new();
@@ -590,6 +604,8 @@ namespace Mapsicle.Fluent
         }
 
         internal MapperConfiguration Configuration => _config;
+
+        MapperConfiguration? IConfiguredMapper.Configuration => _config;
 
         public TDest? Map<TDest>(object? source)
         {

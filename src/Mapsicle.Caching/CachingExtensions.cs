@@ -471,7 +471,7 @@ namespace Mapsicle.Caching
     /// properties and fields do not show, such as a <c>JsonElement</c>, a stream or a type with a
     /// private field that is not an auto-property's.
     /// </remarks>
-    public class CachedMapper : IMapper
+    public class CachedMapper : IMapper, IConfiguredMapper
     {
         private readonly IMapper _innerMapper;
         private readonly IMemoryCache _cache;
@@ -496,6 +496,11 @@ namespace Mapsicle.Caching
             _options = options ?? new CachedMappingOptions();
             _lane = LaneFor(_innerMapper);
         }
+
+        // The wrapped mapper's configuration. Audit and NamingConventions ask for it, and
+        // without this a cached mapper looked like one with nothing configured.
+        MapperConfiguration? IConfiguredMapper.Configuration =>
+            (_innerMapper as IConfiguredMapper)?.Configuration;
 
         /// <inheritdoc/>
         public TDest? Map<TDest>(object? source)

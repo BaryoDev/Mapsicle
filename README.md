@@ -1184,6 +1184,11 @@ var config = new MapperConfiguration(cfg =>
 var orders = _context.Orders.ProjectTo<Order, OrderDto>(config).ToList();
 ```
 
+`Ignore` and `MapFrom` apply at every level of the projection. A member configured with
+`ResolveUsing` or `Condition` is left out of it and keeps the value the destination type gives it,
+because both are delegates and a query cannot carry one. `Mapper.Logger` names each member left out.
+`Map` on the same configuration runs the resolver and asks the condition.
+
 ---
 
 ## Package 4: Mapsicle.Validation
@@ -2163,7 +2168,7 @@ A failure there means one of these statements stopped being true.
 
 ⚠️ **Partial Support:**
 - Cycles are not preserved. A self-referencing object maps as nested copies down to `MaxDepth`, then stops at the repeated instance, where AutoMapper keeps the reference.
-- EF Core ProjectTo works with `ForMember` expressions, but not `ResolveUsing` delegates
+- EF Core ProjectTo works with `ForMember` expressions. A member with a `ResolveUsing` delegate or a `Condition` is left out of the projection
 
 ### Behavioral Differences from AutoMapper
 
