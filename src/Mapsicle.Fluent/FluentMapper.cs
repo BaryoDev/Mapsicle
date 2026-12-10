@@ -1877,16 +1877,20 @@ namespace Mapsicle.Fluent
         {
             private static readonly ConcurrentDictionary<Type, CollectionShape?> Shapes = new();
 
-            private readonly Func<FluentMapper, System.Collections.IEnumerable, Type?, object?> _map;
+            private readonly Func<FluentMapper, System.Collections.IEnumerable, Type?, bool, object?> _map;
 
-            private CollectionShape(Func<FluentMapper, System.Collections.IEnumerable, Type?, object?> map) => _map = map;
+            private CollectionShape(Func<FluentMapper, System.Collections.IEnumerable, Type?, bool, object?> map) => _map = map;
 
             /// <summary>The filled collection, or null when the source is not a shape this fills.</summary>
             /// <param name="mapper">The mapper the elements go through.</param>
             /// <param name="source">The collection to read.</param>
             /// <param name="declared">What the holder of the collection declares it as, when that is not its own type.</param>
-            internal object? Map(FluentMapper mapper, System.Collections.IEnumerable source, Type? declared = null) =>
-                _map(mapper, source, declared);
+            /// <param name="keepUnpaired">
+            /// Puts an element no pair or converter applies to into the result as it is, instead of
+            /// a copy made by convention. For a member the convention pass would hand over whole.
+            /// </param>
+            internal object? Map(FluentMapper mapper, System.Collections.IEnumerable source, Type? declared = null, bool keepUnpaired = false) =>
+                _map(mapper, source, declared, keepUnpaired);
 
             internal static CollectionShape? Of(Type destType) => Shapes.GetOrAdd(destType, Build);
 
@@ -1950,29 +1954,54 @@ namespace Mapsicle.Fluent
             {
                 if (asArray)
                 {
-                    return new CollectionShape(static (mapper, source, declared) => Collect<TElement>(mapper, source, declared).ToArray());
+                    return new CollectionShape(static (mapper, source, declared, keep) => Collect<TElement>(mapper, source, declared, keep).ToArray());
                 }
                 if (asSet)
                 {
-                    return new CollectionShape(static (mapper, source, declared) => new HashSet<TElement>(Collect<TElement>(mapper, source, declared)));
+                    return new CollectionShape(static (mapper, source, declared, keep) => new HashSet<TElement>(Collect<TElement>(mapper, source, declared, keep)));
                 }
-                return new CollectionShape(static (mapper, source, declared) => Collect<TElement>(mapper, source, declared));
+                return new CollectionShape(static (mapper, source, declared, keep) => Collect<TElement>(mapper, source, declared, keep));
             }
 
             // A dictionary is not covariant in its values, so its own type is all there is to ask.
             private static CollectionShape BuildDictionaryFor<TKey, TValue>() where TKey : notnull =>
-                new CollectionShape(static (mapper, source, _) =>
-                    source is System.Collections.IDictionary dictionary ? Fill<TKey, TValue>(mapper, dictionary) : null);
+                new CollectionShape(static (mapper, source, _, keep) =>
+                    source is System.Collections.IDictionary dictionary ? Fill<TKey, TValue>(mapper, dictionary, keep) : null);
 
-            private static Dictionary<TKey, TValue> Fill<TKey, TValue>(FluentMapper mapper, System.Collections.IDictionary source)
+            private static Dictionary<TKey, TValue> Fill<TKey, TValue>(FluentMapper mapper, System.Collections.IDictionary source, bool keepUnpaired)
                 where TKey : notnull
             {
                 var result = new Dictionary<TKey, TValue>(source.Count);
 
+                // A key goes through the pair or converter that applies to it, as a value does. It
+                // used to be handed over as it was whenever it already had the key type, so an
+                // Admin used as a key kept the password its pair ignores.
+                Type? keyResolvedFor = null;
+                OverridePlan? keyPlan = null;
+
                 foreach (System.Collections.DictionaryEntry entry in source)
                 {
-                    var key = entry.Key is TKey same ? same : mapper.MapInternal<TKey>(entry.Key, entry.Key.GetType());
+                    var keyType = entry.Key.GetType();
+                    if (!ReferenceEquals(keyType, keyResolvedFor))
+                    {
+                        keyResolvedFor = keyType;
+                        keyPlan = mapper.PlanOrTie<TKey>(keyType);
+                        if (keyPlan.Tied != null) keyPlan = mapper.Untie<TKey>(keyPlan, keyType, DeclaredArgument(source.GetType(), 0));
+                    }
+
+                    var keyPaired = keyPlan!.Converter != null || keyPlan.TypeMap != null;
+                    var key = !keyPaired && entry.Key is TKey same ? same : mapper.MapInternal<TKey>(entry.Key, keyType, keyPlan);
                     if (key is null) continue;
+
+                    // Two keys the source tells apart can map to one the destination does not, a
+                    // record with fewer members for instance. The second used to replace the
+                    // first without a word.
+                    if (keyPaired && result.ContainsKey(key))
+                    {
+                        throw new InvalidOperationException(
+                            $"Two keys of the source dictionary map to the same {typeof(TKey).Name} key in " +
+                            $"Dictionary<{typeof(TKey).Name}, {typeof(TValue).Name}>, so one entry would replace the other.");
+                    }
 
                     if (entry.Value is null)
                     {
@@ -1982,28 +2011,31 @@ namespace Mapsicle.Fluent
 
                     var valueType = entry.Value.GetType();
                     var plan = mapper.PlanOrTie<TValue>(valueType);
-                    if (plan.Tied != null) plan = mapper.Untie<TValue>(plan, valueType, DeclaredValueType(source.GetType()));
+                    if (plan.Tied != null) plan = mapper.Untie<TValue>(plan, valueType, DeclaredArgument(source.GetType(), 1));
 
-                    result[key] = mapper.MapInternal<TValue>(entry.Value, valueType, plan)!;
+                    result[key] = keepUnpaired && plan.Converter is null && plan.TypeMap is null && entry.Value is TValue kept
+                        ? kept
+                        : mapper.MapInternal<TValue>(entry.Value, valueType, plan)!;
                 }
 
                 return result;
             }
 
-            private static Type? DeclaredValueType(Type dictionaryType)
+            /// <summary>The key (0) or value (1) type the dictionary declares.</summary>
+            private static Type? DeclaredArgument(Type dictionaryType, int index)
             {
                 foreach (var contract in dictionaryType.GetInterfaces())
                 {
                     if (contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IDictionary<,>))
                     {
-                        return contract.GetGenericArguments()[1];
+                        return contract.GetGenericArguments()[index];
                     }
                 }
 
                 return null;
             }
 
-            private static List<TElement> Collect<TElement>(FluentMapper mapper, System.Collections.IEnumerable source, Type? declared)
+            private static List<TElement> Collect<TElement>(FluentMapper mapper, System.Collections.IEnumerable source, Type? declared, bool keepUnpaired)
             {
                 var result = source is System.Collections.ICollection sized
                     ? new List<TElement>(sized.Count)
@@ -2056,6 +2088,12 @@ namespace Mapsicle.Fluent
                     // A converter replaces the whole mapping, and an element that is itself a
                     // collection is not a shape this loop resolves, so both go back through the
                     // entry point.
+                    if (keepUnpaired && plan!.Converter is null && plan.TypeMap is null && item is TElement kept)
+                    {
+                        result.Add(kept);
+                        return;
+                    }
+
                     result.Add(plan!.Converter != null || CollectionShapeFor<TElement>.Shape != null
                         ? mapper.MapInternal<TElement>(item, itemType)!
                         : mapper.MapResolved<TElement>(item, plan)!);
@@ -2434,8 +2472,19 @@ namespace Mapsicle.Fluent
                 // A collection is rebuilt only when every element is certain to have a map.
                 // Otherwise an element with none would come back as a copy made by convention,
                 // where today it is the same instance.
-                return ElementsAlwaysHaveAMap(sourceMember, destMember)
-                    ? NewHolder(destMember, Unconfigured.ByConvention, sourceMember)
+                if (ElementsAlwaysHaveAMap(sourceMember, destMember))
+                {
+                    return NewHolder(destMember, Unconfigured.ByConvention, sourceMember);
+                }
+
+                // A pair for a derived type or an interface of the element can still apply to
+                // what the collection holds. A List<User> holding an Admin was handed over whole,
+                // so CreateMap<Admin, User>().ForMember(d => d.Password, o => o.Ignore()) never
+                // ran and the Admin kept its password, where a member declared User was mapped.
+                // The collection is rebuilt, each element that has a pair is mapped through it,
+                // and every other element is the same instance it was.
+                return ElementsMayHaveAMap(sourceMember, destMember)
+                    ? NewHolder(destMember, Unconfigured.SharedElements, sourceMember)
                     : null;
             }
 
@@ -2458,26 +2507,7 @@ namespace Mapsicle.Fluent
 
         private bool ElementsAlwaysHaveAMap(Type sourceType, Type destType)
         {
-            var sourceItem = PropertyConversion.ElementTypeOf(sourceType);
-            if (sourceItem is null) return false;
-
-            Type destItem;
-            if (destType.IsArray)
-            {
-                destItem = destType.GetElementType()!;
-            }
-            else
-            {
-                var arguments = destType.GetGenericArguments();
-                destItem = arguments[arguments.Length - 1];
-
-                // A dictionary is filled value by value, and enumerates as key and value pairs.
-                if (arguments.Length == 2)
-                {
-                    if (!sourceItem.IsGenericType || sourceItem.GetGenericTypeDefinition() != typeof(KeyValuePair<,>)) return false;
-                    sourceItem = sourceItem.GetGenericArguments()[1];
-                }
-            }
+            if (!TryElementTypes(sourceType, destType, out var sourceItem, out var destItem)) return false;
 
             if (CollectionShape.Of(destItem) != null)
             {
@@ -2492,6 +2522,78 @@ namespace Mapsicle.Fluent
             return false;
         }
 
+        /// <summary>
+        /// Whether a pair in the configuration can apply to some element the collection may hold,
+        /// counting pairs for a derived type or an interface of the declared element.
+        /// </summary>
+        /// <remarks>
+        /// The same question <see cref="SharedMemberHolder"/> asks of a single member, asked of the
+        /// element. An element that is itself a collection is left out.
+        /// </remarks>
+        private bool ElementsMayHaveAMap(Type sourceType, Type destType)
+        {
+            if (!TryElementTypes(sourceType, destType, out var sourceItem, out var destItem)) return false;
+
+            // A dictionary's keys are mapped through their pair as its values are, so a pair for
+            // the key type is reason enough to rebuild it.
+            if (PairedKeyTypes(sourceType, destType) is { } keys && MayHaveAMap(keys.Source, keys.Dest)) return true;
+
+            return CollectionShape.Of(destItem) == null && MayHaveAMap(sourceItem, destItem);
+        }
+
+        private bool MayHaveAMap(Type sourceItem, Type destItem)
+        {
+            foreach (var map in _config.GetAllTypeMaps())
+            {
+                if (!map.DestinationType.IsAssignableFrom(destItem)) continue;
+
+                if (map.SourceType.IsAssignableFrom(sourceItem) || sourceItem.IsAssignableFrom(map.SourceType)
+                    || map.SourceType.IsInterface || sourceItem.IsInterface)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>The key types of a dictionary pair, or null when the pair is not two dictionaries.</summary>
+        private static (Type Source, Type Dest)? PairedKeyTypes(Type sourceType, Type destType)
+        {
+            if (destType.IsArray || destType.GetGenericArguments().Length != 2) return null;
+
+            var sourcePair = PropertyConversion.ElementTypeOf(sourceType);
+            if (sourcePair is null || !sourcePair.IsGenericType || sourcePair.GetGenericTypeDefinition() != typeof(KeyValuePair<,>)) return null;
+
+            return (sourcePair.GetGenericArguments()[0], destType.GetGenericArguments()[0]);
+        }
+
+        /// <summary>What each side of a collection pair holds, the value for a dictionary.</summary>
+        private static bool TryElementTypes(Type sourceType, Type destType, out Type sourceItem, out Type destItem)
+        {
+            destItem = null!;
+            sourceItem = PropertyConversion.ElementTypeOf(sourceType)!;
+            if (sourceItem is null) return false;
+
+            if (destType.IsArray)
+            {
+                destItem = destType.GetElementType()!;
+                return true;
+            }
+
+            var arguments = destType.GetGenericArguments();
+            destItem = arguments[arguments.Length - 1];
+
+            // A dictionary is filled value by value, and enumerates as key and value pairs.
+            if (arguments.Length == 2)
+            {
+                if (!sourceItem.IsGenericType || sourceItem.GetGenericTypeDefinition() != typeof(KeyValuePair<,>)) return false;
+                sourceItem = sourceItem.GetGenericArguments()[1];
+            }
+
+            return true;
+        }
+
         /// <summary>What a nested call does with an instance no pair in the configuration applies to.</summary>
         private enum Unconfigured
         {
@@ -2500,6 +2602,12 @@ namespace Mapsicle.Fluent
 
             /// <summary>Hands the instance over as it is, for a member the convention pass assigns by reference.</summary>
             Shared,
+
+            /// <summary>
+            /// For a collection the convention pass assigns by reference: a new collection, with
+            /// each element a pair applies to mapped and every other element handed over as it is.
+            /// </summary>
+            SharedElements,
         }
 
         // named is what the source member, or the collection it fills from, is declared to hold.
@@ -2776,6 +2884,7 @@ namespace Mapsicle.Fluent
                 if (source is null) return default;
 
                 var sourceType = source.GetType();
+                if (_unconfigured == Unconfigured.SharedElements) return MapElements(source, sourceType);
                 if (!ReferenceEquals(sourceType, _named)) return MapHeldAs(source, sourceType);
 
                 var plan = PlanFor(sourceType);
@@ -2783,6 +2892,26 @@ namespace Mapsicle.Fluent
                 return _unconfigured == Unconfigured.Shared && plan.Converter is null && plan.TypeMap is null
                     ? (TDest)source
                     : _mapper.MapInternal<TDest>(source, sourceType, plan);
+            }
+
+            /// <summary>
+            /// Rebuilds a collection the convention pass would hand over whole, mapping each
+            /// element a pair applies to and keeping every other element as it is.
+            /// </summary>
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+            private TDest? MapElements(object source, Type sourceType)
+            {
+                var plan = PlanFor(sourceType);
+                var unpaired = plan.Converter is null && plan.TypeMap is null;
+
+                if (unpaired
+                    && source is System.Collections.IEnumerable sequence
+                    && CollectionShapeFor<TDest>.Shape?.Map(_mapper, sequence, _named, keepUnpaired: true) is { } filled)
+                {
+                    return (TDest)filled;
+                }
+
+                return unpaired ? (TDest)source : _mapper.MapInternal<TDest>(source, sourceType, plan);
             }
 
             /// <summary>

@@ -1068,10 +1068,14 @@ What is not covered:
 - A member that reaches its destination only through a constructor parameter, with no setter, is
   built by the core mapper. A positional record is not this case: its members have `init` setters.
 - A member whose type is the same on both sides is handed over by reference unless a pair in the
-  configuration applies to the instance it holds. A collection whose type is the same on both
-  sides is handed over as it is unless the configuration has a pair from its declared element
-  type: a pair from a derived type or from an interface does not reach its elements. A public
-  field and a flattened member are always handed over by reference.
+  configuration applies to the instance it holds. A list, array, set or dictionary whose type is
+  the same on both sides is handed over as it is unless a pair in the configuration can apply to
+  an element, a pair from a derived type or an interface included. When one can, the collection
+  is rebuilt: each element a pair applies to is mapped through it and every other element is the
+  same instance. A dictionary key goes through the pair that applies to it as a value does, and
+  two source keys that map to one destination key throw `InvalidOperationException`. An element
+  that is itself a collection is not looked into. A public field and a
+  flattened member are always handed over by reference.
 - A destination declared as a nullable struct stays null even when a pair onto the struct is
   configured: a `UserDto?` member, a `List<UserDto?>` and `Map<UserDto?>(user)`, where `UserDto`
   is a struct. Nothing is copied into it. Declare it as the struct.
