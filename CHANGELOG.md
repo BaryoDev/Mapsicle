@@ -47,7 +47,14 @@ change a major version exists to signal.
   declared `User` was mapped and the password left out. The collection is now rebuilt when a pair
   for a derived type or an interface of the element can apply: each element a pair applies to is
   mapped through it, and every other element is the same instance it was. Such a member is a new
-  collection instead of the source's own.
+  collection instead of the source's own; a rebuilt `HashSet` or `Dictionary` keeps the source's
+  comparer. **Not covered**: only a member holding exactly a `List<T>`, an array, a `HashSet<T>`
+  or a `Dictionary<TKey, TValue>` is rebuilt. `Stack<T>`, `Queue<T>`, `LinkedList<T>`,
+  `Collection<T>`, `ReadOnlyCollection<T>`, `ObservableCollection<T>`, `SortedSet<T>`,
+  `SortedDictionary`, `ConcurrentDictionary`, `ReadOnlyDictionary`, the immutable collections, a
+  subclass of `List<T>`, nested collections (`List<List<T>>`, `Dictionary<TKey, List<T>>`,
+  `T[][]`) and elements or keys declared `object` are still handed over whole, as in 2.6.0, so a
+  pair is not applied to what they hold.
 - `Mapsicle.Fluent`: a dictionary key was handed over as it was whenever it already had the key
   type, so a pair that applied to it never ran. An `Admin` used as a key kept the password its
   pair ignores, in a member and at the top level, and a dictionary whose only configured type was
@@ -71,7 +78,9 @@ change a major version exists to signal.
   query, so such a member is now left out of the projection and keeps the value the destination
   type gives it. `Mapper.Logger` names each one. **A member with a `Condition` that would have
   been true is left out too**, since the query cannot ask it. Use `MapFrom` with an expression for
-  a member that has to be projected.
+  a member that has to be projected. **Not covered**: a nested member or a list whose type is the
+  same on both sides is still projected as it is, so a pair onto that same type, such as
+  `CreateMap<Customer, Customer>()` with an `Ignore`, is not applied to it (as in 2.6.0).
 - `Mapsicle.Audit` and `Mapsicle.NamingConventions`: a fluent mapper wrapped in `CachedMapper` was
   treated as having no configuration. `MapWithAudit` reported a member the pair ignores as mapped
   and put its source value, a password for example, in the audit entry. `MapWithConvention` copied

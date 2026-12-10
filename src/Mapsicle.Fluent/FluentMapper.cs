@@ -1945,7 +1945,14 @@ namespace Mapsicle.Fluent
 
             private readonly Func<FluentMapper, System.Collections.IEnumerable, Type?, bool, object?> _map;
 
-            private CollectionShape(Func<FluentMapper, System.Collections.IEnumerable, Type?, bool, object?> map) => _map = map;
+            private CollectionShape(Func<FluentMapper, System.Collections.IEnumerable, Type?, bool, object?> map, Type builds)
+            {
+                _map = map;
+                Builds = builds;
+            }
+
+            /// <summary>The concrete type this shape builds: a list, an array, a HashSet or a Dictionary.</summary>
+            internal Type Builds { get; }
 
             /// <summary>The filled collection, or null when the source is not a shape this fills.</summary>
             /// <param name="mapper">The mapper the elements go through.</param>
@@ -2020,24 +2027,37 @@ namespace Mapsicle.Fluent
             {
                 if (asArray)
                 {
-                    return new CollectionShape(static (mapper, source, declared, keep) => Collect<TElement>(mapper, source, declared, keep).ToArray());
+                    return new CollectionShape(
+                        static (mapper, source, declared, keep) => Collect<TElement>(mapper, source, declared, keep).ToArray(),
+                        typeof(TElement[]));
                 }
                 if (asSet)
                 {
-                    return new CollectionShape(static (mapper, source, declared, keep) => new HashSet<TElement>(Collect<TElement>(mapper, source, declared, keep)));
+                    // The source set's comparer is kept. A set built with the default one stopped
+                    // finding what a case-insensitive or custom comparer had found.
+                    return new CollectionShape(
+                        static (mapper, source, declared, keep) => new HashSet<TElement>(
+                            Collect<TElement>(mapper, source, declared, keep), (source as HashSet<TElement>)?.Comparer),
+                        typeof(HashSet<TElement>));
                 }
-                return new CollectionShape(static (mapper, source, declared, keep) => Collect<TElement>(mapper, source, declared, keep));
+                return new CollectionShape(
+                    static (mapper, source, declared, keep) => Collect<TElement>(mapper, source, declared, keep),
+                    typeof(List<TElement>));
             }
 
             // A dictionary is not covariant in its values, so its own type is all there is to ask.
             private static CollectionShape BuildDictionaryFor<TKey, TValue>() where TKey : notnull =>
-                new CollectionShape(static (mapper, source, _, keep) =>
-                    source is System.Collections.IDictionary dictionary ? Fill<TKey, TValue>(mapper, dictionary, keep) : null);
+                new CollectionShape(
+                    static (mapper, source, _, keep) =>
+                        source is System.Collections.IDictionary dictionary ? Fill<TKey, TValue>(mapper, dictionary, keep) : null,
+                    typeof(Dictionary<TKey, TValue>));
 
             private static Dictionary<TKey, TValue> Fill<TKey, TValue>(FluentMapper mapper, System.Collections.IDictionary source, bool keepUnpaired)
                 where TKey : notnull
             {
-                var result = new Dictionary<TKey, TValue>(source.Count);
+                // The source dictionary's comparer is kept, so a case-insensitive one still finds
+                // "ROOT" after the map.
+                var result = new Dictionary<TKey, TValue>(source.Count, (source as Dictionary<TKey, TValue>)?.Comparer);
 
                 // A key goes through the pair or converter that applies to it, as a value does. It
                 // used to be handed over as it was whenever it already had the key type, so an
@@ -2992,9 +3012,16 @@ namespace Mapsicle.Fluent
                 var plan = PlanFor(sourceType);
                 var unpaired = plan.Converter is null && plan.TypeMap is null;
 
+                // Rebuilt only when the result is the same kind of collection as the source: a
+                // List, an array, a HashSet or a Dictionary, the last two with the source's
+                // comparer. Anything else, a SortedDictionary or a Queue behind an interface
+                // member for instance, is handed over whole as before, rather than come back as
+                // another type.
                 if (unpaired
                     && source is System.Collections.IEnumerable sequence
-                    && CollectionShapeFor<TDest>.Shape?.Map(_mapper, sequence, _named, keepUnpaired: true) is { } filled)
+                    && CollectionShapeFor<TDest>.Shape is { } shape
+                    && ReferenceEquals(sourceType, shape.Builds)
+                    && shape.Map(_mapper, sequence, _named, keepUnpaired: true) is { } filled)
                 {
                     return (TDest)filled;
                 }

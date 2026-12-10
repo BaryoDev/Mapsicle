@@ -189,6 +189,79 @@ namespace Mapsicle.Fluent.Tests
             Assert.All(copy.Scores!.Keys.Where(k => k.Name == "root"), k => Assert.Null(k.Password));
         }
 
+        // ---- What the rebuilt collection keeps from the source -------------------------------------
+        // A rebuilt dictionary or set used to get the default comparer, so a case-insensitive
+        // dictionary stopped finding "ROOT", and an IDictionary member holding a SortedDictionary
+        // came back as a Dictionary. 2.6.0 handed all three over whole.
+
+        public class CepLookup
+        {
+            public Dictionary<string, CepUser>? ByName { get; set; }
+            public HashSet<CepUser>? Seen { get; set; }
+            public IDictionary<string, CepUser>? Sorted { get; set; }
+            public IEnumerable<CepUser>? Queued { get; set; }
+        }
+
+        private sealed class ByNameComparer : IEqualityComparer<CepUser>
+        {
+            public bool Equals(CepUser? x, CepUser? y) => string.Equals(x?.Name, y?.Name, StringComparison.Ordinal);
+            public int GetHashCode(CepUser obj) => obj.Name.GetHashCode();
+        }
+
+        [Fact]
+        public void ARebuiltDictionaryKeepsTheSourceComparer()
+        {
+            var mapper = AdminPasswordIgnored();
+            var lookup = new CepLookup
+            {
+                ByName = new Dictionary<string, CepUser>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["root"] = new CepAdmin { Name = "root", Password = "hunter2" },
+                },
+            };
+
+            var copy = mapper.Map<CepLookup>(lookup)!;
+
+            Assert.NotSame(lookup.ByName, copy.ByName);
+            Assert.Same(StringComparer.OrdinalIgnoreCase, copy.ByName!.Comparer);
+            Assert.True(copy.ByName.ContainsKey("ROOT"));
+            Assert.Null(copy.ByName["ROOT"].Password);
+        }
+
+        [Fact]
+        public void ARebuiltSetKeepsTheSourceComparer()
+        {
+            var mapper = AdminPasswordIgnored();
+            var comparer = new ByNameComparer();
+            var lookup = new CepLookup { Seen = new HashSet<CepUser>(comparer) { new CepAdmin { Name = "root", Password = "hunter2" } } };
+
+            var copy = mapper.Map<CepLookup>(lookup)!;
+
+            Assert.Same(comparer, copy.Seen!.Comparer);
+            Assert.Contains(new CepUser { Name = "root" }, copy.Seen);
+            Assert.Null(Assert.Single(copy.Seen).Password);
+        }
+
+        [Fact]
+        public void ACollectionOfAShapeThatCannotBeRebuiltFaithfullyKeepsItsType()
+        {
+            // Not rebuilt, as in 2.6.0: a SortedDictionary or a Queue behind an interface member
+            // would come back as another type. The element keeps what it holds, which the
+            // changelog states as a limit.
+            var mapper = AdminPasswordIgnored();
+            var admin = new CepAdmin { Name = "root", Password = "hunter2" };
+            var lookup = new CepLookup
+            {
+                Sorted = new SortedDictionary<string, CepUser>(StringComparer.Ordinal) { ["root"] = admin },
+                Queued = new Queue<CepUser>(new CepUser[] { admin }),
+            };
+
+            var copy = mapper.Map<CepLookup>(lookup)!;
+
+            Assert.Same(lookup.Sorted, copy.Sorted);
+            Assert.Same(lookup.Queued, copy.Queued);
+        }
+
         [Fact]
         public void ACollectionNoPairCanApplyToIsStillHandedOverWhole()
         {

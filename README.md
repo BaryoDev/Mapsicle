@@ -1072,10 +1072,17 @@ What is not covered:
   the same on both sides is handed over as it is unless a pair in the configuration can apply to
   an element, a pair from a derived type or an interface included. When one can, the collection
   is rebuilt: each element a pair applies to is mapped through it and every other element is the
-  same instance. A dictionary key goes through the pair that applies to it as a value does, and
-  two source keys that map to one destination key throw `InvalidOperationException`. An element
-  that is itself a collection is not looked into. A public field and a
-  flattened member are always handed over by reference.
+  same instance. A rebuilt `HashSet` or `Dictionary` keeps the source's comparer. A dictionary
+  key goes through the pair that applies to it as a value does, and two source keys that map to
+  one destination key throw `InvalidOperationException`. Only a `List<T>`, an array, a
+  `HashSet<T>` or a `Dictionary<TKey, TValue>` is rebuilt, and only when the member holds exactly
+  that type. Every other collection is still handed over whole, with the pair not applied to its
+  elements: `Stack<T>`, `Queue<T>`, `LinkedList<T>`, `Collection<T>`, `ReadOnlyCollection<T>`,
+  `ObservableCollection<T>`, `SortedSet<T>`, `SortedDictionary<TKey, TValue>`,
+  `ConcurrentDictionary<TKey, TValue>`, `ReadOnlyDictionary<TKey, TValue>`, the immutable
+  collections, a subclass of `List<T>`, a collection nested in another (`List<List<T>>`,
+  `Dictionary<TKey, List<T>>`, `T[][]`), and an element or key declared `object`. A public field
+  and a flattened member are always handed over by reference.
 - A destination declared as a nullable struct stays null even when a pair onto the struct is
   configured: a `UserDto?` member, a `List<UserDto?>` and `Map<UserDto?>(user)`, where `UserDto`
   is a struct. Nothing is copied into it. Declare it as the struct.
@@ -1188,6 +1195,10 @@ var orders = _context.Orders.ProjectTo<Order, OrderDto>(config).ToList();
 `ResolveUsing` or `Condition` is left out of it and keeps the value the destination type gives it,
 because both are delegates and a query cannot carry one. `Mapper.Logger` names each member left out.
 `Map` on the same configuration runs the resolver and asks the condition.
+
+Not covered: a nested member or a list whose type is the same on both sides is projected as it
+is, so a pair onto that same type (`CreateMap<Customer, Customer>()` with an `Ignore`) is not
+applied to it. Give the projection a destination type of its own for such a member.
 
 ---
 
