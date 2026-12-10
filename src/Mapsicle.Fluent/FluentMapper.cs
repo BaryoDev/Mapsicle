@@ -2339,13 +2339,12 @@ namespace Mapsicle.Fluent
             // the core, nested members by convention, and the members the configuration reaches
             // were then mapped again: each level of a chain of records built everything below it
             // twice and threw one away, 80,600 reads of one source property for 400 levels.
-            HashSet<string>? decidedByConstructor = null;
+            HashSet<string>? populated = null;
             var constructed = builtByCore && Constructor<TDest>.Compiled is null && !destType.IsValueType
                 ? Mapper.BuildConstructingMapper(sourceType, destType, NestedCall, ConstructedMemberRule)
                 : null;
 
             var decided = ConditionalPasses(sourceType, destType, typeMap, memberConverters, routes, handled, passes);
-            if (decidedByConstructor != null) (decided ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase)).UnionWith(decidedByConstructor);
 
             if (routes.Members != null)
             {
@@ -2362,11 +2361,15 @@ namespace Mapsicle.Fluent
             {
                 passes.Insert(0, ConventionFor(sourceType, destType, handled, routes));
             }
-            else if (constructed is null && routes.Hooked != null)
+            else if (routes.Hooked != null)
             {
                 // The core has already filled every member, so only the ones that have to go back
-                // through this mapper are mapped again.
-                var again = routes.Hooked.Where(name => !handled.Contains(name, StringComparer.OrdinalIgnoreCase)).ToList();
+                // through this mapper are mapped again. Where this mapper built the destination,
+                // that is a member construction did not give this mapper's value to: a
+                // constructor taking string child leaves a ChildDto Child for this pass.
+                var again = routes.Hooked
+                    .Where(name => !handled.Contains(name, StringComparer.OrdinalIgnoreCase) && populated?.Contains(name) != true)
+                    .ToList();
                 if (again.Count > 0)
                 {
                     passes.Insert(0, ConventionFor(sourceType, destType, EveryMemberBut(destType, again), routes));
@@ -2391,11 +2394,16 @@ namespace Mapsicle.Fluent
                 Step = routed != null ? StepFor(sourceType, destType) : null,
             };
 
-            // What the constructor, or an initialiser after it, gives one member. The pair's rules
-            // for the member are applied here, before anything is mapped: the nested pair used to
-            // run, hooks and all, for a member the pair ignores or whose condition was false, and
-            // the value was cleared afterwards. Only a member with a setter is decided here, as
-            // the later passes only ever decided those.
+            // What the constructor, or an initialiser after it, gives one member, applied to what
+            // construction actually populates, a member of a type the value can be assigned to.
+            //
+            // A member with a setter and no rule takes this mapper's value, and no later pass maps
+            // it again. A member the pair ignores, gives a resolver, or puts a condition on takes
+            // the core's convention value, which runs no hook of this mapper, and the conditional
+            // and override passes then decide it as they did in 2.6.0. Deciding it here instead
+            // passed null to a constructor that rejects null, and took the source's own instance
+            // past a pair onto the same type when the condition held. A collection with no setter
+            // that the constructor takes gets this mapper's collection, and is not filled again.
             Expression ConstructedMemberRule(string name, Expression source, Expression sourceValue, Expression mapped)
             {
                 PropertyInfo? member = null;
@@ -2404,13 +2412,12 @@ namespace Mapsicle.Fluent
                     if (string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase)) member = candidate;
                 }
 
-                if (member is null) return mapped;
+                if (member is null || !member.PropertyType.IsAssignableFrom(mapped.Type)) return mapped;
 
                 if (!member.CanWrite)
                 {
-                    // A collection with no setter that the constructor takes. The pass that would
-                    // fill it cleared what the constructor put there and mapped every element
-                    // again, and handed the source's own list, it cleared the source.
+                    // The pass that would fill it cleared what the constructor put there and mapped
+                    // every element again, and handed the source's own list, it cleared the source.
                     if (routes.Members is null || !routes.Members.ContainsKey(member.Name)) return mapped;
 
                     handled.Add(member.Name);
@@ -2422,22 +2429,14 @@ namespace Mapsicle.Fluent
                         : mapped;
                 }
 
-                // The override pass writes the default or the resolver's value.
-                if (typeMap?.IsIgnored(name) == true || ResolverFor(typeMap, memberConverters, name) != null)
+                if (typeMap?.IsIgnored(name) == true || typeMap?.GetCondition(name) != null
+                    || ResolverFor(typeMap, memberConverters, name) != null)
                 {
-                    return Expression.Default(mapped.Type);
+                    return PropertyConversion.TryBuild(sourceValue, sourceValue.Type, mapped.Type, Mapper.BuildNestedMapCall) ?? mapped;
                 }
 
-                var condition = typeMap?.GetCondition(name);
-                if (condition is null) return mapped;
-
-                // Asked once, here, so the conditional and override passes leave the member alone.
-                handled.Add(member.Name);
-                (decidedByConstructor ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase)).Add(member.Name);
-                return Expression.Condition(
-                    Expression.Invoke(Expression.Constant(condition), Expression.Convert(source, typeof(object))),
-                    mapped,
-                    Expression.Default(mapped.Type));
+                (populated ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase)).Add(member.Name);
+                return mapped;
             }
         }
 

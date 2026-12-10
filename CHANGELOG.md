@@ -74,12 +74,17 @@ change a major version exists to signal.
   chain of classes read it 400 times. Since the depth of a linked request body is data, a deep
   enough one cost seconds and gigabytes. Such a destination is now built once, through its
   constructor, with each nested member the configuration reaches mapped by the fluent mapper.
-  A member the pair ignores, gives a resolver, or whose `Condition` is false is not mapped for the
-  constructor, so a nested pair's `BeforeMap` and `AfterMap` do not run for it, and a member the
-  constructor takes is mapped once: its `Condition` is asked once, and a collection with no
-  setter is not cleared and filled again. Such a collection, handed the source's own list of the
-  same type, used to clear the source with it (as in 2.6.0); it is now a new list mapped through
-  the pairs that apply to its elements.
+  Each member is mapped once, and a nested pair's `BeforeMap` and `AfterMap` run once for a
+  member that is mapped and not at all for one a rule leaves out. A member with a setter that the
+  pair ignores, gives a resolver or puts a `Condition` on gets what it got in 2.6.0: the
+  constructor is given the value mapped by convention, and the rule is applied after it. A rule on
+  a member with no setter does nothing, as in 2.6.0, so a collection with no setter that the
+  constructor takes is mapped even under `Condition(_ => false)`. Such a collection is no longer
+  cleared and filled again after the constructor. Handed the source's own list of the same type,
+  that refill used to clear the source (2.6.0 did too); it is now a new list mapped through the
+  pairs that apply to its elements. **Not covered**: a constructor parameter whose member has no
+  setter is still mapped by the core when nothing else on the destination reaches the
+  configuration, so a pair for its type is not applied to it (as in 2.6.0).
 - `Mapsicle.EntityFramework`: `ProjectTo` selected the stored column for a member configured with
   `ResolveUsing` or `Condition`. With `ForMember(d => d.Password, o => o.ResolveUsing(_ => "***"))`
   the projection returned the password, and a member whose `Condition` was false came back filled,
