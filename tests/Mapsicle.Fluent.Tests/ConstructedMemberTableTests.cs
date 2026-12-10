@@ -225,6 +225,30 @@ namespace Mapsicle.Fluent.Tests
             public string? Name { get; set; }
         }
 
+        // A setter with no getter. No rule can name it, so every rule row expects it mapped.
+        public class CmtWriteOnly
+        {
+            private CmtChildView? _child;
+
+            public CmtWriteOnly(CmtChildView child)
+            {
+            }
+
+            public CmtChildView Child { set => _child = value; }
+
+            public CmtChildView? Held => _child;
+        }
+
+        // A constructor-held collection that holds its own source, mapped onto the same type.
+        public class CmtLoop
+        {
+            public CmtLoop(List<CmtLoop> children) => Children = children;
+
+            public string Name { get; set; } = "";
+            public string? Secret { get; set; }
+            public List<CmtLoop> Children { get; }
+        }
+
         private static readonly string[] Rules = { "none", "Ignore", "ConditionTrue", "ConditionFalse", "MapFrom", "ResolveUsing" };
         private static readonly string[] Entries = { "Map<T>", "Map<S,D>", "list" };
 
@@ -234,6 +258,7 @@ namespace Mapsicle.Fluent.Tests
             "param only", "collection taken", "same-type collection taken", "collection not taken",
             "param dropped", "param copied", "collection dropped", "collection copied",
             "two, home dropped", "two, child dropped", "three, home stored", "three, all stored", "three, none stored",
+            "write-only member", "self-containing collection",
         };
 
         public static IEnumerable<object[]> Cells() =>
@@ -292,6 +317,8 @@ namespace Mapsicle.Fluent.Tests
             Apply(c.CreateMap<CmtSource, CmtThreeHomeStored>(), d => d.Child, rule, resolved, child);
             Apply(c.CreateMap<CmtSource, CmtThreeAllStored>(), d => d.Child, rule, resolved, child);
             Apply(c.CreateMap<CmtSource, CmtThreeNoneStored>(), d => d.Child, rule, resolved, child);
+            c.CreateMap<CmtSource, CmtWriteOnly>();
+            c.CreateMap<CmtLoop, CmtLoop>().ForMember(d => d.Secret, o => o.Ignore());
         }).CreateMapper();
 
         private static CmtSource Source() => new()
@@ -471,6 +498,38 @@ namespace Mapsicle.Fluent.Tests
                         AssertChild(view.Child, rule, count, mapsChild);
                         AssertHome(view.Home, count);
                         Assert.Null(view.Name);
+                        break;
+                    }
+
+                case "write-only member":
+                    {
+                        // 2.6.0 wrote it through the routed pass. Comparing it with what the
+                        // constructor was passed needs a getter, and building that read threw.
+                        var held = MapOne<CmtWriteOnly>(mapper, source, entry).Held;
+                        Assert.Equal("kid", held?.Name);
+                        Assert.Null(held!.Password);
+                        Assert.Equal(1, count.Child);
+                        break;
+                    }
+
+                case "self-containing collection":
+                    {
+                        // 2.6.0 cleared the source's list and returned none. Mapped while the
+                        // constructor was given its argument, before the copy was recorded, the
+                        // element was copied again down to MaxDepth.
+                        var loop = new CmtLoop(new List<CmtLoop>()) { Name = "root", Secret = "pw" };
+                        loop.Children.Add(loop);
+                        var copy = entry switch
+                        {
+                            "Map<T>" => mapper.Map<CmtLoop>(loop)!,
+                            "Map<S,D>" => mapper.Map<CmtLoop, CmtLoop>(loop)!,
+                            _ => mapper.Map<List<CmtLoop>, List<CmtLoop>>(new List<CmtLoop> { loop })![0],
+                        };
+
+                        Assert.NotSame(loop, copy);
+                        Assert.Null(copy.Secret);
+                        Assert.Same(copy, Assert.Single(copy.Children));
+                        Assert.Same(loop, Assert.Single(loop.Children));
                         break;
                     }
 
