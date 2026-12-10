@@ -1471,56 +1471,11 @@ namespace Mapsicle
                     return Expression.Lambda<Func<object, T>>(body, sourceParam).Compile();
                 }
 
-                var destProps = GetCachedWritableProperties(destType);
-
                 // --- 2. Constructor / Record Path ---
-                // OPTIMIZATION: Find largest constructor without LINQ
-                var ctors = destType.GetConstructors();
-                System.Reflection.ConstructorInfo? ctor = null;
-                int maxParams = -1;
-                for (int i = 0; i < ctors.Length; i++)
+                var constructed = BuildConstructedDestination(destType, typedSource, sourceProps, BuildNestedMapCall);
+                if (constructed != null)
                 {
-                    var paramCount = ctors[i].GetParameters().Length;
-                    if (paramCount > maxParams)
-                    {
-                        maxParams = paramCount;
-                        ctor = ctors[i];
-                    }
-                }
-
-                if (ctor != null)
-                {
-                    var ctorParams = ctor.GetParameters();
-                    var rules = MemberResolution.ResolveConstructor(ctor);
-                    var args = new List<Expression>(ctorParams.Length);
-                    for (int paramIdx = 0; paramIdx < ctorParams.Length; paramIdx++)
-                    {
-                        var param = ctorParams[paramIdx];
-                        if (rules[paramIdx].Ignored)
-                        {
-                            args.Add(MemberResolution.OmittedArgument(param, rules[paramIdx]));
-                            continue;
-                        }
-
-                        var sourceProp = MemberResolution.FindSourceProperty(
-                            sourceProps, rules[paramIdx].SourceName, param.Name ?? string.Empty);
-
-                        if (sourceProp != null)
-                        {
-                            var propExp = Expression.Property(typedSource, sourceProp);
-                            var value = PropertyConversion.TryBuild(
-                                propExp, sourceProp.PropertyType, param.ParameterType, BuildNestedMapCall);
-                            args.Add(value ?? Expression.Default(param.ParameterType));
-                        }
-                        else
-                        {
-                            args.Add(Expression.Default(param.ParameterType));
-                        }
-                    }
-                    var newExp = Expression.New(ctor, args);
-                    var body = CompleteConstructedDestination(
-                        ctor, newExp, GetCachedWritableProperties(destType), typedSource, sourceProps, BuildNestedMapCall);
-                    return Expression.Lambda<Func<object, T>>(body, sourceParam).Compile();
+                    return Expression.Lambda<Func<object, T>>(constructed, sourceParam).Compile();
                 }
 
                 return Expression.Lambda<Func<object, T>>(Expression.Default(destType), sourceParam).Compile();
@@ -1535,6 +1490,97 @@ namespace Mapsicle
         }
 
         #endregion
+
+        /// <summary>
+        /// Builds a destination through its largest public constructor, then sets what the
+        /// constructor did not take, or returns null when the type has no public constructor.
+        /// </summary>
+        /// <remarks>
+        /// The nested call is a parameter so that a caller with its own configuration can put its
+        /// mapper there instead of this one.
+        /// </remarks>
+        private static Expression? BuildConstructedDestination(
+            Type destType, Expression typedSource, PropertyInfo[] sourceProps,
+            Func<Expression, Type, Expression> nestedMapCall)
+        {
+            // OPTIMIZATION: Find largest constructor without LINQ
+            var ctors = destType.GetConstructors();
+            System.Reflection.ConstructorInfo? ctor = null;
+            int maxParams = -1;
+            for (int i = 0; i < ctors.Length; i++)
+            {
+                var paramCount = ctors[i].GetParameters().Length;
+                if (paramCount > maxParams)
+                {
+                    maxParams = paramCount;
+                    ctor = ctors[i];
+                }
+            }
+
+            if (ctor == null) return null;
+
+            var ctorParams = ctor.GetParameters();
+            var rules = MemberResolution.ResolveConstructor(ctor);
+            var args = new List<Expression>(ctorParams.Length);
+            for (int paramIdx = 0; paramIdx < ctorParams.Length; paramIdx++)
+            {
+                var param = ctorParams[paramIdx];
+                if (rules[paramIdx].Ignored)
+                {
+                    args.Add(MemberResolution.OmittedArgument(param, rules[paramIdx]));
+                    continue;
+                }
+
+                var sourceProp = MemberResolution.FindSourceProperty(
+                    sourceProps, rules[paramIdx].SourceName, param.Name ?? string.Empty);
+
+                if (sourceProp != null)
+                {
+                    var propExp = Expression.Property(typedSource, sourceProp);
+                    var value = PropertyConversion.TryBuild(
+                        propExp, sourceProp.PropertyType, param.ParameterType, nestedMapCall);
+                    args.Add(value ?? Expression.Default(param.ParameterType));
+                }
+                else
+                {
+                    args.Add(Expression.Default(param.ParameterType));
+                }
+            }
+            var newExp = Expression.New(ctor, args);
+            return CompleteConstructedDestination(
+                ctor, newExp, GetCachedWritableProperties(destType), typedSource, sourceProps, nestedMapCall);
+        }
+
+        /// <summary>
+        /// The constructor path of <see cref="MapTo{T}(object)"/> for one pair, with nested members
+        /// mapped by <paramref name="nestedMapCall"/>. Null when the pair does not take that path.
+        /// </summary>
+        /// <remarks>
+        /// For the fluent mapper, which used to build such a destination through the core with
+        /// every nested member mapped by convention and then map the members its configuration
+        /// reaches a second time. Each level of a chain of records was built twice that way, and
+        /// the first build of everything below it was thrown away.
+        /// </remarks>
+        internal static Func<object, object?>? BuildConstructingMapper(
+            Type sourceType, Type destType, Func<Expression, Type, Expression> nestedMapCall)
+        {
+            if (destType.IsValueType || destType.IsAbstract || destType.IsInterface
+                || sourceType.IsValueType || sourceType == typeof(string)
+                || typeof(System.Collections.IEnumerable).IsAssignableFrom(destType)
+                || destType.GetConstructor(Type.EmptyTypes) != null)
+            {
+                return null;
+            }
+
+            DynamicCodeGuard.EnsureSupported(sourceType, destType);
+            var sourceParam = Expression.Parameter(typeof(object), "source");
+            var typedSource = Expression.Convert(sourceParam, sourceType);
+
+            var body = BuildConstructedDestination(destType, typedSource, GetCachedReadableProperties(sourceType), nestedMapCall);
+            if (body is null) return null;
+
+            return Expression.Lambda<Func<object, object?>>(Expression.Convert(body, typeof(object)), sourceParam).Compile();
+        }
 
         #region Map - Update Existing
 
