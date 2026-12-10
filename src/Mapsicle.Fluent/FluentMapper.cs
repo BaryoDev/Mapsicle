@@ -2404,8 +2404,11 @@ namespace Mapsicle.Fluent
             // passed null to a constructor that rejects null, and took the source's own instance
             // past a pair onto the same type when the condition held. A collection with no setter
             // that the constructor takes gets this mapper's collection, and is not filled again.
-            Expression ConstructedMemberRule(string name, Expression source, Expression sourceValue, Expression mapped)
+            Expression ConstructedMemberRule(
+                string name, Expression source, Expression sourceValue, Expression mapped,
+                out Func<Expression, Expression, Expression>? after)
             {
+                after = null;
                 PropertyInfo? member = null;
                 foreach (var candidate in Mapper.GetCachedProperties(destType))
                 {
@@ -2419,8 +2422,17 @@ namespace Mapsicle.Fluent
                     // The pass that would fill it cleared what the constructor put there and mapped
                     // every element again, and handed the source's own list, it cleared the source.
                     if (routes.Members is null || !routes.Members.ContainsKey(member.Name)) return mapped;
+                    if (PropertyConversion.ElementTypeOf(member.PropertyType) is not { } item) return mapped;
 
+                    // A constructor that did not keep the list it was given gets its elements
+                    // copied in, as that pass would have filled it, without mapping them again.
                     handled.Add(member.Name);
+                    var held = member;
+                    after = (built, passed) => Expression.Call(
+                        typeof(FluentMapper).GetMethod(nameof(Refill), BindingFlags.NonPublic | BindingFlags.Static)!.MakeGenericMethod(item),
+                        Expression.TypeAs(passed, typeof(IEnumerable<>).MakeGenericType(item)),
+                        Expression.TypeAs(Expression.Property(built, held), typeof(ICollection<>).MakeGenericType(item)));
+
                     if (!mapped.Type.IsAssignableFrom(sourceValue.Type) || SharedMemberHolder(sourceValue.Type, mapped.Type) is not { } holder) return mapped;
 
                     var map = NestedMapMethod(holder, mapped.Type);
@@ -2435,9 +2447,37 @@ namespace Mapsicle.Fluent
                     return PropertyConversion.TryBuild(sourceValue, sourceValue.Type, mapped.Type, Mapper.BuildNestedMapCall) ?? mapped;
                 }
 
+                if (routes.Hooked is null || !routes.Hooked.Contains(member.Name, StringComparer.OrdinalIgnoreCase)) return mapped;
+
+                // The routed pass is left out for this member, so a constructor that took the value
+                // and did not store it, or stored something else, gets it written to the member, as
+                // that pass did in 2.6.0. An initialiser binds the member itself and needs no check.
                 (populated ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase)).Add(member.Name);
+                var target = member;
+                after = (built, passed) =>
+                {
+                    var property = Expression.Property(built, target);
+                    var write = Expression.Assign(property, Expression.Convert(passed, target.PropertyType));
+                    return target.PropertyType.IsValueType || passed.Type.IsValueType
+                        ? write
+                        : Expression.IfThen(Expression.Not(Expression.ReferenceEqual(property, passed)), write);
+                };
                 return mapped;
             }
+        }
+
+        /// <summary>
+        /// Puts what a constructor was passed into the collection with no setter it left in place
+        /// of it, as the pass that fills such a collection would.
+        /// </summary>
+        private static void Refill<T>(IEnumerable<T>? passed, ICollection<T>? held)
+        {
+            if (held is null || ReferenceEquals(passed, held) || held.IsReadOnly) return;
+
+            held.Clear();
+            if (passed is null) return;
+
+            foreach (var item in passed) held.Add(item);
         }
 
         /// <summary>
