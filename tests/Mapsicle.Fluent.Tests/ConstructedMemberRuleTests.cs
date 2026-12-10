@@ -104,7 +104,9 @@ namespace Mapsicle.Fluent.Tests
             "record" => typed ? mapper.Map<CmrParent, CmrParentRecord>(Source())!.Child : mapper.Map<CmrParentRecord>(Source())!.Child,
             "class" => typed ? mapper.Map<CmrParent, CmrParentClass>(Source())!.Child : mapper.Map<CmrParentClass>(Source())!.Child,
             "plain" => typed ? mapper.Map<CmrParent, CmrParentPlain>(Source())!.Child : mapper.Map<CmrParentPlain>(Source())!.Child,
-            "list" => mapper.Map<List<CmrParentRecord>>(new List<CmrParent> { Source() })![0].Child,
+            "list" => typed
+                ? mapper.Map<List<CmrParent>, List<CmrParentRecord>>(new List<CmrParent> { Source() })![0].Child
+                : mapper.Map<List<CmrParentRecord>>(new List<CmrParent> { Source() })![0].Child,
             _ => throw new ArgumentOutOfRangeException(nameof(destination)),
         };
 
