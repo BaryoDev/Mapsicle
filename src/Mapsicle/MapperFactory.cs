@@ -181,6 +181,10 @@ namespace Mapsicle
             var refusal = Refusal(parent, source, destination, depth, checksInstances);
             if (refusal != null)
             {
+                // Refused, nothing opens and nothing closes. On a thread with no map open, such as
+                // a pool thread a callback ran on, the cache the lookup filled would keep the
+                // inherited path's objects alive.
+                DropIfIdle();
                 _options.Logger?.Invoke(refusal);
                 return null;
             }
@@ -236,11 +240,17 @@ namespace Mapsicle
         [ThreadStatic]
         private static long _lookups;
 
+        [ThreadStatic]
+        private static long _visits;
+
         /// <summary>Off, each lookup walks the chain. Results do not change; for tests.</summary>
         internal bool UsesPathCache { get; set; } = true;
 
         /// <summary>How many path lookups this thread has made, through any mapper. For tests.</summary>
         internal static long PathLookupsOnThisThread => _lookups;
+
+        /// <summary>How many frames this thread's lookups have walked, through any mapper. For tests.</summary>
+        internal static long PathFramesWalkedOnThisThread => _visits;
 
         private void Opened(PathFrame frame)
         {
@@ -281,6 +291,11 @@ namespace Mapsicle
             }
         }
 
+        private static void DropIfIdle()
+        {
+            if (_cache is { OpenMaps: 0, Frame: not null } cache) Drop(cache);
+        }
+
         private static void Drop(PathCache cache)
         {
             cache.Frame = null;
@@ -293,6 +308,7 @@ namespace Mapsicle
             {
                 for (var at = parent; at != null; at = at.Parent)
                 {
+                    _visits++;
                     if (at.Checked && ReferenceEquals(at.Source, source) && at.Destination == destination) return true;
                 }
 
@@ -305,6 +321,7 @@ namespace Mapsicle
                 cache.Checked.Clear();
                 for (var at = parent; at != null; at = at.Parent)
                 {
+                    _visits++;
                     if (at.Checked) cache.Checked.Add((at.Source, at.Destination));
                 }
 
@@ -389,12 +406,9 @@ namespace Mapsicle
             bool perItem = false;
             var context = _path.Value;
 
-            // The frame of the item being mapped. Each item's frame replaces the last one's on the
-            // path, so an item costs one write; the list's own context is put back before anything
-            // else runs: a refusal's logger, an item of another type, the end, a throw. Stale: the
-            // path still holds an item that has ended, until the next item's frame replaces it.
-            PathFrame? open = null;
-            var stale = false;
+            // The frame of the item being mapped. The list's own context is put back as soon as
+            // the item's map returns or throws, so the enumerator's MoveNext and Dispose run on
+            // the list's path, not the item's.
             var holds = UsesPathCache;
             if (holds) (_cache ??= new PathCache()).OpenMaps++;
 
@@ -413,7 +427,6 @@ namespace Mapsicle
                     // different type. Map that item through its own delegate instead.
                     if (itemMapper is not null && item.GetType() != itemType)
                     {
-                        Restore(ref open, ref stale, context);
                         result.Add(MapTo<T>(item)!);
                         continue;
                     }
@@ -433,34 +446,31 @@ namespace Mapsicle
                         continue;
                     }
 
-                    // The last item ends first, so the cache describes the list's context again.
-                    if (open != null)
-                    {
-                        Closed(open);
-                        open = null;
-                        stale = true;
-                    }
-
                     var depth = context is null ? 0 : context.Depth + 1;
                     var refusal = Refusal(context, item, typeof(T), depth, true);
                     if (refusal != null)
                     {
-                        Restore(ref open, ref stale, context);
                         _options.Logger?.Invoke(refusal);
                         result.Add(default!);
                         continue;
                     }
 
-                    open = new PathFrame(item, typeof(T), context, depth, true);
+                    var open = new PathFrame(item, typeof(T), context, depth, true);
                     Opened(open);
                     _path.Value = open;
-                    stale = false;
-                    result.Add(itemMapper(item)!);
+                    try
+                    {
+                        result.Add(itemMapper(item)!);
+                    }
+                    finally
+                    {
+                        _path.Value = context;
+                        Closed(open);
+                    }
                 }
             }
             finally
             {
-                Restore(ref open, ref stale, context);
                 if (holds && _cache is { } cache && --cache.OpenMaps <= 0)
                 {
                     cache.OpenMaps = 0;
@@ -469,15 +479,6 @@ namespace Mapsicle
             }
 
             return result;
-        }
-
-        private void Restore(ref PathFrame? open, ref bool stale, PathFrame? context)
-        {
-            if (open is null && !stale) return;
-            _path.Value = context;
-            if (open != null) Closed(open);
-            open = null;
-            stale = false;
         }
 
         public TDest Map<TDest>(object? source, TDest destination)

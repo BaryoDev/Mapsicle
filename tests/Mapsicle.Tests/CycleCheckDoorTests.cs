@@ -566,24 +566,37 @@ namespace Mapsicle.Tests
         public void TheFactoryLooksUpEachLevelOfADeepChainOnce()
         {
             // A node can hold a node, so every level is checked. The check walked every map above
-            // it, 719,400 comparisons for this chain; a lookup per level is what it should cost.
+            // it, 719,400 frames for this chain; a lookup per level is what it should cost.
             var nodes = Enumerable.Range(0, 1200).Select(i => new MxNode { Name = "n" + i }).ToArray();
             for (var i = 0; i + 1 < nodes.Length; i++) nodes[i].Next = nodes[i + 1];
             var factory = NewFactory();
 
             var length = 0;
-            long lookups = 0;
+            long lookups = 0, walked = 0;
             var worker = new Thread(() =>
             {
-                var before = MapperInstance.PathLookupsOnThisThread;
+                var lookupsBefore = MapperInstance.PathLookupsOnThisThread;
+                var walkedBefore = MapperInstance.PathFramesWalkedOnThisThread;
                 for (var at = factory.MapTo<MxNodeDto>(nodes[0]); at != null; at = at.Next) length++;
-                lookups = MapperInstance.PathLookupsOnThisThread - before;
+                lookups = MapperInstance.PathLookupsOnThisThread - lookupsBefore;
+                walked = MapperInstance.PathFramesWalkedOnThisThread - walkedBefore;
             }, 64 * 1024 * 1024);
             worker.Start();
             worker.Join();
 
             Assert.Equal(1200, length);
-            Assert.InRange(lookups, 1, 1200);
+            Assert.Equal(1200, lookups);
+            if (_usesPathCache)
+            {
+                // A hash lookup per level. One rebuild of the cache from the path would walk at
+                // most 1,200 frames; a return to the walk above every level walks 719,400.
+                Assert.InRange(walked, 0, 1200);
+            }
+            else
+            {
+                // Without the cache each level walks every frame above it: 0 + 1 + ... + 1,199.
+                Assert.Equal(719_400, walked);
+            }
         }
 
         // ---- Generic and derived classes -----------------------------------------------------------
@@ -884,6 +897,130 @@ namespace Mapsicle.Tests
             GC.Collect();
 
             Assert.False(weak.IsAlive);
+        }
+
+        [Fact]
+        public void AWorkerThreadThatRefusedARepeatDoesNotKeepThePathAlive()
+        {
+            // A callback run on another thread under the map's context tries the node that is
+            // being mapped, and is refused. Nothing opened there, so nothing closed, and the
+            // worker's cache kept the inherited path, and the node, alive.
+            var factory = NewFactory();
+            (ExecutionContext Context, Action Run)? job = null;
+            using var jobReady = new ManualResetEventSlim();
+            using var jobDone = new ManualResetEventSlim();
+            using var idle = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            MxHookDto? onTheWorker = new();
+
+            // Runs the job in a frame of its own, so once it returns nothing on the worker's stack
+            // holds the job's context.
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+            void RunTheJob()
+            {
+                var (context, run) = job!.Value;
+                job = null;
+                ExecutionContext.Run(context, _ => run(), null);
+                jobDone.Set();
+            }
+
+            var worker = new Thread(() =>
+            {
+                jobReady.Wait();
+                RunTheJob();
+                idle.Set();
+                release.Wait();
+            })
+            { IsBackground = true };
+            worker.Start();
+
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+            WeakReference MapWithACallbackOnTheWorker()
+            {
+                var node = new MxHook { Name = "n" };
+                node.Hook = self =>
+                {
+                    self.Hook = null;
+                    job = (ExecutionContext.Capture()!, () => onTheWorker = factory.MapTo<MxHookDto>(self));
+                    jobReady.Set();
+                    jobDone.Wait();
+                    return "read";
+                };
+                factory.MapTo<MxHookDto>(node);
+                return new WeakReference(node);
+            }
+
+            var weak = MapWithACallbackOnTheWorker();
+            idle.Wait();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            var alive = weak.IsAlive;
+            release.Set();
+            worker.Join();
+
+            Assert.Null(onTheWorker);
+            Assert.False(alive);
+        }
+
+        private sealed class MapsWhatItYielded : IEnumerable
+        {
+            private readonly IMapperInstance _factory;
+            private readonly bool _throwFromTheItem;
+
+            public MapsWhatItYielded(IMapperInstance factory, bool throwFromTheItem)
+            {
+                _factory = factory;
+                _throwFromTheItem = throwFromTheItem;
+            }
+
+            public MxHookDto? AfterTheItem { get; private set; } = new();
+            public MxHookDto? OnDispose { get; private set; } = new();
+
+            public IEnumerator GetEnumerator()
+            {
+                var item = new MxHook { Name = "n" };
+                if (_throwFromTheItem)
+                {
+                    item.Hook = self =>
+                    {
+                        self.Hook = null;
+                        throw new InvalidOperationException("stop");
+                    };
+                }
+                try
+                {
+                    yield return item;
+                    AfterTheItem = _factory.MapTo<MxHookDto>(item);
+                }
+                finally
+                {
+                    OnDispose = _factory.MapTo<MxHookDto>(item);
+                }
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AnEnumeratorMapsTheItemItYieldedOnceTheItemEnds(bool throwFromTheItem)
+        {
+            // The item's frame stayed on the path until the next item replaced it, so a map in the
+            // enumerator's MoveNext or Dispose was refused as a repeat of the item.
+            var factory = NewFactory();
+            var items = new MapsWhatItYielded(factory, throwFromTheItem);
+
+            if (throwFromTheItem)
+            {
+                Assert.ThrowsAny<Exception>(() => factory.MapTo<MxHookDto>(items));
+            }
+            else
+            {
+                factory.MapTo<MxHookDto>(items);
+                Assert.Equal("n", items.AfterTheItem?.Name);
+            }
+
+            Assert.Equal("n", items.OnDispose?.Name);
         }
     }
 
