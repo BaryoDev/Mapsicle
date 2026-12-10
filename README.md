@@ -2179,12 +2179,12 @@ A failure there means one of these statements stopped being true.
 - Post-mapping validation → `Mapsicle.Validation`
 
 ⚠️ **Partial Support:**
-- Cycles are not preserved. A self-referencing object maps once, and the member that points back at it is left null, where AutoMapper keeps the reference.
+- Cycles are not preserved. A self-referencing object maps once, and the member that points back at it is left null, where AutoMapper keeps the reference. A fluent self-map such as `CreateMap<Node, Node>()` keeps it, pointing at the copy.
 - EF Core ProjectTo works with `ForMember` expressions. A member with a `ResolveUsing` delegate or a `Condition` is left out of the projection
 
 ### Behavioral Differences from AutoMapper
 
-- **Circular references**: The member that points back at an instance already being mapped into the same type is left null. Nothing throws, and the reference is not preserved
+- **Circular references**: The member that points back at an instance already being mapped into the same type is left null. A fluent pair that maps a type onto itself, such as `CreateMap<Node, Node>()`, is the exception: it copies each instance once per call, and the member that points back holds that copy. Nothing throws, and the reference is not preserved
 - **Null safety**: More aggressive null-safe navigation (fewer NullReferenceException). A null
   reference-typed source mapped to a `string` destination yields `null` rather than throwing.
 - **`Map(destination)` is not atomic**: it writes properties in order, so a setter that throws

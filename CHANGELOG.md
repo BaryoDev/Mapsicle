@@ -36,14 +36,19 @@ change a major version exists to signal.
   `MapTo<T>(object)`, `MapTo<TSource, TDest>()`, `MapperFactory` and the fluent mapper. The
   example maps one customer and its orders. **The member that points back at an instance already
   being mapped is now null**, where it used to hold nested copies down to `MaxDepth`: a node whose
-  `Next` is itself maps to one node, not 33. A repeat is the same instance into the same
-  destination type: the same source mapped into a second type on its own path is mapped. A cycle
-  that closes through a class derived from a member's declared type, in that type's assembly, is
-  caught the same way, a generic one such as `Dog<T> : Pet<T>` included. A derived class in
-  another assembly is not seen by this check; such a cycle still stops at `MaxDepth`. A tree
-  deeper than `MaxDepth` through lists, with no cycle in it, now maps whole instead of stopping at
-  32 levels. Types that cannot reach their own type keep the depth counter and allocate nothing
-  more. Two tasks a `MapperFactory` map starts each see only their own path, not each other's.
+  `Next` is itself maps to one node, not 33. The exception is a fluent pair that maps a type onto
+  itself, `CreateMap<Node, Node>()`: it copies each instance once per call, and a member that
+  points back holds the copy, so a child's `Parent` is the copied parent. A repeat is the same
+  instance into the same destination type: the same source mapped into a second type on its own
+  path is mapped. A cycle that closes through a class derived from a member's declared type, in
+  that type's assembly, is caught the same way, a generic one such as `Dog<T> : Pet<T>` included,
+  and so is one through a collection class of the caller's own that is mapped as an object. A
+  derived class in another assembly is not seen by this check; such a cycle still stops at
+  `MaxDepth`. A tree deeper than `MaxDepth` through lists, with no cycle in it, now maps whole
+  instead of stopping at 32 levels, as long as the stack guards allow: the mapper still stops
+  when the thread is close to running out of stack, or at 10,000 levels. Types that cannot reach
+  their own type keep the depth counter and allocate nothing more. Two tasks a `MapperFactory`
+  map starts each see only their own path, not each other's.
 - `Mapsicle.Fluent`: a list, array, set or dictionary member whose type is the same on both sides
   was handed over whole unless every element was certain to have a pair. With
   `CreateMap<Admin, User>().ForMember(d => d.Password, o => o.Ignore())`, an `Admin` held in a
