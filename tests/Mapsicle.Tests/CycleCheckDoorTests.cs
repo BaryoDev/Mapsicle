@@ -86,7 +86,12 @@ namespace Mapsicle.Tests
             {
                 get
                 {
-                    Barrier?.SignalAndWait(TimeSpan.FromSeconds(5));
+                    // A timeout means the two maps did not overlap, and then the test proves nothing.
+                    if (Barrier != null && !Barrier.SignalAndWait(TimeSpan.FromSeconds(5)))
+                    {
+                        throw new TimeoutException("The two child maps were not inside the child at the same time.");
+                    }
+
                     return _name;
                 }
                 set => _name = value;
@@ -213,23 +218,8 @@ namespace Mapsicle.Tests
             public string Name { get; set; } = "";
             public MxTwoWay? Next { get; set; }
 
-            // Past MaxDepth, maps itself into a second type. A throwing logger fails the first
-            // try, and the retry is a map that never started, so nothing should refuse it.
-            public string? Second
-            {
-                get
-                {
-                    if (MapSecond is null) return null;
-                    try
-                    {
-                        return MapSecond(this)?.Name;
-                    }
-                    catch (InvalidOperationException)
-                    {
-                        return MapSecond(this)?.Name ?? "refused";
-                    }
-                }
-            }
+            // Past MaxDepth, maps itself into a second type, which is not a repeat.
+            public string? Second => MapSecond?.Invoke(this)?.Name;
         }
 
         public class MxTwoWayDto { public string Name { get; set; } = ""; public string? Second { get; set; } }
@@ -238,24 +228,14 @@ namespace Mapsicle.Tests
 
         [Theory]
         [MemberData(nameof(Doors))]
-        public void PastMaxDepthASourceMapsIntoASecondTypeEvenWhenTheLoggerThrows(Door door)
+        public void PastMaxDepthASourceMapsIntoASecondType(Door door)
         {
-            var thrown = false;
-            void Log(string message)
-            {
-                if (thrown) return;
-                thrown = true;
-                throw new InvalidOperationException(message);
-            }
-
-            var factory = MapperFactory.Create(new MapperOptions { MaxDepth = 1, Logger = Log });
+            var factory = MapperFactory.Create(new MapperOptions { MaxDepth = 1 });
             var inner = new MxTwoWay { Name = "s" };
             inner.MapSecond = self => Through<MxTwoWay, MxSecondDto>(door, self, factory);
 
             var savedDepth = Mapper.MaxDepth;
-            var savedLogger = Mapper.Logger;
             Mapper.MaxDepth = 1;
-            Mapper.Logger = Log;
             try
             {
                 var dto = Through<MxTwoWayHolder, MxTwoWayHolderDto>(door, new MxTwoWayHolder { Inner = inner }, factory);
@@ -265,8 +245,94 @@ namespace Mapsicle.Tests
             finally
             {
                 Mapper.MaxDepth = savedDepth;
-                Mapper.Logger = savedLogger;
             }
+        }
+
+        public class MxDeep
+        {
+            // A field, like the others: see MxTwoWay.
+            public Func<MxDeep, string?>? Retry;
+            public string Name { get; set; } = "";
+            public MxDeep? Next { get; set; }
+            public string? Outcome => Retry?.Invoke(this);
+        }
+
+        public class MxDeepDto { public string Name { get; set; } = ""; public MxDeepDto? Next { get; set; } public string? Outcome { get; set; } }
+
+        [Fact]
+        public void AStepRefusedForStackAfterItWasRecordedIsTakenOutWhenTheLoggerThrows()
+        {
+            // The step for a node is recorded before the stack is asked. Here the stack runs out,
+            // the refusal is logged and the logger throws. A getter one level down catches that
+            // and maps the refused node again, from a shallow stack. Left behind, the step would
+            // refuse it as a repeat of itself.
+            var nodes = Enumerable.Range(0, 50_000).Select(i => new MxDeep { Name = "n" + i }).ToArray();
+            for (var i = 0; i + 1 < nodes.Length; i++) nodes[i].Next = nodes[i + 1];
+
+            int? refusedAt = null;
+            var armed = false;
+            void Log(string message)
+            {
+                if (!armed || refusedAt != null || !message.Contains("Stack nearly exhausted")) return;
+                refusedAt = int.Parse(new string(message.Where(char.IsDigit).ToArray()));
+                throw new InvalidOperationException(message);
+            }
+
+            string? outcome = null;
+            nodes[0].Retry = self =>
+            {
+                self.Retry = null;
+                armed = true;
+                try
+                {
+                    Mapper.MapTo<MxDeepDto>(self.Next);
+                    return "not refused";
+                }
+                catch (Exception)
+                {
+                    armed = false;
+                    return Mapper.MapTo<MxDeepDto>(nodes[refusedAt!.Value]) is null ? "refused as a repeat" : "mapped";
+                }
+            };
+
+            var saved = Mapper.Logger;
+            Mapper.Logger = Log;
+            try
+            {
+                var worker = new Thread(() => outcome = Mapper.MapTo<MxDeepDto>(nodes[0])?.Outcome, 256 * 1024);
+                worker.Start();
+                worker.Join();
+            }
+            finally
+            {
+                Mapper.Logger = saved;
+            }
+
+            Assert.NotNull(refusedAt);
+            Assert.Equal("mapped", outcome);
+        }
+
+        [Fact]
+        public void TheFactoryLooksUpEachLevelOfADeepChainOnce()
+        {
+            // A node can hold a node, so every level is checked. The check walked every map above
+            // it, 719,400 comparisons for this chain; a lookup per level is what it should cost.
+            var nodes = Enumerable.Range(0, 1200).Select(i => new MxNode { Name = "n" + i }).ToArray();
+            for (var i = 0; i + 1 < nodes.Length; i++) nodes[i].Next = nodes[i + 1];
+            var factory = (MapperInstance)MapperFactory.Create();
+
+            var length = 0;
+            long lookups = 0;
+            var worker = new Thread(() =>
+            {
+                for (var at = factory.MapTo<MxNodeDto>(nodes[0]); at != null; at = at.Next) length++;
+                lookups = factory.PathLookups;
+            }, 64 * 1024 * 1024);
+            worker.Start();
+            worker.Join();
+
+            Assert.Equal(1200, length);
+            Assert.InRange(lookups, 1, 1200);
         }
 
         // ---- Generic and derived classes -----------------------------------------------------------
@@ -313,6 +379,45 @@ namespace Mapsicle.Tests
 
             Assert.Equal(6, dto!.Pets.Count);
             Assert.Equal(plainBuilt, MxOwnerDto.Built);
+        }
+
+        public class MxCountedPet : IEnumerable<int>
+        {
+            public string Name { get; set; } = "";
+            public IEnumerator<int> GetEnumerator() { yield break; }
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+
+        public class MxCountedDog : MxCountedPet { public MxCountedOwner? Owner { get; set; } }
+        public class MxCountedOwner { public string Name { get; set; } = ""; public MxCountedPet? Pet { get; set; } }
+
+        public class MxCountedOwnerDto
+        {
+            public static int Built;
+            public MxCountedOwnerDto() { Built++; }
+            public string Name { get; set; } = "";
+            public MxCountedPetDto? Pet { get; set; }
+        }
+
+        public class MxCountedPetDto { public string Name { get; set; } = ""; public MxCountedOwnerDto? Owner { get; set; } }
+
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void ACollectionClassMappedAsAnObjectEndsTheCycleAtTheFirstRepeat(Door door)
+        {
+            // The pet is an IEnumerable<int>, but its destination is not a collection, so it is
+            // mapped as an object and its dog's Owner is read. Judged by its elements alone, the
+            // owner repeated down to MaxDepth: 33 owners on the core, 17 on the factory.
+            var owner = new MxCountedOwner { Name = "o" };
+            owner.Pet = new MxCountedDog { Name = "d", Owner = owner };
+
+            MxCountedOwnerDto.Built = 0;
+            var dto = Through<MxCountedOwner, MxCountedOwnerDto>(door, owner, MapperFactory.Create());
+
+            Assert.Equal("d", dto!.Pet?.Name);
+            // Two where the door maps onto an existing destination, which does not put the root on
+            // the path, so the owner is copied once more before it repeats.
+            Assert.True(MxCountedOwnerDto.Built <= 2, $"{MxCountedOwnerDto.Built} owners built");
         }
 
         // ---- Collection types that hold themselves -------------------------------------------------

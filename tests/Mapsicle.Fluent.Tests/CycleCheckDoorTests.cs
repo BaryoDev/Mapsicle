@@ -74,7 +74,12 @@ namespace Mapsicle.Fluent.Tests
             {
                 get
                 {
-                    Barrier?.SignalAndWait(TimeSpan.FromSeconds(5));
+                    // A timeout means the two maps did not overlap, and then the test proves nothing.
+                    if (Barrier != null && !Barrier.SignalAndWait(TimeSpan.FromSeconds(5)))
+                    {
+                        throw new TimeoutException("The two child maps were not inside the child at the same time.");
+                    }
+
                     return _name;
                 }
                 set => _name = value;
