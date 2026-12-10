@@ -232,61 +232,61 @@ namespace Mapsicle.Fluent.Tests
                     break;
 
                 case "param of another type":
-                {
-                    var view = MapOne<CmtParamOfAnotherType>(mapper, source, entry);
-                    Assert.Equal(source.Child!.ToString(), view.Summary);
-                    AssertChild(view.Child, rule, count, mapsChild);
-                    break;
-                }
+                    {
+                        var view = MapOne<CmtParamOfAnotherType>(mapper, source, entry);
+                        Assert.Equal(source.Child!.ToString(), view.Summary);
+                        AssertChild(view.Child, rule, count, mapsChild);
+                        break;
+                    }
 
                 case "same-type pair":
-                {
-                    var owner = MapOne<CmtSameTypePair>(mapper, source, entry).Owner;
-                    var expected = ExpectedChild(rule) is { } name ? (name == "kid" ? "own" : name) : null;
-                    Assert.Equal(expected, owner?.Name);
-                    if (owner != null)
                     {
-                        Assert.NotSame(source.Owner, owner);
-                        Assert.Null(owner.Password);
+                        var owner = MapOne<CmtSameTypePair>(mapper, source, entry).Owner;
+                        var expected = ExpectedChild(rule) is { } name ? (name == "kid" ? "own" : name) : null;
+                        Assert.Equal(expected, owner?.Name);
+                        if (owner != null)
+                        {
+                            Assert.NotSame(source.Owner, owner);
+                            Assert.Null(owner.Password);
+                        }
+                        break;
                     }
-                    break;
-                }
 
                 case "param only":
-                {
-                    // No setter, so no rule applies to it, as in 2.6.0.
-                    var child = MapOne<CmtParamOnly>(mapper, source, entry).Child;
-                    Assert.Equal("kid", child?.Name);
-                    break;
-                }
+                    {
+                        // No setter, so no rule applies to it, as in 2.6.0.
+                        var child = MapOne<CmtParamOnly>(mapper, source, entry).Child;
+                        Assert.Equal("kid", child?.Name);
+                        break;
+                    }
 
                 case "collection taken":
-                {
-                    // No setter, so no rule applies; each element is mapped once.
-                    var lines = MapOne<CmtCollectionTaken>(mapper, source, entry).Lines;
-                    Assert.Equal(new[] { "a", "b" }, lines.Select(l => l.Sku));
-                    Assert.Equal(2, count.Line);
-                    break;
-                }
+                    {
+                        // No setter, so no rule applies; each element is mapped once.
+                        var lines = MapOne<CmtCollectionTaken>(mapper, source, entry).Lines;
+                        Assert.Equal(new[] { "a", "b" }, lines.Select(l => l.Sku));
+                        Assert.Equal(2, count.Line);
+                        break;
+                    }
 
                 case "same-type collection taken":
-                {
-                    var users = MapOne<CmtSameTypeCollectionTaken>(mapper, source, entry).Users;
-                    var user = Assert.Single(users);
-                    Assert.Equal("u", user.Name);
-                    Assert.Null(user.Password);
-                    Assert.NotSame(source.Users, users);
-                    Assert.Single(source.Users);
-                    break;
-                }
+                    {
+                        var users = MapOne<CmtSameTypeCollectionTaken>(mapper, source, entry).Users;
+                        var user = Assert.Single(users);
+                        Assert.Equal("u", user.Name);
+                        Assert.Null(user.Password);
+                        Assert.NotSame(source.Users, users);
+                        Assert.Single(source.Users);
+                        break;
+                    }
 
                 case "collection not taken":
-                {
-                    var lines = MapOne<CmtCollectionNotTaken>(mapper, source, entry).Lines;
-                    Assert.Equal(new[] { "a", "b" }, lines.Select(l => l.Sku));
-                    Assert.Equal(2, count.Line);
-                    break;
-                }
+                    {
+                        var lines = MapOne<CmtCollectionNotTaken>(mapper, source, entry).Lines;
+                        Assert.Equal(new[] { "a", "b" }, lines.Select(l => l.Sku));
+                        Assert.Equal(2, count.Line);
+                        break;
+                    }
 
                 default:
                     throw new ArgumentOutOfRangeException(nameof(kind));
