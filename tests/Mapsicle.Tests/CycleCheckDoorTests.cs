@@ -307,7 +307,7 @@ namespace Mapsicle.Tests
             Assert.True(Mapper.IsFrameworkAssembly(typeof(ConcurrentBag<int>).Assembly));
         }
 
-        public class MxContosoOwner { public string Name { get; set; } = ""; public List<int>? Pet { get; set; } }
+        public class MxContosoOwner<TPet> { public string Name { get; set; } = ""; public TPet? Pet { get; set; } }
 
         public class MxContosoOwnerDto
         {
@@ -319,7 +319,9 @@ namespace Mapsicle.Tests
 
         public class MxContosoPetDto { public string Name { get; set; } = ""; public MxContosoOwnerDto? Owner { get; set; } }
 
-        /// <summary>A List&lt;int&gt; with a Name and an Owner, in an assembly of the given name.</summary>
+        /// <summary>
+        /// A List&lt;int&gt; with a Name and an MxContosoOwner of itself, in an assembly of the given name.
+        /// </summary>
         private static Type PetIn(string assemblyName)
         {
             var assembly = System.Reflection.Emit.AssemblyBuilder.DefineDynamicAssembly(
@@ -327,7 +329,7 @@ namespace Mapsicle.Tests
             var type = assembly.DefineDynamicModule(assemblyName).DefineType(
                 assemblyName + ".Pet", System.Reflection.TypeAttributes.Public | System.Reflection.TypeAttributes.Class, typeof(List<int>));
             Property(type, "Name", typeof(string));
-            Property(type, "Owner", typeof(MxContosoOwner));
+            Property(type, "Owner", typeof(MxContosoOwner<>).MakeGenericType(type));
             return type.CreateTypeInfo()!.AsType();
 
             static void Property(System.Reflection.Emit.TypeBuilder type, string name, Type propertyType)
@@ -357,21 +359,35 @@ namespace Mapsicle.Tests
         public void ACollectionClassInAnAssemblyNamedLikeTheFrameworkIsWalkedAsTheCallersOwn(Door door)
         {
             // Taken for the framework by its name, the pet was judged by its int elements alone,
-            // its Owner went unread, and the owner repeated down to MaxDepth. Walked as a class of
-            // the caller's own, the pet's repeat is caught. The pet is declared as List<int>, a type
-            // in another assembly, so the owner is copied once before that.
-            var pet = (List<int>)Activator.CreateInstance(PetIn("Microsoft.Contoso.Models"))!;
-            var owner = new MxContosoOwner { Name = "o", Pet = pet };
-            pet.GetType().GetProperty("Name")!.SetValue(pet, "d");
-            pet.GetType().GetProperty("Owner")!.SetValue(pet, owner);
+            // its Owner went unread, and the owner repeated down to MaxDepth: 17 owners on the
+            // factory. Walked as a class of the caller's own, the owner is caught at its first repeat.
+            var petType = PetIn("Microsoft.Contoso.Models");
+            var pet = (List<int>)Activator.CreateInstance(petType)!;
+            var ownerType = typeof(MxContosoOwner<>).MakeGenericType(petType);
+            var root = Activator.CreateInstance(ownerType)!;
+            ownerType.GetProperty("Name")!.SetValue(root, "o");
+            ownerType.GetProperty("Pet")!.SetValue(root, pet);
+            petType.GetProperty("Name")!.SetValue(pet, "d");
+            petType.GetProperty("Owner")!.SetValue(pet, root);
 
             MxContosoOwnerDto.Built = 0;
-            var dto = Through<MxContosoOwner, MxContosoOwnerDto>(door, owner, NewFactory());
+            // Through the door as the owner's own type: a typed door given object maps object.
+            var through = typeof(CycleCheckDoorTests)
+                .GetMethod(nameof(Through), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!
+                .MakeGenericMethod(ownerType, typeof(MxContosoOwnerDto));
+            var dto = (MxContosoOwnerDto?)through.Invoke(null, new object[] { door, root, NewFactory() });
 
             Assert.Equal("d", dto!.Pet?.Name);
-            Assert.Equal("o", dto.Pet!.Owner?.Name);
-            Assert.Null(dto.Pet.Owner!.Pet);
-            Assert.Equal(2, MxContosoOwnerDto.Built);
+            if (door is Door.CoreOnto or Door.FactoryOnto)
+            {
+                Assert.Equal(2, MxContosoOwnerDto.Built);
+                Assert.Null(dto.Pet!.Owner!.Pet);
+            }
+            else
+            {
+                Assert.Equal(1, MxContosoOwnerDto.Built);
+                Assert.Null(dto.Pet!.Owner);
+            }
         }
 
         // ---- A throwing hook or logger -------------------------------------------------------------
