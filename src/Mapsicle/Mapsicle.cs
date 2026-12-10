@@ -1206,6 +1206,7 @@ namespace Mapsicle
         /// <summary>The type a member can hold an instance of, or null when it holds no reference.</summary>
         private static Type? HeldType(Type memberType)
         {
+            HashSet<Type>? seen = null;
             while (true)
             {
                 if (memberType == typeof(string) || memberType.IsPrimitive || memberType.IsEnum) return null;
@@ -1215,6 +1216,10 @@ namespace Mapsicle
                 var element = GetEnumerableElementType(memberType);
                 if (element is null) return typeof(object);
                 if (element == memberType) return memberType;
+
+                // A of B where B is a collection of A never gets past collections, and the walk
+                // did not return. Such a member can hold whatever either can, so it holds anything.
+                if (!(seen ??= new HashSet<Type> { memberType }).Add(element)) return typeof(object);
                 memberType = element;
             }
         }
