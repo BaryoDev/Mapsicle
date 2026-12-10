@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
-using System.Threading.Tasks;
 using Mapsicle.Fluent;
 using Xunit;
 
@@ -36,6 +35,25 @@ namespace Mapsicle.Fluent.Tests
                 case Door.MapOnto: return mapper.Map(source, new TDest());
                 default: throw new ArgumentOutOfRangeException(nameof(door));
             }
+        }
+
+        /// <summary>
+        /// Runs both on threads of their own, so both run at once however busy the thread pool is.
+        /// With Task.Run, a busy pool on Windows CI left both tasks queued, Task.WaitAll ran them
+        /// inline one after the other, and each waited out the barrier alone.
+        /// </summary>
+        internal static (T First, T Second) OnTwoThreads<T>(Func<T> first, Func<T> second)
+        {
+            T a = default!, b = default!;
+            Exception? failure = null;
+            var one = new Thread(() => { try { a = first(); } catch (Exception ex) { failure = ex; } });
+            var two = new Thread(() => { try { b = second(); } catch (Exception ex) { failure = ex; } });
+            one.Start();
+            two.Start();
+            one.Join();
+            two.Join();
+            if (failure != null) throw new InvalidOperationException("A map on one of the two threads threw.", failure);
+            return (a, b);
         }
 
         private static bool Finishes(Action action)
@@ -74,8 +92,9 @@ namespace Mapsicle.Fluent.Tests
             {
                 get
                 {
-                    // A timeout means the two maps did not overlap, and then the test proves nothing.
-                    if (Barrier != null && !Barrier.SignalAndWait(TimeSpan.FromSeconds(5)))
+                    // Each map runs on a thread of its own, so the other always arrives. The
+                    // timeout only ends the test if a map never gets here.
+                    if (Barrier != null && !Barrier.SignalAndWait(TimeSpan.FromSeconds(60)))
                     {
                         throw new TimeoutException("The two child maps were not inside the child at the same time.");
                     }
@@ -103,10 +122,8 @@ namespace Mapsicle.Fluent.Tests
                     if (MapChild is null || Child is null) return null;
 
                     Child.Barrier = new Barrier(2);
-                    var first = Task.Run(() => MapChild(Child));
-                    var second = Task.Run(() => MapChild(Child));
-                    Task.WaitAll(first, second);
-                    return $"{first.Result?.Name}/{second.Result?.Name}";
+                    var (first, second) = OnTwoThreads(() => MapChild(Child), () => MapChild(Child));
+                    return $"{first?.Name}/{second?.Name}";
                 }
             }
         }
