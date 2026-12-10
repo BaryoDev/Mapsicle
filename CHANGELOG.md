@@ -95,7 +95,10 @@ change a major version exists to signal.
   that refill used to clear the source (2.6.0 did too); it is now a new list mapped through the
   pairs that apply to its elements. **Not covered**: a constructor parameter whose member has no
   setter is still mapped by the core when nothing else on the destination reaches the
-  configuration, so a pair for its type is not applied to it (as in 2.6.0).
+  configuration, so a pair for its type is not applied to it (as in 2.6.0). A collection passed to
+  a constructor that leads back to its owner is copied down to `Mapper.MaxDepth`, not cut at the
+  first repeat. The deepest copy holds null where the next level would be, so a constructor that
+  rejects null elements throws there.
 - `Mapsicle.EntityFramework`: `ProjectTo` selected the stored column for a member configured with
   `ResolveUsing` or `Condition`. With `ForMember(d => d.Password, o => o.ResolveUsing(_ => "***"))`
   the projection returned the password, and a member whose `Condition` was false came back filled,
