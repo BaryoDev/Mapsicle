@@ -427,6 +427,10 @@ namespace Mapsicle.Fluent
             _parentConfig?.Touch();
         }
 
+        // ResolveUsing replaces an earlier MapFrom, and the expression has to go with it. Kept,
+        // ProjectTo took it for the active rule and selected the column the resolver masks.
+        internal void RemoveExpressionMapping(string memberName) => _expressionMappings.Remove(memberName);
+
         internal void AddCondition(string memberName, Func<object, bool> condition)
         {
             _conditions[memberName] = condition;
@@ -494,6 +498,7 @@ namespace Mapsicle.Fluent
 
         public void ResolveUsing<TResult>(Func<TSource, TResult> resolver)
         {
+            _typeMap.RemoveExpressionMapping(_memberName);
             _typeMap.AddCustomMapping(_memberName, src => resolver((TSource)src)!);
         }
 
@@ -2086,8 +2091,9 @@ namespace Mapsicle.Fluent
 
                     // Two keys the source tells apart can map to one the destination does not, a
                     // record with fewer members for instance. The second used to replace the
-                    // first without a word.
-                    if (keyPaired && result.ContainsKey(key))
+                    // first without a word. Asked of every key: one with no pair can equal one
+                    // a pair has mapped.
+                    if (result.ContainsKey(key))
                     {
                         throw new InvalidOperationException(
                             $"Two keys of the source dictionary map to the same {typeof(TKey).Name} key in " +
@@ -2319,18 +2325,6 @@ namespace Mapsicle.Fluent
             var skip = UnconditionallyOverwritten<TDest>(typeMap, memberConverters);
             var handled = skip is null ? new List<string>() : new List<string>(skip);
             var passes = new List<Action<object, object>>();
-            var decided = ConditionalPasses(sourceType, destType, typeMap, memberConverters, routes, handled, passes);
-
-            if (routes.Members != null)
-            {
-                foreach (var member in routes.Members)
-                {
-                    if (handled.Contains(member.Key, StringComparer.OrdinalIgnoreCase)) continue;
-
-                    handled.Add(member.Key);
-                    passes.Add(member.Value);
-                }
-            }
 
             // The core builds what cannot be constructed empty and filled in place: a type with no
             // parameterless constructor, and a collection class nothing configures, which the core
@@ -2345,9 +2339,24 @@ namespace Mapsicle.Fluent
             // the core, nested members by convention, and the members the configuration reaches
             // were then mapped again: each level of a chain of records built everything below it
             // twice and threw one away, 80,600 reads of one source property for 400 levels.
+            HashSet<string>? decidedByConstructor = null;
             var constructed = builtByCore && Constructor<TDest>.Compiled is null && !destType.IsValueType
-                ? Mapper.BuildConstructingMapper(sourceType, destType, NestedCall)
+                ? Mapper.BuildConstructingMapper(sourceType, destType, NestedCall, ConstructedMemberRule)
                 : null;
+
+            var decided = ConditionalPasses(sourceType, destType, typeMap, memberConverters, routes, handled, passes);
+            if (decidedByConstructor != null) (decided ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase)).UnionWith(decidedByConstructor);
+
+            if (routes.Members != null)
+            {
+                foreach (var member in routes.Members)
+                {
+                    if (handled.Contains(member.Key, StringComparer.OrdinalIgnoreCase)) continue;
+
+                    handled.Add(member.Key);
+                    passes.Add(member.Value);
+                }
+            }
 
             if (!builtByCore)
             {
@@ -2381,6 +2390,55 @@ namespace Mapsicle.Fluent
                 Constructed = constructed,
                 Step = routed != null ? StepFor(sourceType, destType) : null,
             };
+
+            // What the constructor, or an initialiser after it, gives one member. The pair's rules
+            // for the member are applied here, before anything is mapped: the nested pair used to
+            // run, hooks and all, for a member the pair ignores or whose condition was false, and
+            // the value was cleared afterwards. Only a member with a setter is decided here, as
+            // the later passes only ever decided those.
+            Expression ConstructedMemberRule(string name, Expression source, Expression sourceValue, Expression mapped)
+            {
+                PropertyInfo? member = null;
+                foreach (var candidate in Mapper.GetCachedProperties(destType))
+                {
+                    if (string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase)) member = candidate;
+                }
+
+                if (member is null) return mapped;
+
+                if (!member.CanWrite)
+                {
+                    // A collection with no setter that the constructor takes. The pass that would
+                    // fill it cleared what the constructor put there and mapped every element
+                    // again, and handed the source's own list, it cleared the source.
+                    if (routes.Members is null || !routes.Members.ContainsKey(member.Name)) return mapped;
+
+                    handled.Add(member.Name);
+                    if (!mapped.Type.IsAssignableFrom(sourceValue.Type) || SharedMemberHolder(sourceValue.Type, mapped.Type) is not { } holder) return mapped;
+
+                    var map = NestedMapMethod(holder, mapped.Type);
+                    return map.ReturnType == mapped.Type
+                        ? Expression.Call(Expression.Constant(holder), map, Expression.Convert(sourceValue, typeof(object)))
+                        : mapped;
+                }
+
+                // The override pass writes the default or the resolver's value.
+                if (typeMap?.IsIgnored(name) == true || ResolverFor(typeMap, memberConverters, name) != null)
+                {
+                    return Expression.Default(mapped.Type);
+                }
+
+                var condition = typeMap?.GetCondition(name);
+                if (condition is null) return mapped;
+
+                // Asked once, here, so the conditional and override passes leave the member alone.
+                handled.Add(member.Name);
+                (decidedByConstructor ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase)).Add(member.Name);
+                return Expression.Condition(
+                    Expression.Invoke(Expression.Constant(condition), Expression.Convert(source, typeof(object))),
+                    mapped,
+                    Expression.Default(mapped.Type));
+            }
         }
 
         /// <summary>

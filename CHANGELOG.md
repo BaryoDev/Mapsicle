@@ -64,7 +64,8 @@ change a major version exists to signal.
   pair ignores, in a member and at the top level, and a dictionary whose only configured type was
   its key was not rebuilt at all. Keys now go through the pair or converter that applies to them,
   and are kept as they are only when none does. When two source keys map to one destination key,
-  `Map` throws `InvalidOperationException` instead of letting the second entry replace the first.
+  whether or not either went through a pair, `Map` throws `InvalidOperationException` instead of
+  letting the second entry replace the first.
 - `Mapsicle.Fluent`: a destination with no parameterless constructor, such as a positional record,
   was built twice at every level when the configuration reached one of its members. The core
   built it whole with every nested member mapped by convention, and the fluent mapper then mapped
@@ -73,6 +74,12 @@ change a major version exists to signal.
   chain of classes read it 400 times. Since the depth of a linked request body is data, a deep
   enough one cost seconds and gigabytes. Such a destination is now built once, through its
   constructor, with each nested member the configuration reaches mapped by the fluent mapper.
+  A member the pair ignores, gives a resolver, or whose `Condition` is false is not mapped for the
+  constructor, so a nested pair's `BeforeMap` and `AfterMap` do not run for it, and a member the
+  constructor takes is mapped once: its `Condition` is asked once, and a collection with no
+  setter is not cleared and filled again. Such a collection, handed the source's own list of the
+  same type, used to clear the source with it (as in 2.6.0); it is now a new list mapped through
+  the pairs that apply to its elements.
 - `Mapsicle.EntityFramework`: `ProjectTo` selected the stored column for a member configured with
   `ResolveUsing` or `Condition`. With `ForMember(d => d.Password, o => o.ResolveUsing(_ => "***"))`
   the projection returned the password, and a member whose `Condition` was false came back filled,
@@ -80,7 +87,8 @@ change a major version exists to signal.
   configuration returned the mask and nothing. Anyone projecting through a configuration that
   masks or withholds a member with either was affected. Both are delegates and cannot be put in a
   query, so such a member is now left out of the projection and keeps the value the destination
-  type gives it. `Mapper.Logger` names each one. **A member with a `Condition` that would have
+  type gives it, also when a `ResolveUsing` replaces an earlier `MapFrom` on the same member.
+  `Mapper.Logger` names each one. **A member with a `Condition` that would have
   been true is left out too**, since the query cannot ask it. Use `MapFrom` with an expression for
   a member that has to be projected. **Not covered**: a nested member or a list whose type is the
   same on both sides is still projected as it is, so a pair onto that same type, such as
