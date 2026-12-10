@@ -479,21 +479,7 @@ namespace Mapsicle
                 return true;
             }
 
-            if (_mappingDepth >= StackGuardDepth)
-            {
-                Logger?.Invoke($"[Mapsicle] Depth {StackGuardDepth} reached, stopping to protect the stack");
-                return false;
-            }
-
-            // The fixed ceiling alone did not protect anything: an acyclic chain about 2,200 deep
-            // overflowed a default 1.5 MB thread stack long before 10,000, and a StackOverflowException
-            // cannot be caught, so one linked request body killed the process. What the thread has
-            // left is the real limit, and it is only asked once past MaxDepth.
-            if (!HasStackHeadroom())
-            {
-                Logger?.Invoke($"[Mapsicle] Stack nearly exhausted at depth {_mappingDepth}, stopping to protect the process");
-                return false;
-            }
+            if (!HasRoomPastTheCeiling()) return false;
 
             // Nothing to check against, so the old behaviour stands: stop. The collection loops take
             // one level for the whole loop rather than one per element, so they have no single
@@ -514,6 +500,27 @@ namespace Mapsicle
             }
 
             _mappingDepth++;
+            return true;
+        }
+
+        private static bool HasRoomPastTheCeiling()
+        {
+            if (_mappingDepth >= StackGuardDepth)
+            {
+                Logger?.Invoke($"[Mapsicle] Depth {StackGuardDepth} reached, stopping to protect the stack");
+                return false;
+            }
+
+            // The fixed ceiling alone did not protect anything: an acyclic chain about 2,200 deep
+            // overflowed a default 1.5 MB thread stack long before 10,000, and a StackOverflowException
+            // cannot be caught, so one linked request body killed the process. What the thread has
+            // left is the real limit, and it is only asked once past MaxDepth.
+            if (!HasStackHeadroom())
+            {
+                Logger?.Invoke($"[Mapsicle] Stack nearly exhausted at depth {_mappingDepth}, stopping to protect the process");
+                return false;
+            }
+
             return true;
         }
 
@@ -576,17 +583,33 @@ namespace Mapsicle
                 return false;
             }
 
-            if (IncrementDepth(source)) return true;
+            // The step is this instance's cycle check, so only the stack is asked here. The
+            // source-only set past the ceiling refused the same source into a second type, which
+            // is not a cycle, and a logger that threw there left the step behind to refuse a retry.
+            var entered = false;
+            try
+            {
+                entered = _mappingDepth < MaxDepth || HasRoomPastTheCeiling();
+            }
+            finally
+            {
+                if (!entered) steps.Remove(step);
+            }
 
-            steps.Remove(step);
-            return false;
+            if (entered) _mappingDepth++;
+            return entered;
         }
 
         internal static void DecrementDepth(object source, object scope, bool checksInstances)
         {
-            DecrementDepth(source);
+            if (!checksInstances)
+            {
+                DecrementDepth(source);
+                return;
+            }
 
-            if (!checksInstances) return;
+            // Entered without the source-only set, so nothing to take out of it.
+            DecrementDepth();
 
             var steps = _stepsOnPath;
             if (steps is null) return;
