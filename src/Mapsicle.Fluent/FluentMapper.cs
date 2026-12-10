@@ -2430,11 +2430,6 @@ namespace Mapsicle.Fluent
                     if (routes.Members is null || !routes.Members.ContainsKey(member.Name)) return mapped;
                     if (PropertyConversion.ElementTypeOf(member.PropertyType) is not { } item) return mapped;
 
-                    // An empty collection, so the pass that fills it after construction does not
-                    // clear the source's own list. A list holding its own source came back as
-                    // nested copies down to MaxDepth instead of holding the copy.
-                    if (copiesOnce && EmptyCollection(mapped.Type, item) is { } empty) return empty;
-
                     // A constructor that did not keep the list it was given gets its elements
                     // copied in, as that pass would have filled it, without mapping them again.
                     handled.Add(member.Name);
@@ -2444,12 +2439,40 @@ namespace Mapsicle.Fluent
                         Expression.TypeAs(passed, typeof(IEnumerable<>).MakeGenericType(item)),
                         Expression.TypeAs(Expression.Property(built, held), typeof(ICollection<>).MakeGenericType(item)));
 
-                    if (!mapped.Type.IsAssignableFrom(sourceValue.Type) || SharedMemberHolder(sourceValue.Type, mapped.Type) is not { } holder) return mapped;
+                    var elements = sourceValue;
 
-                    var map = NestedMapMethod(holder, mapped.Type);
-                    return map.ReturnType == mapped.Type
-                        ? Expression.Call(Expression.Constant(holder), map, Expression.Convert(sourceValue, typeof(object)))
-                        : mapped;
+                    // A list that holds its own source, mapped onto the same type. The copy is
+                    // recorded only once the constructor has returned, so mapping that element now
+                    // started another copy, and so on down to MaxDepth. The constructor is given
+                    // every other element mapped, the source's place held by null, and the copy
+                    // is put in that place once it exists.
+                    if (copiesOnce && sourceValue is MemberExpression { Member: PropertyInfo read })
+                    {
+                        elements = Expression.Convert(
+                            Expression.Call(
+                                typeof(FluentMapper).GetMethod(nameof(WithoutSelf), BindingFlags.NonPublic | BindingFlags.Static)!,
+                                Expression.Convert(sourceValue, typeof(object)),
+                                Expression.Convert(source, typeof(object))),
+                            sourceValue.Type);
+
+                        var patched = member;
+                        passes.Add(CompileMemberPass(sourceType, destType, (s, d) => Expression.Call(
+                            typeof(FluentMapper).GetMethod(nameof(PatchSelf), BindingFlags.NonPublic | BindingFlags.Static)!,
+                            Expression.Convert(Expression.Property(s, read), typeof(object)),
+                            Expression.Convert(Expression.Property(d, patched), typeof(object)),
+                            Expression.Convert(s, typeof(object)),
+                            Expression.Convert(d, typeof(object)))));
+                    }
+
+                    if (mapped.Type.IsAssignableFrom(sourceValue.Type) && SharedMemberHolder(sourceValue.Type, mapped.Type) is { } holder
+                        && NestedMapMethod(holder, mapped.Type) is { } map && map.ReturnType == mapped.Type)
+                    {
+                        return Expression.Call(Expression.Constant(holder), map, Expression.Convert(elements, typeof(object)));
+                    }
+
+                    return ReferenceEquals(elements, sourceValue)
+                        ? mapped
+                        : PropertyConversion.TryBuild(elements, sourceValue.Type, mapped.Type, NestedCall) ?? mapped;
                 }
 
                 if (typeMap?.IsIgnored(name) == true || typeMap?.GetCondition(name) != null
@@ -2484,15 +2507,47 @@ namespace Mapsicle.Fluent
             }
         }
 
-        /// <summary>A new empty collection of the type a constructor takes, or null when none can be made.</summary>
-        private static Expression? EmptyCollection(Type taken, Type item)
+        /// <summary>
+        /// The list or array with each element that is <paramref name="self"/> set to null, or the
+        /// collection itself when it holds no such element.
+        /// </summary>
+        private static object? WithoutSelf(object? collection, object self)
         {
-            var list = typeof(List<>).MakeGenericType(item);
-            if (taken.IsAssignableFrom(list)) return Expression.Convert(Expression.New(list), taken);
+            if (collection is not System.Collections.IList list || !IsListOrArray(collection)) return collection;
 
-            return !taken.IsAbstract && !taken.IsInterface && taken.GetConstructor(Type.EmptyTypes) != null
-                ? Expression.New(taken)
-                : null;
+            System.Collections.IList? copy = null;
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (!ReferenceEquals(list[i], self)) continue;
+
+                copy ??= collection is Array array
+                    ? (System.Collections.IList)array.Clone()
+                    : (System.Collections.IList)Activator.CreateInstance(collection.GetType(), collection)!;
+                copy[i] = null;
+            }
+
+            return copy ?? collection;
+        }
+
+        private static bool IsListOrArray(object collection)
+        {
+            var type = collection.GetType();
+            return type.IsArray ? type.GetArrayRank() == 1 : type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>);
+        }
+
+        /// <summary>
+        /// Puts the copy in each place of the member that the source held itself in, once the
+        /// copy exists. See <see cref="WithoutSelf"/>.
+        /// </summary>
+        private static void PatchSelf(object? sourceCollection, object? held, object self, object copy)
+        {
+            if (sourceCollection is not System.Collections.IList source || held is not System.Collections.IList target) return;
+            if (target.IsReadOnly || source.Count != target.Count) return;
+
+            for (var i = 0; i < source.Count; i++)
+            {
+                if (ReferenceEquals(source[i], self)) target[i] = copy;
+            }
         }
 
         /// <summary>
