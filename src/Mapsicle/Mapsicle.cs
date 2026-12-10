@@ -1118,7 +1118,8 @@ namespace Mapsicle
             return false;
         }
 
-        private static readonly ConcurrentDictionary<System.Reflection.Assembly, Dictionary<Type, List<Type>>> _derivedByAssembly = new();
+        // Weak on the assembly, so a collectible one that is unloaded is not kept alive by this.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<System.Reflection.Assembly, Dictionary<Type, List<Type>>> _derivedByAssembly = new();
 
         /// <summary>The classes in <paramref name="type"/>'s own assembly that derive from it, at any depth.</summary>
         /// <remarks>Read once per assembly, when a pair is first planned.</remarks>
@@ -1126,7 +1127,7 @@ namespace Mapsicle
         {
             if (type.IsSealed || type.IsValueType || type.IsInterface) return Array.Empty<Type>();
 
-            var byBase = _derivedByAssembly.GetOrAdd(type.Assembly, static assembly =>
+            var byBase = _derivedByAssembly.GetValue(type.Assembly, static assembly =>
             {
                 Type?[] types;
                 try
