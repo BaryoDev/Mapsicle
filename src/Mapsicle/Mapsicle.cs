@@ -124,7 +124,14 @@ namespace Mapsicle
         private static readonly ConcurrentDictionary<ConstructorInfo, ConstructorParameterRule[]> _constructorRuleCache = new();
 
         // Per-type "can this type participate in a cycle" answers so warm paths can skip depth tracking safely
-        private static readonly ConcurrentDictionary<Type, bool> _needsDepthTrackingCache = new();
+        private static readonly ConcurrentDictionary<Type, int> _needsDepthTrackingCache = new();
+
+        // What the cache above holds. A type with no nested reference counts nothing. A type that
+        // holds one counts depth. A type that can hold its own type again, some members down, also
+        // has its instances checked against the path from the first level.
+        private const int NoDepth = 0;
+        private const int CountsDepth = 1;
+        private const int ChecksInstances = 2;
 
         // OPTIMIZATION: Use ThreadStatic instead of AsyncLocal for zero-allocation depth tracking
         [ThreadStatic]
@@ -472,21 +479,7 @@ namespace Mapsicle
                 return true;
             }
 
-            if (_mappingDepth >= StackGuardDepth)
-            {
-                Logger?.Invoke($"[Mapsicle] Depth {StackGuardDepth} reached, stopping to protect the stack");
-                return false;
-            }
-
-            // The fixed ceiling alone did not protect anything: an acyclic chain about 2,200 deep
-            // overflowed a default 1.5 MB thread stack long before 10,000, and a StackOverflowException
-            // cannot be caught, so one linked request body killed the process. What the thread has
-            // left is the real limit, and it is only asked once past MaxDepth.
-            if (!HasStackHeadroom())
-            {
-                Logger?.Invoke($"[Mapsicle] Stack nearly exhausted at depth {_mappingDepth}, stopping to protect the process");
-                return false;
-            }
+            if (!HasRoomPastTheCeiling()) return false;
 
             // Nothing to check against, so the old behaviour stands: stop. The collection loops take
             // one level for the whole loop rather than one per element, so they have no single
@@ -508,6 +501,121 @@ namespace Mapsicle
 
             _mappingDepth++;
             return true;
+        }
+
+        private static bool HasRoomPastTheCeiling()
+        {
+            if (_mappingDepth >= StackGuardDepth)
+            {
+                Logger?.Invoke($"[Mapsicle] Depth {StackGuardDepth} reached, stopping to protect the stack");
+                return false;
+            }
+
+            // The fixed ceiling alone did not protect anything: an acyclic chain about 2,200 deep
+            // overflowed a default 1.5 MB thread stack long before 10,000, and a StackOverflowException
+            // cannot be caught, so one linked request body killed the process. What the thread has
+            // left is the real limit, and it is only asked once past MaxDepth.
+            if (!HasStackHeadroom())
+            {
+                Logger?.Invoke($"[Mapsicle] Stack nearly exhausted at depth {_mappingDepth}, stopping to protect the process");
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>A source instance and what it is being mapped for.</summary>
+        /// <remarks>
+        /// The core gives the destination type. The fluent mapper gives the plan of the pair, so a
+        /// step of its own never collides with the one the core takes for the same pair.
+        /// </remarks>
+        private readonly struct PathStep
+        {
+            internal readonly object Source;
+            internal readonly object Scope;
+
+            internal PathStep(object source, object scope)
+            {
+                Source = source;
+                Scope = scope;
+            }
+        }
+
+        private sealed class PathStepIdentity : IEqualityComparer<PathStep>
+        {
+            internal static readonly PathStepIdentity Instance = new();
+
+            public bool Equals(PathStep x, PathStep y) =>
+                ReferenceEquals(x.Source, y.Source) && ReferenceEquals(x.Scope, y.Scope);
+
+            public int GetHashCode(PathStep step) =>
+                System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(step.Source)
+                ^ System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(step.Scope);
+        }
+
+        /// <summary>Instances of types that can reach themselves, on the current path at any depth.</summary>
+        /// <remarks>
+        /// Reused for the lifetime of the thread like <see cref="_onPath"/>, so a warm map allocates
+        /// nothing for it. Keyed with what the instance is mapped for, because a resolver may map
+        /// the instance it was handed into something else, and that is not a cycle.
+        /// </remarks>
+        [ThreadStatic]
+        private static HashSet<PathStep>? _stepsOnPath;
+
+        /// <summary>
+        /// Enters one level for an instance whose type may lead back to itself.
+        /// </summary>
+        /// <remarks>
+        /// When <paramref name="checksInstances"/> is set the instance is refused as soon as it is
+        /// already being mapped for the same <paramref name="scope"/> further up, whatever the
+        /// depth. A type that cannot reach itself takes the plain counter and touches no set.
+        /// </remarks>
+        internal static bool IncrementDepth(object source, object scope, bool checksInstances)
+        {
+            if (!checksInstances) return IncrementDepth(source);
+
+            var steps = _stepsOnPath ??= new HashSet<PathStep>(PathStepIdentity.Instance);
+            var step = new PathStep(source, scope);
+
+            if (!steps.Add(step))
+            {
+                Logger?.Invoke("[Mapsicle] Circular reference reached, the same instance is already being mapped");
+                return false;
+            }
+
+            // The step is this instance's cycle check, so only the stack is asked here. The
+            // source-only set past the ceiling refused the same source into a second type, which
+            // is not a cycle, and a logger that threw there left the step behind to refuse a retry.
+            var entered = false;
+            try
+            {
+                entered = _mappingDepth < MaxDepth || HasRoomPastTheCeiling();
+            }
+            finally
+            {
+                if (!entered) steps.Remove(step);
+            }
+
+            if (entered) _mappingDepth++;
+            return entered;
+        }
+
+        internal static void DecrementDepth(object source, object scope, bool checksInstances)
+        {
+            if (!checksInstances)
+            {
+                DecrementDepth(source);
+                return;
+            }
+
+            // Entered without the source-only set, so nothing to take out of it.
+            DecrementDepth();
+
+            var steps = _stepsOnPath;
+            if (steps is null) return;
+
+            if (_mappingDepth == 0) steps.Clear();
+            else steps.Remove(new PathStep(source, scope));
         }
 
         internal static bool HasStackHeadroom()
@@ -763,10 +871,12 @@ namespace Mapsicle
         {
             public readonly Func<TSource, TDest> CompiledMapper;
             public readonly bool RequiresDepthTracking;
+            public readonly bool ChecksInstances;
             public TypedMapperCacheEntry(Func<TSource, TDest> mapper, bool requiresDepthTracking)
             {
                 CompiledMapper = mapper;
                 RequiresDepthTracking = requiresDepthTracking;
+                ChecksInstances = requiresDepthTracking && CanReachItself(typeof(TSource));
             }
         }
 
@@ -913,14 +1023,14 @@ namespace Mapsicle
             {
                 if (entry.RequiresDepthTracking)
                 {
-                    if (!IncrementDepth(source)) return default;
+                    if (!IncrementDepth(source, typeof(TDest), entry.ChecksInstances)) return default;
                     try
                     {
                         return entry.CompiledMapper(source);
                     }
                     finally
                     {
-                        DecrementDepth(source);
+                        DecrementDepth(source, typeof(TDest), entry.ChecksInstances);
                     }
                 }
                 return entry.CompiledMapper(source);
@@ -945,22 +1055,320 @@ namespace Mapsicle
             // Execute with depth tracking if needed
             if (requiresDepthTracking)
             {
-                if (!IncrementDepth(source)) return default;
+                bool checksInstances = CanReachItself(sourceType);
+                // The public entry point returned for a null source before getting here.
+                if (!IncrementDepth(source!, typeof(TDest), checksInstances)) return default;
                 try
                 {
                     return mapper(source);
                 }
                 finally
                 {
-                    DecrementDepth(source);
+                    DecrementDepth(source, typeof(TDest), checksInstances);
                 }
             }
             return mapper(source);
         }
 
-        private static bool NeedsDepthTracking(Type type)
+        private static bool NeedsDepthTracking(Type type) => DepthTracking(type) != NoDepth;
+
+        private static int DepthTracking(Type type)
         {
-            return _needsDepthTrackingCache.GetOrAdd(type, HasNestedComplexTypes);
+            return _needsDepthTrackingCache.GetOrAdd(type, ComputeDepthTracking);
+        }
+
+        private static int ComputeDepthTracking(Type type)
+        {
+            if (!HasNestedComplexTypes(type)) return NoDepth;
+            return ReachesItself(type) ? ChecksInstances : CountsDepth;
+        }
+
+        /// <summary>
+        /// Whether an instance of this type can hold, some members down, an instance of its own type.
+        /// </summary>
+        internal static bool CanReachItself(Type type) => DepthTracking(type) == ChecksInstances;
+
+        /// <summary>
+        /// Walks the declared member types from <paramref name="type"/> looking for a way back to it.
+        /// </summary>
+        /// <remarks>
+        /// A customer holding orders that each hold a customer is the shape this is for. Below
+        /// <see cref="MaxDepth"/> nothing was checked, so every order expanded the whole customer
+        /// again: two orders built 131,071 customers and three did not return. The number of orders
+        /// is data, so the cost has to be decided by the graph and not by a power of it.
+        ///
+        /// The walk reads declared types, so it answers yes for a member declared as object, an
+        /// interface or an abstract class, which can hold anything. A member declared as a class
+        /// can also hold a class derived from it, with members of its own: an owner whose pet,
+        /// declared Pet, is a Dog that points back at the owner. Missing that let the owner repeat
+        /// once before the dog did, and an owner with n such pets built about n factorial owners
+        /// (eight pets, 109,601). So the classes derived from a member's type in that type's own
+        /// assembly are walked too. One declared in another assembly is not seen, and that cycle
+        /// stops one turn later, at the derived instance.
+        /// </remarks>
+        private static bool ReachesItself(Type type)
+        {
+            var seen = new HashSet<Type> { type };
+            var pending = new Stack<Type>();
+            pending.Push(type);
+
+            bool Visit(Type held)
+            {
+                if (held.IsAssignableFrom(type) || held.IsInterface || held.IsAbstract) return true;
+
+                // Nothing in the core library holds a caller's type except through a type argument.
+                if (!held.IsGenericType && held.Assembly == typeof(object).Assembly) return false;
+
+                // A generic type holding a larger instance of itself, G<T> with a G<List<T>>
+                // member, never runs out of new types to visit, and the walk did not return.
+                // Past a nesting no real graph has, the answer is yes, which only costs the
+                // instance check.
+                if (GenericNesting(held) > MaxGenericNesting) return true;
+
+                if (!seen.Add(held)) return false;
+                pending.Push(held);
+
+                var derivedClasses = DerivedClassesOf(held);
+                if (derivedClasses is null) return true;
+
+                foreach (var derived in derivedClasses)
+                {
+                    if (derived.IsAssignableFrom(type)) return true;
+                    if (seen.Add(derived)) pending.Push(derived);
+                }
+
+                return false;
+            }
+
+            while (pending.Count > 0)
+            {
+                var current = pending.Pop();
+                var ownCollection = IsOwnCollection(current);
+                var props = current.GetProperties(BindingFlags.Public | BindingFlags.Instance);
+                for (int i = 0; i < props.Length; i++)
+                {
+                    if (props[i].GetIndexParameters().Length != 0 || props[i].GetGetMethod() is null) continue;
+
+                    // What the framework gives a collection, Count or Comparer, holds nothing of the caller's.
+                    if (ownCollection && IsFrameworkAssembly(props[i].DeclaringType!.Assembly)) continue;
+
+                    var memberType = props[i].PropertyType;
+                    var held = HeldType(memberType);
+                    if (held is not null && Visit(held)) return true;
+
+                    // A collection class of the caller's own is mapped as an object when the
+                    // destination member is not a collection, and then its own members are read.
+                    // Judged only by its elements, Pet : IEnumerable<int> holding an Owner was
+                    // passed over and the owner repeated down to MaxDepth.
+                    if (held != memberType && IsOwnCollection(memberType) && Visit(memberType)) return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsOwnCollection(Type type) =>
+            type != typeof(string) && !type.IsArray && !type.IsInterface
+            && typeof(System.Collections.IEnumerable).IsAssignableFrom(type)
+            && !IsFrameworkAssembly(type.Assembly);
+
+        private static bool HasOwnReadableMember(Type type)
+        {
+            foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (property.GetIndexParameters().Length == 0 && property.GetGetMethod() != null
+                    && !IsFrameworkAssembly(property.DeclaringType!.Assembly))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Whether an assembly is the core library or signed with one of the framework's keys.
+        /// </summary>
+        /// <remarks>
+        /// Not by name: any assembly can be called System or Microsoft.Contoso.Models, and a
+        /// collection class in one was judged by its elements alone, so a member that pointed back
+        /// went unread. An assembly this does not know is walked as the caller's own, which checks
+        /// more, not less.
+        /// </remarks>
+        internal static bool IsFrameworkAssembly(Assembly assembly)
+        {
+            if (assembly == typeof(object).Assembly) return true;
+            if (assembly.IsDynamic) return false;
+
+            var token = assembly.GetName().GetPublicKeyToken();
+            if (token is null || token.Length != 8) return false;
+
+            var key = 0UL;
+            for (var i = 0; i < 8; i++) key = (key << 8) | token[i];
+            return Array.IndexOf(FrameworkKeyTokens, key) >= 0;
+        }
+
+        // The public key tokens of the .NET runtime, the BCL packages, netstandard and
+        // Microsoft.Extensions / ASP.NET Core.
+        private static readonly ulong[] FrameworkKeyTokens =
+        {
+            0xb77a5c561934e089, // ECMA: mscorlib, System, System.Core
+            0xb03f5f7f11d50a3a, // Microsoft: most System.* assemblies
+            0x7cec85d7bea7798e, // System.Private.CoreLib and its siblings
+            0xcc7b13ffcd2ddd51, // netstandard and the .NET Foundation packages
+            0xadb9793829ddae60, // Microsoft.Extensions.*, Microsoft.AspNetCore.*
+            0x31bf3856ad364e35, // Microsoft shared assemblies
+        };
+
+        // Weak on the assembly, so a collectible one that is unloaded is not kept alive by this.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<System.Reflection.Assembly, Dictionary<Type, List<Type>>> _derivedByAssembly = new();
+
+        private const int MaxGenericNesting = 8;
+
+        /// <summary>How many generic arguments or array elements deep a type is built.</summary>
+        private static int GenericNesting(Type type)
+        {
+            if (type.IsArray) return 1 + GenericNesting(type.GetElementType()!);
+            if (!type.IsGenericType) return 0;
+
+            var deepest = 0;
+            foreach (var argument in type.GetGenericArguments())
+            {
+                deepest = Math.Max(deepest, GenericNesting(argument));
+            }
+
+            return 1 + deepest;
+        }
+
+        /// <summary>The classes in <paramref name="type"/>'s own assembly that derive from it, at any depth.</summary>
+        /// <remarks>Read once per assembly, when a pair is first planned.</remarks>
+        /// <returns>Null when a generic one cannot be closed over the arguments of <paramref name="type"/>.</returns>
+        private static IReadOnlyList<Type>? DerivedClassesOf(Type type)
+        {
+            if (type.IsSealed || type.IsValueType || type.IsInterface) return Array.Empty<Type>();
+
+            var byBase = _derivedByAssembly.GetValue(type.Assembly, static assembly =>
+            {
+                Type?[] types;
+                try
+                {
+                    types = assembly.GetTypes();
+                }
+                catch (ReflectionTypeLoadException ex)
+                {
+                    types = ex.Types;
+                }
+
+                var found = new Dictionary<Type, List<Type>>();
+                foreach (var candidate in types)
+                {
+                    if (candidate is null || !candidate.IsClass) continue;
+
+                    for (var at = candidate.BaseType; at != null && at.Assembly == assembly; at = at.BaseType)
+                    {
+                        var key = BaseKey(at);
+                        if (!found.TryGetValue(key, out var list)) found[key] = list = new List<Type>();
+                        list.Add(candidate);
+                    }
+                }
+
+                return found;
+            });
+
+            if (!byBase.TryGetValue(BaseKey(type), out var candidates)) return Array.Empty<Type>();
+            if (!type.IsGenericType && !candidates.Exists(c => c.ContainsGenericParameters)) return candidates;
+
+            // Keyed by the generic definition, so Dog<T> : Pet<T> is found for Pet<int>. It is
+            // closed over the member's own arguments; one whose arguments cannot be read off its
+            // base could close over anything, and the caller then assumes the cycle.
+            var derived = new List<Type>();
+            foreach (var candidate in candidates)
+            {
+                var closed = candidate;
+                if (candidate.ContainsGenericParameters && !TryClose(candidate, type, out closed)) return null;
+                if (closed != null && closed != type && type.IsAssignableFrom(closed)) derived.Add(closed);
+            }
+
+            return derived;
+        }
+
+        private static Type BaseKey(Type type) =>
+            type.IsGenericType && !type.IsGenericTypeDefinition ? type.GetGenericTypeDefinition() : type;
+
+        /// <summary>
+        /// Closes an open derived class over the arguments of <paramref name="baseType"/>, or
+        /// leaves <paramref name="closed"/> null when it cannot derive from it.
+        /// </summary>
+        /// <returns>False when an argument of the derived class is not fixed by its base.</returns>
+        private static bool TryClose(Type candidate, Type baseType, out Type? closed)
+        {
+            closed = null;
+
+            var at = candidate.BaseType;
+            while (at != null && BaseKey(at) != BaseKey(baseType)) at = at.BaseType;
+            if (at is null) return true;
+
+            var parameters = candidate.GetGenericArguments();
+            var bound = new Type?[parameters.Length];
+            if (at.IsGenericType)
+            {
+                var declared = at.GetGenericArguments();
+                var actual = baseType.GetGenericArguments();
+                for (var i = 0; i < declared.Length; i++)
+                {
+                    if (declared[i].IsGenericParameter && declared[i].DeclaringType == candidate)
+                    {
+                        var position = declared[i].GenericParameterPosition;
+                        if (bound[position] != null && bound[position] != actual[i]) return true;
+                        bound[position] = actual[i];
+                    }
+                    else if (declared[i].ContainsGenericParameters)
+                    {
+                        return false;
+                    }
+                    else if (declared[i] != actual[i])
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            for (var i = 0; i < bound.Length; i++)
+            {
+                if (bound[i] is null) return false;
+            }
+
+            try
+            {
+                closed = candidate.MakeGenericType(bound!);
+            }
+            catch (ArgumentException)
+            {
+                // A constraint the arguments do not meet, so no such class can be held.
+            }
+
+            return true;
+        }
+
+        /// <summary>The type a member can hold an instance of, or null when it holds no reference.</summary>
+        private static Type? HeldType(Type memberType)
+        {
+            HashSet<Type>? seen = null;
+            while (true)
+            {
+                if (memberType == typeof(string) || memberType.IsPrimitive || memberType.IsEnum) return null;
+                if (!typeof(System.Collections.IEnumerable).IsAssignableFrom(memberType)) return memberType;
+
+                // A collection is judged by what it holds, and one that does not say holds anything.
+                var element = GetEnumerableElementType(memberType);
+                if (element is null) return typeof(object);
+                if (element == memberType) return memberType;
+
+                // A of B where B is a collection of A never gets past collections, and the walk
+                // did not return. Such a member can hold whatever either can, so it holds anything.
+                if (!(seen ??= new HashSet<Type> { memberType }).Add(element)) return typeof(object);
+                memberType = element;
+            }
         }
 
         /// <summary>
@@ -1023,6 +1431,10 @@ namespace Mapsicle
 
             if (typeof(System.Collections.IEnumerable).IsAssignableFrom(propType))
             {
+                // A collection class of the caller's own with members of its own can be mapped as
+                // an object, and a class derived from it can hold anything. See ReachesItself.
+                if (IsOwnCollection(propType) && HasOwnReadableMember(propType)) return true;
+
                 var element = GetEnumerableElementType(propType);
 
                 // A non-generic IEnumerable advertises nothing about what it holds, so it has to be
@@ -1228,7 +1640,8 @@ namespace Mapsicle
             PropertyInfo[] destProps,
             Expression typedSource,
             PropertyInfo[] sourceProps,
-            Func<Expression, Type, Expression> nestedMapCall)
+            Func<Expression, Type, Expression> nestedMapCall,
+            ConstructedMember? memberRule = null)
         {
             var fromConstructor = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var parameter in ctor.GetParameters())
@@ -1246,14 +1659,16 @@ namespace Mapsicle
                 if (!MemberResolution.TryResolveSource(destProp, sourceProps, out var sourceProp)) continue;
                 if (sourceProp is null) continue;
 
+                var sourceValue = Expression.Property(typedSource, sourceProp);
                 var value = PropertyConversion.TryBuild(
-                    Expression.Property(typedSource, sourceProp),
+                    sourceValue,
                     sourceProp.PropertyType,
                     destProp.PropertyType,
                     nestedMapCall);
 
                 if (value != null)
                 {
+                    if (memberRule != null) value = memberRule(destProp.Name, typedSource, sourceValue, value, out _);
                     (bindings ??= new List<MemberBinding>()).Add(Expression.Bind(destProp, value));
                 }
             }
@@ -1339,23 +1754,25 @@ namespace Mapsicle
                 // Depth tracking can only be skipped for types that cannot form cycles.
                 // Skipping based on _mappingDepth == 0 would also disable tracking in recursive
                 // calls (they see depth 0 too), turning circular graphs into stack overflows.
-                if (!NeedsDepthTracking(sourceType))
+                var tracking = DepthTracking(sourceType);
+                if (tracking == NoDepth)
                 {
                     return ((Func<object, T>)cached)(source);
                 }
-                if (!IncrementDepth(source)) return default;
+                if (!IncrementDepth(source, destType, tracking == ChecksInstances)) return default;
                 try
                 {
                     return ((Func<object, T>)cached)(source);
                 }
                 finally
                 {
-                    DecrementDepth(source);
+                    DecrementDepth(source, destType, tracking == ChecksInstances);
                 }
             }
 
             // Cold path with depth tracking
-            if (!IncrementDepth(source))
+            bool checksInstances = CanReachItself(sourceType);
+            if (!IncrementDepth(source, destType, checksInstances))
             {
                 return default;
             }
@@ -1499,56 +1916,11 @@ namespace Mapsicle
                     return Expression.Lambda<Func<object, T>>(body, sourceParam).Compile();
                 }
 
-                var destProps = GetCachedWritableProperties(destType);
-
                 // --- 2. Constructor / Record Path ---
-                // OPTIMIZATION: Find largest constructor without LINQ
-                var ctors = destType.GetConstructors();
-                System.Reflection.ConstructorInfo? ctor = null;
-                int maxParams = -1;
-                for (int i = 0; i < ctors.Length; i++)
+                var constructed = BuildConstructedDestination(destType, typedSource, sourceProps, BuildNestedMapCall);
+                if (constructed != null)
                 {
-                    var paramCount = ctors[i].GetParameters().Length;
-                    if (paramCount > maxParams)
-                    {
-                        maxParams = paramCount;
-                        ctor = ctors[i];
-                    }
-                }
-
-                if (ctor != null)
-                {
-                    var ctorParams = ctor.GetParameters();
-                    var rules = MemberResolution.ResolveConstructor(ctor);
-                    var args = new List<Expression>(ctorParams.Length);
-                    for (int paramIdx = 0; paramIdx < ctorParams.Length; paramIdx++)
-                    {
-                        var param = ctorParams[paramIdx];
-                        if (rules[paramIdx].Ignored)
-                        {
-                            args.Add(MemberResolution.OmittedArgument(param, rules[paramIdx]));
-                            continue;
-                        }
-
-                        var sourceProp = MemberResolution.FindSourceProperty(
-                            sourceProps, rules[paramIdx].SourceName, param.Name ?? string.Empty);
-
-                        if (sourceProp != null)
-                        {
-                            var propExp = Expression.Property(typedSource, sourceProp);
-                            var value = PropertyConversion.TryBuild(
-                                propExp, sourceProp.PropertyType, param.ParameterType, BuildNestedMapCall);
-                            args.Add(value ?? Expression.Default(param.ParameterType));
-                        }
-                        else
-                        {
-                            args.Add(Expression.Default(param.ParameterType));
-                        }
-                    }
-                    var newExp = Expression.New(ctor, args);
-                    var body = CompleteConstructedDestination(
-                        ctor, newExp, GetCachedWritableProperties(destType), typedSource, sourceProps, BuildNestedMapCall);
-                    return Expression.Lambda<Func<object, T>>(body, sourceParam).Compile();
+                    return Expression.Lambda<Func<object, T>>(constructed, sourceParam).Compile();
                 }
 
                 return Expression.Lambda<Func<object, T>>(Expression.Default(destType), sourceParam).Compile();
@@ -1558,11 +1930,145 @@ namespace Mapsicle
             }
             finally
             {
-                DecrementDepth(source);
+                DecrementDepth(source, destType, checksInstances);
             }
         }
 
         #endregion
+
+        /// <summary>
+        /// Builds a destination through its largest public constructor, then sets what the
+        /// constructor did not take, or returns null when the type has no public constructor.
+        /// </summary>
+        /// <remarks>
+        /// The nested call is a parameter so that a caller with its own configuration can put its
+        /// mapper there instead of this one.
+        /// </remarks>
+        private static Expression? BuildConstructedDestination(
+            Type destType, Expression typedSource, PropertyInfo[] sourceProps,
+            Func<Expression, Type, Expression> nestedMapCall, ConstructedMember? memberRule = null)
+        {
+            // OPTIMIZATION: Find largest constructor without LINQ
+            var ctors = destType.GetConstructors();
+            System.Reflection.ConstructorInfo? ctor = null;
+            int maxParams = -1;
+            for (int i = 0; i < ctors.Length; i++)
+            {
+                var paramCount = ctors[i].GetParameters().Length;
+                if (paramCount > maxParams)
+                {
+                    maxParams = paramCount;
+                    ctor = ctors[i];
+                }
+            }
+
+            if (ctor == null) return null;
+
+            var ctorParams = ctor.GetParameters();
+            var rules = MemberResolution.ResolveConstructor(ctor);
+            var args = new List<Expression>(ctorParams.Length);
+            List<(ParameterExpression Passed, Func<Expression, Expression, Expression> After)>? afters = null;
+            for (int paramIdx = 0; paramIdx < ctorParams.Length; paramIdx++)
+            {
+                var param = ctorParams[paramIdx];
+                if (rules[paramIdx].Ignored)
+                {
+                    args.Add(MemberResolution.OmittedArgument(param, rules[paramIdx]));
+                    continue;
+                }
+
+                var sourceProp = MemberResolution.FindSourceProperty(
+                    sourceProps, rules[paramIdx].SourceName, param.Name ?? string.Empty);
+
+                if (sourceProp != null)
+                {
+                    var propExp = Expression.Property(typedSource, sourceProp);
+                    var value = PropertyConversion.TryBuild(
+                        propExp, sourceProp.PropertyType, param.ParameterType, nestedMapCall);
+                    if (value != null && memberRule != null)
+                    {
+                        value = memberRule(param.Name ?? string.Empty, typedSource, propExp, value, out var after);
+
+                        // Kept, in argument order, for a step after construction that the rule
+                        // supplies, such as checking that the constructor stored it.
+                        if (after != null)
+                        {
+                            var passed = Expression.Variable(value.Type, param.Name);
+                            (afters ??= new()).Add((passed, after));
+                            value = Expression.Assign(passed, value);
+                        }
+                    }
+                    args.Add(value ?? Expression.Default(param.ParameterType));
+                }
+                else
+                {
+                    args.Add(Expression.Default(param.ParameterType));
+                }
+            }
+            var newExp = Expression.New(ctor, args);
+            var body = CompleteConstructedDestination(
+                ctor, newExp, GetCachedWritableProperties(destType), typedSource, sourceProps, nestedMapCall, memberRule);
+            if (afters is null) return body;
+
+            var built = Expression.Variable(destType, "built");
+            var steps = new List<Expression> { Expression.Assign(built, body) };
+            var variables = new List<ParameterExpression> { built };
+            foreach (var (passed, after) in afters)
+            {
+                variables.Add(passed);
+                steps.Add(after(built, passed));
+            }
+            steps.Add(built);
+            return Expression.Block(destType, variables, steps);
+        }
+
+        /// <summary>
+        /// The constructor path of <see cref="MapTo{T}(object)"/> for one pair, with nested members
+        /// mapped by <paramref name="nestedMapCall"/>. Null when the pair does not take that path.
+        /// </summary>
+        /// <remarks>
+        /// For the fluent mapper, which used to build such a destination through the core with
+        /// every nested member mapped by convention and then map the members its configuration
+        /// reaches a second time. Each level of a chain of records was built twice that way, and
+        /// the first build of everything below it was thrown away. <paramref name="memberRule"/>
+        /// lets that caller apply its own rules for a member to the value the constructor or an
+        /// initialiser is given, so a member it leaves out is never mapped.
+        /// </remarks>
+        internal static Func<object, object?>? BuildConstructingMapper(
+            Type sourceType, Type destType, Func<Expression, Type, Expression> nestedMapCall,
+            ConstructedMember? memberRule = null)
+        {
+            if (destType.IsValueType || destType.IsAbstract || destType.IsInterface
+                || sourceType.IsValueType || sourceType == typeof(string)
+                || typeof(System.Collections.IEnumerable).IsAssignableFrom(destType)
+                || destType.GetConstructor(Type.EmptyTypes) != null)
+            {
+                return null;
+            }
+
+            DynamicCodeGuard.EnsureSupported(sourceType, destType);
+            var sourceParam = Expression.Parameter(typeof(object), "source");
+            var typedSource = Expression.Convert(sourceParam, sourceType);
+
+            var body = BuildConstructedDestination(
+                destType, typedSource, GetCachedReadableProperties(sourceType), nestedMapCall, memberRule);
+            if (body is null) return null;
+
+            return Expression.Lambda<Func<object, object?>>(Expression.Convert(body, typeof(object)), sourceParam).Compile();
+        }
+
+        /// <summary>
+        /// Replaces the value a constructed destination's member is given: the member's name, the
+        /// typed source, the source member read, and the value mapped from it.
+        /// </summary>
+        /// <remarks>
+        /// For a constructor argument, <paramref name="after"/> can name a step to run once the
+        /// destination is built, given the destination and the value the constructor was passed.
+        /// A constructor does not have to store what it takes.
+        /// </remarks>
+        internal delegate Expression ConstructedMember(
+            string member, Expression source, Expression sourceValue, Expression mapped,
+            out Func<Expression, Expression, Expression>? after);
 
         #region Map - Update Existing
 
@@ -1950,6 +2456,10 @@ namespace Mapsicle
 
             if (!elementType.IsVisible || elementType.IsValueType) return new ListLoop(null, needsDepth);
 
+            // An element that can lead back to itself is entered one instance at a time, so a list
+            // that holds one of its own ancestors stops there. The inlined body enters nothing.
+            if (CanReachItself(elementType)) return new ListLoop(null, needsDepth);
+
             // A declared element type nothing can actually be leaves every element failing the
             // runtime type check and taking the fallback, one entry point call each. List<object>
             // measured 10.9x slower that way than List<T>, and List<object> is the shape this
@@ -2154,6 +2664,10 @@ namespace Mapsicle
             Func<object, T>? cachedMapper = null;
             bool depthHeld = false;
 
+            // Set when the items can lead back to their own type. Each one then goes through the
+            // entry point, which checks the instance, and the loop holds no level of its own.
+            bool perItem = false;
+
             try
             {
                 // Resolution phase: walk items until the item delegate is cached and the depth
@@ -2203,7 +2717,9 @@ namespace Mapsicle
                     // ceiling is unchanged. Per item this used to cost an IncrementDepth, a
                     // try/finally and a DecrementDepth, on a loop body of about twenty
                     // nanoseconds.
-                    if (NeedsDepthTracking(itemType))
+                    perItem = CanReachItself(itemType);
+
+                    if (!perItem && NeedsDepthTracking(itemType))
                     {
                         if (!IncrementDepth())
                         {
@@ -2221,7 +2737,7 @@ namespace Mapsicle
 
                     if (!alreadyMapped)
                     {
-                        result.Add(cachedMapper(item)!);
+                        result.Add(perItem ? item.MapTo<T>()! : cachedMapper(item)!);
                     }
                     break;
                 }
@@ -2245,7 +2761,7 @@ namespace Mapsicle
                     // InvalidCastException from inside the compiled lambda. Fall back to the per-item
                     // path for the odd item out; the homogeneous case, which is nearly all of them,
                     // still pays only one reference comparison.
-                    else if (item.GetType() != itemType)
+                    else if (perItem || item.GetType() != itemType)
                     {
                         result.Add(item.MapTo<T>()!);
                     }
@@ -2883,6 +3399,7 @@ namespace Mapsicle
                 internal readonly Type SourceType;
                 internal readonly Func<object, TDest> Map;
                 internal readonly bool NeedsDepth;
+                internal readonly bool ChecksInstances;
                 internal readonly int Generation;
 
                 internal Resolved(Type sourceType, Func<object, TDest> map, bool needsDepth, int generation)
@@ -2890,6 +3407,7 @@ namespace Mapsicle
                     SourceType = sourceType;
                     Map = map;
                     NeedsDepth = needsDepth;
+                    ChecksInstances = needsDepth && CanReachItself(sourceType);
                     Generation = generation;
                 }
             }
@@ -2918,14 +3436,14 @@ namespace Mapsicle
                     return resolved.Map(source);
                 }
 
-                if (!IncrementDepth(source)) return default;
+                if (!IncrementDepth(source, typeof(TDest), resolved.ChecksInstances)) return default;
                 try
                 {
                     return resolved.Map(source);
                 }
                 finally
                 {
-                    DecrementDepth(source);
+                    DecrementDepth(source, typeof(TDest), resolved.ChecksInstances);
                 }
             }
 

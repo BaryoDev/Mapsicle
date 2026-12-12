@@ -555,9 +555,36 @@ namespace Mapsicle.Fluent.Tests
                 levels++;
             }
 
-            // The ceiling is where the mapper starts looking for a repeated instance, and one more
-            // turn of the cycle is what it takes to see one.
-            Assert.InRange(levels, 2, Mapper.MaxDepth + 2);
+            // The purchase is on the way down when the buyer's list reaches it again, and that is
+            // where the map stops.
+            Assert.Equal(1, levels);
+            Assert.Null(Assert.Single(view.Buyer!.Purchases));
+        }
+
+        [Fact]
+        public void ACycleThroughACollectionOfAConfiguredPairDoesNotMultiply()
+        {
+            // Every purchase used to expand the whole buyer again down to the ceiling: two
+            // purchases built 131,071 buyers, and three did not return.
+            var built = 0;
+            var mapper = new MapperConfiguration(c =>
+            {
+                c.CreateMap<FncBuyer, FncBuyerView>().ForMember(d => d.Password, o => o.Ignore()).AfterMap((s, d) => built++);
+                c.CreateMap<FncPurchase, FncPurchaseView>();
+            }).CreateMapper();
+            var buyer = new FncBuyer { Name = "ann", Password = "hunter2" };
+            buyer.Purchases.Add(new FncPurchase { Id = 1, Buyer = buyer });
+            buyer.Purchases.Add(new FncPurchase { Id = 2, Buyer = buyer });
+
+            var view = mapper.Map<FncBuyerView>(buyer)!;
+            var ontoExisting = mapper.Map(buyer, new FncBuyerView());
+
+            Assert.Equal(2, built);
+            Assert.Null(view.Password);
+            Assert.Equal(new[] { 1, 2 }, view.Purchases.Select(p => p.Id));
+            Assert.All(view.Purchases, p => Assert.Null(p.Buyer));
+            Assert.Equal(new[] { 1, 2 }, ontoExisting.Purchases.Select(p => p.Id));
+            Assert.All(ontoExisting.Purchases, p => Assert.Null(p.Buyer));
         }
 
         public class FncLink
@@ -1569,7 +1596,7 @@ namespace Mapsicle.Fluent.Tests
             var constructed = Levels(mapper.Map<FncLinkView>(link));
             var inPlace = Levels(mapper.Map(link, new FncLinkView()));
 
-            Assert.InRange(constructed, 2, Mapper.MaxDepth + 2);
+            Assert.Equal(1, constructed);
             Assert.Equal(constructed, inPlace);
         }
 
@@ -1945,7 +1972,7 @@ namespace Mapsicle.Fluent.Tests
             OnANewThread(() =>
             {
                 var clean = Levels(mapper.Map<FncLinkView>(cycle));
-                Assert.InRange(clean, 2, Mapper.MaxDepth + 2);
+                Assert.Equal(1, clean);
 
                 Assert.Equal(clean, Levels(mapper.Map<FncLinkView>(cycle)));
                 Assert.Equal(clean, Levels(mapper.Map(cycle, new FncLinkView())));

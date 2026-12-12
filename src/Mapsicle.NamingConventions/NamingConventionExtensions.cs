@@ -106,7 +106,7 @@ namespace Mapsicle.NamingConventions
             // to "" or a list initialised to a new instance was therefore never filled, and a member
             // the configuration ignored or resolved to its default was filled over. The mapper and
             // its configuration are asked first, and the value only decides what neither accounts for.
-            var typeMap = (mapper as FluentMapper)?.Configuration.GetTypeMap(sourceType, destType);
+            var typeMap = (mapper as IConfiguredMapper)?.Configuration?.GetTypeMap(sourceType, destType);
             var bound = _boundMemberCache.GetOrAdd(
                 (source.GetType(), dest.GetType()),
                 pair => new HashSet<string>(Mapper.GetBoundMembers(pair.Item1, pair.Item2).Keys, StringComparer.OrdinalIgnoreCase));

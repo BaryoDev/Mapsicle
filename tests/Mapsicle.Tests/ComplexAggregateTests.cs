@@ -372,5 +372,243 @@ namespace Mapsicle.Tests
             Assert.True(depth < 10_000, $"the self reference did not terminate, reached {depth}");
         }
 
+        // ---- A cycle with more than one child per level ------------------------------------------
+
+        public class FanCustomer
+        {
+            public string Name { get; set; } = "";
+            public List<FanOrder> Orders { get; set; } = new();
+        }
+
+        public class FanOrder
+        {
+            public int Id { get; set; }
+            public FanCustomer? Customer { get; set; }
+        }
+
+        public class FanCustomerDto
+        {
+            public static int Built;
+            public FanCustomerDto() { Built++; }
+            public string Name { get; set; } = "";
+            public List<FanOrderDto> Orders { get; set; } = new();
+        }
+
+        public class FanOrderDto
+        {
+            public int Id { get; set; }
+            public FanCustomerDto? Customer { get; set; }
+        }
+
+        public class FanTree
+        {
+            public static int Built;
+            public FanTree() { Built++; }
+            public string Name { get; set; } = "";
+            public List<FanTree> Children { get; set; } = new();
+        }
+
+        public class FanTreeDto
+        {
+            public static int Built;
+            public FanTreeDto() { Built++; }
+            public string Name { get; set; } = "";
+            public List<FanTreeDto> Children { get; set; } = new();
+        }
+
+        // What entity framework hands back: one customer, and every order points at it.
+        private static FanCustomer TwoOrders()
+        {
+            var customer = new FanCustomer { Name = "c" };
+            customer.Orders.Add(new FanOrder { Id = 0, Customer = customer });
+            customer.Orders.Add(new FanOrder { Id = 1, Customer = customer });
+            return customer;
+        }
+
+        [Fact]
+        public void ACycleThroughACollectionDoesNotMultiply()
+        {
+            // Below the ceiling nothing was checked, so each order expanded the whole customer
+            // again: two orders built 131,071 customers and three did not return.
+            Mapper.ClearCache();
+            var customer = TwoOrders();
+            FanCustomerDto.Built = 0;
+
+            var dto = ((object)customer).MapTo<FanCustomerDto>();
+
+            Assert.Equal(1, FanCustomerDto.Built);
+            Assert.Equal("c", dto!.Name);
+            Assert.Equal(new[] { 0, 1 }, dto.Orders.Select(o => o.Id));
+            Assert.All(dto.Orders, o => Assert.Null(o.Customer));
+        }
+
+        [Fact]
+        public void ACycleThroughACollectionDoesNotMultiplyOnTheTypedDoor()
+        {
+            Mapper.ClearCache();
+            var customer = TwoOrders();
+            FanCustomerDto.Built = 0;
+
+            var dto = customer.MapTo<FanCustomer, FanCustomerDto>();
+
+            Assert.Equal(1, FanCustomerDto.Built);
+            Assert.Equal(new[] { 0, 1 }, dto!.Orders.Select(o => o.Id));
+        }
+
+        [Fact]
+        public void ACycleThroughACollectionDoesNotMultiplyOnTheFactory()
+        {
+            var customer = TwoOrders();
+            using var factory = MapperFactory.Create();
+            FanCustomerDto.Built = 0;
+
+            var dto = factory.MapTo<FanCustomerDto>(customer);
+
+            Assert.Equal(1, FanCustomerDto.Built);
+            Assert.Equal(new[] { 0, 1 }, dto!.Orders.Select(o => o.Id));
+        }
+
+        [Fact]
+        public void AListOfTheOrdersMapsTheCustomerOncePerOrder()
+        {
+            Mapper.ClearCache();
+            var customer = TwoOrders();
+            FanCustomerDto.Built = 0;
+
+            var dtos = customer.Orders.MapTo<FanOrderDto>();
+
+            // Identity is not preserved, so each order gets its own copy of the customer. One each.
+            Assert.Equal(2, FanCustomerDto.Built);
+            Assert.All(dtos, o => Assert.Equal("c", o.Customer!.Name));
+        }
+
+        [Fact]
+        public void AnOrderMapsItsCustomerAndTheOtherOrdersAndStopsAtItself()
+        {
+            Mapper.ClearCache();
+            var customer = TwoOrders();
+
+            var dto = ((object)customer.Orders[0]).MapTo<FanOrderDto>();
+
+            Assert.Equal("c", dto!.Customer!.Name);
+            Assert.Equal(2, dto.Customer.Orders.Count);
+
+            // The order being mapped is where the cycle closes, and the other one is mapped.
+            Assert.Null(dto.Customer.Orders[0]);
+            Assert.Equal(1, dto.Customer.Orders[1].Id);
+            Assert.Null(dto.Customer.Orders[1].Customer);
+        }
+
+        [Fact]
+        public void ATreeHoldingItselfTwiceAmongItsChildrenStops()
+        {
+            // The cycle never leaves the list, so no nested member stands between two visits.
+            Mapper.ClearCache();
+            var root = new FanTree { Name = "root" };
+            root.Children.Add(root);
+            root.Children.Add(root);
+            FanTreeDto.Built = 0;
+
+            var dto = ((object)root).MapTo<FanTreeDto>();
+
+            Assert.Equal(1, FanTreeDto.Built);
+            Assert.Equal("root", dto!.Name);
+            Assert.Equal(2, dto.Children.Count);
+            Assert.All(dto.Children, Assert.Null);
+        }
+
+        [Fact]
+        public void AnInstanceHeldTwiceWithNoCycleIsMappedBothTimes()
+        {
+            // The control for the tests above: the check is for an instance on the way down, not
+            // for an instance seen before. Two references to one leaf are two mapped leaves.
+            Mapper.ClearCache();
+            var leaf = new FanTree { Name = "leaf" };
+            var root = new FanTree { Name = "root", Children = { leaf, new FanTree { Name = "mid", Children = { leaf } }, leaf } };
+
+            var dto = ((object)root).MapTo<FanTreeDto>();
+            var again = ((object)root).MapTo<FanTreeDto>();
+
+            Assert.Equal("leaf", dto!.Children[0].Name);
+            Assert.Equal("leaf", dto.Children[1].Children[0].Name);
+            Assert.Equal("leaf", dto.Children[2].Name);
+            Assert.Equal("leaf", again!.Children[1].Children[0].Name);
+        }
+
+        [Fact]
+        public void ATreeDeeperThanTheCeilingThroughListsMapsWhole()
+        {
+            // Each child is now entered as an instance, so past the ceiling it is checked against
+            // the path. The list used to hold the level with nothing to check and stopped at 32.
+            Mapper.ClearCache();
+            var root = new FanTree { Name = "0" };
+            var at = root;
+            for (var i = 1; i < 60; i++)
+            {
+                var next = new FanTree { Name = i.ToString() };
+                at.Children.Add(next);
+                at = next;
+            }
+
+            var dto = ((object)root).MapTo<FanTreeDto>();
+
+            var levels = 1;
+            var walk = dto!;
+            while (walk.Children.Count > 0) { walk = walk.Children[0]; levels++; }
+
+            Assert.Equal(60, levels);
+            Assert.Equal("59", walk.Name);
+        }
+
+        // ---- A cycle that closes only through a derived instance -----------------------------------
+        // The owner's Pet is declared as a class with no way back, and the Dog held there adds one.
+        // Judged by declared types alone the owner could not reach itself, so it repeated once
+        // before the dog did, and an owner with eight such pets built 109,601 owners.
+
+        public class FanPet { public string Name { get; set; } = ""; }
+        public class FanDog : FanPet { public FanOwner? Owner { get; set; } }
+        public class FanOwner { public FanPet? Pet { get; set; } }
+        public class FanPetDto { public string Name { get; set; } = ""; public FanOwnerDto? Owner { get; set; } }
+        public class FanOwnerDto { public FanPetDto? Pet { get; set; } }
+
+        public class FanHerdDog : FanPet { public FanHerd? Owner { get; set; } }
+        public class FanHerd { public List<FanPet> Pets { get; set; } = new(); }
+        public class FanHerdPetDto { public string Name { get; set; } = ""; public FanHerdDto? Owner { get; set; } }
+        public class FanHerdDto
+        {
+            public static int Built;
+            public FanHerdDto() { Built++; }
+            public List<FanHerdPetDto> Pets { get; set; } = new();
+        }
+
+        [Fact]
+        public void ACycleThroughADerivedInstanceStopsAtTheFirstRepeatOnEveryDoor()
+        {
+            Mapper.ClearCache();
+            var owner = new FanOwner();
+            owner.Pet = new FanDog { Name = "Rex", Owner = owner };
+            using var factory = MapperFactory.Create();
+
+            foreach (var dto in new[] { ((object)owner).MapTo<FanOwnerDto>(), owner.MapTo<FanOwner, FanOwnerDto>(), factory.MapTo<FanOwnerDto>(owner) })
+            {
+                Assert.Equal("Rex", dto!.Pet!.Name);
+                Assert.Null(dto.Pet.Owner);
+            }
+        }
+
+        [Fact]
+        public void ManyDerivedInstancesPointingBackDoNotMultiply()
+        {
+            Mapper.ClearCache();
+            var herd = new FanHerd();
+            for (var i = 0; i < 8; i++) herd.Pets.Add(new FanHerdDog { Name = "p" + i, Owner = herd });
+            FanHerdDto.Built = 0;
+
+            var dto = ((object)herd).MapTo<FanHerdDto>();
+
+            Assert.Equal(1, FanHerdDto.Built);
+            Assert.Equal(8, dto!.Pets.Count);
+            Assert.All(dto.Pets, p => Assert.Null(p.Owner));
+        }
     }
 }
