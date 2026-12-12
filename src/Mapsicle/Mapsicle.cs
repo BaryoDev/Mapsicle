@@ -1046,7 +1046,11 @@ namespace Mapsicle
             DynamicCodeGuard.EnsureSupported(sourceType, typeof(TDest));
 
             // Build the strongly-typed mapper and determine depth tracking
-            bool requiresDepthTracking = HasNestedComplexTypes(sourceType);
+            // A collection pair is handed to the untyped door, which tracks the instance itself.
+            // Tracking it here as well entered the same (source, destination) step twice, and the
+            // inner entry was refused as a cycle, so an array or dictionary pair came back null.
+            bool requiresDepthTracking = !IsCollectionPair(sourceType, typeof(TDest))
+                && HasNestedComplexTypes(sourceType);
             var mapper = BuildTypedMapper<TSource, TDest>();
 
             // The yielding write, because a registration may have landed while this was compiling.
