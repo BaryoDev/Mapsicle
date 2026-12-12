@@ -15,7 +15,9 @@ namespace Mapsicle.Caching
     /// </remarks>
     internal static class DistributedPayload
     {
-        private const string Magic = "mapsicle:1:";
+        // 2 since the comparer check. An entry 2.5.0 stored under 1 was written without it, and a
+        // header that still matched handed back a dictionary that had lost its comparer.
+        private const string Magic = "mapsicle:2:";
 
         public static byte[]? TryWrite<TDest>(TDest value)
         {

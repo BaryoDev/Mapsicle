@@ -37,23 +37,51 @@ namespace Mapsicle.DependencyInjection.Tests
         [Fact]
         public void AddMapsicle_WithOptions_AppliesThem()
         {
+            var logged = new System.Collections.Generic.List<string>();
             var provider = new ServiceCollection()
-                .AddMapsicle(o => o.MaxDepth = 2)
+                .AddMapsicle(o =>
+                {
+                    o.MaxDepth = 2;
+                    o.Logger = logged.Add;
+                })
                 .BuildServiceProvider();
 
             var mapper = provider.GetRequiredService<IMapperInstance>();
 
-            // A cycle, because MaxDepth decides when the mapper starts checking for a repeat, not
-            // where it stops. An acyclic chain maps whole at any setting, as it does on the static
-            // mapper. With 2 the repeat is caught after four nodes; the default of 32 gives 34.
+            // A cycle, because an acyclic chain maps whole at any setting. A node can hold a node,
+            // so its instances are checked from the first level and the repeat is caught where it
+            // happens, whatever MaxDepth says. The logger shows the options reached the mapper.
             var root = new Node { Name = "0" };
             root.Child = new Node { Name = "1", Child = root };
 
             var result = mapper.MapTo<NodeDto>(root);
 
             Assert.NotNull(result);
-            Assert.NotNull(result!.Child?.Child?.Child);
-            Assert.Null(result!.Child?.Child?.Child?.Child);
+            Assert.Equal("1", result!.Child?.Name);
+            Assert.Null(result.Child!.Child);
+            Assert.Contains(logged, line => line.Contains("Circular reference"));
+        }
+
+        [Fact]
+        public void AddMapsicle_WithOptions_TheConfiguredDepthReachesTheMapper()
+        {
+            // The test above passes with any MaxDepth, because a node is checked from the first
+            // level. An echo holds no member of its own type, so a repeat of it is caught only
+            // past MaxDepth, and how often it is read shows which MaxDepth the mapper has.
+            int ReadsWith(int maxDepth)
+            {
+                var mapper = new ServiceCollection()
+                    .AddMapsicle(o => o.MaxDepth = maxDepth)
+                    .BuildServiceProvider()
+                    .GetRequiredService<IMapperInstance>();
+                var echo = new Echo { Name = "e" };
+                echo.Again = self => mapper.MapTo<EchoDto>(self);
+                mapper.MapTo<EchoDto>(echo);
+                return echo.Reads;
+            }
+
+            Assert.Equal(3, ReadsWith(2));
+            Assert.Equal(6, ReadsWith(5));
         }
 
         [Fact]
@@ -87,5 +115,24 @@ namespace Mapsicle.DependencyInjection.Tests
         public class UserDto { public int Id { get; set; } public string? Name { get; set; } }
         public class Node { public string? Name { get; set; } public Node? Child { get; set; } }
         public class NodeDto { public string? Name { get; set; } public NodeDto? Child { get; set; } }
+
+        public class Echo
+        {
+            // A field: a delegate property can hold anything, so the type would be checked from the first level.
+            public Func<Echo, EchoDto?>? Again;
+            [IgnoreMap] public int Reads { get; set; }
+            public string? Name { get; set; }
+
+            public string? Back
+            {
+                get
+                {
+                    Reads++;
+                    return Again?.Invoke(this)?.Name;
+                }
+            }
+        }
+
+        public class EchoDto { public string? Name { get; set; } public string? Back { get; set; } }
     }
 }

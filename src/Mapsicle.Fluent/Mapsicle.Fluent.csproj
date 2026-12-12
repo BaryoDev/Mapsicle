@@ -15,6 +15,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Mapsicle.NamingConventions" />
     <InternalsVisibleTo Include="Mapsicle.Audit" />
+    <InternalsVisibleTo Include="Mapsicle.Caching" />
   </ItemGroup>
 
   <ItemGroup>

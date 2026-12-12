@@ -103,7 +103,15 @@ var mapper = config.CreateMapper();
 ```
 
 That needs `Mapsicle.Fluent`, and the shape is close enough that most `ForMember` chains port
-directly.
+directly. As in AutoMapper, a configured pair applies where it is reached as a member of another
+type, as an element of a `List<T>`, an array, a `HashSet<T>` or a collection interface, or as a
+dictionary value, at any depth. Unlike AutoMapper, the parent does not need a `CreateMap` of its
+own for that to hold. Any other destination collection, a `Queue<T>` for one, maps its elements by
+convention, so an `Ignore` on the element pair does not run there. A pair with a `ConstructUsing`
+keeps the object its factory returns: a nested member the factory leaves unset stays unset unless
+a `ForMember` or a hook of that pair sets it, and one the factory sets is not mapped again through
+its pair. The README lists what is not covered under
+[Nested pairs](../README.md#nested-pairs).
 
 ## The validation difference, and it matters
 
@@ -128,8 +136,8 @@ a like-for-like swap.
 ## Behaviour differences a migration will actually hit
 
 **Cycles.** AutoMapper needs `PreserveReferences()` or `MaxDepth(...)` and an unhandled cycle can
-still overflow the stack. Mapsicle returns the destination default once `MaxDepth` (32) is reached,
-with no configuration. If you configured `PreserveReferences`, note that Mapsicle does not preserve
+still overflow the stack. Mapsicle returns the destination default for the member that points back
+at an instance already being mapped, with no configuration. If you configured `PreserveReferences`, note that Mapsicle does not preserve
 identity: two references to the same object become two mapped objects.
 
 **Unconfigured pairs.** AutoMapper throws. Mapsicle maps by convention. Code that relied on the

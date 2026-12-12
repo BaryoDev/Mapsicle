@@ -36,6 +36,8 @@ using Xunit;
 [assembly: MapsicleGenerate(typeof(Mapsicle.SourceGen.Tests.LossyEnum), typeof(Mapsicle.SourceGen.Tests.LossyEnumDto))]
 [assembly: MapsicleGenerate(typeof(Mapsicle.SourceGen.Tests.LossyFloat), typeof(Mapsicle.SourceGen.Tests.LossyFloatDto))]
 [assembly: MapsicleGenerate(typeof(Mapsicle.SourceGen.Tests.LossyDouble), typeof(Mapsicle.SourceGen.Tests.LossyDoubleDto))]
+[assembly: MapsicleGenerate(typeof(Mapsicle.SourceGen.Tests.ConfOverridden), typeof(Mapsicle.SourceGen.Tests.ConfOverriddenDto))]
+[assembly: MapsicleGenerate(typeof(Mapsicle.SourceGen.Tests.RecSignup), typeof(Mapsicle.SourceGen.Tests.RecAccount))]
 
 namespace Mapsicle.SourceGen.Tests
 {
@@ -165,6 +167,37 @@ namespace Mapsicle.SourceGen.Tests
         [IgnoreMap] public bool IsAdmin { get; set; }
         [MapFrom("Actual")] public string Decoy { get; set; } = "";
     }
+
+    // The same two controls, written on a virtual property the destination overrides. Reflection
+    // reports an attribute on the overridden property and a symbol's own attribute list does not,
+    // so the engine honoured both and the emitter dropped both: IsAdmin was copied, and Decoy was
+    // read from the decoy.
+    public class ConfOverridden
+    {
+        public string Name { get; set; } = "";
+        public bool IsAdmin { get; set; }
+        public string Actual { get; set; } = "";
+        public string Decoy { get; set; } = "";
+    }
+
+    public class ConfOverriddenBase
+    {
+        [IgnoreMap] public virtual bool IsAdmin { get; set; }
+        [MapFrom("Actual")] public virtual string Decoy { get; set; } = "";
+    }
+
+    public class ConfOverriddenDto : ConfOverriddenBase
+    {
+        public string Name { get; set; } = "";
+        public override bool IsAdmin { get; set; }
+        public override string Decoy { get; set; } = "";
+    }
+
+    // A destination built through its constructor. The generator has no constructor path and
+    // refuses the pair, so the declaration maps through the engine, and the engine matched the
+    // parameter to the source by name without reading [IgnoreMap].
+    public class RecSignup { public string Name { get; set; } = ""; public bool IsAdmin { get; set; } }
+    public record RecAccount(string Name, [property: IgnoreMap] bool IsAdmin);
 
     // A collection whose element type is assignable but not identical. The emitter passed the
     // element straight through, so the generated lane handed back the source instances: mutating the
@@ -536,6 +569,55 @@ namespace Mapsicle.SourceGen.Tests
                 d => d.Id, d => d.IsAdmin, d => d.Decoy);
 
         [Fact]
+        public void AnIgnoreMapInheritedByAnOverrideAgrees()
+        {
+            var source = new ConfOverridden { Name = "mallory", IsAdmin = true, Actual = "real", Decoy = "decoy" };
+
+            LanesAgree<ConfOverridden, ConfOverriddenDto>(source, d => d.Name, d => d.IsAdmin);
+
+            // Agreement alone passes when both lanes leak, so the values are pinned as well.
+            var generated = ((object)source).MapTo<ConfOverriddenDto>()!;
+            Assert.Equal("mallory", generated.Name);
+            Assert.False(generated.IsAdmin);
+        }
+
+        [Fact]
+        public void AMapFromInheritedByAnOverrideAgrees()
+        {
+            var source = new ConfOverridden { Name = "mallory", IsAdmin = true, Actual = "real", Decoy = "decoy" };
+
+            LanesAgree<ConfOverridden, ConfOverriddenDto>(source, d => d.Decoy);
+
+            Assert.Equal("real", ((object)source).MapTo<ConfOverriddenDto>()!.Decoy);
+        }
+
+        [Fact]
+        public void ADeclaredPairBuiltThroughAConstructorIsRefusedAndStillHonoursIgnoreMap()
+        {
+            var registry = typeof(Mapper)
+                .GetField("_generatedPairs", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+                !.GetValue(null)!;
+            var keys = ((System.Collections.IEnumerable)registry.GetType().GetProperty("Keys")!.GetValue(registry)!)
+                .Cast<object>()
+                .Select(k => k.ToString() ?? "")
+                .ToArray();
+
+            // If the generator learns to call a constructor this goes red, and whoever teaches it
+            // has to teach it [IgnoreMap] on a constructor parameter in the same change.
+            Assert.DoesNotContain(keys, k => k.Contains(nameof(RecSignup), StringComparison.Ordinal));
+
+            var source = new RecSignup { Name = "mallory", IsAdmin = true };
+
+            var untyped = ((object)source).MapTo<RecAccount>()!;
+            Assert.Equal("mallory", untyped.Name);
+            Assert.False(untyped.IsAdmin);
+
+            var typed = source.MapTo<RecSignup, RecAccount>()!;
+            Assert.Equal("mallory", typed.Name);
+            Assert.False(typed.IsAdmin);
+        }
+
+        [Fact]
         public void IgnoreMapOnAGetterOnlyCollectionAndAFieldSourcedMemberAgrees()
         {
             var source = new ConfShielded { Id = 9, Roles = { "admin" }, IsAdmin = true };
@@ -667,9 +749,14 @@ namespace Mapsicle.SourceGen.Tests
             using var runtime = MapperFactory.Create();
             var interpreted = runtime.MapTo<ConfLoopOwnerDto>(owner);
 
-            Assert.Equal(Depth(interpreted), Depth(generated));
+            // Both lanes stop where the pet points back at the owner being mapped, and leave that
+            // member null, instead of expanding the cycle down to MaxDepth.
+            Assert.Equal(1, Depth(interpreted));
+            Assert.Equal(1, Depth(generated));
             Assert.Equal("Rex", generated!.Pet!.Name);
-            Assert.Equal("Rex", generated.Pet.Owner!.Pet!.Name);
+            Assert.Equal("Rex", interpreted!.Pet!.Name);
+            Assert.Null(generated.Pet.Owner);
+            Assert.Null(interpreted.Pet.Owner);
 
             static int Depth(ConfLoopOwnerDto? dto)
             {
@@ -785,7 +872,7 @@ namespace Mapsicle.SourceGen.Tests
                 nameof(ConfCaseEnum), nameof(ConfCasing), nameof(ConfControlled), nameof(ConfCovariant),
                 nameof(ConfCrossEnum), nameof(ConfDerived), nameof(ConfEnumFit), nameof(ConfEnumText), nameof(ConfFlat), nameof(ConfFlatten),
                 nameof(ConfKennel), nameof(ConfKinds), nameof(ConfLift), nameof(ConfList), nameof(ConfLoopOwner), nameof(ConfNest),
-                nameof(ConfNullable), nameof(ConfOwner), nameof(ConfPartial), nameof(ConfRoot), nameof(ConfSeq), nameof(ConfShielded), nameof(ConfStamp),
+                nameof(ConfNullable), nameof(ConfOverridden), nameof(ConfOwner), nameof(ConfPartial), nameof(ConfRoot), nameof(ConfSeq), nameof(ConfShielded), nameof(ConfStamp),
                 nameof(ConfTagged), nameof(ConfWiden),
             };
 

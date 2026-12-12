@@ -18,11 +18,14 @@
   -->
   <ItemGroup>
     <ProjectReference Include="../../src/Mapsicle/Mapsicle.csproj" SetTargetFramework="TargetFramework=netstandard2.0" />
+    <ProjectReference Include="../../src/Mapsicle.Fluent/Mapsicle.Fluent.csproj" SetTargetFramework="TargetFramework=netstandard2.0" />
+    <ProjectReference Include="../../src/Mapsicle.Caching/Mapsicle.Caching.csproj" SetTargetFramework="TargetFramework=netstandard2.0" />
     <ProjectReference Include="../Mapsicle.SourceGen.NetStandard.Fixture/Mapsicle.SourceGen.NetStandard.Fixture.csproj" />
     <ProjectReference Include="../Mapsicle.SourceGen.OldLanguage.Fixture/Mapsicle.SourceGen.OldLanguage.Fixture.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Caching.Memory" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
