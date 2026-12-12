@@ -515,6 +515,18 @@ namespace Mapsicle.Tests
         }
 
         [Fact]
+        public void TheTypedDoorMapsADictionaryPair()
+        {
+            Mapper.ClearCache();
+            var source = new Dictionary<string, ConfLine> { ["k"] = new() { Name = "v" } };
+
+            var result = Mapper.MapTo<Dictionary<string, ConfLine>, Dictionary<string, ConfLineDto>>(source)!;
+
+            Assert.Single(result);
+            Assert.Equal("v", result["k"].Name);
+        }
+
+        [Fact]
         public void TheTypedDoorStillMapsMembersOfAPlainPair()
         {
             // Positive control: a pair that is not a collection keeps the member path.
