@@ -195,6 +195,57 @@ namespace Mapsicle.Performance.Tests
             Assert.True(bytes <= 5_672, $"Untyped collection of 100 allocated {bytes} B/call, budget 5,672 B");
         }
 
+        public class LinkNode { public string Name { get; set; } = ""; public LinkNode? Next { get; set; } }
+        public class LinkNodeDto { public string Name { get; set; } = ""; public LinkNodeDto? Next { get; set; } }
+
+        [Fact]
+        public void FactoryListOfATypeThatCanHoldItself_AllocatesOneFrameAnItem()
+        {
+            // A node can hold a node, so each item is a level on the factory's path, with a frame
+            // and a copy of the execution context, so a task started inside an item sees it:
+            // measured 121 B an item beyond the core. 2.6.0 spent nothing per item and kept the
+            // item where a task, a captured context or a second factory lost it. A list of a type
+            // that cannot reach itself pays nothing per item.
+            var nodes = Enumerable.Range(0, 100).Select(i => new LinkNode { Name = "n" + i }).ToList();
+            var factory = MapperFactory.Create();
+
+            var core = BytesPerCall(() => nodes.MapTo<LinkNodeDto>(), iterations: 200);
+            var instance = BytesPerCall(() => factory.MapTo<LinkNodeDto>(nodes), iterations: 200);
+
+            // 125 B an item, and 256 B for the list enumerator the factory boxes and the capacity it sizes.
+            Assert.True(instance <= core + 100 * 125 + 256, $"Factory list of 100 nodes allocated {instance} B/call, the core {core} B/call");
+        }
+
+        [Fact]
+        public void FactorySingleMap_AllocatesOneFrame()
+        {
+            // Every map is a level on the factory's path, so the depth a getter that maps again
+            // reaches is on the path and not only on one thread: one frame and one copy of the
+            // execution context, measured 121 B beyond the core. 2.6.0 spent 257 B.
+            var factory = MapperFactory.Create();
+            var source = NewSource();
+
+            var core = BytesPerCall(() => source.MapTo<Dest>());
+            var instance = BytesPerCall(() => factory.MapTo<Dest>(source));
+
+            Assert.True(instance <= core + 128, $"Factory MapTo allocated {instance} B/call, the core {core} B/call");
+        }
+
+        [Fact]
+        public void FactorySingleMapOfATypeThatCanHoldItself_AllocatesOneFrame()
+        {
+            // A node can lead back to itself, so its map is published for any task a getter starts
+            // inside it: one frame and one copy of the execution context, measured 152 B with the
+            // 32 B destination. 2.6.0 spent 328 B. A frame per map is the price of a task seeing
+            // exactly the maps open when it started.
+            var factory = MapperFactory.Create();
+            var node = new LinkNode { Name = "n" };
+
+            var bytes = BytesPerCall(() => factory.MapTo<LinkNodeDto>(node));
+
+            Assert.True(bytes <= 200, $"Factory MapTo of a node allocated {bytes} B/call, budget 200 B");
+        }
+
         [Fact]
         public void WarmMapping_DoesNotGrowTheCache()
         {

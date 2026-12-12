@@ -749,9 +749,14 @@ namespace Mapsicle.SourceGen.Tests
             using var runtime = MapperFactory.Create();
             var interpreted = runtime.MapTo<ConfLoopOwnerDto>(owner);
 
-            Assert.Equal(Depth(interpreted), Depth(generated));
+            // Both lanes stop where the pet points back at the owner being mapped, and leave that
+            // member null, instead of expanding the cycle down to MaxDepth.
+            Assert.Equal(1, Depth(interpreted));
+            Assert.Equal(1, Depth(generated));
             Assert.Equal("Rex", generated!.Pet!.Name);
-            Assert.Equal("Rex", generated.Pet.Owner!.Pet!.Name);
+            Assert.Equal("Rex", interpreted!.Pet!.Name);
+            Assert.Null(generated.Pet.Owner);
+            Assert.Null(interpreted.Pet.Owner);
 
             static int Depth(ConfLoopOwnerDto? dto)
             {
