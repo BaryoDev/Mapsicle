@@ -77,6 +77,24 @@ namespace Mapsicle.Tests
             public List<GwItemDto> Items { get; set; } = new();
         }
 
+        /// <summary>Lists of lists: the inner lists are the items of the outer one.</summary>
+        public class GwNested { public List<List<GwNode>> Groups { get; set; } = new(); }
+
+        public class GwNestedDto { public List<List<GwNodeDto>> Groups { get; set; } = new(); }
+
+        /// <summary>A destination collection built from the mapped items through its constructor.</summary>
+        public class GwSetHolder { public List<GwNode> Nodes { get; set; } = new(); }
+
+        public class GwSetHolderDto { public HashSet<GwNodeDto>? Nodes { get; set; } }
+
+        public class GwSetNodeDto
+        {
+            public static int Built;
+            public GwSetNodeDto() { Interlocked.Increment(ref Built); }
+            public string Name { get; set; } = "";
+            public HashSet<GwSetNodeDto>? Links { get; set; }
+        }
+
         /// <summary>Runs user code during a map, as a getter can.</summary>
         public class GwHook
         {
@@ -331,6 +349,94 @@ namespace Mapsicle.Tests
 
             // The hook is one of the counted objects.
             Assert.Equal(249_999, GwNodeDto.Built);
+        }
+
+        [Theory]
+        [MemberData(nameof(SharedDoors))]
+        public void ListsOfListsShareOneCount(Door door)
+        {
+            // Each inner list fits the limit alone; the outer list holds three of them.
+            var root = Complete(9);
+            var groups = new List<List<GwNode>> { new() { root }, new() { root }, new() { root } };
+            var factory = Factory(250_000);
+            GwNodeDto.Built = 0;
+
+            Stopped(() => WithLimit(250_000, () => door switch
+            {
+                Door.CoreOnto => (object)new GwNested { Groups = groups }.Map(new GwNestedDto()),
+                Door.CoreList => ((IEnumerable)groups).MapTo<List<GwNodeDto>>(),
+                Door.CoreTypedList => groups.MapTo<List<GwNode>, List<GwNodeDto>>(),
+                Door.FactoryOnto => factory.Map(new GwNested { Groups = groups }, new GwNestedDto()),
+                Door.FactoryList => factory.MapTo<List<GwNodeDto>>((IEnumerable)groups),
+                _ => throw new ArgumentOutOfRangeException(nameof(door)),
+            }));
+
+            Assert.Equal(250_000, GwNodeDto.Built);
+        }
+
+        [Theory]
+        [InlineData(Door.CoreUntyped)]
+        [InlineData(Door.FactoryUntyped)]
+        public void AListOfListsThroughTheObjectDoorSharesOneCount(Door door)
+        {
+            var root = Complete(9);
+            object groups = new List<List<GwNode>> { new() { root }, new() { root }, new() { root } };
+            var factory = Factory(250_000);
+            GwNodeDto.Built = 0;
+
+            Stopped(() => WithLimit(250_000, () => door == Door.CoreUntyped
+                ? Mapper.MapTo<List<List<GwNodeDto>>>(groups)
+                : factory.MapTo<List<List<GwNodeDto>>>(groups)));
+
+            Assert.Equal(250_000, GwNodeDto.Built);
+        }
+
+        [Theory]
+        [InlineData(Door.CoreUntyped)]
+        [InlineData(Door.CoreTyped)]
+        [InlineData(Door.CoreOnto)]
+        [InlineData(Door.FactoryUntyped)]
+        [InlineData(Door.FactoryOnto)]
+        public void TheLimitIsNotSwallowedByACollectionBuiltFromItsItems(Door door)
+        {
+            // HashSet is built by handing it the mapped items. A failure there falls back to null
+            // with a log line, and the limit thrown while mapping the items must not.
+            var nodes = new List<GwNode> { Complete(12) };
+            var factory = Factory(20_000);
+            GwNodeDto.Built = 0;
+
+            Stopped(() => WithLimit(20_000, () => door switch
+            {
+                Door.CoreUntyped => (object?)Mapper.MapTo<HashSet<GwNodeDto>>(nodes),
+                Door.CoreTyped => nodes.MapTo<List<GwNode>, HashSet<GwNodeDto>>(),
+                Door.CoreOnto => new GwSetHolder { Nodes = nodes }.Map(new GwSetHolderDto()),
+                Door.FactoryUntyped => factory.MapTo<HashSet<GwNodeDto>>(nodes),
+                Door.FactoryOnto => factory.Map(new GwSetHolder { Nodes = nodes }, new GwSetHolderDto()),
+                _ => throw new ArgumentOutOfRangeException(nameof(door)),
+            }));
+
+            Assert.Equal(20_000, GwNodeDto.Built);
+        }
+
+        [Theory]
+        [InlineData(Door.CoreUntyped)]
+        [InlineData(Door.CoreTyped)]
+        [InlineData(Door.FactoryUntyped)]
+        public void TheLimitIsNotSwallowedByANestedSetMember(Door door)
+        {
+            var root = Complete(12);
+            var factory = Factory(20_000);
+            GwSetNodeDto.Built = 0;
+
+            Stopped(() => WithLimit(20_000, () => door switch
+            {
+                Door.CoreUntyped => Mapper.MapTo<GwSetNodeDto>(root),
+                Door.CoreTyped => root.MapTo<GwNode, GwSetNodeDto>(),
+                Door.FactoryUntyped => factory.MapTo<GwSetNodeDto>(root),
+                _ => throw new ArgumentOutOfRangeException(nameof(door)),
+            }));
+
+            Assert.Equal(20_000, GwSetNodeDto.Built);
         }
 
         [Fact]
