@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 
 namespace Mapsicle
 {
@@ -228,10 +229,16 @@ namespace Mapsicle
         /// next object is built. Types that cannot reach their own type are not counted: their
         /// graphs cannot multiply like this.
         ///
-        /// One call is the outermost one and everything under it: every item of a collection
-        /// passed in, every member of an object mapped onto an existing destination, and any map a
-        /// getter or converter starts on the same thread. A <see cref="MapperFactory"/> instance
-        /// also counts maps started on other threads or tasks under its call.
+        /// One call is the outermost one and everything under it, whatever its types: every item
+        /// of a collection passed in, every member of an object mapped onto an existing
+        /// destination, and any map a getter or converter starts on the same thread. A
+        /// <see cref="MapperFactory"/> instance also counts maps started on other threads or tasks
+        /// under its call.
+        ///
+        /// The limit is recorded on the call before it is thrown. A fallback inside the mapper
+        /// that would turn a failure into a default rethrows it, and the outermost call throws it
+        /// on its way out even when a getter or a task's caller caught it, so a call over the
+        /// limit never returns a partial result.
         ///
         /// A tree or a list maps each object once, so a 100,000 node tree or list uses a tenth of
         /// the default. Sharing multiplies: items that all point at one owner whose list holds
@@ -620,7 +627,7 @@ namespace Mapsicle
             if (_objectsInCall >= MaxObjectsPerCall)
             {
                 steps.Remove(step);
-                throw TooManyObjects(MaxObjectsPerCall);
+                throw Trip();
             }
 
             // The step is this instance's cycle check, so only the stack is asked here. The
@@ -655,20 +662,71 @@ namespace Mapsicle
         [ThreadStatic]
         private static bool _callHeld;
 
-        /// <summary>Holds one count for a call whose parts each start at depth zero.</summary>
+        // The limit, once this thread's outermost call has reached it. Set before it is thrown, so
+        // a catch that would turn a failure into a default rethrows it instead, whatever wraps it,
+        // and the outermost call throws it on the way out even if something swallowed it.
+        [ThreadStatic]
+        private static MaxObjectsPerCallException? _limitHit;
+
+        /// <summary>
+        /// Holds one count for the outermost call, whatever it maps: each door holds it, so
+        /// nothing below a door, a list item or a member of any shape, starts a count of its own.
+        /// </summary>
         /// <returns>Whether this call is the one holding it, and so must release it.</returns>
         internal static bool HoldCall()
         {
-            if (_mappingDepth != 0 || _callHeld) return false;
+            if (_callHeld) return false;
             _callHeld = true;
             _objectsInCall = 0;
+            _limitHit = null;
             return true;
         }
 
+        /// <summary>Ends the outermost call, and throws the limit if it was reached in it.</summary>
         internal static void ReleaseCall()
         {
+            var hit = _limitHit;
             _callHeld = false;
             _objectsInCall = 0;
+            _limitHit = null;
+            if (hit != null) ExceptionDispatchInfo.Capture(hit).Throw();
+        }
+
+        /// <summary>
+        /// For every catch that could turn a mapping failure into a default: rethrows the limit
+        /// if this thread's call has reached it, whatever exception the catch was handed.
+        /// </summary>
+        internal static void ThrowIfLimitHit()
+        {
+            if (_limitHit is { } hit) ExceptionDispatchInfo.Capture(hit).Throw();
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static T? MapToHeld<T>(object source)
+        {
+            HoldCall();
+            try
+            {
+                return MapTo<T>(source);
+            }
+            finally
+            {
+                ReleaseCall();
+            }
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static TDest? MapToHeld<TSource, TDest>(TSource source)
+        {
+            HoldCall();
+            try
+            {
+                return MapTo<TSource, TDest>(source);
+            }
+            finally
+            {
+                ReleaseCall();
+            }
         }
 
         internal static MaxObjectsPerCallException TooManyObjects(int limit) => new(
@@ -676,29 +734,18 @@ namespace Mapsicle
             "the MaxObjectsPerCall limit. A densely linked source graph has far more paths than " +
             "objects, and each path is a copy. Raise MaxObjectsPerCall if the graph is meant to be this large.");
 
-        /// <summary>Whether an exception is the limit, which no fallback may turn into a default.</summary>
-        internal static bool IsObjectLimit(Exception exception) => exception is MaxObjectsPerCallException;
+        /// <summary>Records the limit for this thread's call, then throws it.</summary>
+        private static Exception Trip() => _limitHit = TooManyObjects(MaxObjectsPerCall);
 
         /// <summary>
-        /// The body of a catch that turns a failure into a default, rethrowing the limit so it
-        /// reaches the caller instead of failing open into a null or an empty collection. A
-        /// rethrow rather than a filter: a compiled filter is not supported on every runtime.
+        /// The body of a catch that turns a failure into a default: first rethrows the limit if
+        /// the call has reached it, whatever exception was caught, so it never fails open into a
+        /// null or an empty collection.
         /// </summary>
-        internal static Expression UnlessObjectLimit(ParameterExpression exception, Expression fallback) =>
-            Expression.Condition(
-                Expression.TypeIs(exception, typeof(MaxObjectsPerCallException)),
-                Expression.Rethrow(fallback.Type),
+        internal static Expression UnlessObjectLimit(Expression fallback) =>
+            Expression.Block(
+                Expression.Call(typeof(Mapper).GetMethod(nameof(ThrowIfLimitHit), BindingFlags.NonPublic | BindingFlags.Static)!),
                 fallback);
-
-        /// <summary>A collection whose own members lead to objects: not a string, not a list of values.</summary>
-        internal static bool HoldsObjects(Type type) => _holdsObjectsCache.GetOrAdd(type, static t =>
-        {
-            if (t == typeof(string) || !typeof(System.Collections.IEnumerable).IsAssignableFrom(t)) return false;
-            var element = GetEnumerableElementType(t);
-            return element is null || !(element.IsValueType || element == typeof(string));
-        });
-
-        private static readonly ConcurrentDictionary<Type, bool> _holdsObjectsCache = new();
 
         internal static void DecrementDepth(object source, object scope, bool checksInstances)
         {
@@ -749,7 +796,11 @@ namespace Mapsicle
             if (_mappingDepth == 0)
             {
                 _onPath?.Clear();
-                if (!_callHeld) _objectsInCall = 0;
+                if (!_callHeld)
+                {
+                    _objectsInCall = 0;
+                    _limitHit = null;
+                }
             }
         }
 
@@ -1120,6 +1171,7 @@ namespace Mapsicle
         public static TDest? MapTo<TSource, TDest>(this TSource? source)
         {
             if (source is null) return default;
+            if (!_callHeld) return MapToHeld<TSource, TDest>(source);
 
             // FAST PATH: Read entry once into local for thread-safe access
             var entry = TypedMapperCache<TSource, TDest>.Entry;
@@ -1859,6 +1911,7 @@ namespace Mapsicle
         public static T? MapTo<T>(this object? source)
         {
             if (source is null) return default;
+            if (!_callHeld) return MapToHeld<T>(source);
 
             var sourceType = source.GetType();
             var destType = typeof(T);
@@ -2011,7 +2064,6 @@ namespace Mapsicle
                             Expression.Catch(
                                 exception,
                                 UnlessObjectLimit(
-                                    exception,
                                     Expression.Call(
                                         typeof(Mapper)
                                             .GetMethod(nameof(LogCollectionFallback), BindingFlags.NonPublic | BindingFlags.Static)!
@@ -3024,8 +3076,9 @@ namespace Mapsicle
                                 "Set Mapper.CoerceDictionaryValues to parse values of the wrong type.");
                         }
                     }
-                    catch (Exception ex) when (!IsObjectLimit(ex))
+                    catch (Exception ex)
                     {
+                        ThrowIfLimitHit();
                         Logger?.Invoke($"[Mapsicle] Type conversion failed for property '{prop.Name}': {ex.Message}");
                     }
                 }

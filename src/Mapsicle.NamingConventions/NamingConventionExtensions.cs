@@ -31,6 +31,25 @@ namespace Mapsicle.NamingConventions
             NamingConvention destConvention)
             where TDest : new()
         {
+            // One call for the limit on objects per call, so a member read here that maps shares
+            // its count, and a limit it reaches ends this call even where the read is skipped.
+            var held = Mapper.HoldCall();
+            try
+            {
+                return MapWithConventionCore<TSource, TDest>(source, sourceConvention, destConvention);
+            }
+            finally
+            {
+                if (held) Mapper.ReleaseCall();
+            }
+        }
+
+        private static TDest? MapWithConventionCore<TSource, TDest>(
+            TSource source,
+            NamingConvention sourceConvention,
+            NamingConvention destConvention)
+            where TDest : new()
+        {
             if (source is null) return default;
 
             var dest = new TDest();
@@ -63,8 +82,9 @@ namespace Mapsicle.NamingConventions
                             }
                         }
                     }
-                    catch (Exception ex) when (!Mapper.IsObjectLimit(ex))
+                    catch (Exception)
                     {
+                        Mapper.ThrowIfLimitHit();
                         // Skip properties that can't be mapped
                     }
                 }
@@ -86,6 +106,24 @@ namespace Mapsicle.NamingConventions
         /// <returns>The mapped destination object.</returns>
         public static TDest? MapWithConvention<TSource, TDest>(
             this IMapper mapper,
+            TSource source,
+            NamingConvention sourceConvention,
+            NamingConvention destConvention)
+            where TDest : class, new()
+        {
+            var held = Mapper.HoldCall();
+            try
+            {
+                return MapWithConventionCore<TSource, TDest>(mapper, source, sourceConvention, destConvention);
+            }
+            finally
+            {
+                if (held) Mapper.ReleaseCall();
+            }
+        }
+
+        private static TDest? MapWithConventionCore<TSource, TDest>(
+            IMapper mapper,
             TSource source,
             NamingConvention sourceConvention,
             NamingConvention destConvention)
@@ -142,8 +180,9 @@ namespace Mapsicle.NamingConventions
                                 }
                             }
                         }
-                        catch (Exception ex) when (!Mapper.IsObjectLimit(ex))
+                        catch (Exception)
                         {
+                            Mapper.ThrowIfLimitHit();
                             // Skip properties that can't be mapped
                         }
                     }
@@ -235,6 +274,7 @@ namespace Mapsicle.NamingConventions
                 }
                 catch (Exception)
                 {
+                    Mapper.ThrowIfLimitHit();
                     values[prop.Name] = null;
                 }
             }
@@ -255,6 +295,7 @@ namespace Mapsicle.NamingConventions
             }
             catch (Exception)
             {
+                Mapper.ThrowIfLimitHit();
                 return null;
             }
         }
