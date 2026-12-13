@@ -113,6 +113,9 @@ namespace Mapsicle.Json
             var mapped = source.MapTo<TDest>();
             if (mapped is null) return;
 
+            // The stream outlives the call: a partial map inside a larger call over the limit on
+            // objects per call is not written to it.
+            Mapper.ThrowIfLimitHit();
             await JsonSerializer.SerializeAsync(stream, mapped, options ?? DefaultOptions, cancellationToken);
         }
 

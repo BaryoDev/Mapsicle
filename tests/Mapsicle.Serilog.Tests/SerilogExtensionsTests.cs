@@ -9,6 +9,8 @@ using Xunit;
 
 namespace Mapsicle.Serilog.Tests
 {
+    // Shares the static logger with ObjectLimitCommitTests.
+    [Collection("StaticMapperTests")]
     public class SerilogExtensionsTests : IDisposable
     {
         private readonly InMemorySink _sink;
