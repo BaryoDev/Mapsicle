@@ -95,6 +95,35 @@ namespace Mapsicle.Tests
             public HashSet<GwSetNodeDto>? Links { get; set; }
         }
 
+        /// <summary>A struct holding a node: a list element of any shape shares the call's count.</summary>
+        public struct GwBox { public GwNode? Node { get; set; } }
+
+        public struct GwBoxDto { public GwNodeDto? Node { get; set; } }
+
+        public class GwHolder<T> { public List<T> Items { get; set; } = new(); }
+
+        public class GwHolderDto<T> { public List<T> Items { get; set; } = new(); }
+
+        public enum Shape { ListOfLists, ListOfDictionaries, ListOfStructs }
+
+        public static IEnumerable<object[]> ShapeDoors() =>
+            from shape in Enum.GetValues(typeof(Shape)).Cast<Shape>()
+            from door in new[] { Door.CoreUntyped, Door.CoreTyped, Door.CoreOnto, Door.CoreList, Door.CoreTypedList, Door.FactoryUntyped, Door.FactoryOnto, Door.FactoryList }
+            select new object[] { shape, door };
+
+        private static object ElementsThrough<TSource, TDest>(Door door, List<TSource> items, IMapperInstance factory) => door switch
+        {
+            Door.CoreUntyped => Mapper.MapTo<List<TDest>>(items)!,
+            Door.CoreTyped => items.MapTo<List<TSource>, List<TDest>>()!,
+            Door.CoreOnto => new GwHolder<TSource> { Items = items }.Map(new GwHolderDto<TDest>()),
+            Door.CoreList => ((IEnumerable)items).MapTo<TDest>(),
+            Door.CoreTypedList => items.MapTo<TSource, TDest>(),
+            Door.FactoryUntyped => factory.MapTo<List<TDest>>(items)!,
+            Door.FactoryOnto => factory.Map(new GwHolder<TSource> { Items = items }, new GwHolderDto<TDest>()),
+            Door.FactoryList => factory.MapTo<TDest>((IEnumerable)items),
+            _ => throw new ArgumentOutOfRangeException(nameof(door)),
+        };
+
         /// <summary>Runs user code during a map, as a getter can.</summary>
         public class GwHook
         {
@@ -180,7 +209,7 @@ namespace Mapsicle.Tests
         {
             var thrown = Assert.ThrowsAny<Exception>(map);
             while (thrown is AggregateException aggregate) thrown = aggregate.InnerExceptions[0];
-            var stopped = Assert.IsType<InvalidOperationException>(thrown);
+            var stopped = Assert.IsAssignableFrom<InvalidOperationException>(thrown);
             Assert.Contains("MaxObjectsPerCall", stopped.Message);
             return stopped;
         }
@@ -437,6 +466,85 @@ namespace Mapsicle.Tests
             }));
 
             Assert.Equal(20_000, GwSetNodeDto.Built);
+        }
+
+        [Theory]
+        [MemberData(nameof(ShapeDoors))]
+        public void ElementsOfAnyShapeShareOneCount(Shape shape, Door door)
+        {
+            // Three elements, each holding the same nine nodes: each fits the limit alone, all
+            // three do not. Whether an element's type can reach a node is not asked.
+            var root = Complete(9);
+            var factory = Factory(250_000);
+            GwNodeDto.Built = 0;
+
+            Stopped(() => WithLimit(250_000, () => shape switch
+            {
+                Shape.ListOfLists => ElementsThrough<List<GwNode>, List<GwNodeDto>>(
+                    door, new List<List<GwNode>> { new() { root }, new() { root }, new() { root } }, factory),
+                Shape.ListOfDictionaries => ElementsThrough<Dictionary<string, GwNode>, Dictionary<string, GwNodeDto>>(
+                    door, new List<Dictionary<string, GwNode>> { new() { ["a"] = root }, new() { ["b"] = root }, new() { ["c"] = root } }, factory),
+                _ => ElementsThrough<GwBox, GwBoxDto>(
+                    door, new List<GwBox> { new() { Node = root }, new() { Node = root }, new() { Node = root } }, factory),
+            }));
+
+            Assert.InRange(GwNodeDto.Built, 249_990, 250_000);
+        }
+
+        [Fact]
+        public void ALimitSwallowedInsideTheCallStillEndsItInTheCore()
+        {
+            // A getter catches the limit its own map reached. The call still ends in it, not in a
+            // partial result.
+            var dense = Complete(12);
+            var swallowed = 0;
+            var hook = new GwHook
+            {
+                Run = () =>
+                {
+                    try { Mapper.MapTo<GwNodeDto>(dense); }
+                    catch (InvalidOperationException) { swallowed++; }
+                },
+            };
+            GwNodeDto.Built = 0;
+
+            Stopped(() => WithLimit(20_000, () => Mapper.MapTo<GwHookDto>(hook)));
+
+            Assert.Equal(1, swallowed);
+            Assert.Equal(19_999, GwNodeDto.Built);
+
+            // The next call on the thread starts clean.
+            GwNodeDto.Built = 0;
+            Assert.NotNull(Mapper.MapTo<GwNodeDto>(Complete(9)));
+            Assert.Equal(NineNodeCopies, GwNodeDto.Built);
+        }
+
+        [Fact]
+        public void ALimitSwallowedFromATaskStillEndsTheFactoryCall()
+        {
+            // The limit trips on a pool thread, inside a task, and its caller swallows the
+            // AggregateException. The call it ran under still ends in the limit.
+            var factory = Factory(20_000);
+            var dense = Complete(12);
+            var swallowed = 0;
+            var hook = new GwHook
+            {
+                Run = () =>
+                {
+                    try { Task.Run(() => factory.MapTo<GwNodeDto>(dense)).Wait(); }
+                    catch (AggregateException) { swallowed++; }
+                },
+            };
+            GwNodeDto.Built = 0;
+
+            Stopped(() => factory.MapTo<GwHookDto>(hook));
+
+            Assert.Equal(1, swallowed);
+            Assert.Equal(19_999, GwNodeDto.Built);
+
+            GwNodeDto.Built = 0;
+            Assert.NotNull(Factory(NineNodeCopies).MapTo<GwNodeDto>(Complete(9)));
+            Assert.Equal(NineNodeCopies, GwNodeDto.Built);
         }
 
         [Fact]
