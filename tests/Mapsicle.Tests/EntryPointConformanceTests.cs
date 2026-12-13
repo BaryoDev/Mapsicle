@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Xunit;
 
@@ -399,6 +400,150 @@ namespace Mapsicle.Tests
             Assert.NotNull(result);
             Assert.Equal(new[] { 1, 2, 3 }, result!);
         }
+
+        // Collection<T> and ReadOnlyCollection<T> have no constructor taking IEnumerable<T>, only
+        // one taking IList<T>. A Collection<T> destination went to the member path and came back
+        // empty. A ReadOnlyCollection<T> went to the constructor path, which passed null for the
+        // parameter named list, and ArgumentNullException came out of the compiled delegate.
+
+        [Fact]
+        public void ListIntoCollectionOfT_IsPopulated()
+        {
+            Mapper.ClearCache();
+
+            var result = ((object)ConfLines()).MapTo<System.Collections.ObjectModel.Collection<ConfLineDto>>();
+
+            Assert.Equal(new[] { "a", "b" }, result!.Select(l => l.Name).ToArray());
+        }
+
+        [Fact]
+        public void ListIntoReadOnlyCollection_IsPopulated()
+        {
+            Mapper.ClearCache();
+
+            var result = ((object)ConfLines()).MapTo<System.Collections.ObjectModel.ReadOnlyCollection<ConfLineDto>>();
+
+            Assert.Equal(new[] { "a", "b" }, result!.Select(l => l.Name).ToArray());
+        }
+
+        [Fact]
+        public void ACollectionOfTMember_ReceivesTheItemsOnEveryDoor()
+        {
+            var basket = new ConfBasket { Lines = ConfLines() };
+            var expected = new[] { "a", "b" };
+
+            Mapper.ClearCache();
+            Assert.Equal(expected, basket.MapTo<ConfBasketCollection>()!.Lines!.Select(l => l.Name).ToArray());
+
+            Mapper.ClearCache();
+            Assert.Equal(expected, basket.MapTo<ConfBasket, ConfBasketCollection>()!.Lines!.Select(l => l.Name).ToArray());
+
+            using var factory = MapperFactory.Create();
+            Assert.Equal(expected, factory.MapTo<ConfBasketCollection>(basket)!.Lines!.Select(l => l.Name).ToArray());
+        }
+
+        [Fact]
+        public void AReadOnlyCollectionMember_ReceivesTheItemsOnEveryDoor()
+        {
+            var basket = new ConfBasket { Lines = ConfLines() };
+            var expected = new[] { "a", "b" };
+
+            Mapper.ClearCache();
+            Assert.Equal(expected, basket.MapTo<ConfBasketReadOnly>()!.Lines!.Select(l => l.Name).ToArray());
+
+            Mapper.ClearCache();
+            Assert.Equal(expected, basket.MapTo<ConfBasket, ConfBasketReadOnly>()!.Lines!.Select(l => l.Name).ToArray());
+
+            using var factory = MapperFactory.Create();
+            Assert.Equal(expected, factory.MapTo<ConfBasketReadOnly>(basket)!.Lines!.Select(l => l.Name).ToArray());
+        }
+
+        [Fact]
+        public void ANullListIntoACollectionOfTMember_IsNull()
+        {
+            // Positive control for the guard: no list means no collection, not an empty one and
+            // not an exception from a constructor handed null.
+            Mapper.ClearCache();
+            var basket = new ConfBasket { Lines = null! };
+
+            Assert.Null(basket.MapTo<ConfBasketCollection>()!.Lines);
+            Assert.Null(basket.MapTo<ConfBasketReadOnly>()!.Lines);
+        }
+
+        // ---- A collection pair through the typed door -----------------------------------------------
+        // MapTo<TSource, TDest>() had no collection branch. List<A> into List<B> went to the member
+        // path, which built the list and bound Capacity, so the caller got an empty list and an
+        // empty array where MapTo<T>(object) returned every item.
+
+        [Fact]
+        public void TheTypedDoorMapsAListPairLikeTheObjectDoor()
+        {
+            Mapper.ClearCache();
+            var list = ConfLines();
+
+            var viaObject = ((object)list).MapTo<List<ConfLineDto>>()!;
+            var viaTyped = Mapper.MapTo<List<ConfLine>, List<ConfLineDto>>(list)!;
+
+            Assert.Equal(new[] { "a", "b" }, viaObject.Select(l => l.Name).ToArray());
+            Assert.Equal(new[] { "a", "b" }, viaTyped.Select(l => l.Name).ToArray());
+        }
+
+        [Fact]
+        public void TheTypedDoorMapsAnArrayPair()
+        {
+            Mapper.ClearCache();
+            var array = ConfLines().ToArray();
+
+            var result = Mapper.MapTo<ConfLine[], ConfLineDto[]>(array)!;
+
+            Assert.Equal(new[] { "a", "b" }, result.Select(l => l.Name).ToArray());
+        }
+
+        [Fact]
+        public void TheTypedDoorMapsAcrossCollectionKinds()
+        {
+            Mapper.ClearCache();
+            var list = ConfLines();
+
+            Assert.Equal(new[] { "a", "b" },
+                Mapper.MapTo<List<ConfLine>, ConfLineDto[]>(list)!.Select(l => l.Name).ToArray());
+            Assert.Equal(new[] { "a", "b" },
+                Mapper.MapTo<IEnumerable<ConfLine>, List<ConfLineDto>>(list)!.Select(l => l.Name).ToArray());
+            Assert.Equal(new[] { 1L, 2L },
+                Mapper.MapTo<List<int>, List<long>>(new List<int> { 1, 2 })!.ToArray());
+            Assert.Equal(2, Mapper.MapTo<List<string>, HashSet<string>>(new List<string> { "x", "y" })!.Count);
+        }
+
+        [Fact]
+        public void TheTypedDoorMapsADictionaryPair()
+        {
+            Mapper.ClearCache();
+            var source = new Dictionary<string, ConfLine> { ["k"] = new() { Name = "v" } };
+
+            var result = Mapper.MapTo<Dictionary<string, ConfLine>, Dictionary<string, ConfLineDto>>(source)!;
+
+            Assert.Single(result);
+            Assert.Equal("v", result["k"].Name);
+        }
+
+        [Fact]
+        public void TheTypedDoorStillMapsMembersOfAPlainPair()
+        {
+            // Positive control: a pair that is not a collection keeps the member path.
+            Mapper.ClearCache();
+
+            var result = new ConfLine { Name = "kept" }.MapTo<ConfLine, ConfLineDto>()!;
+
+            Assert.Equal("kept", result.Name);
+        }
+
+        private static List<ConfLine> ConfLines() => new() { new() { Name = "a" }, new() { Name = "b" } };
+
+        public class ConfLine { public string Name { get; set; } = ""; }
+        public class ConfLineDto { public string Name { get; set; } = ""; }
+        public class ConfBasket { public List<ConfLine> Lines { get; set; } = new(); }
+        public class ConfBasketCollection { public System.Collections.ObjectModel.Collection<ConfLineDto>? Lines { get; set; } }
+        public class ConfBasketReadOnly { public System.Collections.ObjectModel.ReadOnlyCollection<ConfLineDto>? Lines { get; set; } }
 
         // ---- A value mapped on its own, not as a property ------------------------------------------
         // The matrix above asks whether the doors agree about a property. It never asked what
