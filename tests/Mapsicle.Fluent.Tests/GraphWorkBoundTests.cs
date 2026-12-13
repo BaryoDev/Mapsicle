@@ -136,6 +136,31 @@ namespace Mapsicle.Fluent.Tests
 
             Assert.Equal(250_000, FgNodeDto.Built);
         }
+
+        [Fact]
+        public void ListsOfListsShareOneCount()
+        {
+            var mapper = NewMapper();
+            var root = Complete(9);
+            var groups = new List<List<FgNode>> { new() { root }, new() { root }, new() { root } };
+            FgNodeDto.Built = 0;
+
+            Stopped(() => WithLimit(250_000, () => mapper.Map<List<List<FgNodeDto>>>(groups)));
+
+            Assert.Equal(250_000, FgNodeDto.Built);
+        }
+
+        [Fact]
+        public void TheLimitIsNotSwallowedByACollectionBuiltFromItsItems()
+        {
+            var mapper = NewMapper();
+            var nodes = new List<FgNode> { Complete(12) };
+            FgNodeDto.Built = 0;
+
+            Stopped(() => WithLimit(20_000, () => mapper.Map<HashSet<FgNodeDto>>(nodes)));
+
+            Assert.Equal(20_000, FgNodeDto.Built);
+        }
     }
 
     /// <summary>
