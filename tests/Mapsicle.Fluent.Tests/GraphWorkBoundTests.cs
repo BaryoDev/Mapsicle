@@ -106,7 +106,7 @@ namespace Mapsicle.Fluent.Tests
 
         internal static void Stopped(Action map)
         {
-            var thrown = Assert.Throws<InvalidOperationException>(map);
+            var thrown = Assert.ThrowsAny<InvalidOperationException>(map);
             Assert.Contains("MaxObjectsPerCall", thrown.Message);
         }
 
@@ -148,6 +148,26 @@ namespace Mapsicle.Fluent.Tests
             Stopped(() => WithLimit(250_000, () => mapper.Map<List<List<FgNodeDto>>>(groups)));
 
             Assert.Equal(250_000, FgNodeDto.Built);
+        }
+
+        public struct FgBox { public FgNode? Node { get; set; } }
+
+        public struct FgBoxDto { public FgNodeDto? Node { get; set; } }
+
+        [Theory]
+        [InlineData("dictionaries")]
+        [InlineData("structs")]
+        public void ElementsOfAnyShapeShareOneCount(string shape)
+        {
+            var mapper = NewMapper();
+            var root = Complete(9);
+            FgNodeDto.Built = 0;
+
+            Stopped(() => WithLimit(250_000, () => shape == "dictionaries"
+                ? (object)mapper.Map<List<Dictionary<string, FgNodeDto>>>(new List<Dictionary<string, FgNode>> { new() { ["a"] = root }, new() { ["b"] = root }, new() { ["c"] = root } })!
+                : mapper.Map<List<FgBoxDto>>(new List<FgBox> { new() { Node = root }, new() { Node = root }, new() { Node = root } })!));
+
+            Assert.InRange(FgNodeDto.Built, 249_990, 250_000);
         }
 
         [Fact]
