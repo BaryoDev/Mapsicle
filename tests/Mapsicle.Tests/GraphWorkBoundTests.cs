@@ -548,6 +548,42 @@ namespace Mapsicle.Tests
         }
 
         [Fact]
+        public void TheArrayDoorSharesOneCount()
+        {
+            var root = Complete(9);
+            GwNodeDto.Built = 0;
+
+            Stopped(() => WithLimit(250_000, () => ((IEnumerable)new List<GwNode> { root, root, root }).MapToArray<GwNodeDto>()));
+
+            Assert.Equal(250_000, GwNodeDto.Built);
+        }
+
+        /// <summary>A setter that maps, which the dictionary door reaches by reflection.</summary>
+        public class GwDictionaryHook
+        {
+            public static GwNode? Graph;
+
+            public string Name { get => ""; set => Mapper.MapTo<GwNodeDto>(Graph); }
+        }
+
+        [Fact]
+        public void TheDictionaryDoorOpensTheCallAndALimitInsideAReflectedSetterReachesTheCaller()
+        {
+            GwDictionaryHook.Graph = Complete(12);
+            GwNodeDto.Built = 0;
+            try
+            {
+                Stopped(() => WithLimit(20_000, () => new Dictionary<string, object?> { ["Name"] = "x" }.MapTo<GwDictionaryHook>()));
+
+                Assert.Equal(20_000, GwNodeDto.Built);
+            }
+            finally
+            {
+                GwDictionaryHook.Graph = null;
+            }
+        }
+
+        [Fact]
         public void ALimitBelowOneKeepsTheDefault()
         {
             var saved = Mapper.MaxObjectsPerCall;

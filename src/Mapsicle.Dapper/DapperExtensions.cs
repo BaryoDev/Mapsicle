@@ -407,30 +407,48 @@ namespace Mapsicle.Dapper
         // mapper was captured.
         private static List<TDest> MapRows<TSource, TDest>(IEnumerable<TSource> rows)
         {
-            if (rows is List<TSource> list)
+            // One call for the limit on objects per call: the items share one count.
+            var held = Mapper.HoldCall();
+            try
             {
-                var target = new List<TDest>(list.Count);
-                for (var i = 0; i < list.Count; i++) target.Add(MapRow<TDest>(list[i]));
-                return target;
-            }
+                if (rows is List<TSource> list)
+                {
+                    var target = new List<TDest>(list.Count);
+                    for (var i = 0; i < list.Count; i++) target.Add(MapRow<TDest>(list[i]));
+                    return target;
+                }
 
-            var result = rows is ICollection<TSource> collection ? new List<TDest>(collection.Count) : new List<TDest>();
-            foreach (var row in rows) result.Add(MapRow<TDest>(row));
-            return result;
+                var result = rows is ICollection<TSource> collection ? new List<TDest>(collection.Count) : new List<TDest>();
+                foreach (var row in rows) result.Add(MapRow<TDest>(row));
+                return result;
+            }
+            finally
+            {
+                if (held) Mapper.ReleaseCall();
+            }
         }
 
         private static List<TDest> MapRows<TSource, TDest>(IEnumerable<TSource> rows, IMapper mapper)
         {
-            if (rows is List<TSource> list)
+            // One call for the limit on objects per call: the items share one count.
+            var held = Mapper.HoldCall();
+            try
             {
-                var target = new List<TDest>(list.Count);
-                for (var i = 0; i < list.Count; i++) target.Add(mapper.Map<TSource, TDest>(list[i])!);
-                return target;
-            }
+                if (rows is List<TSource> list)
+                {
+                    var target = new List<TDest>(list.Count);
+                    for (var i = 0; i < list.Count; i++) target.Add(mapper.Map<TSource, TDest>(list[i])!);
+                    return target;
+                }
 
-            var result = rows is ICollection<TSource> collection ? new List<TDest>(collection.Count) : new List<TDest>();
-            foreach (var row in rows) result.Add(mapper.Map<TSource, TDest>(row)!);
-            return result;
+                var result = rows is ICollection<TSource> collection ? new List<TDest>(collection.Count) : new List<TDest>();
+                foreach (var row in rows) result.Add(mapper.Map<TSource, TDest>(row)!);
+                return result;
+            }
+            finally
+            {
+                if (held) Mapper.ReleaseCall();
+            }
         }
 
         // An untyped Dapper row is a DapperRow, whose columns live behind IDictionary<string, object>

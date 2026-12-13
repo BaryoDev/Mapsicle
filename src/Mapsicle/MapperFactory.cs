@@ -273,11 +273,14 @@ namespace Mapsicle
         private static MaxObjectsPerCallException? HitOf(CallFrame call) =>
             _hits.TryGetValue(call, out var hit) ? hit : null;
 
-        /// <summary>For a catch that could turn a failure into a default: rethrows the limit if reached.</summary>
-        private void ThrowIfLimitHit()
+        /// <summary>
+        /// For a catch that could turn a failure into a default: rethrows the limit if the call
+        /// reached it, or if the caught exception carries it.
+        /// </summary>
+        private void ThrowIfLimitHit(Exception caught)
         {
             if (BudgetOf(_path.Value) is { } call && HitOf(call) is { } hit) ExceptionDispatchInfo.Capture(hit).Throw();
-            Mapper.ThrowIfLimitHit();
+            Mapper.ThrowIfLimitHit(caught);
         }
 
         /// <summary>Throws the limit if the call reached it, once the call is over.</summary>
@@ -909,7 +912,8 @@ namespace Mapsicle
                         Expression.Block(
                             Expression.Call(
                                 Expression.Constant(this),
-                                typeof(MapperInstance).GetMethod(nameof(ThrowIfLimitHit), BindingFlags.NonPublic | BindingFlags.Instance)!),
+                                typeof(MapperInstance).GetMethod(nameof(ThrowIfLimitHit), BindingFlags.NonPublic | BindingFlags.Instance)!,
+                                exception),
                             Expression.Call(
                                 Expression.Constant(this),
                                 typeof(MapperInstance)

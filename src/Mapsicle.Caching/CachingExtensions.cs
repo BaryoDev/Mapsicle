@@ -155,14 +155,23 @@ namespace Mapsicle.Caching
             if (source is null) return new List<TDest>();
 
             var result = new List<TDest>();
-            foreach (var item in source)
+            // One call for the limit on objects per call: the items share one count.
+            var held = Mapper.HoldCall();
+            try
             {
-                var key = keySelector(item);
-                var mapped = item.MapToCached<TDest>(cache, key, options);
-                if (mapped is not null)
+                foreach (var item in source)
                 {
-                    result.Add(mapped);
+                    var key = keySelector(item);
+                    var mapped = item.MapToCached<TDest>(cache, key, options);
+                    if (mapped is not null)
+                    {
+                        result.Add(mapped);
+                    }
                 }
+            }
+            finally
+            {
+                if (held) Mapper.ReleaseCall();
             }
             return result;
         }

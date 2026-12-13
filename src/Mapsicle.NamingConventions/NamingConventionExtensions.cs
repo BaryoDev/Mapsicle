@@ -82,9 +82,9 @@ namespace Mapsicle.NamingConventions
                             }
                         }
                     }
-                    catch (Exception)
+                    catch (Exception ex)
                     {
-                        Mapper.ThrowIfLimitHit();
+                        Mapper.ThrowIfLimitHit(ex);
                         // Skip properties that can't be mapped
                     }
                 }
@@ -180,9 +180,9 @@ namespace Mapsicle.NamingConventions
                                 }
                             }
                         }
-                        catch (Exception)
+                        catch (Exception ex)
                         {
-                            Mapper.ThrowIfLimitHit();
+                            Mapper.ThrowIfLimitHit(ex);
                             // Skip properties that can't be mapped
                         }
                     }
@@ -272,9 +272,9 @@ namespace Mapsicle.NamingConventions
                 {
                     values[prop.Name] = prop.GetValue(fresh);
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
-                    Mapper.ThrowIfLimitHit();
+                    Mapper.ThrowIfLimitHit(ex);
                     values[prop.Name] = null;
                 }
             }
@@ -293,9 +293,9 @@ namespace Mapsicle.NamingConventions
 
                 return null;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                Mapper.ThrowIfLimitHit();
+                Mapper.ThrowIfLimitHit(ex);
                 return null;
             }
         }
