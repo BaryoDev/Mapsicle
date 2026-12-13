@@ -1,0 +1,193 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using Mapsicle.Fluent;
+using Xunit;
+using static Mapsicle.Fluent.Tests.GraphWorkBoundTests;
+
+namespace Mapsicle.Fluent.Tests
+{
+    /// <summary>
+    /// The objects one fluent call builds from a densely linked graph. Each path is a copy, so a
+    /// graph can need far more copies than it has objects; the call stops at MaxObjectsPerCall.
+    /// </summary>
+    [Collection("StaticMapperTests")]
+    public class GraphWorkBoundTests
+    {
+        internal const int NineNodeCopies = 109_601;
+
+        public enum Door
+        {
+            Untyped,
+            Typed,
+            Onto,
+            List,
+        }
+
+        public static IEnumerable<object[]> Doors() =>
+            Enum.GetValues(typeof(Door)).Cast<Door>().Select(door => new object[] { door });
+
+        public class FgNode { public string Name { get; set; } = ""; public List<FgNode> Links { get; set; } = new(); }
+
+        public class FgNodeDto
+        {
+            public static int Built;
+            public FgNodeDto() { Interlocked.Increment(ref Built); }
+            public string Name { get; set; } = "";
+            public List<FgNodeDto> Links { get; set; } = new();
+        }
+
+        public class FgPair { public FgNode? A { get; set; } public FgNode? B { get; set; } public FgNode? C { get; set; } }
+
+        public class FgPairDto { public FgNodeDto? A { get; set; } public FgNodeDto? B { get; set; } public FgNodeDto? C { get; set; } }
+
+        internal static FgNode Complete(int n)
+        {
+            var nodes = Enumerable.Range(0, n).Select(i => new FgNode { Name = "n" + i }).ToArray();
+            foreach (var from in nodes)
+            {
+                foreach (var to in nodes)
+                {
+                    if (from != to) from.Links.Add(to);
+                }
+            }
+
+            return nodes[0];
+        }
+
+        internal static FgNode Ladder(int levels)
+        {
+            var join = new FgNode { Name = "end" };
+            for (var i = levels - 1; i >= 0; i--)
+            {
+                var a = new FgNode { Name = "a" + i, Links = { join } };
+                var b = new FgNode { Name = "b" + i, Links = { join } };
+                join = new FgNode { Name = "j" + i, Links = { a, b } };
+            }
+
+            return join;
+        }
+
+        internal static IMapper NewMapper() => new MapperConfiguration(c =>
+        {
+            c.CreateMap<FgNode, FgNodeDto>();
+            c.CreateMap<FgPair, FgPairDto>();
+        }).CreateMapper();
+
+        /// <summary>One call. The onto and list doors take every root, the others the only one.</summary>
+        internal static List<FgNodeDto?> Through(Door door, IMapper mapper, params FgNode[] roots)
+        {
+            switch (door)
+            {
+                case Door.Untyped: return new List<FgNodeDto?> { mapper.Map<FgNodeDto>(roots.Single()) };
+                case Door.Typed: return new List<FgNodeDto?> { mapper.Map<FgNode, FgNodeDto>(roots.Single()) };
+                case Door.Onto:
+                    var dto = mapper.Map(new FgPair { A = roots[0], B = roots.ElementAtOrDefault(1), C = roots.ElementAtOrDefault(2) }, new FgPairDto());
+                    return new[] { dto.A, dto.B, dto.C }.Where(node => node != null).ToList();
+                case Door.List: return mapper.Map<List<FgNodeDto>>(roots.ToList())!.ToList<FgNodeDto?>();
+                default: throw new ArgumentOutOfRangeException(nameof(door));
+            }
+        }
+
+        internal static T WithLimit<T>(int limit, Func<T> map)
+        {
+            var saved = Mapper.MaxObjectsPerCall;
+            Mapper.MaxObjectsPerCall = limit;
+            try
+            {
+                return map();
+            }
+            finally
+            {
+                Mapper.MaxObjectsPerCall = saved;
+            }
+        }
+
+        internal static void Stopped(Action map)
+        {
+            var thrown = Assert.Throws<InvalidOperationException>(map);
+            Assert.Contains("MaxObjectsPerCall", thrown.Message);
+        }
+
+        [Theory]
+        [MemberData(nameof(Doors))]
+        public void NineNodesMapAsBeforeUnderTheDefault(Door door)
+        {
+            var mapper = NewMapper();
+            FgNodeDto.Built = 0;
+
+            var dto = Through(door, mapper, Complete(9))[0];
+
+            Assert.Equal(8, dto!.Links.Count);
+            Assert.Equal(NineNodeCopies, FgNodeDto.Built);
+        }
+
+        [Theory]
+        [InlineData(Door.Onto)]
+        [InlineData(Door.List)]
+        public void TheRootsOfOneCallShareOneCount(Door door)
+        {
+            var mapper = NewMapper();
+            var root = Complete(9);
+            FgNodeDto.Built = 0;
+
+            Stopped(() => WithLimit(250_000, () => Through(door, mapper, root, root, root)));
+
+            Assert.Equal(250_000, FgNodeDto.Built);
+        }
+    }
+
+    /// <summary>
+    /// Graphs with far more paths than objects. Before MaxObjectsPerCall these did not return, so they
+    /// are a class of their own: the red run leaves them out.
+    /// </summary>
+    [Collection("StaticMapperTests")]
+    public class DenseGraphStopTests
+    {
+        [Theory]
+        [MemberData(nameof(Doors), MemberType = typeof(GraphWorkBoundTests))]
+        public void TwelveNodesThatEachLinkTheOthersStopAtTheLimit(Door door)
+        {
+            var mapper = NewMapper();
+            FgNodeDto.Built = 0;
+
+            Stopped(() => WithLimit(20_000, () => Through(door, mapper, Complete(12))));
+
+            Assert.Equal(20_000, FgNodeDto.Built);
+        }
+
+        [Theory]
+        [MemberData(nameof(Doors), MemberType = typeof(GraphWorkBoundTests))]
+        public void ALadderOfDiamondsWithNoCycleStopsAtTheLimit(Door door)
+        {
+            var mapper = NewMapper();
+            FgNodeDto.Built = 0;
+
+            Stopped(() => WithLimit(20_000, () => Through(door, mapper, Ladder(30))));
+
+            Assert.Equal(20_000, FgNodeDto.Built);
+        }
+
+        [Theory]
+        [MemberData(nameof(Doors), MemberType = typeof(GraphWorkBoundTests))]
+        public void AStoppedCallLeavesTheNextOneWhole(Door door)
+        {
+            var mapper = NewMapper();
+            var ladder = Ladder(30);
+            var lower = ladder;
+            for (var level = 0; level < 25; level++) lower = lower.Links[0].Links[0];
+
+            WithLimit(20_000, () =>
+            {
+                Stopped(() => Through(door, mapper, ladder));
+
+                FgNodeDto.Built = 0;
+                var dto = Through(door, mapper, lower)[0];
+                Assert.Equal("j25", dto!.Name);
+                Assert.Equal(125, FgNodeDto.Built);
+                return 0;
+            });
+        }
+    }
+}

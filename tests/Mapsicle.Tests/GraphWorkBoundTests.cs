@@ -3,7 +3,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Xunit;
+using static Mapsicle.Tests.GraphWorkBoundTests;
 
 namespace Mapsicle.Tests
 {
@@ -15,21 +17,26 @@ namespace Mapsicle.Tests
     [Collection("StaticMapperTests")]
     public class GraphWorkBoundTests
     {
+        // Nine nodes that each link the other eight: 109,601 simple paths from one of them.
+        internal const int NineNodeCopies = 109_601;
+
         public enum Door
         {
             CoreUntyped,
             CoreTyped,
+            CoreOnto,
             CoreList,
             CoreTypedList,
             FactoryUntyped,
+            FactoryOnto,
             FactoryList,
         }
 
         public static IEnumerable<object[]> Doors() =>
             Enum.GetValues(typeof(Door)).Cast<Door>().Select(door => new object[] { door });
 
-        public static IEnumerable<object[]> ListDoors() =>
-            new[] { Door.CoreList, Door.CoreTypedList, Door.FactoryList }.Select(door => new object[] { door });
+        public static IEnumerable<object[]> SharedDoors() =>
+            new[] { Door.CoreOnto, Door.CoreList, Door.CoreTypedList, Door.FactoryOnto, Door.FactoryList }.Select(door => new object[] { door });
 
         public class GwNode { public string Name { get; set; } = ""; public List<GwNode> Links { get; set; } = new(); }
 
@@ -40,6 +47,16 @@ namespace Mapsicle.Tests
             public string Name { get; set; } = "";
             public List<GwNodeDto> Links { get; set; } = new();
         }
+
+        /// <summary>Cannot reach its own type, but holds one that can.</summary>
+        public class GwWrap { public GwNode? Node { get; set; } }
+
+        public class GwWrapDto { public GwNodeDto? Node { get; set; } }
+
+        /// <summary>Several roots in one object, for the doors that map onto it.</summary>
+        public class GwPair { public GwNode? A { get; set; } public GwNode? B { get; set; } public GwNode? C { get; set; } }
+
+        public class GwPairDto { public GwNodeDto? A { get; set; } public GwNodeDto? B { get; set; } public GwNodeDto? C { get; set; } }
 
         public class GwItem { public string Name { get; set; } = ""; public GwOwner? Owner { get; set; } }
         public class GwOwner { public string Name { get; set; } = ""; public List<GwItem> Items { get; set; } = new(); }
@@ -60,8 +77,18 @@ namespace Mapsicle.Tests
             public List<GwItemDto> Items { get; set; } = new();
         }
 
+        /// <summary>Runs user code during a map, as a getter can.</summary>
+        public class GwHook
+        {
+            [IgnoreMap] public Action? Run { get; set; }
+            public GwHook? Next { get; set; }
+            public string? Fire { get { Run?.Invoke(); return "f"; } }
+        }
+
+        public class GwHookDto { public string? Fire { get; set; } }
+
         /// <summary>n nodes, each linking to every other one.</summary>
-        private static GwNode Complete(int n)
+        internal static GwNode Complete(int n)
         {
             var nodes = Enumerable.Range(0, n).Select(i => new GwNode { Name = "n" + i }).ToArray();
             foreach (var from in nodes)
@@ -76,7 +103,7 @@ namespace Mapsicle.Tests
         }
 
         /// <summary>A chain of diamonds: 2^levels paths from the top to the end, and no cycle.</summary>
-        private static GwNode Ladder(int levels)
+        internal static GwNode Ladder(int levels)
         {
             var join = new GwNode { Name = "end" };
             for (var i = levels - 1; i >= 0; i--)
@@ -89,23 +116,35 @@ namespace Mapsicle.Tests
             return join;
         }
 
-        private static List<GwNodeDto?> Through(Door door, IReadOnlyList<GwNode> roots, int? limit)
+        internal static IMapperInstance Factory(int? limit) =>
+            MapperFactory.Create(limit is int l ? new MapperOptions { MaxObjectsPerCall = l } : null);
+
+        /// <summary>
+        /// Maps the roots in one call. The single-object doors are given one root; the others take
+        /// them all, as list items or as the members of one object mapped onto a destination.
+        /// </summary>
+        internal static List<GwNodeDto?> Through(Door door, IReadOnlyList<GwNode> roots, int? limit, IMapperInstance? factory = null)
         {
-            var factory = MapperFactory.Create(limit is int l ? new MapperOptions { MaxObjectsPerCall = l } : null);
+            factory ??= Factory(limit);
+            var pair = new GwPair { A = roots[0], B = roots.ElementAtOrDefault(1), C = roots.ElementAtOrDefault(2) };
             switch (door)
             {
-                case Door.CoreUntyped: return roots.Select(root => Mapper.MapTo<GwNodeDto>(root)).ToList();
-                case Door.CoreTyped: return roots.Select(root => root.MapTo<GwNode, GwNodeDto>()).ToList();
+                case Door.CoreUntyped: return new List<GwNodeDto?> { Mapper.MapTo<GwNodeDto>(roots.Single()) };
+                case Door.CoreTyped: return new List<GwNodeDto?> { roots.Single().MapTo<GwNode, GwNodeDto>() };
+                case Door.CoreOnto: return Unpair(pair.Map(new GwPairDto()));
                 case Door.CoreList: return ((IEnumerable)roots.ToList()).MapTo<GwNodeDto>().ToList<GwNodeDto?>();
                 case Door.CoreTypedList: return roots.ToList().MapTo<GwNode, GwNodeDto>().ToList<GwNodeDto?>();
-                case Door.FactoryUntyped: return roots.Select(root => factory.MapTo<GwNodeDto>(root)).ToList();
+                case Door.FactoryUntyped: return new List<GwNodeDto?> { factory.MapTo<GwNodeDto>(roots.Single()) };
+                case Door.FactoryOnto: return Unpair(factory.Map(pair, new GwPairDto()));
                 case Door.FactoryList: return factory.MapTo<GwNodeDto>((IEnumerable)roots.ToList()).ToList<GwNodeDto?>();
                 default: throw new ArgumentOutOfRangeException(nameof(door));
             }
         }
 
-        /// <summary>Runs with the core's limit set, and the factory's through its options.</summary>
-        private static T WithLimit<T>(int? limit, Func<T> map)
+        internal static List<GwNodeDto?> Unpair(GwPairDto dto) => new[] { dto.A, dto.B, dto.C }.Where(node => node != null).ToList();
+
+        /// <summary>Runs with the core's limit set; the factory's comes through its options.</summary>
+        internal static T WithLimit<T>(int? limit, Func<T> map)
         {
             var saved = Mapper.MaxObjectsPerCall;
             if (limit is int l) Mapper.MaxObjectsPerCall = l;
@@ -119,56 +158,26 @@ namespace Mapsicle.Tests
             }
         }
 
-        [Theory]
-        [MemberData(nameof(Doors))]
-        public void TwelveNodesThatEachLinkTheOthersStopAtTheLimit(Door door)
+        internal static InvalidOperationException Stopped(Action map)
         {
-            // Over a billion paths. This ran until the process gave out.
-            GwNodeDto.Built = 0;
-
-            var thrown = Assert.Throws<InvalidOperationException>(() =>
-                WithLimit(20_000, () => Through(door, new[] { Complete(12) }, 20_000)));
-
-            Assert.Contains("MaxObjectsPerCall", thrown.Message);
-            Assert.InRange(GwNodeDto.Built, 1, 20_000);
-        }
-
-        [Theory]
-        [MemberData(nameof(Doors))]
-        public void ALadderOfDiamondsWithNoCycleStopsAtTheLimit(Door door)
-        {
-            // 2^30 paths to the end node, every one of them a new copy, and no repeat on any path.
-            GwNodeDto.Built = 0;
-
-            Assert.Throws<InvalidOperationException>(() =>
-                WithLimit(20_000, () => Through(door, new[] { Ladder(30) }, 20_000)));
-
-            Assert.InRange(GwNodeDto.Built, 1, 20_000);
-        }
-
-        [Theory]
-        [InlineData(Door.CoreUntyped)]
-        [InlineData(Door.FactoryUntyped)]
-        public void TwelveNodesStopAtTheDefaultLimit(Door door)
-        {
-            GwNodeDto.Built = 0;
-
-            Assert.Throws<InvalidOperationException>(() => Through(door, new[] { Complete(12) }, null));
-
-            Assert.InRange(GwNodeDto.Built, 1, 1_000_000);
+            var thrown = Assert.ThrowsAny<Exception>(map);
+            while (thrown is AggregateException aggregate) thrown = aggregate.InnerExceptions[0];
+            var stopped = Assert.IsType<InvalidOperationException>(thrown);
+            Assert.Contains("MaxObjectsPerCall", stopped.Message);
+            return stopped;
         }
 
         [Theory]
         [MemberData(nameof(Doors))]
         public void NineNodesThatEachLinkTheOthersMapAsBeforeUnderTheDefault(Door door)
         {
-            // 109,601 simple paths from the first node, each a copy: the same as 2.6.1.
+            // Each path a copy, the same as 2.6.1.
             GwNodeDto.Built = 0;
 
             var dto = Through(door, new[] { Complete(9) }, null)[0];
 
             Assert.Equal(8, dto!.Links.Count);
-            Assert.Equal(109_601, GwNodeDto.Built);
+            Assert.Equal(NineNodeCopies, GwNodeDto.Built);
         }
 
         [Theory]
@@ -187,17 +196,46 @@ namespace Mapsicle.Tests
         }
 
         [Theory]
-        [MemberData(nameof(ListDoors))]
-        public void TheLimitCoversEveryItemOfOneList(Door door)
+        [MemberData(nameof(SharedDoors))]
+        public void TheRootsOfOneCallShareOneCount(Door door)
         {
-            // Fifty entries for the same twelve nodes: one call, so one limit, not fifty.
-            var root = Complete(12);
+            // Three entries for the same nine nodes. Each fits the limit alone, all three do not:
+            // one call, so one count, not three.
+            var root = Complete(9);
             GwNodeDto.Built = 0;
 
-            Assert.Throws<InvalidOperationException>(() =>
-                WithLimit(20_000, () => Through(door, Enumerable.Repeat(root, 50).ToList(), 20_000)));
+            Stopped(() => WithLimit(250_000, () => Through(door, new[] { root, root, root }, 250_000)));
 
-            Assert.InRange(GwNodeDto.Built, 1, 20_000);
+            Assert.Equal(250_000, GwNodeDto.Built);
+        }
+
+        [Theory]
+        [MemberData(nameof(SharedDoors))]
+        public void RootsUnderTheLimitTogetherMapWhole(Door door)
+        {
+            var root = Complete(9);
+            GwNodeDto.Built = 0;
+
+            var dtos = WithLimit(3 * NineNodeCopies, () => Through(door, new[] { root, root, root }, 3 * NineNodeCopies));
+
+            Assert.Equal(3, dtos.Count);
+            Assert.Equal(3 * NineNodeCopies, GwNodeDto.Built);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ACompiledListLoopSharesOneCount(bool factory)
+        {
+            // The wrapper cannot reach its own type, so the list runs a compiled loop over it.
+            var root = Complete(9);
+            var wraps = new List<GwWrap> { new() { Node = root }, new() { Node = root }, new() { Node = root } };
+            var mapper = Factory(250_000);
+            GwNodeDto.Built = 0;
+
+            Stopped(() => WithLimit(250_000, () => factory ? mapper.MapTo<GwWrapDto>((IEnumerable)wraps) : ((IEnumerable)wraps).MapTo<GwWrapDto>()));
+
+            Assert.Equal(250_000, GwNodeDto.Built);
         }
 
         [Theory]
@@ -211,16 +249,16 @@ namespace Mapsicle.Tests
             GwItemDto.Built = 0;
             GwOwnerDto.Built = 0;
 
-            List<GwItemDto>? Map() => WithLimit(10_000, () => owner.Items.MapTo<GwItem, GwItemDto>());
+            List<GwItemDto> Map() => WithLimit(10_000, () => owner.Items.MapTo<GwItem, GwItemDto>());
 
             if (throws)
             {
-                Assert.Throws<InvalidOperationException>(() => Map());
-                Assert.InRange(GwItemDto.Built + GwOwnerDto.Built, 1, 10_000);
+                Stopped(() => Map());
+                Assert.Equal(10_000, GwItemDto.Built + GwOwnerDto.Built);
             }
             else
             {
-                Assert.Equal(items, Map()!.Count);
+                Assert.Equal(items, Map().Count);
                 Assert.Equal(items * (items + 1), GwItemDto.Built + GwOwnerDto.Built);
             }
         }
@@ -228,24 +266,71 @@ namespace Mapsicle.Tests
         [Theory]
         [InlineData(Door.CoreUntyped)]
         [InlineData(Door.FactoryUntyped)]
-        public void EachCallHasALimitOfItsOwn(Door door)
+        public void EachCallHasACountOfItsOwn(Door door)
         {
-            var factory = MapperFactory.Create(new MapperOptions { MaxObjectsPerCall = 120_000 });
             var root = Complete(9);
             GwNodeDto.Built = 0;
 
-            WithLimit(120_000, () =>
+            WithLimit(NineNodeCopies, () =>
             {
-                for (var call = 0; call < 3; call++)
-                {
-                    var dto = door == Door.CoreUntyped ? Mapper.MapTo<GwNodeDto>(root) : factory.MapTo<GwNodeDto>(root);
-                    Assert.NotNull(dto);
-                }
-
+                for (var call = 0; call < 3; call++) Assert.NotNull(Through(door, new[] { root }, NineNodeCopies)[0]);
                 return 0;
             });
 
-            Assert.Equal(3 * 109_601, GwNodeDto.Built);
+            Assert.Equal(3 * NineNodeCopies, GwNodeDto.Built);
+        }
+
+        [Fact]
+        public void MapsAGetterStartsShareTheCallsCountInTheCore()
+        {
+            var root = Complete(9);
+            var hook = new GwHook
+            {
+                Run = () =>
+                {
+                    for (var i = 0; i < 3; i++) Mapper.MapTo<GwNodeDto>(root);
+                },
+            };
+            GwNodeDto.Built = 0;
+
+            Stopped(() => WithLimit(250_000, () => Mapper.MapTo<GwHookDto>(hook)));
+
+            // The hook is one of the counted objects.
+            Assert.Equal(249_999, GwNodeDto.Built);
+        }
+
+        [Fact]
+        public void ParallelBodiesUnderAFactoryCallShareItsCount()
+        {
+            var factory = Factory(250_000);
+            var root = Complete(9);
+            var hook = new GwHook { Run = () => Parallel.For(0, 3, _ => factory.MapTo<GwNodeDto>(root)) };
+            GwNodeDto.Built = 0;
+
+            Stopped(() => factory.MapTo<GwHookDto>(hook));
+
+            // The hook is one of the counted objects.
+            Assert.Equal(249_999, GwNodeDto.Built);
+        }
+
+        [Fact]
+        public void TasksUnderAFactoryCallShareItsCount()
+        {
+            var factory = Factory(250_000);
+            var root = Complete(9);
+            var hook = new GwHook
+            {
+                Run = () =>
+                {
+                    for (var i = 0; i < 3; i++) Task.Run(() => factory.MapTo<GwNodeDto>(root)).GetAwaiter().GetResult();
+                },
+            };
+            GwNodeDto.Built = 0;
+
+            Stopped(() => factory.MapTo<GwHookDto>(hook));
+
+            // The hook is one of the counted objects.
+            Assert.Equal(249_999, GwNodeDto.Built);
         }
 
         [Fact]
@@ -256,13 +341,108 @@ namespace Mapsicle.Tests
             {
                 Mapper.MaxObjectsPerCall = 0;
                 Assert.Equal(1_000_000, Mapper.MaxObjectsPerCall);
+                Mapper.MaxObjectsPerCall = -1;
+                Assert.Equal(1_000_000, Mapper.MaxObjectsPerCall);
             }
             finally
             {
                 Mapper.MaxObjectsPerCall = saved;
             }
 
+            Assert.Equal(1_000_000, new MapperOptions { MaxObjectsPerCall = 0 }.MaxObjectsPerCall);
             Assert.Equal(1_000_000, new MapperOptions { MaxObjectsPerCall = -5 }.MaxObjectsPerCall);
+        }
+    }
+
+    /// <summary>
+    /// Graphs with far more paths than objects. Before MaxObjectsPerCall these did not return, so they
+    /// are a class of their own: the red run leaves them out.
+    /// </summary>
+    [Collection("StaticMapperTests")]
+    public class DenseGraphStopTests
+    {
+        [Theory]
+        [MemberData(nameof(Doors), MemberType = typeof(GraphWorkBoundTests))]
+        public void TwelveNodesThatEachLinkTheOthersStopAtTheLimit(Door door)
+        {
+            // Over a billion paths. This ran until the process gave out. The limit is checked
+            // before each object is built, so the call stops with exactly the limit built.
+            GwNodeDto.Built = 0;
+
+            Stopped(() => WithLimit(20_000, () => Through(door, new[] { Complete(12) }, 20_000)));
+
+            Assert.Equal(20_000, GwNodeDto.Built);
+        }
+
+        [Theory]
+        [MemberData(nameof(Doors), MemberType = typeof(GraphWorkBoundTests))]
+        public void ALadderOfDiamondsWithNoCycleStopsAtTheLimit(Door door)
+        {
+            // 2^30 paths to the end node, every one of them a new copy, and no repeat on any path.
+            GwNodeDto.Built = 0;
+
+            Stopped(() => WithLimit(20_000, () => Through(door, new[] { Ladder(30) }, 20_000)));
+
+            Assert.Equal(20_000, GwNodeDto.Built);
+        }
+
+        [Theory]
+        [InlineData(Door.CoreUntyped)]
+        [InlineData(Door.FactoryUntyped)]
+        public void TwelveNodesStopAtTheDefaultLimit(Door door)
+        {
+            GwNodeDto.Built = 0;
+
+            Stopped(() => Through(door, new[] { Complete(12) }, null));
+
+            Assert.Equal(1_000_000, GwNodeDto.Built);
+        }
+
+        [Theory]
+        [InlineData(Door.CoreUntyped)]
+        [InlineData(Door.CoreTyped)]
+        [InlineData(Door.CoreList)]
+        public void TheBoundedCacheStopsAtTheLimitToo(Door door)
+        {
+            var saved = Mapper.UseLruCache;
+            Mapper.UseLruCache = true;
+            try
+            {
+                GwNodeDto.Built = 0;
+
+                Stopped(() => WithLimit(20_000, () => Through(door, new[] { Complete(12) }, 20_000)));
+
+                Assert.Equal(20_000, GwNodeDto.Built);
+            }
+            finally
+            {
+                Mapper.UseLruCache = saved;
+            }
+        }
+
+        [Theory]
+        [MemberData(nameof(Doors), MemberType = typeof(GraphWorkBoundTests))]
+        public void AStoppedCallLeavesTheNextOneWhole(Door door)
+        {
+            // The throw comes deep in the ladder, with the levels above it on the path. Left there,
+            // the next map of a lower part would see its top as a repeat and get null.
+            var factory = Factory(20_000);
+            var ladder = Ladder(30);
+            var lower = ladder;
+            for (var level = 0; level < 25; level++) lower = lower.Links[0].Links[0];
+
+            WithLimit(20_000, () =>
+            {
+                Stopped(() => Through(door, new[] { ladder }, 20_000, factory));
+                Stopped(() => Through(door, new[] { ladder }, 20_000, factory));
+
+                // Five levels: 3 + 2c each, from 1 at the end.
+                GwNodeDto.Built = 0;
+                var dto = Through(door, new[] { lower }, 20_000, factory)[0];
+                Assert.Equal("j25", dto!.Name);
+                Assert.Equal(125, GwNodeDto.Built);
+                return 0;
+            });
         }
     }
 }
