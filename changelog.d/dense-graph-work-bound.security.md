@@ -15,7 +15,12 @@
   `MapCollectionToCachedAsync`) count each item on its own. The limit is recorded on the call
   before it is thrown: a fallback that would turn a failure into null rethrows it when it or any
   inner exception is the limit, and the call throws it on its way out even when a getter or a
-  task's caller caught it, so a call over the limit never returns a partial result.
+  task's caller caught it, so a call over the limit never returns a partial result. A partial
+  result is never written where it would outlive the call either: the Caching package checks the
+  limit before each memory or distributed cache write, `MapToJsonAsync` before it writes to the
+  stream, and the Serilog package before it logs a success. `Map(source, destination)` writes
+  into the caller's destination as it goes, so a call stopped by the limit leaves it partly
+  written, as any exception thrown part way through always has.
   A shared object is still copied once per path, as before. A tree or a list maps each object
   once, so a 100,000 node tree uses a tenth of the limit, but items that all point at one owner
   whose list holds them all need n(n + 1) copies: about 1,000 such items reach it. Raise

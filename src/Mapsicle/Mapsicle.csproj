@@ -19,6 +19,7 @@
     <InternalsVisibleTo Include="Mapsicle.Validation" />
     <InternalsVisibleTo Include="Mapsicle.AspNetCore" />
     <InternalsVisibleTo Include="Mapsicle.Caching" />
+    <InternalsVisibleTo Include="Mapsicle.Serilog" />
     <InternalsVisibleTo Include="Mapsicle.SourceGen.Tests" />
   </ItemGroup>
 
