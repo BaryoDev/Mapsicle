@@ -8,3 +8,5 @@
   `IList<T>` in their constructor and the mapper looked for one taking `IEnumerable<T>`. Both are
   now filled, through `MapTo<T>(object)`, `MapTo<TSource, TDest>()` and `MapperFactory`, which
   used to leave such a member null.
+- `MapTo<TSource, TDest>()` into a `SortedSet<T>` whose item type cannot be compared now returns
+  null and logs the fallback, as `MapTo<T>(object)` does. It used to return an empty set.
