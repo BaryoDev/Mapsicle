@@ -612,7 +612,48 @@ namespace Mapsicle.Fluent
 
         MapperConfiguration? IConfiguredMapper.Configuration => _config;
 
+        // Each public door holds one object count for the call, so a root collection's items, or
+        // an existing destination's members, share one MaxObjectsPerCall instead of one each.
         public TDest? Map<TDest>(object? source)
+        {
+            var held = Mapper.HoldCall();
+            try
+            {
+                return MapObject<TDest>(source);
+            }
+            finally
+            {
+                if (held) Mapper.ReleaseCall();
+            }
+        }
+
+        public TDest? Map<TSource, TDest>(TSource? source)
+        {
+            var held = Mapper.HoldCall();
+            try
+            {
+                return MapDeclared<TSource, TDest>(source);
+            }
+            finally
+            {
+                if (held) Mapper.ReleaseCall();
+            }
+        }
+
+        public TDest Map<TSource, TDest>(TSource source, TDest destination)
+        {
+            var held = Mapper.HoldCall();
+            try
+            {
+                return MapOnto(source, destination);
+            }
+            finally
+            {
+                if (held) Mapper.ReleaseCall();
+            }
+        }
+
+        private TDest? MapObject<TDest>(object? source)
         {
             if (source is null) return default;
 
@@ -622,7 +663,7 @@ namespace Mapsicle.Fluent
                 : MapInternal<TDest>(source, sourceType);
         }
 
-        public TDest? Map<TSource, TDest>(TSource? source)
+        private TDest? MapDeclared<TSource, TDest>(TSource? source)
         {
             if (source is null) return default;
 
@@ -723,7 +764,7 @@ namespace Mapsicle.Fluent
             }
         }
 
-        public TDest Map<TSource, TDest>(TSource source, TDest destination)
+        private TDest MapOnto<TSource, TDest>(TSource source, TDest destination)
         {
             if (source is null || destination is null) return destination;
 

@@ -217,14 +217,25 @@ namespace Mapsicle
 
         /// <summary>
         /// The most objects of types that can reach their own type that one call maps before it
-        /// throws. Default: 1,000,000. A value below 1 is refused and the default is kept.
+        /// throws. Default: 1,000,000. Zero or a negative value does not turn the limit off: it
+        /// is refused and the default is kept. For no practical limit, set <see cref="int.MaxValue"/>.
         /// </summary>
         /// <remarks>
         /// A repeat on the current path is refused, but every other path is mapped, and a densely
         /// linked graph has far more paths than objects: twelve nodes that each list the others
         /// have over a billion. Without a limit such a graph ran until the process gave out. A
-        /// call that reaches the limit throws <see cref="InvalidOperationException"/>. Types that
-        /// cannot reach their own type are not counted: their graphs cannot multiply like this.
+        /// call that reaches the limit throws <see cref="InvalidOperationException"/> before the
+        /// next object is built. Types that cannot reach their own type are not counted: their
+        /// graphs cannot multiply like this.
+        ///
+        /// One call is the outermost one and everything under it: every item of a collection
+        /// passed in, every member of an object mapped onto an existing destination, and any map a
+        /// getter or converter starts on the same thread. A <see cref="MapperFactory"/> instance
+        /// also counts maps started on other threads or tasks under its call.
+        ///
+        /// A tree or a list maps each object once, so a 100,000 node tree or list uses a tenth of
+        /// the default. Sharing multiplies: items that all point at one owner whose list holds
+        /// them all need n(n + 1) copies, so about 1,000 such items reach the default.
         /// </remarks>
         public static int MaxObjectsPerCall
         {
@@ -595,6 +606,9 @@ namespace Mapsicle
         {
             if (!checksInstances) return IncrementDepth(source);
 
+            // Before anything changes, so a call stopped here leaves the path as it was.
+            if (_objectsInCall >= MaxObjectsPerCall) throw TooManyObjects(MaxObjectsPerCall);
+
             var steps = _stepsOnPath ??= new HashSet<PathStep>(PathStepIdentity.Instance);
             var step = new PathStep(source, scope);
 
@@ -617,9 +631,45 @@ namespace Mapsicle
                 if (!entered) steps.Remove(step);
             }
 
-            if (entered) _mappingDepth++;
+            if (entered)
+            {
+                _mappingDepth++;
+                _objectsInCall++;
+            }
+
             return entered;
         }
+
+        // Objects of types that can reach their own type mapped by this thread's outermost call
+        // so far. Back to zero when that call ends: depth returns to zero with no call held.
+        [ThreadStatic]
+        private static int _objectsInCall;
+
+        // Set by a door whose items or members each start at depth zero, a list or a map onto an
+        // existing destination, so they share one count instead of one each.
+        [ThreadStatic]
+        private static bool _callHeld;
+
+        /// <summary>Holds one count for a call whose parts each start at depth zero.</summary>
+        /// <returns>Whether this call is the one holding it, and so must release it.</returns>
+        internal static bool HoldCall()
+        {
+            if (_mappingDepth != 0 || _callHeld) return false;
+            _callHeld = true;
+            _objectsInCall = 0;
+            return true;
+        }
+
+        internal static void ReleaseCall()
+        {
+            _callHeld = false;
+            _objectsInCall = 0;
+        }
+
+        internal static InvalidOperationException TooManyObjects(int limit) => new(
+            $"[Mapsicle] One call mapped {limit:N0} objects of types that can reach their own type, " +
+            "the MaxObjectsPerCall limit. A densely linked source graph has far more paths than " +
+            "objects, and each path is a copy. Raise MaxObjectsPerCall if the graph is meant to be this large.");
 
         internal static void DecrementDepth(object source, object scope, bool checksInstances)
         {
@@ -667,7 +717,11 @@ namespace Mapsicle
 
             // Back at the top, so nothing is on the path. Cleared rather than freed, because the next
             // deep map on this thread would otherwise allocate it again.
-            if (_mappingDepth == 0) _onPath?.Clear();
+            if (_mappingDepth == 0)
+            {
+                _onPath?.Clear();
+                if (!_callHeld) _objectsInCall = 0;
+            }
         }
 
         /// <summary>Compares by instance, not by whatever Equals the type happens to define.</summary>
@@ -1095,7 +1149,15 @@ namespace Mapsicle
             return mapper(source);
         }
 
-        private static bool NeedsDepthTracking(Type type) => DepthTracking(type) != NoDepth;
+        internal static bool NeedsDepthTracking(Type type) => DepthTracking(type) != NoDepth;
+
+        /// <summary>Whether a type needs its level counted, and whether its instances are checked.</summary>
+        internal static bool TracksDepth(Type type, out bool checksInstances)
+        {
+            var tracking = DepthTracking(type);
+            checksInstances = tracking == ChecksInstances;
+            return tracking != NoDepth;
+        }
 
         private static int DepthTracking(Type type)
         {
@@ -2107,18 +2169,28 @@ namespace Mapsicle
             var key = (source.GetType(), typeof(TDestination));
             var map = GetOrAddMapDelegate(key, k => BuildInPlaceMapper(k.Item1, k.Item2, null));
 
-            if (!typeof(TDestination).IsValueType)
+            // The destination is not a level, so each member starts at depth zero: the call holds
+            // one object count for all of them.
+            var held = HoldCall();
+            try
             {
-                map(source, destination);
-                return destination;
-            }
+                if (!typeof(TDestination).IsValueType)
+                {
+                    map(source, destination);
+                    return destination;
+                }
 
-            // A struct destination is copied into a box to be written, so the box is what holds the
-            // result. Returning the argument returned the untouched original: Map(new Point()) came
-            // back all zeros with nothing thrown.
-            object boxed = destination;
-            map(source, boxed);
-            return (TDestination)boxed;
+                // A struct destination is copied into a box to be written, so the box is what holds
+                // the result. Returning the argument returned the untouched original:
+                // Map(new Point()) came back all zeros with nothing thrown.
+                object boxed = destination;
+                map(source, boxed);
+                return (TDestination)boxed;
+            }
+            finally
+            {
+                if (held) ReleaseCall();
+            }
         }
 
         /// <summary>
@@ -2277,6 +2349,20 @@ namespace Mapsicle
         {
             if (source is null) return new List<TDest>();
 
+            // Each item starts at depth zero, so the list holds one object count for all of them.
+            var held = HoldCall();
+            try
+            {
+                return MapTypedList<TSource, TDest>(source);
+            }
+            finally
+            {
+                if (held) ReleaseCall();
+            }
+        }
+
+        private static List<TDest> MapTypedList<TSource, TDest>(IEnumerable<TSource> source)
+        {
             // Pre-allocate with capacity hint
             List<TDest> result;
             if (source is ICollection<TSource> collection)
@@ -2356,6 +2442,20 @@ namespace Mapsicle
         {
             if (source is null) return new List<T>();
 
+            // Each item may start at depth zero, so the list holds one object count for all of them.
+            var held = HoldCall();
+            try
+            {
+                return MapUntypedList<T>(source);
+            }
+            finally
+            {
+                if (held) ReleaseCall();
+            }
+        }
+
+        private static List<T> MapUntypedList<T>(System.Collections.IEnumerable source)
+        {
             // Reference arrays and List<T> are the overwhelmingly common shapes, and enumerating
             // either through the non-generic IEnumerable boxes its struct enumerator and pays two
             // interface calls per item. That was measurable against AutoMapper, which compiles a
