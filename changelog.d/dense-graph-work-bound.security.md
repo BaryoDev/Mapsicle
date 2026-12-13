@@ -8,10 +8,14 @@
   in, whatever their shape, the members of an object mapped onto an existing destination, maps a
   getter starts, and on `MapperFactory` maps started on other threads or tasks under the call. It
   is checked before each object is built, on `MapTo<T>(object)`, `MapTo<TSource, TDest>()`, the
-  list doors, `Map(source, destination)`, `MapperFactory`, the fluent mapper and
-  `MapWithConvention`. The limit is recorded on the call before it is thrown: a fallback that
-  would turn a failure into null rethrows it, and the call throws it on its way out even when a
-  getter or a task's caller caught it, so a call over the limit never returns a partial result.
+  list doors, `MapToArray`, `MapTo<T>(IDictionary<string, object?>)`, `Map(source, destination)`,
+  `MapperFactory`, the fluent mapper and `MapWithConvention`. The collection helpers of the
+  Dapper, Json, Validation, AspNetCore and Caching packages hold one count for all their items.
+  The async ones that await each item in turn (`MapAndValidateAllAsync`,
+  `MapCollectionToCachedAsync`) count each item on its own. The limit is recorded on the call
+  before it is thrown: a fallback that would turn a failure into null rethrows it when it or any
+  inner exception is the limit, and the call throws it on its way out even when a getter or a
+  task's caller caught it, so a call over the limit never returns a partial result.
   A shared object is still copied once per path, as before. A tree or a list maps each object
   once, so a 100,000 node tree uses a tenth of the limit, but items that all point at one owner
   whose list holds them all need n(n + 1) copies: about 1,000 such items reach it. Raise

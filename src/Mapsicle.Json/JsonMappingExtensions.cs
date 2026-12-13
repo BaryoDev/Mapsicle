@@ -229,9 +229,18 @@ namespace Mapsicle.Json
             // Null elements are kept as null so positions line up with the source; dropping them
             // shifted every later element and broke callers that zip the output with the input.
             var mapped = new List<TDest>();
-            foreach (var item in source)
+            // One call for the limit on objects per call: the items share one count.
+            var held = Mapper.HoldCall();
+            try
             {
-                mapped.Add(item is null ? default! : item.MapTo<TDest>()!);
+                foreach (var item in source)
+                {
+                    mapped.Add(item is null ? default! : item.MapTo<TDest>()!);
+                }
+            }
+            finally
+            {
+                if (held) Mapper.ReleaseCall();
             }
 
             return JsonSerializer.Serialize(mapped, options ?? DefaultOptions);
@@ -259,9 +268,18 @@ namespace Mapsicle.Json
             if (intermediates is null) return new List<TDest>();
 
             var result = new List<TDest>(intermediates.Count);
-            foreach (var item in intermediates)
+            // One call for the limit on objects per call: the items share one count.
+            var held = Mapper.HoldCall();
+            try
             {
-                result.Add(item is null ? default! : item.MapTo<TDest>()!);
+                foreach (var item in intermediates)
+                {
+                    result.Add(item is null ? default! : item.MapTo<TDest>()!);
+                }
+            }
+            finally
+            {
+                if (held) Mapper.ReleaseCall();
             }
 
             return result;

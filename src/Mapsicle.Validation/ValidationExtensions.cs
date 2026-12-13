@@ -295,18 +295,27 @@ namespace Mapsicle.Validation
             var validItems = new List<TDest>();
             var isAllValid = true;
 
-            foreach (var item in source)
+            // One call for the limit on objects per call: the items share one count.
+            var held = Mapper.HoldCall();
+            try
             {
-                var result = mapper.MapAndValidate<TSource, TDest, TValidator>(item);
-                results.Add(result);
-                if (result.IsValid && result.Value is not null)
+                foreach (var item in source)
                 {
-                    validItems.Add(result.Value);
+                    var result = mapper.MapAndValidate<TSource, TDest, TValidator>(item);
+                    results.Add(result);
+                    if (result.IsValid && result.Value is not null)
+                    {
+                        validItems.Add(result.Value);
+                    }
+                    else
+                    {
+                        isAllValid = false;
+                    }
                 }
-                else
-                {
-                    isAllValid = false;
-                }
+            }
+            finally
+            {
+                if (held) Mapper.ReleaseCall();
             }
 
             return new CollectionValidationResult<TDest>(validItems, results, isAllValid);

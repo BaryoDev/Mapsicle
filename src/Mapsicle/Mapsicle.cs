@@ -694,11 +694,31 @@ namespace Mapsicle
 
         /// <summary>
         /// For every catch that could turn a mapping failure into a default: rethrows the limit
-        /// if this thread's call has reached it, whatever exception the catch was handed.
+        /// if this thread's call has reached it, or if the caught exception carries it anywhere
+        /// in its inner exceptions, a reflection or task wrapper included.
         /// </summary>
-        internal static void ThrowIfLimitHit()
+        internal static void ThrowIfLimitHit(Exception? caught = null)
         {
-            if (_limitHit is { } hit) ExceptionDispatchInfo.Capture(hit).Throw();
+            if ((_limitHit ?? FindLimit(caught, 0)) is { } hit) ExceptionDispatchInfo.Capture(hit).Throw();
+        }
+
+        /// <summary>The limit exception in an exception or its inner ones, if it is there.</summary>
+        internal static MaxObjectsPerCallException? FindLimit(Exception? exception, int depth)
+        {
+            // Bounded: an exception chain is data a caller can build, and a cycle in it is possible.
+            if (exception is null || depth > 16) return null;
+            if (exception is MaxObjectsPerCallException limit) return limit;
+            if (exception is AggregateException aggregate)
+            {
+                foreach (var inner in aggregate.InnerExceptions)
+                {
+                    if (FindLimit(inner, depth + 1) is { } found) return found;
+                }
+
+                return null;
+            }
+
+            return FindLimit(exception.InnerException, depth + 1);
         }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -742,9 +762,9 @@ namespace Mapsicle
         /// the call has reached it, whatever exception was caught, so it never fails open into a
         /// null or an empty collection.
         /// </summary>
-        internal static Expression UnlessObjectLimit(Expression fallback) =>
+        internal static Expression UnlessObjectLimit(ParameterExpression caught, Expression fallback) =>
             Expression.Block(
-                Expression.Call(typeof(Mapper).GetMethod(nameof(ThrowIfLimitHit), BindingFlags.NonPublic | BindingFlags.Static)!),
+                Expression.Call(typeof(Mapper).GetMethod(nameof(ThrowIfLimitHit), BindingFlags.NonPublic | BindingFlags.Static)!, caught),
                 fallback);
 
         internal static void DecrementDepth(object source, object scope, bool checksInstances)
@@ -2064,6 +2084,7 @@ namespace Mapsicle
                             Expression.Catch(
                                 exception,
                                 UnlessObjectLimit(
+                                    exception,
                                     Expression.Call(
                                         typeof(Mapper)
                                             .GetMethod(nameof(LogCollectionFallback), BindingFlags.NonPublic | BindingFlags.Static)!
@@ -3038,6 +3059,21 @@ namespace Mapsicle
         public static T? MapTo<T>(this IDictionary<string, object?>? source)
         {
             if (source is null) return default;
+
+            // A door like the others: a setter or constructor that maps shares this call's count.
+            var held = HoldCall();
+            try
+            {
+                return MapDictionary<T>(source);
+            }
+            finally
+            {
+                if (held) ReleaseCall();
+            }
+        }
+
+        private static T? MapDictionary<T>(IDictionary<string, object?> source)
+        {
             DynamicCodeGuard.EnsureDictionarySupported(typeof(T));
 
             // Build case-insensitive lookup once
@@ -3078,7 +3114,7 @@ namespace Mapsicle
                     }
                     catch (Exception ex)
                     {
-                        ThrowIfLimitHit();
+                        ThrowIfLimitHit(ex);
                         Logger?.Invoke($"[Mapsicle] Type conversion failed for property '{prop.Name}': {ex.Message}");
                     }
                 }
