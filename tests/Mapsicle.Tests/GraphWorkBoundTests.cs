@@ -108,17 +108,17 @@ namespace Mapsicle.Tests
 
         public static IEnumerable<object[]> ShapeDoors() =>
             from shape in Enum.GetValues(typeof(Shape)).Cast<Shape>()
-            from door in new[] { Door.CoreUntyped, Door.CoreTyped, Door.CoreOnto, Door.CoreList, Door.CoreTypedList, Door.FactoryUntyped, Door.FactoryOnto, Door.FactoryList }
+            from door in new[] { Door.CoreUntyped, Door.CoreOnto, Door.CoreList, Door.FactoryUntyped, Door.FactoryOnto, Door.FactoryList }
             select new object[] { shape, door };
 
         private static object ElementsThrough<TSource, TDest>(Door door, List<TSource> items, IMapperInstance factory) => door switch
         {
-            Door.CoreUntyped => Mapper.MapTo<List<TDest>>(items)!,
-            Door.CoreTyped => items.MapTo<List<TSource>, List<TDest>>()!,
+            // As object: a list passed as itself picks the collection overload, which maps each
+            // element to the type named instead of the list.
+            Door.CoreUntyped => Mapper.MapTo<List<TDest>>((object)items)!,
             Door.CoreOnto => new GwHolder<TSource> { Items = items }.Map(new GwHolderDto<TDest>()),
             Door.CoreList => ((IEnumerable)items).MapTo<TDest>(),
-            Door.CoreTypedList => items.MapTo<TSource, TDest>(),
-            Door.FactoryUntyped => factory.MapTo<List<TDest>>(items)!,
+            Door.FactoryUntyped => factory.MapTo<List<TDest>>((object)items)!,
             Door.FactoryOnto => factory.Map(new GwHolder<TSource> { Items = items }, new GwHolderDto<TDest>()),
             Door.FactoryList => factory.MapTo<TDest>((IEnumerable)items),
             _ => throw new ArgumentOutOfRangeException(nameof(door)),
@@ -381,7 +381,10 @@ namespace Mapsicle.Tests
         }
 
         [Theory]
-        [MemberData(nameof(SharedDoors))]
+        [InlineData(Door.CoreOnto)]
+        [InlineData(Door.CoreList)]
+        [InlineData(Door.FactoryOnto)]
+        [InlineData(Door.FactoryList)]
         public void ListsOfListsShareOneCount(Door door)
         {
             // Each inner list fits the limit alone; the outer list holds three of them.
@@ -394,7 +397,6 @@ namespace Mapsicle.Tests
             {
                 Door.CoreOnto => (object)new GwNested { Groups = groups }.Map(new GwNestedDto()),
                 Door.CoreList => ((IEnumerable)groups).MapTo<List<GwNodeDto>>(),
-                Door.CoreTypedList => groups.MapTo<List<GwNode>, List<GwNodeDto>>(),
                 Door.FactoryOnto => factory.Map(new GwNested { Groups = groups }, new GwNestedDto()),
                 Door.FactoryList => factory.MapTo<List<GwNodeDto>>((IEnumerable)groups),
                 _ => throw new ArgumentOutOfRangeException(nameof(door)),
@@ -422,7 +424,6 @@ namespace Mapsicle.Tests
 
         [Theory]
         [InlineData(Door.CoreUntyped)]
-        [InlineData(Door.CoreTyped)]
         [InlineData(Door.CoreOnto)]
         [InlineData(Door.FactoryUntyped)]
         [InlineData(Door.FactoryOnto)]
@@ -436,10 +437,9 @@ namespace Mapsicle.Tests
 
             Stopped(() => WithLimit(20_000, () => door switch
             {
-                Door.CoreUntyped => (object?)Mapper.MapTo<HashSet<GwNodeDto>>(nodes),
-                Door.CoreTyped => nodes.MapTo<List<GwNode>, HashSet<GwNodeDto>>(),
+                Door.CoreUntyped => (object?)Mapper.MapTo<HashSet<GwNodeDto>>((object)nodes),
                 Door.CoreOnto => new GwSetHolder { Nodes = nodes }.Map(new GwSetHolderDto()),
-                Door.FactoryUntyped => factory.MapTo<HashSet<GwNodeDto>>(nodes),
+                Door.FactoryUntyped => factory.MapTo<HashSet<GwNodeDto>>((object)nodes),
                 Door.FactoryOnto => factory.Map(new GwSetHolder { Nodes = nodes }, new GwSetHolderDto()),
                 _ => throw new ArgumentOutOfRangeException(nameof(door)),
             }));

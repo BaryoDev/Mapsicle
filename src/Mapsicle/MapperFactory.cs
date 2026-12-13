@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 
 namespace Mapsicle
@@ -192,7 +193,7 @@ namespace Mapsicle
             var parent = _path.Value;
             var depth = parent is null ? 0 : parent.Depth + 1;
             var sourceType = source.GetType();
-            var tracksDepth = Mapper.TracksDepth(sourceType, out var checksInstances);
+            Mapper.TracksDepth(sourceType, out var checksInstances);
             var refusal = Refusal(parent, source, destination, depth, checksInstances);
             if (refusal != null)
             {
@@ -204,44 +205,88 @@ namespace Mapsicle
                 return null;
             }
 
-            // The call's object count, made by the first map that can hold anything nested and
-            // carried by every frame under it, tasks included.
-            var budget = BudgetOf(parent);
-            if (budget is null && (tracksDepth || Mapper.HoldsObjects(sourceType))) budget = new CallBudget();
-            if (checksInstances) Charge(budget!);
+            // Every outermost map is a call, whatever it maps, and its frame holds the call's count.
+            // Every frame under it, on any thread or task, reaches that frame.
+            var isChecked = checksInstances || depth >= _options.MaxDepth;
+            var call = BudgetOf(parent);
+            PathFrame frame;
+            if (call is null)
+            {
+                var root = new CallFrame(source, destination, parent, depth, isChecked);
+                if (checksInstances) Charge(root);
+                frame = root;
+            }
+            else
+            {
+                if (checksInstances) Charge(call);
+                frame = new BudgetedFrame(source, destination, parent, depth, isChecked, call);
+            }
 
-            var frame = NewFrame(source, destination, parent, depth, checksInstances || depth >= _options.MaxDepth, budget);
             Opened(frame);
             _path.Value = frame;
             return frame;
         }
 
-        /// <summary>The objects of types that can reach their own type one call has mapped.</summary>
-        private sealed class CallBudget
-        {
-            internal int Objects;
-        }
+        /// <summary>
+        /// The call a frame is under. A list item's frame is a plain one, the size it always was,
+        /// whose parent is the list's frame, so the call is found on the frame or the one above it.
+        /// </summary>
+        private static CallFrame? BudgetOf(PathFrame? frame) =>
+            frame as CallFrame ?? (frame as BudgetedFrame)?.Call
+            ?? frame?.Parent as CallFrame ?? (frame?.Parent as BudgetedFrame)?.Call;
 
         /// <summary>
-        /// The count a frame is under. A list item's frame is a plain one, the size it always was,
-        /// whose parent is the list's frame, so the count is on the frame or the one above it.
+        /// Counts one more object for the call, or records the limit on the call and throws it
+        /// before the object is built. Recorded first, so the call throws it on the way out even
+        /// when something between here and there swallowed it, a task's caller included.
         /// </summary>
-        private static CallBudget? BudgetOf(PathFrame? frame) =>
-            (frame as BudgetedFrame)?.Budget ?? (frame?.Parent as BudgetedFrame)?.Budget;
-
-        private static PathFrame NewFrame(object source, Type destination, PathFrame? parent, int depth, bool isChecked, CallBudget? budget) =>
-            budget is null
-                ? new PathFrame(source, destination, parent, depth, isChecked)
-                : new BudgetedFrame(source, destination, parent, depth, isChecked, budget);
-
-        /// <summary>Counts one more object for the call, or throws before it is built.</summary>
-        private void Charge(CallBudget budget)
+        private void Charge(CallFrame call)
         {
             var limit = _options.MaxObjectsPerCall;
-            if (Interlocked.Increment(ref budget.Objects) <= limit) return;
+            if (Interlocked.Increment(ref call.Objects) <= limit) return;
+
+            Trip(call, limit);
+        }
+
+        // Its own method: a lambda capturing the limit in Charge cost a closure on every count.
+        private static void Trip(CallFrame call, int limit)
+        {
+            MaxObjectsPerCallException hit;
+            lock (_hits)
+            {
+                if (!_hits.TryGetValue(call, out hit!))
+                {
+                    hit = Mapper.TooManyObjects(limit);
+                    _hits.Add(call, hit);
+                }
+            }
 
             DropIfIdle();
-            throw Mapper.TooManyObjects(limit);
+            ExceptionDispatchInfo.Capture(hit).Throw();
+        }
+
+        // The limit each call that reached it threw, kept off the frame so that every call's
+        // frame stays one int larger than a plain one and no more. Only a call over the limit
+        // has an entry, and it goes with the frame.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CallFrame, MaxObjectsPerCallException> _hits = new();
+
+        private static MaxObjectsPerCallException? HitOf(CallFrame call) =>
+            _hits.TryGetValue(call, out var hit) ? hit : null;
+
+        /// <summary>For a catch that could turn a failure into a default: rethrows the limit if reached.</summary>
+        private void ThrowIfLimitHit()
+        {
+            if (BudgetOf(_path.Value) is { } call && HitOf(call) is { } hit) ExceptionDispatchInfo.Capture(hit).Throw();
+            Mapper.ThrowIfLimitHit();
+        }
+
+        /// <summary>Throws the limit if the call reached it, once the call is over.</summary>
+        private void ThrowIfHit(PathFrame frame)
+        {
+            if (frame is CallFrame call && Volatile.Read(ref call.Objects) > _options.MaxObjectsPerCall && HitOf(call) is { } hit)
+            {
+                ExceptionDispatchInfo.Capture(hit).Throw();
+            }
         }
 
         /// <summary>
@@ -253,28 +298,24 @@ namespace Mapsicle
         {
             if (BudgetOf(context) != null) return null;
 
-            var call = new BudgetedFrame(source, destination, context, context is null ? -1 : context.Depth, false, new CallBudget());
+            var call = new CallFrame(source, destination, context, context is null ? -1 : context.Depth, false);
             Opened(call);
             if (onPath) _path.Value = call;
             return call;
         }
 
-        /// <summary>
-        /// Whether a map of this type can lead to counted objects: a type that tracks depth, or a
-        /// collection whose elements can, as each inner list of a list of lists does.
-        /// </summary>
-        private static bool OpensCall(Type type) => Mapper.NeedsDepthTracking(type) || Mapper.HoldsObjects(type);
-
         private void CloseCall(PathFrame call)
         {
             if (ReferenceEquals(_path.Value, call)) _path.Value = call.Parent;
             Closed(call);
+            ThrowIfHit(call);
         }
 
         private void Leave(PathFrame frame)
         {
             _path.Value = frame.Parent;
             Closed(frame);
+            ThrowIfHit(frame);
         }
 
         /// <summary>One map on this mapper's path. Never changed once made.</summary>
@@ -296,15 +337,30 @@ namespace Mapsicle
             }
         }
 
-        /// <summary>A frame inside a call that counts its objects. Plain types never make one.</summary>
+        /// <summary>A frame inside a call, holding the call's frame.</summary>
         private sealed class BudgetedFrame : PathFrame
         {
-            internal readonly CallBudget Budget;
+            internal readonly CallFrame Call;
 
-            internal BudgetedFrame(object source, Type destination, PathFrame? parent, int depth, bool isChecked, CallBudget budget)
+            internal BudgetedFrame(object source, Type destination, PathFrame? parent, int depth, bool isChecked, CallFrame call)
                 : base(source, destination, parent, depth, isChecked)
             {
-                Budget = budget;
+                Call = call;
+            }
+        }
+
+        /// <summary>
+        /// The outermost frame of a call: a map with no call above it, a list, or a map onto an
+        /// existing destination. Holds the objects of types that can reach their own type the call
+        /// has mapped; past the limit, the exception it threw is in <see cref="_hits"/>.
+        /// </summary>
+        private sealed class CallFrame : PathFrame
+        {
+            internal int Objects;
+
+            internal CallFrame(object source, Type destination, PathFrame? parent, int depth, bool isChecked)
+                : base(source, destination, parent, depth, isChecked)
+            {
             }
         }
 
@@ -522,7 +578,7 @@ namespace Mapsicle
                     // different type. Map that item through its own delegate instead.
                     if (itemMapper is not null && item.GetType() != itemType)
                     {
-                        if (call is null && OpensCall(item.GetType()) && (call = OpenCall(source, typeof(List<T>), context, onPath: false)) != null) list = call;
+                        if (call is null && (call = OpenCall(source, typeof(List<T>), context, onPath: false)) != null) list = call;
                         if (ReferenceEquals(list, context))
                         {
                             result.Add(MapTo<T>(item)!);
@@ -549,7 +605,7 @@ namespace Mapsicle
                         var key = (itemType, typeof(T));
                         itemMapper = (Func<object, T>)_mapToCache.GetOrAdd(key, k => BuildMapToDelegate<T>(k.Item1, k.Item2));
                         perItem = Mapper.CanReachItself(itemType);
-                        if (OpensCall(itemType) && (call = OpenCall(source, typeof(List<T>), context, onPath: !perItem)) != null)
+                        if ((call = OpenCall(source, typeof(List<T>), context, onPath: !perItem)) != null)
                         {
                             list = call;
                             if (!perItem) context = call;
@@ -575,7 +631,7 @@ namespace Mapsicle
                     // frame, such as an item of an outer list, the item's frame carries it itself.
                     var budget = BudgetOf(list)!;
                     Charge(budget);
-                    var open = list is BudgetedFrame
+                    var open = list is CallFrame || list is BudgetedFrame
                         ? new PathFrame(item, typeof(T), list, depth, true)
                         : new BudgetedFrame(item, typeof(T), list, depth, true, budget);
                     Opened(open);
@@ -615,7 +671,7 @@ namespace Mapsicle
                 key, k => Mapper.BuildInPlaceMapper(k.Item1, k.Item2, null, BuildNestedMapCall));
 
             // The destination is not a level, so each member starts at the top: one count for all.
-            var call = OpensCall(source.GetType()) ? OpenCall(source, typeof(TDest), _path.Value) : null;
+            var call = OpenCall(source, typeof(TDest), _path.Value);
             try
             {
                 if (!typeof(TDest).IsValueType)
@@ -850,8 +906,10 @@ namespace Mapsicle
                     built,
                     Expression.Catch(
                         exception,
-                        Mapper.UnlessObjectLimit(
-                            exception,
+                        Expression.Block(
+                            Expression.Call(
+                                Expression.Constant(this),
+                                typeof(MapperInstance).GetMethod(nameof(ThrowIfLimitHit), BindingFlags.NonPublic | BindingFlags.Instance)!),
                             Expression.Call(
                                 Expression.Constant(this),
                                 typeof(MapperInstance)
