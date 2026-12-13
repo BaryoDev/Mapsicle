@@ -63,7 +63,7 @@ namespace Mapsicle.NamingConventions
                             }
                         }
                     }
-                    catch (Exception)
+                    catch (Exception ex) when (!Mapper.IsObjectLimit(ex))
                     {
                         // Skip properties that can't be mapped
                     }
@@ -142,7 +142,7 @@ namespace Mapsicle.NamingConventions
                                 }
                             }
                         }
-                        catch
+                        catch (Exception ex) when (!Mapper.IsObjectLimit(ex))
                         {
                             // Skip properties that can't be mapped
                         }

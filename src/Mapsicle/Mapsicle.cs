@@ -606,9 +606,6 @@ namespace Mapsicle
         {
             if (!checksInstances) return IncrementDepth(source);
 
-            // Before anything changes, so a call stopped here leaves the path as it was.
-            if (_objectsInCall >= MaxObjectsPerCall) throw TooManyObjects(MaxObjectsPerCall);
-
             var steps = _stepsOnPath ??= new HashSet<PathStep>(PathStepIdentity.Instance);
             var step = new PathStep(source, scope);
 
@@ -616,6 +613,14 @@ namespace Mapsicle
             {
                 Logger?.Invoke("[Mapsicle] Circular reference reached, the same instance is already being mapped");
                 return false;
+            }
+
+            // After the repeat check, which builds nothing and so costs nothing. The step comes
+            // off again first, so a call stopped here leaves the path as it was.
+            if (_objectsInCall >= MaxObjectsPerCall)
+            {
+                steps.Remove(step);
+                throw TooManyObjects(MaxObjectsPerCall);
             }
 
             // The step is this instance's cycle check, so only the stack is asked here. The
@@ -666,10 +671,34 @@ namespace Mapsicle
             _objectsInCall = 0;
         }
 
-        internal static InvalidOperationException TooManyObjects(int limit) => new(
+        internal static MaxObjectsPerCallException TooManyObjects(int limit) => new(
             $"[Mapsicle] One call mapped {limit:N0} objects of types that can reach their own type, " +
             "the MaxObjectsPerCall limit. A densely linked source graph has far more paths than " +
             "objects, and each path is a copy. Raise MaxObjectsPerCall if the graph is meant to be this large.");
+
+        /// <summary>Whether an exception is the limit, which no fallback may turn into a default.</summary>
+        internal static bool IsObjectLimit(Exception exception) => exception is MaxObjectsPerCallException;
+
+        /// <summary>
+        /// The body of a catch that turns a failure into a default, rethrowing the limit so it
+        /// reaches the caller instead of failing open into a null or an empty collection. A
+        /// rethrow rather than a filter: a compiled filter is not supported on every runtime.
+        /// </summary>
+        internal static Expression UnlessObjectLimit(ParameterExpression exception, Expression fallback) =>
+            Expression.Condition(
+                Expression.TypeIs(exception, typeof(MaxObjectsPerCallException)),
+                Expression.Rethrow(fallback.Type),
+                fallback);
+
+        /// <summary>A collection whose own members lead to objects: not a string, not a list of values.</summary>
+        internal static bool HoldsObjects(Type type) => _holdsObjectsCache.GetOrAdd(type, static t =>
+        {
+            if (t == typeof(string) || !typeof(System.Collections.IEnumerable).IsAssignableFrom(t)) return false;
+            var element = GetEnumerableElementType(t);
+            return element is null || !(element.IsValueType || element == typeof(string));
+        });
+
+        private static readonly ConcurrentDictionary<Type, bool> _holdsObjectsCache = new();
 
         internal static void DecrementDepth(object source, object scope, bool checksInstances)
         {
@@ -1981,12 +2010,14 @@ namespace Mapsicle
                             built,
                             Expression.Catch(
                                 exception,
-                                Expression.Call(
-                                    typeof(Mapper)
-                                        .GetMethod(nameof(LogCollectionFallback), BindingFlags.NonPublic | BindingFlags.Static)!
-                                        .MakeGenericMethod(destType),
+                                UnlessObjectLimit(
                                     exception,
-                                    Expression.Constant(destType, typeof(Type)))));
+                                    Expression.Call(
+                                        typeof(Mapper)
+                                            .GetMethod(nameof(LogCollectionFallback), BindingFlags.NonPublic | BindingFlags.Static)!
+                                            .MakeGenericMethod(destType),
+                                        exception,
+                                        Expression.Constant(destType, typeof(Type))))));
 
                         return Expression.Lambda<Func<object, T>>(guarded, sourceParam).Compile();
                     }
@@ -2993,7 +3024,7 @@ namespace Mapsicle
                                 "Set Mapper.CoerceDictionaryValues to parse values of the wrong type.");
                         }
                     }
-                    catch (Exception ex)
+                    catch (Exception ex) when (!IsObjectLimit(ex))
                     {
                         Logger?.Invoke($"[Mapsicle] Type conversion failed for property '{prop.Name}': {ex.Message}");
                     }
@@ -3696,5 +3727,14 @@ namespace Mapsicle
         }
 
         #endregion
+    }
+
+    /// <summary>
+    /// The call reached <see cref="Mapper.MaxObjectsPerCall"/>. Its own type so that no fallback
+    /// that turns a failure into a default can catch it.
+    /// </summary>
+    internal sealed class MaxObjectsPerCallException : InvalidOperationException
+    {
+        internal MaxObjectsPerCallException(string message) : base(message) { }
     }
 }

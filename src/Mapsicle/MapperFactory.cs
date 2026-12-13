@@ -191,7 +191,8 @@ namespace Mapsicle
         {
             var parent = _path.Value;
             var depth = parent is null ? 0 : parent.Depth + 1;
-            var tracksDepth = Mapper.TracksDepth(source.GetType(), out var checksInstances);
+            var sourceType = source.GetType();
+            var tracksDepth = Mapper.TracksDepth(sourceType, out var checksInstances);
             var refusal = Refusal(parent, source, destination, depth, checksInstances);
             if (refusal != null)
             {
@@ -206,7 +207,7 @@ namespace Mapsicle
             // The call's object count, made by the first map that can hold anything nested and
             // carried by every frame under it, tasks included.
             var budget = BudgetOf(parent);
-            if (budget is null && tracksDepth) budget = new CallBudget();
+            if (budget is null && (tracksDepth || Mapper.HoldsObjects(sourceType))) budget = new CallBudget();
             if (checksInstances) Charge(budget!);
 
             var frame = NewFrame(source, destination, parent, depth, checksInstances || depth >= _options.MaxDepth, budget);
@@ -221,7 +222,12 @@ namespace Mapsicle
             internal int Objects;
         }
 
-        private static CallBudget? BudgetOf(PathFrame? frame) => (frame as BudgetedFrame)?.Budget;
+        /// <summary>
+        /// The count a frame is under. A list item's frame is a plain one, the size it always was,
+        /// whose parent is the list's frame, so the count is on the frame or the one above it.
+        /// </summary>
+        private static CallBudget? BudgetOf(PathFrame? frame) =>
+            (frame as BudgetedFrame)?.Budget ?? (frame?.Parent as BudgetedFrame)?.Budget;
 
         private static PathFrame NewFrame(object source, Type destination, PathFrame? parent, int depth, bool isChecked, CallBudget? budget) =>
             budget is null
@@ -243,19 +249,25 @@ namespace Mapsicle
         /// destination's members: one frame that is not a level and carries one count for them all.
         /// </summary>
         /// <returns>The frame, or null when the path already carries a count.</returns>
-        private PathFrame? OpenCall(object source, Type destination, PathFrame? context)
+        private PathFrame? OpenCall(object source, Type destination, PathFrame? context, bool onPath = true)
         {
             if (BudgetOf(context) != null) return null;
 
             var call = new BudgetedFrame(source, destination, context, context is null ? -1 : context.Depth, false, new CallBudget());
             Opened(call);
-            _path.Value = call;
+            if (onPath) _path.Value = call;
             return call;
         }
 
+        /// <summary>
+        /// Whether a map of this type can lead to counted objects: a type that tracks depth, or a
+        /// collection whose elements can, as each inner list of a list of lists does.
+        /// </summary>
+        private static bool OpensCall(Type type) => Mapper.NeedsDepthTracking(type) || Mapper.HoldsObjects(type);
+
         private void CloseCall(PathFrame call)
         {
-            _path.Value = call.Parent;
+            if (ReferenceEquals(_path.Value, call)) _path.Value = call.Parent;
             Closed(call);
         }
 
@@ -482,8 +494,12 @@ namespace Mapsicle
             bool perItem = false;
             var context = _path.Value;
 
-            // Opened at the first item that can hold anything nested, so the items share one count.
+            // One count for every item, carried by a frame for the list. Items checked one at a
+            // time hang their frames under it without it being put on the path, so the context
+            // put back after each item stays what it was and costs nothing to restore. Any other
+            // item that can lead to counted objects maps with it on the path.
             PathFrame? call = null;
+            var list = context;
 
             // The frame of the item being mapped. The list's own context is put back as soon as
             // the item's map returns or throws, so the enumerator's MoveNext and Dispose run on
@@ -506,8 +522,23 @@ namespace Mapsicle
                     // different type. Map that item through its own delegate instead.
                     if (itemMapper is not null && item.GetType() != itemType)
                     {
-                        if (call is null && Mapper.NeedsDepthTracking(item.GetType()) && (call = OpenCall(source, typeof(List<T>), context)) != null) context = call;
-                        result.Add(MapTo<T>(item)!);
+                        if (call is null && OpensCall(item.GetType()) && (call = OpenCall(source, typeof(List<T>), context, onPath: false)) != null) list = call;
+                        if (ReferenceEquals(list, context))
+                        {
+                            result.Add(MapTo<T>(item)!);
+                            continue;
+                        }
+
+                        _path.Value = list;
+                        try
+                        {
+                            result.Add(MapTo<T>(item)!);
+                        }
+                        finally
+                        {
+                            _path.Value = context;
+                        }
+
                         continue;
                     }
 
@@ -518,7 +549,11 @@ namespace Mapsicle
                         var key = (itemType, typeof(T));
                         itemMapper = (Func<object, T>)_mapToCache.GetOrAdd(key, k => BuildMapToDelegate<T>(k.Item1, k.Item2));
                         perItem = Mapper.CanReachItself(itemType);
-                        if (call is null && Mapper.NeedsDepthTracking(itemType) && (call = OpenCall(source, typeof(List<T>), context)) != null) context = call;
+                        if (OpensCall(itemType) && (call = OpenCall(source, typeof(List<T>), context, onPath: !perItem)) != null)
+                        {
+                            list = call;
+                            if (!perItem) context = call;
+                        }
                     }
 
                     if (!perItem)
@@ -527,8 +562,8 @@ namespace Mapsicle
                         continue;
                     }
 
-                    var depth = context is null ? 0 : context.Depth + 1;
-                    var refusal = Refusal(context, item, typeof(T), depth, true);
+                    var depth = list is null ? 0 : list.Depth + 1;
+                    var refusal = Refusal(list, item, typeof(T), depth, true);
                     if (refusal != null)
                     {
                         _options.Logger?.Invoke(refusal);
@@ -536,9 +571,13 @@ namespace Mapsicle
                         continue;
                     }
 
-                    var budget = BudgetOf(context)!;
+                    // Plain under the list's own frame, which carries the count. Under any other
+                    // frame, such as an item of an outer list, the item's frame carries it itself.
+                    var budget = BudgetOf(list)!;
                     Charge(budget);
-                    var open = new BudgetedFrame(item, typeof(T), context, depth, true, budget);
+                    var open = list is BudgetedFrame
+                        ? new PathFrame(item, typeof(T), list, depth, true)
+                        : new BudgetedFrame(item, typeof(T), list, depth, true, budget);
                     Opened(open);
                     _path.Value = open;
                     try
@@ -576,7 +615,7 @@ namespace Mapsicle
                 key, k => Mapper.BuildInPlaceMapper(k.Item1, k.Item2, null, BuildNestedMapCall));
 
             // The destination is not a level, so each member starts at the top: one count for all.
-            var call = Mapper.NeedsDepthTracking(source.GetType()) ? OpenCall(source, typeof(TDest), _path.Value) : null;
+            var call = OpensCall(source.GetType()) ? OpenCall(source, typeof(TDest), _path.Value) : null;
             try
             {
                 if (!typeof(TDest).IsValueType)
@@ -811,12 +850,14 @@ namespace Mapsicle
                     built,
                     Expression.Catch(
                         exception,
-                        Expression.Call(
-                            Expression.Constant(this),
-                            typeof(MapperInstance)
-                                .GetMethod(nameof(LogCollectionFallback), BindingFlags.NonPublic | BindingFlags.Instance)!
-                                .MakeGenericMethod(destType),
-                            exception)));
+                        Mapper.UnlessObjectLimit(
+                            exception,
+                            Expression.Call(
+                                Expression.Constant(this),
+                                typeof(MapperInstance)
+                                    .GetMethod(nameof(LogCollectionFallback), BindingFlags.NonPublic | BindingFlags.Instance)!
+                                    .MakeGenericMethod(destType),
+                                exception))));
 
                 return Expression.Lambda<Func<object, T>>(guarded, sourceParam).Compile();
             }
