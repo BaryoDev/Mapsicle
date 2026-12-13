@@ -58,6 +58,19 @@ namespace Mapsicle
             set => _maxDepth = value > 0 ? value : 32;
         }
 
+        private int _maxObjectsPerCall = Mapper.DefaultMaxObjectsPerCall;
+
+        /// <summary>
+        /// The most objects of types that can reach their own type that one call maps before it
+        /// throws. Default: 1,000,000. A value below 1 is refused and the default is kept.
+        /// </summary>
+        /// <remarks>See <see cref="Mapper.MaxObjectsPerCall"/>.</remarks>
+        public int MaxObjectsPerCall
+        {
+            get => _maxObjectsPerCall;
+            set => _maxObjectsPerCall = value > 0 ? value : Mapper.DefaultMaxObjectsPerCall;
+        }
+
         /// <summary>
         /// Logger for diagnostic output. Null disables logging.
         /// </summary>

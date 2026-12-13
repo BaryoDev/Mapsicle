@@ -211,6 +211,27 @@ namespace Mapsicle
             set => _maxDepth = value > 0 ? value : 32;
         }
 
+        private static volatile int _maxObjectsPerCall = DefaultMaxObjectsPerCall;
+
+        internal const int DefaultMaxObjectsPerCall = 1_000_000;
+
+        /// <summary>
+        /// The most objects of types that can reach their own type that one call maps before it
+        /// throws. Default: 1,000,000. A value below 1 is refused and the default is kept.
+        /// </summary>
+        /// <remarks>
+        /// A repeat on the current path is refused, but every other path is mapped, and a densely
+        /// linked graph has far more paths than objects: twelve nodes that each list the others
+        /// have over a billion. Without a limit such a graph ran until the process gave out. A
+        /// call that reaches the limit throws <see cref="InvalidOperationException"/>. Types that
+        /// cannot reach their own type are not counted: their graphs cannot multiply like this.
+        /// </remarks>
+        public static int MaxObjectsPerCall
+        {
+            get => _maxObjectsPerCall;
+            set => _maxObjectsPerCall = value > 0 ? value : DefaultMaxObjectsPerCall;
+        }
+
         /// <summary>
         /// Logger for diagnostic output. Null disables logging.
         /// </summary>
