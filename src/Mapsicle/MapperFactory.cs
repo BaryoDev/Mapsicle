@@ -62,7 +62,8 @@ namespace Mapsicle
 
         /// <summary>
         /// The most objects of types that can reach their own type that one call maps before it
-        /// throws. Default: 1,000,000. A value below 1 is refused and the default is kept.
+        /// throws. Default: 1,000,000. Zero or a negative value does not turn the limit off: it
+        /// is refused and the default is kept. For no practical limit, set <see cref="int.MaxValue"/>.
         /// </summary>
         /// <remarks>See <see cref="Mapper.MaxObjectsPerCall"/>.</remarks>
         public int MaxObjectsPerCall
@@ -190,7 +191,7 @@ namespace Mapsicle
         {
             var parent = _path.Value;
             var depth = parent is null ? 0 : parent.Depth + 1;
-            var checksInstances = Mapper.CanReachItself(source.GetType());
+            var tracksDepth = Mapper.TracksDepth(source.GetType(), out var checksInstances);
             var refusal = Refusal(parent, source, destination, depth, checksInstances);
             if (refusal != null)
             {
@@ -202,10 +203,60 @@ namespace Mapsicle
                 return null;
             }
 
-            var frame = new PathFrame(source, destination, parent, depth, checksInstances || depth >= _options.MaxDepth);
+            // The call's object count, made by the first map that can hold anything nested and
+            // carried by every frame under it, tasks included.
+            var budget = BudgetOf(parent);
+            if (budget is null && tracksDepth) budget = new CallBudget();
+            if (checksInstances) Charge(budget!);
+
+            var frame = NewFrame(source, destination, parent, depth, checksInstances || depth >= _options.MaxDepth, budget);
             Opened(frame);
             _path.Value = frame;
             return frame;
+        }
+
+        /// <summary>The objects of types that can reach their own type one call has mapped.</summary>
+        private sealed class CallBudget
+        {
+            internal int Objects;
+        }
+
+        private static CallBudget? BudgetOf(PathFrame? frame) => (frame as BudgetedFrame)?.Budget;
+
+        private static PathFrame NewFrame(object source, Type destination, PathFrame? parent, int depth, bool isChecked, CallBudget? budget) =>
+            budget is null
+                ? new PathFrame(source, destination, parent, depth, isChecked)
+                : new BudgetedFrame(source, destination, parent, depth, isChecked, budget);
+
+        /// <summary>Counts one more object for the call, or throws before it is built.</summary>
+        private void Charge(CallBudget budget)
+        {
+            var limit = _options.MaxObjectsPerCall;
+            if (Interlocked.Increment(ref budget.Objects) <= limit) return;
+
+            DropIfIdle();
+            throw Mapper.TooManyObjects(limit);
+        }
+
+        /// <summary>
+        /// For a call whose parts each start at the top, a list's items or an existing
+        /// destination's members: one frame that is not a level and carries one count for them all.
+        /// </summary>
+        /// <returns>The frame, or null when the path already carries a count.</returns>
+        private PathFrame? OpenCall(object source, Type destination, PathFrame? context)
+        {
+            if (BudgetOf(context) != null) return null;
+
+            var call = new BudgetedFrame(source, destination, context, context is null ? -1 : context.Depth, false, new CallBudget());
+            Opened(call);
+            _path.Value = call;
+            return call;
+        }
+
+        private void CloseCall(PathFrame call)
+        {
+            _path.Value = call.Parent;
+            Closed(call);
         }
 
         private void Leave(PathFrame frame)
@@ -215,7 +266,7 @@ namespace Mapsicle
         }
 
         /// <summary>One map on this mapper's path. Never changed once made.</summary>
-        private sealed class PathFrame
+        private class PathFrame
         {
             internal readonly object Source;
             internal readonly Type Destination;
@@ -230,6 +281,18 @@ namespace Mapsicle
                 Parent = parent;
                 Depth = depth;
                 Checked = isChecked;
+            }
+        }
+
+        /// <summary>A frame inside a call that counts its objects. Plain types never make one.</summary>
+        private sealed class BudgetedFrame : PathFrame
+        {
+            internal readonly CallBudget Budget;
+
+            internal BudgetedFrame(object source, Type destination, PathFrame? parent, int depth, bool isChecked, CallBudget budget)
+                : base(source, destination, parent, depth, isChecked)
+            {
+                Budget = budget;
             }
         }
 
@@ -419,6 +482,9 @@ namespace Mapsicle
             bool perItem = false;
             var context = _path.Value;
 
+            // Opened at the first item that can hold anything nested, so the items share one count.
+            PathFrame? call = null;
+
             // The frame of the item being mapped. The list's own context is put back as soon as
             // the item's map returns or throws, so the enumerator's MoveNext and Dispose run on
             // the list's path, not the item's.
@@ -440,6 +506,7 @@ namespace Mapsicle
                     // different type. Map that item through its own delegate instead.
                     if (itemMapper is not null && item.GetType() != itemType)
                     {
+                        if (call is null && Mapper.NeedsDepthTracking(item.GetType()) && (call = OpenCall(source, typeof(List<T>), context)) != null) context = call;
                         result.Add(MapTo<T>(item)!);
                         continue;
                     }
@@ -451,6 +518,7 @@ namespace Mapsicle
                         var key = (itemType, typeof(T));
                         itemMapper = (Func<object, T>)_mapToCache.GetOrAdd(key, k => BuildMapToDelegate<T>(k.Item1, k.Item2));
                         perItem = Mapper.CanReachItself(itemType);
+                        if (call is null && Mapper.NeedsDepthTracking(itemType) && (call = OpenCall(source, typeof(List<T>), context)) != null) context = call;
                     }
 
                     if (!perItem)
@@ -468,7 +536,9 @@ namespace Mapsicle
                         continue;
                     }
 
-                    var open = new PathFrame(item, typeof(T), context, depth, true);
+                    var budget = BudgetOf(context)!;
+                    Charge(budget);
+                    var open = new BudgetedFrame(item, typeof(T), context, depth, true, budget);
                     Opened(open);
                     _path.Value = open;
                     try
@@ -484,6 +554,7 @@ namespace Mapsicle
             }
             finally
             {
+                if (call != null) CloseCall(call);
                 if (holds && _cache is { } cache && --cache.OpenMaps <= 0)
                 {
                     cache.OpenMaps = 0;
@@ -504,16 +575,25 @@ namespace Mapsicle
             var mapAction = _mapCache.GetOrAdd(
                 key, k => Mapper.BuildInPlaceMapper(k.Item1, k.Item2, null, BuildNestedMapCall));
 
-            if (!typeof(TDest).IsValueType)
+            // The destination is not a level, so each member starts at the top: one count for all.
+            var call = Mapper.NeedsDepthTracking(source.GetType()) ? OpenCall(source, typeof(TDest), _path.Value) : null;
+            try
             {
-                mapAction(source, destination!);
-                return destination;
-            }
+                if (!typeof(TDest).IsValueType)
+                {
+                    mapAction(source, destination!);
+                    return destination;
+                }
 
-            // Written through a box, so the box is the result. See Mapper.Map.
-            object boxed = destination!;
-            mapAction(source, boxed);
-            return (TDest)boxed;
+                // Written through a box, so the box is the result. See Mapper.Map.
+                object boxed = destination!;
+                mapAction(source, boxed);
+                return (TDest)boxed;
+            }
+            finally
+            {
+                if (call != null) CloseCall(call);
+            }
         }
 
         public void ClearCache()
