@@ -975,10 +975,13 @@ var dto = mapper.MapTo<UserDto>(user);  // Uses isolated cache
 Default results are unchanged from 2.6.1: a reference back to an instance still being mapped is
 null, and an instance reached by two paths is copied once per path.
 
-`MaxObjectsPerCall` is new. One call throws `InvalidOperationException` once it has mapped
-1,000,000 objects of types that can reach their own type. A tree or a list maps each object once, so a 100,000 node tree uses a tenth of that. Items
-that all point at one owner whose list holds them all need n(n + 1) copies, so about 1,000 such
-items reach it. There are two ways out:
+`MaxObjectsPerCall` is new. One call throws `InvalidOperationException` once it has built
+1,000,000 objects. Counted: each object of a type that holds another object, and each element of
+a collection or dictionary built inside the result. The items of a list passed in count when
+their type holds another object. An object with only plain members is not counted on its own.
+A tree or a list maps each object once, so a 100,000 node tree uses a tenth of the limit, and so
+do 20,000 orders with a customer and four lines each. Items that all point at one owner whose list
+holds them all need n(n + 1) copies, so about 1,000 such items reach it. There are two ways out:
 
 ```csharp
 Mapper.MaxObjectsPerCall = 5_000_000;  // raise the limit
@@ -1000,15 +1003,22 @@ instance and destination type:
 - A destination type with value equality, such as a record or a class that overrides `Equals` or
   `GetHashCode`, is never shared and maps as it does with the setting off. A cycle of such objects
   makes `GetHashCode` recurse until the process dies, for example when a `HashSet<T>` is filled.
-- The limit also counts references to objects already built and the elements of each collection
-  visited, so a graph of 1,000 orders costs about 5,000.
+- The limit counts each object built, each reference to an object already built, and each
+  element of each collection. 1,000 orders that share a customer cost 3,001: 1,001 objects, 1,000
+  references back to the customer and the 1,000 elements of its list.
 - `Mapper.PreserveReferences` is read once when the outermost call starts, and
   `MapperOptions.PreserveReferences` when the mapper is created.
 - The fluent mapper and source-generated maps do not read it. A derived instance that a generated
   map passes to the core is mapped by the core, which does.
 
 The result has cycles. Hashing, comparing or serializing it is the caller's to handle:
-System.Text.Json needs `ReferenceHandler.Preserve` or `ReferenceHandler.IgnoreCycles`.
+System.Text.Json needs `ReferenceHandler.Preserve` or `ReferenceHandler.IgnoreCycles`. So does
+`MapToJson` from Mapsicle.Json: on a result with a cycle it throws `JsonException` unless the
+options passed to it set one of them.
+
+`MapAndValidateAllAsync` and `MapCollectionToCachedAsync` await each item in turn, and a call's
+count stays on its thread, so each item is a call with a count of its own: 20 items can build 20
+times the limit. Their synchronous forms hold one count for all items.
 
 ---
 

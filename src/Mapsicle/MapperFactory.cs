@@ -62,9 +62,9 @@ namespace Mapsicle
         private int _maxObjectsPerCall = Mapper.DefaultMaxObjectsPerCall;
 
         /// <summary>
-        /// The most objects of types that can reach their own type that one call maps before it
-        /// throws. Default: 1,000,000. Zero or a negative value does not turn the limit off: it
-        /// is refused and the default is kept. For no practical limit, set <see cref="int.MaxValue"/>.
+        /// The most objects one call builds before it throws. Default: 1,000,000. Zero or a
+        /// negative value does not turn the limit off: it is refused and the default is kept. For
+        /// no practical limit, set <see cref="int.MaxValue"/>.
         /// </summary>
         /// <remarks>See <see cref="Mapper.MaxObjectsPerCall"/>.</remarks>
         public int MaxObjectsPerCall
@@ -394,6 +394,23 @@ namespace Mapsicle
             return copy;
         }
 
+        /// <summary>
+        /// The destination a door was handed, or the list it is building, is the source's copy
+        /// for the call it opened: no step on the path stands for it.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void KeepRoot(PathFrame call, object source, object destination)
+        {
+            var type = destination.GetType();
+            if (call is not CallFrame frame || !Mapper.SharesPair(source.GetType(), type)) return;
+
+            var state = _copies.GetValue(frame, NewCopies);
+            lock (state)
+            {
+                state.Copies[(source, type)] = new Entry { Value = destination, Tick = Interlocked.Increment(ref state.Tick) };
+            }
+        }
+
         /// <summary>Gives up a claim that was never registered, and wakes anyone waiting on it.</summary>
         private static void Release(PathFrame? parent, object source, Type destination)
         {
@@ -553,7 +570,7 @@ namespace Mapsicle
         {
             var depth = parent is null ? 0 : parent.Depth + 1;
             var sourceType = source.GetType();
-            Mapper.TracksDepth(sourceType, out var checksInstances);
+            var tracked = Mapper.TracksDepth(sourceType, out var checksInstances);
             var refusal = Refusal(parent, source, destination, depth, checksInstances);
             if (refusal != null)
             {
@@ -573,7 +590,8 @@ namespace Mapsicle
             if (call is null)
             {
                 var root = new CallFrame(source, destination, parent, depth, isChecked);
-                if (checksInstances) Charge(root);
+                Mapper.FactoryCallOpened();
+                if (tracked) Charge(root);
                 frame = root;
             }
             else if (checksInstances && _preserve)
@@ -584,7 +602,8 @@ namespace Mapsicle
             }
             else
             {
-                if (checksInstances) Charge(call);
+                // Any object with a nested one is counted: distinct types can multiply too.
+                if (tracked) Charge(call);
                 frame = new BudgetedFrame(source, destination, parent, depth, isChecked, call);
             }
 
@@ -614,6 +633,18 @@ namespace Mapsicle
             Trip(call, limit);
         }
 
+        /// <summary>
+        /// Counts the items of a list mapped inside a call, which were built without a frame each.
+        /// The items of the list a door was handed are not counted: the caller chose how many.
+        /// </summary>
+        private void ChargeMany(CallFrame call, int count)
+        {
+            var limit = _options.MaxObjectsPerCall;
+            if (Interlocked.Add(ref call.Objects, count) <= limit) return;
+
+            Trip(call, limit);
+        }
+
         // Its own method: a lambda capturing the limit in Charge cost a closure on every count.
         private static void Trip(CallFrame call, int limit)
         {
@@ -626,6 +657,8 @@ namespace Mapsicle
                     _hits.Add(call, hit);
                 }
             }
+
+            Mapper.FactoryTripped(hit);
 
             DropIfIdle();
             ExceptionDispatchInfo.Capture(hit).Throw();
@@ -652,10 +685,17 @@ namespace Mapsicle
         /// <summary>Throws the limit if the call reached it, once the call is over.</summary>
         private void ThrowIfHit(PathFrame frame)
         {
-            if (frame is CallFrame call && Volatile.Read(ref call.Objects) > _options.MaxObjectsPerCall && HitOf(call) is { } hit)
+            if (frame is not CallFrame call) return;
+
+            // A static call under this one that reached its limit throws it here too, even when
+            // a getter in between caught it.
+            var underneath = Mapper.FactoryCallClosed();
+            if (Volatile.Read(ref call.Objects) > _options.MaxObjectsPerCall && HitOf(call) is { } hit)
             {
                 ExceptionDispatchInfo.Capture(hit).Throw();
             }
+
+            if (underneath != null) ExceptionDispatchInfo.Capture(underneath).Throw();
         }
 
         /// <summary>
@@ -668,6 +708,7 @@ namespace Mapsicle
             if (BudgetOf(context) != null) return null;
 
             var call = new CallFrame(source, destination, context, context is null ? -1 : context.Depth, false);
+            Mapper.FactoryCallOpened();
             Opened(call);
             if (onPath) _path.Value = call;
             return call;
@@ -734,8 +775,8 @@ namespace Mapsicle
 
         /// <summary>
         /// The outermost frame of a call: a map with no call above it, a list, or a map onto an
-        /// existing destination. Holds the objects of types that can reach their own type the call
-        /// has mapped; past the limit, the exception it threw is in <see cref="_hits"/>.
+        /// existing destination. Holds the objects the call has built; past the limit, the
+        /// exception it threw is in <see cref="_hits"/>.
         /// </summary>
         private sealed class CallFrame : PathFrame
         {
@@ -935,6 +976,7 @@ namespace Mapsicle
 
             // Items that can lead back to their own type are checked one instance at a time.
             bool perItem = false;
+            bool itemTracked = false;
             var context = _path.Value;
 
             // One count for every item, carried by a frame for the list. Items checked one at a
@@ -991,11 +1033,14 @@ namespace Mapsicle
                         itemType = item.GetType();
                         var key = (itemType, typeof(T));
                         itemMapper = (Func<object, T>)_mapToCache.GetOrAdd(key, k => BuildMapToDelegate<T>(k.Item1, k.Item2));
-                        perItem = Mapper.CanReachItself(itemType);
+                        // With PreserveReferences on, a collection item reached twice is one list.
+                        perItem = Mapper.CanReachItself(itemType) || (_preserve && Mapper.SharesPair(itemType, typeof(T)));
+                        itemTracked = Mapper.TracksDepth(itemType, out _);
                         if ((call = OpenCall(source, typeof(List<T>), context, onPath: !perItem)) != null)
                         {
                             list = call;
                             if (!perItem) context = call;
+                            if (_preserve) KeepRoot(call, source, result);
                         }
                     }
 
@@ -1043,6 +1088,9 @@ namespace Mapsicle
                 }
 
                 if (_preserve) CountElements(list, result.Count);
+                // Built without a frame each. Counted inside a call, and in the list passed in when
+                // they hold other objects, as each would be mapped alone.
+                else if (!perItem && itemMapper != null && (call is null || itemTracked) && BudgetOf(context) is { } budget) ChargeMany(budget, result.Count);
             }
             finally
             {
@@ -1073,6 +1121,7 @@ namespace Mapsicle
             {
                 if (!typeof(TDest).IsValueType)
                 {
+                    if (_preserve && call != null) KeepRoot(call, source, destination!);
                     mapAction(source, destination!);
                     return destination;
                 }
@@ -1360,6 +1409,8 @@ namespace Mapsicle
                 result[key] = entry.Value is null ? default! : MapTo<TValue>(entry.Value)!;
             }
 
+            // Inside a map, the entries are counted like the elements of a list.
+            if (result.Count > 0 && _path.Value is { Depth: > 0 } frame && BudgetOf(frame) is { } call) ChargeMany(call, result.Count);
             return result;
         }
 
