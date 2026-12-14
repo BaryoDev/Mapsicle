@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using Xunit;
 
@@ -183,6 +184,29 @@ namespace Mapsicle.Tests
             ((object)new CgReadOnlySource()).Map(dest);
 
             Assert.Equal(2, dest.Values.Count);
+        }
+
+        [Fact]
+        public void AListOfObjectsFillsTheirFieldsAndGetterOnlyCollections()
+        {
+            // A list of a plain type maps through a compiled loop, which built each element from
+            // its settable properties alone: every field and getter-only collection came back empty.
+            var savedLru = Mapper.UseLruCache;
+            Mapper.UseLruCache = false;
+            try
+            {
+                Mapper.ClearCache();
+                var fields = ((IEnumerable)new List<CgMixedSource> { new(), new() }).MapTo<CgMixedDest>();
+                var filled = ((IEnumerable)new List<CgReadOnlySource> { new(), new() }).MapTo<CgReadOnlyDest>();
+
+                Assert.All(fields, dto => Assert.Equal("tag", dto.Tag));
+                Assert.All(filled, dto => Assert.Equal(new[] { 1, 2 }, dto.Values));
+            }
+            finally
+            {
+                Mapper.UseLruCache = savedLru;
+                Mapper.ClearCache();
+            }
         }
         // ---- enum into a different enum type ----------------------------------------------------
 
