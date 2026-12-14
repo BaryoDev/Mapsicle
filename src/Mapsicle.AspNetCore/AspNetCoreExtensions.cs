@@ -225,7 +225,7 @@ namespace Mapsicle.AspNetCore
 
             var mapped = new List<TDest>();
             // One call for the limit on objects per call: the items share one count.
-            var held = Mapper.HoldCall();
+            var held = Mapper.HoldFluentCall(out var preserving);
             try
             {
                 foreach (var item in source)
@@ -239,7 +239,7 @@ namespace Mapsicle.AspNetCore
             }
             finally
             {
-                if (held) Mapper.ReleaseCall();
+                Mapper.ReleaseFluentCall(held, preserving);
             }
             return Results.Ok(mapped);
         }
