@@ -970,6 +970,46 @@ using var mapper = MapperFactory.Create();
 var dto = mapper.MapTo<UserDto>(user);  // Uses isolated cache
 ```
 
+### Densely linked graphs and `PreserveReferences`
+
+Default results are unchanged from 2.6.1: a reference back to an instance still being mapped is
+null, and an instance reached by two paths is copied once per path.
+
+`MaxObjectsPerCall` is new. One call throws `InvalidOperationException` once it has mapped
+1,000,000 objects of types that can reach their own type. A tree or a list maps each object once, so a 100,000 node tree uses a tenth of that. Items
+that all point at one owner whose list holds them all need n(n + 1) copies, so about 1,000 such
+items reach it. There are two ways out:
+
+```csharp
+Mapper.MaxObjectsPerCall = 5_000_000;  // raise the limit
+Mapper.PreserveReferences = true;      // or build each object once
+
+var mapper = MapperFactory.Create(new MapperOptions { PreserveReferences = true });
+```
+
+`PreserveReferences` is off by default. On, one call builds one destination object per source
+instance and destination type:
+
+- A reference back to an instance still being mapped holds its object, so `order.Customer.Orders`
+  contains `order`. 1,000 orders that share a customer build 1,001 objects with no null customer.
+- An instance reached by two paths is one object, and a source list reached twice is one
+  destination list.
+- A destination built through its constructor does not exist while its arguments are mapped, so a
+  reference back to it from there is null, and an object that leads to that null is not handed to
+  a later reference.
+- A destination type with value equality, such as a record or a class that overrides `Equals` or
+  `GetHashCode`, is never shared and maps as it does with the setting off. A cycle of such objects
+  makes `GetHashCode` recurse until the process dies, for example when a `HashSet<T>` is filled.
+- The limit also counts references to objects already built and the elements of each collection
+  visited, so a graph of 1,000 orders costs about 5,000.
+- `Mapper.PreserveReferences` is read once when the outermost call starts, and
+  `MapperOptions.PreserveReferences` when the mapper is created.
+- The fluent mapper and source-generated maps do not read it. A derived instance that a generated
+  map passes to the core is mapped by the core, which does.
+
+The result has cycles. Hashing, comparing or serializing it is the caller's to handle:
+System.Text.Json needs `ReferenceHandler.Preserve` or `ReferenceHandler.IgnoreCycles`.
+
 ---
 
 ## Package 2: Mapsicle.Fluent
@@ -1909,7 +1949,7 @@ public class UserService
 - Post-mapping validation → `Mapsicle.Validation`
 
 ⚠️ **Behavioral Differences:**
-- **Circular references**: Mapsicle returns the default at `MaxDepth` with no configuration. AutoMapper needs `PreserveReferences()` or `MaxDepth(...)` to handle them.
+- **Circular references**: Mapsicle returns the default at `MaxDepth` with no configuration. AutoMapper needs `PreserveReferences()` or `MaxDepth(...)` to handle them. `Mapper.PreserveReferences = true` keeps the reference instead.
 - **Unmapped properties**: Both ignore, but Mapsicle has `GetUnmappedProperties<T, U>()` for validation
 - **Null handling**: Both return null for null source, but Mapsicle is more aggressive with null-safe navigation
 
@@ -2179,7 +2219,7 @@ A failure there means one of these statements stopped being true.
 - Post-mapping validation → `Mapsicle.Validation`
 
 ⚠️ **Partial Support:**
-- Cycles are not preserved. A self-referencing object maps once, and the member that points back at it is left null, where AutoMapper keeps the reference. A fluent self-map such as `CreateMap<Node, Node>()` keeps it, pointing at the copy.
+- Cycles are not preserved. A self-referencing object maps once, and the member that points back at it is left null, where AutoMapper keeps the reference. A fluent self-map such as `CreateMap<Node, Node>()` keeps it, pointing at the copy. `Mapper.PreserveReferences` and `MapperOptions.PreserveReferences` keep it for every type except one with value equality.
 - An element of a collection passed to a constructor that leads back to an object still being constructed is null, as a back-reference is elsewhere, even under a fluent self-map: the copy does not exist until the constructor returns. A constructor that rejects null elements throws for this shape. A member with a setter, such as a record's, holds the copy instead, unless it is filled while the object it leads back to is still being constructed: then it is null too.
 - EF Core ProjectTo works with `ForMember` expressions. A member with a `ResolveUsing` delegate or a `Condition` is left out of the projection
 

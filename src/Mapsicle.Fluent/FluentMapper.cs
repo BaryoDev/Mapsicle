@@ -613,10 +613,11 @@ namespace Mapsicle.Fluent
         MapperConfiguration? IConfiguredMapper.Configuration => _config;
 
         // Each public door holds one object count for the call, so a root collection's items, or
-        // an existing destination's members, share one MaxObjectsPerCall instead of one each.
+        // an existing destination's members, share one MaxObjectsPerCall instead of one each. The
+        // fluent mapper does not read Mapper.PreserveReferences: its call holds it off.
         public TDest? Map<TDest>(object? source)
         {
-            var held = Mapper.HoldCall();
+            var held = Mapper.HoldCall(preserveReferences: false);
             try
             {
                 return MapObject<TDest>(source);
@@ -629,7 +630,7 @@ namespace Mapsicle.Fluent
 
         public TDest? Map<TSource, TDest>(TSource? source)
         {
-            var held = Mapper.HoldCall();
+            var held = Mapper.HoldCall(preserveReferences: false);
             try
             {
                 return MapDeclared<TSource, TDest>(source);
@@ -642,7 +643,7 @@ namespace Mapsicle.Fluent
 
         public TDest Map<TSource, TDest>(TSource source, TDest destination)
         {
-            var held = Mapper.HoldCall();
+            var held = Mapper.HoldCall(preserveReferences: false);
             try
             {
                 return MapOnto(source, destination);
