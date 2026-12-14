@@ -614,43 +614,44 @@ namespace Mapsicle.Fluent
 
         // Each public door holds one object count for the call, so a root collection's items, or
         // an existing destination's members, share one MaxObjectsPerCall instead of one each. The
-        // fluent mapper does not read Mapper.PreserveReferences: its call holds it off.
+        // fluent mapper does not read Mapper.PreserveReferences: the setting is off for as long as
+        // a fluent door runs, even inside a core call that has it on.
         public TDest? Map<TDest>(object? source)
         {
-            var held = Mapper.HoldCall(preserveReferences: false);
+            var held = Mapper.HoldFluentCall(out var preserving);
             try
             {
                 return MapObject<TDest>(source);
             }
             finally
             {
-                if (held) Mapper.ReleaseCall();
+                Mapper.ReleaseFluentCall(held, preserving);
             }
         }
 
         public TDest? Map<TSource, TDest>(TSource? source)
         {
-            var held = Mapper.HoldCall(preserveReferences: false);
+            var held = Mapper.HoldFluentCall(out var preserving);
             try
             {
                 return MapDeclared<TSource, TDest>(source);
             }
             finally
             {
-                if (held) Mapper.ReleaseCall();
+                Mapper.ReleaseFluentCall(held, preserving);
             }
         }
 
         public TDest Map<TSource, TDest>(TSource source, TDest destination)
         {
-            var held = Mapper.HoldCall(preserveReferences: false);
+            var held = Mapper.HoldFluentCall(out var preserving);
             try
             {
                 return MapOnto(source, destination);
             }
             finally
             {
-                if (held) Mapper.ReleaseCall();
+                Mapper.ReleaseFluentCall(held, preserving);
             }
         }
 

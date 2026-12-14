@@ -1045,17 +1045,35 @@ namespace Mapsicle
         /// nothing below a door, a list item or a member of any shape, starts a count of its own.
         /// </summary>
         /// <returns>Whether this call is the one holding it, and so must release it.</returns>
-        internal static bool HoldCall() => HoldCall(_preserveReferences);
-
-        /// <summary>Holds the call with PreserveReferences given, for a door that decides it itself.</summary>
-        internal static bool HoldCall(bool preserveReferences)
+        internal static bool HoldCall()
         {
             if (_callHeld) return false;
             _callHeld = true;
             _objectsInCall = 0;
             _limitHit = null;
-            _preserving = preserveReferences;
+            _preserving = _preserveReferences;
             return true;
+        }
+
+        /// <summary>
+        /// Holds the call for the fluent mapper and the doors built on it, which do not read
+        /// PreserveReferences. Inside a call already open, the setting is off until
+        /// <see cref="ReleaseFluentCall"/>: the count is still the outer call's, and the copies
+        /// the outer call kept stay for it, unread and untouched.
+        /// </summary>
+        internal static bool HoldFluentCall(out bool preserving)
+        {
+            preserving = _preserving;
+            var held = HoldCall();
+            _preserving = false;
+            return held;
+        }
+
+        /// <summary>Ends what <see cref="HoldFluentCall"/> started, and puts the outer call's rule back.</summary>
+        internal static void ReleaseFluentCall(bool held, bool preserving)
+        {
+            if (held) ReleaseCall();
+            else _preserving = preserving;
         }
 
         /// <summary>Ends the outermost call, and throws the limit if it was reached in it.</summary>

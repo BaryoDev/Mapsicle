@@ -296,7 +296,7 @@ namespace Mapsicle.Validation
             var isAllValid = true;
 
             // One call for the limit on objects per call: the items share one count.
-            var held = Mapper.HoldCall();
+            var held = Mapper.HoldFluentCall(out var preserving);
             try
             {
                 foreach (var item in source)
@@ -315,7 +315,7 @@ namespace Mapsicle.Validation
             }
             finally
             {
-                if (held) Mapper.ReleaseCall();
+                Mapper.ReleaseFluentCall(held, preserving);
             }
 
             return new CollectionValidationResult<TDest>(validItems, results, isAllValid);

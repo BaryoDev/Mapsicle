@@ -431,7 +431,7 @@ namespace Mapsicle.Dapper
         private static List<TDest> MapRows<TSource, TDest>(IEnumerable<TSource> rows, IMapper mapper)
         {
             // One call for the limit on objects per call: the items share one count.
-            var held = Mapper.HoldCall();
+            var held = Mapper.HoldFluentCall(out var preserving);
             try
             {
                 if (rows is List<TSource> list)
@@ -447,7 +447,7 @@ namespace Mapsicle.Dapper
             }
             finally
             {
-                if (held) Mapper.ReleaseCall();
+                Mapper.ReleaseFluentCall(held, preserving);
             }
         }
 

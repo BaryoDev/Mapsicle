@@ -111,14 +111,14 @@ namespace Mapsicle.NamingConventions
             NamingConvention destConvention)
             where TDest : class, new()
         {
-            var held = Mapper.HoldCall();
+            var held = Mapper.HoldFluentCall(out var preserving);
             try
             {
                 return MapWithConventionCore<TSource, TDest>(mapper, source, sourceConvention, destConvention);
             }
             finally
             {
-                if (held) Mapper.ReleaseCall();
+                Mapper.ReleaseFluentCall(held, preserving);
             }
         }
 
