@@ -1,14 +1,17 @@
 - **A call now throws `InvalidOperationException` once it has built `MaxObjectsPerCall` objects
-  (default 1,000,000).** Results under the limit are unchanged from 2.6.1. Every destination
-  object the call builds is counted where it is constructed, collection and dictionary elements
+  (default 1,000,000).** The limit counts every object the mapper builds in one call, not only
+  types that can reach themselves, so a healthy linear map over a million objects now throws by
+  default: 200,000 orders with five lines each build 1,200,000. Raise `Mapper.MaxObjectsPerCall`,
+  or `MapperOptions.MaxObjectsPerCall` for a `MapperFactory` mapper, or turn on
+  `PreserveReferences` where the graph shares instances. Results under the limit are unchanged
+  from 2.6.1. Each destination object is counted where it is constructed, collection and dictionary elements
   included, and so are objects built by a registered generated mapper. The root a call is handed,
   or an item or value of the list or dictionary it is handed, with only plain members is not
   counted; the items of a list inside that list are. 20,000
   orders with a customer and four lines each use a tenth of the limit. A list of about 1,000 items that all point at one owner whose list holds
   them all reaches it, because each item's path through the owner is a copy: n(n + 1) in all.
-  There are two ways out: raise `Mapper.MaxObjectsPerCall` or `MapperOptions.MaxObjectsPerCall`,
-  or turn on `PreserveReferences`, which builds each object once. Zero or a negative value keeps
-  the default rather than turning the limit off.
+  `PreserveReferences` builds that owner and each item once. Zero or a negative limit keeps the
+  default rather than turning the limit off.
   2.6.1 refuses a repeat on the current path, but every other path is mapped, so a densely linked
   graph needs far more copies than it has objects. Twelve nodes that each link the other eleven
   did not return, and neither did a chain of 30 diamonds with no cycle at all (2^30 paths), or of
