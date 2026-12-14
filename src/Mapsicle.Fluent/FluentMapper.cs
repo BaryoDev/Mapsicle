@@ -1475,7 +1475,7 @@ namespace Mapsicle.Fluent
             // still being mapped onto another destination from a hook, which makes that
             // destination its copy.
             internal bool Enter(object source) =>
-                Step is null || CopiesOnce ? Mapper.IncrementDepth(source) : Mapper.IncrementDepth(source, Step, true);
+                Step is null || CopiesOnce ? Mapper.IncrementDepthCounted(source) : Mapper.IncrementDepth(source, Step, true);
 
             internal void Leave(object source)
             {
@@ -1742,7 +1742,7 @@ namespace Mapsicle.Fluent
         /// </remarks>
         private TDest? MapCounted<TDest>(object source, Type sourceType, OverridePlan plan)
         {
-            if (!Mapper.IncrementDepth(source)) return default;
+            if (!Mapper.IncrementDepthCounted(source)) return default;
 
             try
             {

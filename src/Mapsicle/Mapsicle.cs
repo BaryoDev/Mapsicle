@@ -256,17 +256,21 @@ namespace Mapsicle
         private static bool _preserving;
 
         /// <summary>
-        /// The most objects of types that can reach their own type that one call maps before it
-        /// throws. Default: 1,000,000. Zero or a negative value does not turn the limit off: it
-        /// is refused and the default is kept. For no practical limit, set <see cref="int.MaxValue"/>.
+        /// The most objects one call builds before it throws. Default: 1,000,000. Zero or a
+        /// negative value does not turn the limit off: it is refused and the default is kept. For
+        /// no practical limit, set <see cref="int.MaxValue"/>.
         /// </summary>
         /// <remarks>
         /// A repeat on the current path is refused, but every other path is mapped, and a densely
         /// linked graph has far more paths than objects: twelve nodes that each list the others
-        /// have over a billion. Without a limit such a graph ran until the process gave out. A
-        /// call that reaches the limit throws <see cref="InvalidOperationException"/> before the
-        /// next object is built. Types that cannot reach their own type are not counted: their
-        /// graphs cannot multiply like this.
+        /// have over a billion, and thirty types that each lead twice to the next have a billion
+        /// with no cycle at all. Without a limit such a graph ran until the process gave out. A
+        /// call that reaches the limit throws <see cref="InvalidOperationException"/>.
+        ///
+        /// Counted: each object of a type that holds another object, and each element of a
+        /// collection or dictionary built inside the result. The items of a list passed in count
+        /// when their type holds another object. An object with only plain members is not
+        /// counted on its own: it is a member of a counted object, a fixed number per object.
         ///
         /// One call is the outermost one and everything under it, whatever its types: every item
         /// of a collection passed in, every member of an object mapped onto an existing
@@ -653,9 +657,29 @@ namespace Mapsicle
         /// already being mapped for the same <paramref name="scope"/> further up, whatever the
         /// depth. A type that cannot reach itself takes the plain counter and touches no set.
         /// </remarks>
-        internal static bool IncrementDepth(object source, object scope, bool checksInstances)
+        internal static bool IncrementDepth(object source, object scope, bool checksInstances) =>
+            IncrementDepth(source, scope, checksInstances, counts: true);
+
+        /// <summary>Enters one level for a mapper built on this one, counting the object it builds.</summary>
+        internal static bool IncrementDepthCounted(object source)
         {
-            if (!checksInstances) return IncrementDepth(source);
+            CountOne();
+            return IncrementDepth(source);
+        }
+
+        /// <summary>
+        /// Enters one level. An object of a type that cannot reach its own type is counted unless
+        /// <paramref name="counts"/> is false, which is for a type with no nested object at all.
+        /// </summary>
+        internal static bool IncrementDepth(object source, object scope, bool checksInstances, bool counts)
+        {
+            if (!checksInstances)
+            {
+                // Distinct types can still multiply: thirty of them, each with two members that
+                // lead to one object of the next, have 2^30 paths and no cycle.
+                if (counts) CountOne();
+                return IncrementDepth(source);
+            }
 
             var steps = _stepsOnPath ??= new Dictionary<PathStep, long>(PathStepIdentity.Instance);
             var step = new PathStep(source, scope);
@@ -688,8 +712,8 @@ namespace Mapsicle
             return entered;
         }
 
-        // Objects of types that can reach their own type mapped by this thread's outermost call
-        // so far. Back to zero when that call ends: depth returns to zero with no call held.
+        // Objects built by this thread's outermost call so far. Back to zero when that call
+        // ends: depth returns to zero with no call held.
         [ThreadStatic]
         private static int _objectsInCall;
 
@@ -880,6 +904,38 @@ namespace Mapsicle
             if (!copies.TryGetValue(key, out var present) || IsVoid(present.Tick)) copies[key] = new Copy(copy, ++_tick);
         }
 
+        /// <summary>
+        /// Registers a list as soon as it is made. The list a door was handed is the call's root,
+        /// which no step on the path stands for, so it is kept directly.
+        /// </summary>
+        private static void RegisterList(object source, Type destination, object list, bool nested)
+        {
+            if (!_preserving) return;
+            if (nested) RegisterCopy(source, destination, list);
+            else if (Reuses(source.GetType(), destination)) Keep(source, destination, list, _tick);
+        }
+
+        /// <summary>The destination a door was handed is the source's copy for the call.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void KeepRoot(object source, object destination)
+        {
+            var type = destination.GetType();
+            if (Reuses(source.GetType(), type)) Keep(source, type, destination, _tick);
+        }
+
+        // The source a typed door was handed when it is of a type derived from the declared one.
+        [ThreadStatic]
+        private static object? _derivedRoot;
+
+        /// <summary>
+        /// A typed map of a derived instance registers no copy, its members being the declared
+        /// ones. The call's own root is the exception: a reference back to it gets it, not null.
+        /// </summary>
+        internal static void RegisterDerivedRoot(object source, Type destination, object copy)
+        {
+            if (ReferenceEquals(source, _derivedRoot)) RegisterCopy(source, destination, copy);
+        }
+
         /// <summary>A reference refused while its instance was being built through its constructor.</summary>
         private static void Refused(long started)
         {
@@ -1017,6 +1073,9 @@ namespace Mapsicle
         private static readonly MethodInfo RegisterCopyMethod =
             typeof(Mapper).GetMethod(nameof(RegisterCopy), BindingFlags.NonPublic | BindingFlags.Static)!;
 
+        private static readonly MethodInfo RegisterDerivedRootMethod =
+            typeof(Mapper).GetMethod(nameof(RegisterDerivedRoot), BindingFlags.NonPublic | BindingFlags.Static)!;
+
         /// <summary>The core's register call, for a map of this pair whose copies are reused.</summary>
         private static Expression WithCopyRegistered(Expression body, Expression sourceAsObject, Type sourceType, Type destType)
         {
@@ -1032,11 +1091,16 @@ namespace Mapsicle
                 // A typed map is compiled for the declared type and maps a derived instance by the
                 // declared members only, which is not the copy the instance's own type would give.
                 if (sourceAsObject.Type == typeof(object) || sourceType.IsSealed) return register;
-                return Expression.IfThen(
+                return Expression.IfThenElse(
                     Expression.Equal(
                         Expression.Call(Expression.Convert(sourceAsObject, typeof(object)), typeof(object).GetMethod(nameof(GetType))!),
                         Expression.Constant(sourceType, typeof(Type))),
-                    register);
+                    register,
+                    Expression.Call(
+                        RegisterDerivedRootMethod,
+                        Expression.Convert(sourceAsObject, typeof(object)),
+                        Expression.Constant(destType, typeof(Type)),
+                        Expression.Convert(built, typeof(object))));
             });
         }
 
@@ -1045,12 +1109,46 @@ namespace Mapsicle
         /// nothing below a door, a list item or a member of any shape, starts a count of its own.
         /// </summary>
         /// <returns>Whether this call is the one holding it, and so must release it.</returns>
+        // The limit reached by the other mapper on this thread, a factory call's under a static
+        // call or the static call's under a factory call, so the outer one throws it on its way
+        // out even when a getter between them swallowed it.
+        [ThreadStatic]
+        private static MaxObjectsPerCallException? _tripForCall;
+
+        [ThreadStatic]
+        private static MaxObjectsPerCallException? _tripForFactory;
+
+        [ThreadStatic]
+        private static int _factoryCallsOpen;
+
+        /// <summary>A factory call opened on this thread.</summary>
+        internal static void FactoryCallOpened() => _factoryCallsOpen++;
+
+        /// <summary>
+        /// A factory call opened on this thread closed: the limit a static call under it reached,
+        /// if one did, for the factory to throw.
+        /// </summary>
+        internal static MaxObjectsPerCallException? FactoryCallClosed()
+        {
+            if (--_factoryCallsOpen < 0) _factoryCallsOpen = 0;
+            var trip = _tripForFactory;
+            if (trip != null && _factoryCallsOpen == 0) _tripForFactory = null;
+            return trip;
+        }
+
+        /// <summary>A factory call reached its limit: a static call open on this thread throws it too.</summary>
+        internal static void FactoryTripped(MaxObjectsPerCallException hit)
+        {
+            if (_callHeld) _tripForCall ??= hit;
+        }
+
         internal static bool HoldCall()
         {
             if (_callHeld) return false;
             _callHeld = true;
             _objectsInCall = 0;
             _limitHit = null;
+            _tripForCall = null;
             _preserving = _preserveReferences;
             return true;
         }
@@ -1079,10 +1177,13 @@ namespace Mapsicle
         /// <summary>Ends the outermost call, and throws the limit if it was reached in it.</summary>
         internal static void ReleaseCall()
         {
-            var hit = _limitHit;
+            var hit = _limitHit ?? _tripForCall;
+            if (hit != null && _factoryCallsOpen > 0) _tripForFactory ??= hit;
             _callHeld = false;
             _objectsInCall = 0;
             _limitHit = null;
+            _tripForCall = null;
+            _derivedRoot = null;
             if (_preserving) ForgetCopies();
             _preserving = false;
             if (hit != null) ExceptionDispatchInfo.Capture(hit).Throw();
@@ -1137,6 +1238,7 @@ namespace Mapsicle
             HoldCall();
             try
             {
+                if (_preserving && source!.GetType() != typeof(TSource)) _derivedRoot = source;
                 return MapTo<TSource, TDest>(source);
             }
             finally
@@ -1146,12 +1248,45 @@ namespace Mapsicle
         }
 
         internal static MaxObjectsPerCallException TooManyObjects(int limit, bool preserving = false) => new(preserving
-            ? $"[Mapsicle] One call did {limit:N0} units of work on types that can reach their own type, " +
-              "the MaxObjectsPerCall limit: objects built, references to objects already built and " +
-              "collection elements visited. Raise MaxObjectsPerCall if the graph is meant to be this large."
-            : $"[Mapsicle] One call mapped {limit:N0} objects of types that can reach their own type, " +
-              "the MaxObjectsPerCall limit. A densely linked source graph has far more paths than " +
-              "objects, and each path is a copy. Raise MaxObjectsPerCall if the graph is meant to be this large.");
+            ? $"[Mapsicle] One call reached the MaxObjectsPerCall limit of {limit:N0}: objects built, " +
+              "references to objects already built and collection elements, with PreserveReferences on. " +
+              "If the graph is meant to be this large, raise Mapper.MaxObjectsPerCall, or " +
+              "MapperOptions.MaxObjectsPerCall for a MapperFactory mapper."
+            : $"[Mapsicle] One call built {limit:N0} objects, the MaxObjectsPerCall limit. A densely linked " +
+              "source graph has far more paths than objects, and each path is a copy. Either raise " +
+              "Mapper.MaxObjectsPerCall, or MapperOptions.MaxObjectsPerCall for a MapperFactory mapper, " +
+              "or turn on PreserveReferences to build each source object once.");
+
+        /// <summary>Counts one object for the call, or throws the limit before it is built.</summary>
+        private static void CountOne()
+        {
+            if (_objectsInCall >= MaxObjectsPerCall) throw Trip();
+            _objectsInCall++;
+        }
+
+        /// <summary>Counts the elements of a collection built inside the call.</summary>
+        private static void CountMany(int count)
+        {
+            if ((long)_objectsInCall + count > MaxObjectsPerCall)
+            {
+                _objectsInCall = MaxObjectsPerCall;
+                throw Trip();
+            }
+
+            _objectsInCall += count;
+        }
+
+        /// <summary>
+        /// Counts the elements of a list built inside the call that were not counted one at a
+        /// time, which is any list but the one a door was handed. With PreserveReferences on, the
+        /// rule of that setting counts them instead.
+        /// </summary>
+        private static List<T> Counted<T>(List<T> list, bool nested)
+        {
+            if (_preserving) return CountElements(list);
+            if (nested && list.Count > 0) CountMany(list.Count);
+            return list;
+        }
 
         /// <summary>Records the limit for this thread's call, then throws it.</summary>
         private static Exception Trip() => _limitHit = TooManyObjects(MaxObjectsPerCall, _preserving);
@@ -2394,8 +2529,9 @@ namespace Mapsicle
             }
 
             // Cold path with depth tracking
-            bool checksInstances = CanReachItself(sourceType);
-            if (!IncrementDepth(source, destType, checksInstances))
+            var depthTracking = DepthTracking(sourceType);
+            bool checksInstances = depthTracking == ChecksInstances;
+            if (!IncrementDepth(source, destType, checksInstances, depthTracking != NoDepth))
             {
                 return default;
             }
@@ -2600,7 +2736,7 @@ namespace Mapsicle
             // A collection of elements that can reach their own type is shared like they are.
             bool checksInstances = CanReachItself(sourceType) || (IsCollection(sourceType) && Reuses(sourceType, destType));
             if (checksInstances && Reuses(sourceType, destType) && Reused(source, destType) is { } reused) return (T)reused;
-            if (!IncrementDepth(source, destType, checksInstances)) return default;
+            if (!IncrementDepth(source, destType, checksInstances, NeedsDepthTracking(sourceType))) return default;
             try
             {
                 return Kept(source, destType, GetOrAddMapToDelegate<T>(key, CompileMapTo<T>)(source));
@@ -2766,6 +2902,7 @@ namespace Mapsicle
             {
                 if (!typeof(TDestination).IsValueType)
                 {
+                    if (held && _preserving) KeepRoot(source, destination);
                     map(source, destination);
                     return destination;
                 }
@@ -2943,7 +3080,7 @@ namespace Mapsicle
             var held = HoldCall();
             try
             {
-                return MapTypedList<TSource, TDest>(source);
+                return MapTypedList<TSource, TDest>(source, nested: !held);
             }
             finally
             {
@@ -2951,7 +3088,7 @@ namespace Mapsicle
             }
         }
 
-        private static List<TDest> MapTypedList<TSource, TDest>(IEnumerable<TSource> source)
+        private static List<TDest> MapTypedList<TSource, TDest>(IEnumerable<TSource> source, bool nested)
         {
             // Pre-allocate with capacity hint
             List<TDest> result;
@@ -2968,8 +3105,11 @@ namespace Mapsicle
                 result = new List<TDest>();
             }
 
-            RegisterCopy(source, typeof(List<TDest>), result);
-            return CountElements(FillTypedList(source, result));
+            RegisterList(source, typeof(List<TDest>), result, nested);
+            FillTypedList(source, result);
+
+            // An item of a type with a nested object was counted as it was mapped.
+            return Counted(result, nested && !NeedsDepthTracking(typeof(TSource)));
         }
 
         private static List<TDest> FillTypedList<TSource, TDest>(IEnumerable<TSource> source, List<TDest> result)
@@ -3042,7 +3182,7 @@ namespace Mapsicle
             var held = HoldCall();
             try
             {
-                return MapUntypedList<T>(source);
+                return MapUntypedList<T>(source, nested: !held);
             }
             finally
             {
@@ -3050,7 +3190,7 @@ namespace Mapsicle
             }
         }
 
-        private static List<T> MapUntypedList<T>(System.Collections.IEnumerable source)
+        private static List<T> MapUntypedList<T>(System.Collections.IEnumerable source, bool nested)
         {
             // Reference arrays and List<T> are the overwhelmingly common shapes, and enumerating
             // either through the non-generic IEnumerable boxes its struct enumerator and pays two
@@ -3062,9 +3202,9 @@ namespace Mapsicle
             if (source is object[] array)
             {
                 var result = new List<T>(array.Length);
-                RegisterCopy(source, typeof(List<T>), result);
+                RegisterList(source, typeof(List<T>), result, nested);
                 var cursor = new ArrayCursor(array);
-                MapItems(ref cursor, result);
+                MapItems(ref cursor, result, nested);
                 return CountElements(result);
             }
 
@@ -3072,12 +3212,13 @@ namespace Mapsicle
             {
                 // A list this call shares is registered before it is filled, which the compiled
                 // loop, building its own, cannot do.
-                var compiled = _preserving && IsOwnStep(source, typeof(List<T>)) ? null : GetCompiledListLoop<T>(source.GetType());
+                var compiled = _preserving && (!nested || IsOwnStep(source, typeof(List<T>))) ? null : GetCompiledListLoop<T>(source.GetType());
                 if (compiled?.Loop is Func<object, List<T>> loop)
                 {
+                    // The loop builds each element itself, so none of them was counted.
                     if (!compiled.NeedsDepth)
                     {
-                        return CountElements(loop(source));
+                        return Counted(loop(source), nested);
                     }
 
                     // Mapping a collection is one level of nesting however many items it holds, so
@@ -3088,7 +3229,9 @@ namespace Mapsicle
                     {
                         try
                         {
-                            return CountElements(loop(source));
+                            // Elements that hold other objects, built inline: each is counted
+                            // as it would be mapped alone.
+                            return Counted(loop(source), nested: true);
                         }
                         finally
                         {
@@ -3098,13 +3241,13 @@ namespace Mapsicle
                 }
 
                 var result = new List<T>(list.Count);
-                RegisterCopy(source, typeof(List<T>), result);
+                RegisterList(source, typeof(List<T>), result, nested);
                 var cursor = new ListCursor(list);
-                MapItems(ref cursor, result);
+                MapItems(ref cursor, result, nested);
                 return CountElements(result);
             }
 
-            return MapEnumerated<T>(source);
+            return MapEnumerated<T>(source, nested);
         }
 
         /// <summary>
@@ -3309,7 +3452,7 @@ namespace Mapsicle
         private static bool IsGenericList(Type type) =>
             type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>);
 
-        private static List<T> MapEnumerated<T>(System.Collections.IEnumerable source)
+        private static List<T> MapEnumerated<T>(System.Collections.IEnumerable source, bool nested)
         {
             List<T> result;
             if (source is System.Collections.ICollection collection)
@@ -3321,12 +3464,12 @@ namespace Mapsicle
                 result = new List<T>();
             }
 
-            RegisterCopy(source, typeof(List<T>), result);
+            RegisterList(source, typeof(List<T>), result, nested);
             var enumerator = source.GetEnumerator();
             try
             {
                 var cursor = new EnumeratorCursor(enumerator);
-                MapItems(ref cursor, result);
+                MapItems(ref cursor, result, nested);
             }
             finally
             {
@@ -3387,7 +3530,7 @@ namespace Mapsicle
             public object? Current => _enumerator.Current;
         }
 
-        private static void MapItems<T, TCursor>(ref TCursor cursor, List<T> result)
+        private static void MapItems<T, TCursor>(ref TCursor cursor, List<T> result, bool nested)
             where TCursor : struct, IItemCursor
         {
             Type? itemType = null;
@@ -3447,7 +3590,9 @@ namespace Mapsicle
                     // ceiling is unchanged. Per item this used to cost an IncrementDepth, a
                     // try/finally and a DecrementDepth, on a loop body of about twenty
                     // nanoseconds.
-                    perItem = CanReachItself(itemType);
+                    // With PreserveReferences on, a collection item reached twice is one list, which
+                    // only the entry point knows.
+                    perItem = CanReachItself(itemType) || (_preserving && Reuses(itemType, typeof(T)));
 
                     if (!perItem && NeedsDepthTracking(itemType))
                     {
@@ -3499,6 +3644,13 @@ namespace Mapsicle
                     {
                         result.Add(cachedMapper(item)!);
                     }
+                }
+
+                // Items not entered one at a time: counted inside a call, and in the list passed
+                // in when they hold other objects, as each would be mapped alone.
+                if (!perItem && itemType != null && !_preserving && _callHeld && result.Count > 0 && (nested || NeedsDepthTracking(itemType)))
+                {
+                    CountMany(result.Count);
                 }
             }
             finally
@@ -3800,6 +3952,8 @@ namespace Mapsicle
                 result[key] = entry.Value is null ? default! : entry.Value.MapTo<TValue>()!;
             }
 
+            // Inside a map, the entries are counted like the elements of a list.
+            if (_callHeld && _mappingDepth > 0 && result.Count > 0) CountMany(result.Count);
             return result;
         }
 

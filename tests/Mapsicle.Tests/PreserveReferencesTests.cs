@@ -467,13 +467,11 @@ namespace Mapsicle.Tests
             var dto = factory ? mapper.MapTo<PrCtorOwnerDto>(owner)! : Mapper.MapTo<PrCtorOwnerDto>(owner)!;
             Assert.All(dto.Items, item => Assert.Null(item.Owner));
 
-            // Mapped as a list, the first item's owner holds a "b" whose owner is null. The list's
-            // own "b" is a later reference, so it does not get that copy.
-            var items = factory ? mapper.MapTo<PrCtorItemDto>((IEnumerable)owner.Items).ToList() : ((IEnumerable)owner.Items).MapTo<PrCtorItemDto>().ToList();
-            var inner = items[0].Owner!.Items[1];
-            Assert.Null(inner.Owner);
-            Assert.NotSame(inner, items[1]);
-            Assert.NotNull(items[1].Owner);
+            // Mapped as a list, the list built is the copy of the list passed in, so the owner
+            // built for the first item holds it, and the second item gets that owner.
+            var items = factory ? mapper.MapTo<PrCtorItemDto>((IEnumerable)owner.Items) : ((IEnumerable)owner.Items).MapTo<PrCtorItemDto>();
+            Assert.Same(items, items[0].Owner!.Items);
+            Assert.Same(items[0].Owner, items[1].Owner);
         }
 
         public class PrSetterOwnerDto
