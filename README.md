@@ -976,9 +976,10 @@ Default results are unchanged from 2.6.1: a reference back to an instance still 
 null, and an instance reached by two paths is copied once per path.
 
 `MaxObjectsPerCall` is new. One call throws `InvalidOperationException` once it has built
-1,000,000 objects. Counted: each object of a type that holds another object, and each element of
-a collection or dictionary built inside the result. The items of a list passed in count when
-their type holds another object. An object with only plain members is not counted on its own.
+1,000,000 objects. Every destination object the call builds is counted where it is constructed,
+the elements of its collections and dictionaries included. A root, or an item of a list passed
+in, with only plain members is the caller's choice and is not counted, except under a fluent map
+or a map onto an existing destination, which count everything they build.
 A tree or a list maps each object once, so a 100,000 node tree uses a tenth of the limit, and so
 do 20,000 orders with a customer and four lines each. Items that all point at one owner whose list
 holds them all need n(n + 1) copies, so about 1,000 such items reach it. There are two ways out:

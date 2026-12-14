@@ -589,21 +589,17 @@ namespace Mapsicle
             PathFrame frame;
             if (call is null)
             {
-                var root = new CallFrame(source, destination, parent, depth, isChecked);
+                var root = new CallFrame(source, destination, parent, depth, isChecked) { CountsRoot = tracked };
                 Mapper.FactoryCallOpened();
-                if (tracked) Charge(root);
                 frame = root;
             }
             else if (checksInstances && _preserve)
             {
-                Charge(call);
                 var state = _copies.GetValue(call, NewCopies);
                 frame = new ReusingFrame(source, destination, parent, depth, isChecked, call, Interlocked.Increment(ref state.Tick));
             }
             else
             {
-                // Any object with a nested one is counted: distinct types can multiply too.
-                if (tracked) Charge(call);
                 frame = new BudgetedFrame(source, destination, parent, depth, isChecked, call);
             }
 
@@ -634,16 +630,30 @@ namespace Mapsicle
         }
 
         /// <summary>
-        /// Counts the items of a list mapped inside a call, which were built without a frame each.
-        /// The items of the list a door was handed are not counted: the caller chose how many.
+        /// Counts one destination object about to be built, under the call on the path. An object
+        /// built directly under the call's own frame, its root or an item of the list passed in,
+        /// is the caller's own and is not counted.
         /// </summary>
-        private void ChargeMany(CallFrame call, int count)
+        private void ChargeBuilt()
         {
-            var limit = _options.MaxObjectsPerCall;
-            if (Interlocked.Add(ref call.Objects, count) <= limit) return;
+            var frame = _path.Value;
+            if (frame is null) return;
+            if (frame is CallFrame root)
+            {
+                if (!root.CountsRoot) return;
+                root.CountsRoot = false;
+                Charge(root);
+                return;
+            }
 
-            Trip(call, limit);
+            if (BudgetOf(frame) is { } call) Charge(call);
         }
+
+        private Expression Charged(Expression construction) =>
+            Expression.Block(construction.Type, Expression.Call(Expression.Constant(this), ChargeBuiltMethod), construction);
+
+        private static readonly MethodInfo ChargeBuiltMethod =
+            typeof(MapperInstance).GetMethod(nameof(ChargeBuilt), BindingFlags.NonPublic | BindingFlags.Instance)!;
 
         // Its own method: a lambda capturing the limit in Charge cost a closure on every count.
         private static void Trip(CallFrame call, int limit)
@@ -781,6 +791,9 @@ namespace Mapsicle
         private sealed class CallFrame : PathFrame
         {
             internal int Objects;
+
+            // The root, built under this frame, is counted once if it holds other objects.
+            internal bool CountsRoot;
 
             internal CallFrame(object source, Type destination, PathFrame? parent, int depth, bool isChecked)
                 : base(source, destination, parent, depth, isChecked)
@@ -1046,6 +1059,8 @@ namespace Mapsicle
 
                     if (!perItem)
                     {
+                        // Built under the list's frame: counted here when it holds other objects.
+                        if (itemTracked && BudgetOf(list) is { } itemCall) Charge(itemCall);
                         result.Add(itemMapper(item)!);
                         continue;
                     }
@@ -1070,7 +1085,6 @@ namespace Mapsicle
                     // Plain under the list's own frame, which carries the count. Under any other
                     // frame, such as an item of an outer list, the item's frame carries it itself.
                     var budget = BudgetOf(list)!;
-                    Charge(budget);
                     var open = list is CallFrame || list is BudgetedFrame
                         ? new PathFrame(item, typeof(T), list, depth, true)
                         : new BudgetedFrame(item, typeof(T), list, depth, true, budget);
@@ -1088,9 +1102,7 @@ namespace Mapsicle
                 }
 
                 if (_preserve) CountElements(list, result.Count);
-                // Built without a frame each. Counted inside a call, and in the list passed in when
-                // they hold other objects, as each would be mapped alone.
-                else if (!perItem && itemMapper != null && (call is null || itemTracked) && BudgetOf(context) is { } budget) ChargeMany(budget, result.Count);
+
             }
             finally
             {
@@ -1228,8 +1240,8 @@ namespace Mapsicle
                     }
                 }
                 var init = Expression.MemberInit(Expression.New(destType), bindings);
-                var body = Mapper.WithFilledCollections(
-                    WithCopyRegistered(init, sourceParam, sourceType, destType), sourceType, destType, typedSource);
+                var body = Charged(Mapper.WithFilledCollections(
+                    WithCopyRegistered(init, sourceParam, sourceType, destType), sourceType, destType, typedSource));
                 return Expression.Lambda<Func<object, T>>(body, sourceParam).Compile();
             }
 
@@ -1271,7 +1283,7 @@ namespace Mapsicle
                 var newExp = Expression.New(ctor, args);
                 var body = Mapper.CompleteConstructedDestination(
                     ctor, newExp, destProps, typedSource, sourceProps, BuildNestedMapCall);
-                body = WithCopyRegistered(body, sourceParam, sourceType, destType);
+                body = Charged(WithCopyRegistered(body, sourceParam, sourceType, destType));
                 return Expression.Lambda<Func<object, T>>(body, sourceParam).Compile();
             }
 
@@ -1409,8 +1421,6 @@ namespace Mapsicle
                 result[key] = entry.Value is null ? default! : MapTo<TValue>(entry.Value)!;
             }
 
-            // Inside a map, the entries are counted like the elements of a list.
-            if (result.Count > 0 && _path.Value is { Depth: > 0 } frame && BudgetOf(frame) is { } call) ChargeMany(call, result.Count);
             return result;
         }
 
