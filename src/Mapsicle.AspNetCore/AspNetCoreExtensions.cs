@@ -230,6 +230,7 @@ namespace Mapsicle.AspNetCore
             {
                 foreach (var item in source)
                 {
+                    Mapper.HandedIn(held, item);
                     var mappedItem = mapper.Map<TSource, TDest>(item);
                     if (mappedItem is not null)
                     {

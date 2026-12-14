@@ -621,6 +621,7 @@ namespace Mapsicle.Fluent
             var held = Mapper.HoldFluentCall(out var preserving);
             try
             {
+                Mapper.HandedIn(held, source);
                 return MapObject<TDest>(source);
             }
             finally
@@ -634,6 +635,7 @@ namespace Mapsicle.Fluent
             var held = Mapper.HoldFluentCall(out var preserving);
             try
             {
+                Mapper.HandedIn(held, source);
                 return MapDeclared<TSource, TDest>(source);
             }
             finally

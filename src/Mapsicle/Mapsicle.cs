@@ -1301,6 +1301,15 @@ namespace Mapsicle
         /// <summary>Marks the next object built as the caller's own, or not.</summary>
         private static void FreeNext(bool free) => _freeCount = free ? 1 : 0;
 
+        /// <summary>
+        /// For a door built on this one, such as the fluent mapper or an add-on's loop: the object
+        /// it was handed, mapped next, is the caller's own when it is plain, and is not counted.
+        /// </summary>
+        internal static void HandedIn(bool held, object? source)
+        {
+            if (held && source is not null) FreeNext(IsPlainType(source.GetType()));
+        }
+
         /// <summary>Hands the door's source to the code that maps it: a plain root is not counted.</summary>
         private static void KeepDoorSource(object source)
         {
@@ -3265,7 +3274,7 @@ namespace Mapsicle
                     if (!compiled.NeedsDepth)
                     {
                         // A plain item of the list passed in is the caller's: that many go uncounted.
-                        var plainTop = TakeRoot(source) && IsPlainType(source.GetType().GetGenericArguments()[0]);
+                        var plainTop = TakeRoot(source) && compiled.PlainItems;
                         if (plainTop) _freeCount = list.Count;
                         try
                         {
@@ -3312,10 +3321,14 @@ namespace Mapsicle
             internal readonly Delegate? Loop;
             internal readonly bool NeedsDepth;
 
-            internal ListLoop(Delegate? loop, bool needsDepth)
+            // The element type has only plain members, so each item builds one object.
+            internal readonly bool PlainItems;
+
+            internal ListLoop(Delegate? loop, bool needsDepth, bool plainItems = false)
             {
                 Loop = loop;
                 NeedsDepth = needsDepth;
+                PlainItems = plainItems;
             }
         }
 
@@ -3483,7 +3496,7 @@ namespace Mapsicle
                 result);
 
             return new ListLoop(
-                Expression.Lambda<Func<object, List<TDest>>>(body, sourceParam).Compile(), needsDepth);
+                Expression.Lambda<Func<object, List<TDest>>>(body, sourceParam).Compile(), needsDepth, IsPlainType(elementType));
         }
 
         /// <summary>
@@ -3769,9 +3782,11 @@ namespace Mapsicle
             if (source is null) return default;
 
             // A door like the others: a setter or constructor that maps shares this call's count.
+            // The object built from the dictionary is its root, not counted when it is plain.
             var held = HoldCall();
             try
             {
+                if (held && IsPlainType(typeof(T))) _freeCount = 1;
                 return MapDictionary<T>(source);
             }
             finally
