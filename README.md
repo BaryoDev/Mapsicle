@@ -976,7 +976,13 @@ Default results are unchanged from 2.6.1: a reference back to an instance still 
 null, and an instance reached by two paths is copied once per path.
 
 `MaxObjectsPerCall` is new. One call throws `InvalidOperationException` once it has built
-1,000,000 objects. Every destination object the call builds is counted where it is constructed,
+1,000,000 objects. The limit counts every object the mapper builds in one call, not only types
+that can reach themselves, so a healthy linear map over a million objects now throws by default:
+200,000 orders with five lines each build 1,200,000. The ways out are to raise
+`Mapper.MaxObjectsPerCall`, or `MapperOptions.MaxObjectsPerCall` for a `MapperFactory` mapper, or
+to turn on `PreserveReferences` where the graph shares instances.
+
+Each destination object is counted where it is constructed,
 the elements of its collections and dictionaries and the objects a registered generated mapper
 builds included. The root the call is handed, or an item or value of the list or dictionary it is
 handed, with only plain members is the caller's choice and is not counted. Anything deeper is,
@@ -984,13 +990,14 @@ such as the items of a list held in that list. A fluent map and a map onto an ex
 destination count everything they build.
 A tree or a list maps each object once, so a 100,000 node tree uses a tenth of the limit, and so
 do 20,000 orders with a customer and four lines each. Items that all point at one owner whose list
-holds them all need n(n + 1) copies, so about 1,000 such items reach it. There are two ways out:
+holds them all need n(n + 1) copies, so about 1,000 such items reach it.
 
 ```csharp
 Mapper.MaxObjectsPerCall = 5_000_000;  // raise the limit
-Mapper.PreserveReferences = true;      // or build each object once
+Mapper.PreserveReferences = true;      // or build each shared instance once
 
-var mapper = MapperFactory.Create(new MapperOptions { PreserveReferences = true });
+var mapper = MapperFactory.Create(new MapperOptions { MaxObjectsPerCall = 5_000_000 });
+var sharing = MapperFactory.Create(new MapperOptions { PreserveReferences = true });
 ```
 
 `PreserveReferences` is off by default. On, one call builds one destination object per source

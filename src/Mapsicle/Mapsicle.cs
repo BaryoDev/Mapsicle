@@ -1252,10 +1252,11 @@ namespace Mapsicle
               "references to objects already built and collection elements, with PreserveReferences on. " +
               "If the graph is meant to be this large, raise Mapper.MaxObjectsPerCall, or " +
               "MapperOptions.MaxObjectsPerCall for a MapperFactory mapper."
-            : $"[Mapsicle] One call built {limit:N0} objects, the MaxObjectsPerCall limit. A densely linked " +
-              "source graph has far more paths than objects, and each path is a copy. Either raise " +
-              "Mapper.MaxObjectsPerCall, or MapperOptions.MaxObjectsPerCall for a MapperFactory mapper, " +
-              "or turn on PreserveReferences to build each source object once.");
+            : $"[Mapsicle] One call built {limit:N0} objects, the MaxObjectsPerCall limit. Every object the " +
+              "mapper builds in one call is counted, so a large map reaches it, and so does a densely linked " +
+              "graph, where each path is a copy. Either raise Mapper.MaxObjectsPerCall, or " +
+              "MapperOptions.MaxObjectsPerCall for a MapperFactory mapper, or turn on PreserveReferences " +
+              "where the graph shares instances, to build each source object once.");
 
         /// <summary>
         /// Counts one destination object about to be built, or throws the limit instead. Every
