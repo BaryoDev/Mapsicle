@@ -7,6 +7,7 @@ class Mapsicle.Mapper
     public static Mapsicle.MapperCacheInfo CacheInfo()
     public static System.Action<System.String> Logger { get;set; }
     public static System.Boolean CoerceDictionaryValues { get;set; }
+    public static System.Boolean PreserveReferences { get;set; }
     public static System.Boolean UseLruCache { get;set; }
     public static System.Collections.Generic.Dictionary<System.String,System.Object> ToDictionary(System.Object source)
     public static System.Collections.Generic.List<System.String> GetUnmappedProperties<TSource,TDest>()
@@ -28,6 +29,7 @@ class Mapsicle.MapperFactory
 class Mapsicle.MapperOptions
     .ctor()
     public System.Action<System.String> Logger { get;set; }
+    public System.Boolean PreserveReferences { get;set; }
     public System.Int32 MaxCacheSize { get;set; }
     public System.Int32 MaxDepth { get;set; }
     public System.Int32 MaxObjectsPerCall { get;set; }

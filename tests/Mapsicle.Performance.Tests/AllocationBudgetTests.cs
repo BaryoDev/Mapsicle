@@ -247,6 +247,20 @@ namespace Mapsicle.Performance.Tests
         }
 
         [Fact]
+        public void FactorySingleMapOfATypeThatCanHoldItself_WithPreserveReferences_HasABudgetOfItsOwn()
+        {
+            // On, the call keeps a table of the objects it built, so a later reference to the same
+            // instance gets the same object: measured 529 B with the 32 B destination. Off, the
+            // budget above holds.
+            var factory = MapperFactory.Create(new MapperOptions { PreserveReferences = true });
+            var node = new LinkNode { Name = "n" };
+
+            var bytes = BytesPerCall(() => factory.MapTo<LinkNodeDto>(node));
+
+            Assert.True(bytes <= 600, $"Factory MapTo of a node with PreserveReferences allocated {bytes} B/call, budget 600 B");
+        }
+
+        [Fact]
         public void WarmMapping_DoesNotGrowTheCache()
         {
             Mapper.ClearCache();
