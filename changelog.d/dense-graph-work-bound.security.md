@@ -1,7 +1,9 @@
 - **A call now throws `InvalidOperationException` once it has built `MaxObjectsPerCall` objects
   (default 1,000,000).** Results under the limit are unchanged from 2.6.1. Every destination
   object the call builds is counted where it is constructed, collection and dictionary elements
-  included. A root, or an item of a list passed in, with only plain members is not counted. 20,000
+  included, and so are objects built by a registered generated mapper. The root a call is handed,
+  or an item or value of the list or dictionary it is handed, with only plain members is not
+  counted; the items of a list inside that list are. 20,000
   orders with a customer and four lines each use a tenth of the limit. A list of about 1,000 items that all point at one owner whose list holds
   them all reaches it, because each item's path through the owner is a copy: n(n + 1) in all.
   There are two ways out: raise `Mapper.MaxObjectsPerCall` or `MapperOptions.MaxObjectsPerCall`,

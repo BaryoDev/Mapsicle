@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using Mapsicle.Fluent;
 using Xunit;
@@ -172,6 +173,170 @@ namespace Mapsicle.Fluent.Tests
             }
 
             return false;
+        }
+
+        public class DfHold<T> { public T? Value { get; set; } }
+        public class DfHoldDto<T> : DfDto { public T? Value { get; set; } }
+
+        public class DfGen { public int X { get; set; } }
+        public class DfGenDto : DfDto { public int X { get; set; } }
+        public class DfGenNode { public List<DfGenNode> Kids { get; set; } = new(); }
+        public class DfGenNodeDto : DfDto { public List<DfGenNodeDto> Kids { get; set; } = new(); }
+
+        private static DfGenNode GenTree(int levels)
+        {
+            var node = new DfGenNode();
+            if (levels > 0) node.Kids = Enumerable.Range(0, 3).Select(_ => GenTree(levels - 1)).ToList();
+            return node;
+        }
+
+        private static readonly object GeneratedOnce = new();
+        private static bool _generated;
+
+        /// <summary>Generated pairs, registered as the source generator's module initializer would.</summary>
+        private static void RegisterGeneratedPairs()
+        {
+            lock (GeneratedOnce)
+            {
+                if (_generated) return;
+                Mapper.RegisterGenerated<DfGen, DfGenDto>(s => new DfGenDto { X = s.X }, requiresDepthTracking: false);
+                Mapper.RegisterGenerated<DfGenNode, DfGenNodeDto>(
+                    s => new DfGenNodeDto { Kids = s.Kids.MapTo<DfGenNode, DfGenNodeDto>() }, requiresDepthTracking: true);
+                _generated = true;
+            }
+        }
+
+        /// <summary>A shape: how to build its source, and its pair.</summary>
+        private sealed record Form(string Name, Type Source, Type Destination, Func<int, object> Make);
+
+        private static IEnumerable<Form> Forms()
+        {
+            static int N(int size) => size * 20;
+            yield return new Form("leaves", typeof(List<DfLeaf>), typeof(List<DfLeafDto>), size => Leaves(N(size)));
+            yield return new Form("array", typeof(DfLeaf[]), typeof(DfLeafDto[]), size => Leaves(N(size)).ToArray());
+            yield return new Form("dictionary", typeof(Dictionary<int, DfLeaf>), typeof(Dictionary<int, DfLeafDto>), size => Leaves(N(size)).ToDictionary(l => l.X));
+            yield return new Form("boxes", typeof(List<DfBox>), typeof(List<DfBoxDto>), size => Leaves(N(size)).Select(l => new DfBox { Leaf = l }).ToList());
+            yield return new Form("constructed", typeof(List<DfLeaf>), typeof(List<DfCtorLeafDto>), size => Leaves(N(size)));
+            yield return new Form("list of lists", typeof(List<List<DfLeaf>>), typeof(List<List<DfLeafDto>>), size => Enumerable.Range(0, size * 4).Select(_ => Leaves(5)).ToList());
+            yield return new Form("dictionary of lists", typeof(Dictionary<int, List<DfLeaf>>), typeof(Dictionary<int, List<DfLeafDto>>), size => Enumerable.Range(0, size * 4).ToDictionary(i => i, _ => Leaves(5)));
+            yield return new Form("list of arrays", typeof(List<DfLeaf[]>), typeof(List<DfLeafDto[]>), size => Enumerable.Range(0, size * 4).Select(_ => Leaves(5).ToArray()).ToList());
+            yield return new Form("list of dictionaries", typeof(List<Dictionary<int, DfLeaf>>), typeof(List<Dictionary<int, DfLeafDto>>), size => Enumerable.Range(0, size * 4).Select(_ => Leaves(5).ToDictionary(l => l.X)).ToList());
+            yield return new Form("graph", typeof(DfNode), typeof(DfNodeDto), size => Shape(Kind.Graph, size).Graph!);
+            yield return new Form("ladder", typeof(DfL0), typeof(DfL0Dto), size => Shape(Kind.Ladder, size).Ladder!);
+            yield return new Form("generated", typeof(List<DfGen>), typeof(List<DfGenDto>), size => Enumerable.Range(0, N(size)).Select(i => new DfGen { X = i }).ToList());
+            yield return new Form("generated tree", typeof(DfGenNode), typeof(DfGenNodeDto), size => GenTree(size < 5 ? 3 : 5));
+        }
+
+        public enum Placement { Root, Member, ListItem, DictionaryValue }
+
+        private static MethodInfo Find(string name, int arity, int parameters) =>
+            typeof(IMapper).GetMethods().Single(m => m.Name == name && m.GetGenericArguments().Length == arity && m.GetParameters().Length == parameters);
+
+        private static readonly MethodInfo UntypedMap = Find("Map", 1, 1);
+        private static readonly MethodInfo TypedMap = Find("Map", 2, 1);
+        private static readonly MethodInfo OntoMap = Find("Map", 2, 2);
+
+        /// <summary>A shape placed as the root, a member of a holder, a list item or a dictionary value.</summary>
+        private static (object Source, Type SourceType, Type DestType) Place(Form form, Placement placement, int size)
+        {
+            switch (placement)
+            {
+                case Placement.Root:
+                    return (form.Make(size), form.Source, form.Destination);
+                case Placement.Member:
+                    var holder = Activator.CreateInstance(typeof(DfHold<>).MakeGenericType(form.Source))!;
+                    holder.GetType().GetProperty("Value")!.SetValue(holder, form.Make(size));
+                    return (holder, holder.GetType(), typeof(DfHoldDto<>).MakeGenericType(form.Destination));
+                case Placement.ListItem:
+                    var list = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(form.Source))!;
+                    list.Add(form.Make(size));
+                    list.Add(form.Make(size));
+                    return (list, list.GetType(), typeof(List<>).MakeGenericType(form.Destination));
+                default:
+                    var dictionary = (IDictionary)Activator.CreateInstance(typeof(Dictionary<,>).MakeGenericType(typeof(int), form.Source))!;
+                    dictionary.Add(0, form.Make(size));
+                    dictionary.Add(1, form.Make(size));
+                    return (dictionary, dictionary.GetType(), typeof(Dictionary<,>).MakeGenericType(typeof(int), form.Destination));
+            }
+        }
+
+        private static IEnumerable<(string Door, Action<IMapper> Map)> DoorsFor(object source, Type sourceType, Type destType)
+        {
+            yield return ("untyped", m => UntypedMap.MakeGenericMethod(destType).Invoke(m, new[] { source }));
+            yield return ("typed", m => TypedMap.MakeGenericMethod(sourceType, destType).Invoke(m, new[] { source }));
+            if (!typeof(IEnumerable).IsAssignableFrom(destType) && destType.GetConstructor(Type.EmptyTypes) != null)
+            {
+                yield return ("onto", m => OntoMap.MakeGenericMethod(sourceType, destType).Invoke(m, new[] { source, Activator.CreateInstance(destType) }));
+            }
+        }
+
+        private static bool Stops(Action<IMapper> map, IMapper mapper, int limit)
+        {
+            var saved = Mapper.MaxObjectsPerCall;
+            Mapper.MaxObjectsPerCall = limit;
+            try
+            {
+                return Stops(() => map(mapper));
+            }
+            finally
+            {
+                Mapper.MaxObjectsPerCall = saved;
+            }
+        }
+
+        [Fact]
+        public void EveryShapeIsCountedWhereverItSits()
+        {
+            RegisterGeneratedPairs();
+            var savedPreserve = Mapper.PreserveReferences;
+            var savedLru = Mapper.UseLruCache;
+            var failures = new List<string>();
+            var cases = 0;
+            try
+            {
+                foreach (var form in Forms())
+                    foreach (var placement in Enum.GetValues(typeof(Placement)).Cast<Placement>())
+                        foreach (var size in new[] { 2, 10 })
+                            foreach (var preserve in new[] { false, true })
+                                foreach (var lru in new[] { false, true })
+                                    foreach (var everyPair in new[] { false, true })
+                                    {
+                                        Mapper.PreserveReferences = preserve;
+                                        Mapper.UseLruCache = lru;
+                                        var (source, sourceType, destType) = Place(form, placement, size);
+                                        var mapper = Configured(everyPair);
+                                        foreach (var (door, map) in DoorsFor(source, sourceType, destType))
+                                        {
+                                            cases++;
+                                            var name = $"{form.Name} as {placement} size {size} through {door} preserve={preserve} lru={lru} everyPair={everyPair}";
+                                            Built = 0;
+                                            map(mapper);
+                                            var built = Built;
+                                            if (built <= Slack + 1) continue;
+
+                                            var under = built - Slack - 1;
+                                            if (!Stops(map, mapper, under))
+                                            {
+                                                failures.Add($"{name}: built {built}, not stopped at {under}");
+                                                continue;
+                                            }
+
+                                            var third = Math.Max(1, built / 3);
+                                            Built = 0;
+                                            var stopped = Stops(map, mapper, third);
+                                            if (!stopped || Built > third + Slack) failures.Add($"{name}: built {Built} under a limit of {third}, stopped={stopped}");
+                                        }
+                                    }
+            }
+            finally
+            {
+                Mapper.PreserveReferences = savedPreserve;
+                Mapper.UseLruCache = savedLru;
+                Mapper.ClearCache();
+            }
+
+            Assert.True(cases >= 1_000, $"{cases} cases");
+            Assert.True(failures.Count == 0, $"{failures.Count} of {cases} cases:\n" + string.Join("\n", failures.Take(2000)));
         }
 
         // The roots a door is handed and builds at the top: the root, or each of two list items,

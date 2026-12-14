@@ -1159,9 +1159,7 @@ namespace Mapsicle
             var held = HoldCall();
             _preserving = false;
 
-            // A fluent map builds its own root, and what it builds under it may sit at the top of
-            // the core's depth, so all of it is counted.
-            if (held) _countsAtTop = true;
+            // A fluent map builds its own root, so all of it is counted: it marks nothing free.
             return held;
         }
 
@@ -1182,7 +1180,8 @@ namespace Mapsicle
             _limitHit = null;
             _tripForCall = null;
             _derivedRoot = null;
-            _countsAtTop = false;
+            _root = null;
+            _freeCount = 0;
             if (_preserving) ForgetCopies();
             _preserving = false;
             if (hit != null) ExceptionDispatchInfo.Capture(hit).Throw();
@@ -1223,6 +1222,7 @@ namespace Mapsicle
             HoldCall();
             try
             {
+                KeepDoorSource(source);
                 return MapTo<T>(source);
             }
             finally
@@ -1238,6 +1238,7 @@ namespace Mapsicle
             try
             {
                 if (_preserving && source!.GetType() != typeof(TSource)) _derivedRoot = source;
+                KeepDoorSource(source!);
                 return MapTo<TSource, TDest>(source);
             }
             finally
@@ -1258,21 +1259,54 @@ namespace Mapsicle
 
         /// <summary>
         /// Counts one destination object about to be built, or throws the limit instead. Every
-        /// compiled construction calls it first, so no path builds without counting. An object
-        /// built at the top of a call, a plain root or a plain item of the list passed in, is the
-        /// caller's own and is not counted.
+        /// construction calls it first, so no path builds without counting. The door's own plain
+        /// root, and a plain item or value of the collection passed in, is the caller's and is
+        /// not counted: the door says so for that one object just before it is built.
         /// </summary>
         internal static void ChargeBuilt()
         {
-            if (_mappingDepth == 0 && !_countsAtTop) return;
+            if (_freeCount > 0)
+            {
+                _freeCount--;
+                return;
+            }
+
+            if (!_callHeld && _mappingDepth == 0) return;
             if (_objectsInCall >= MaxObjectsPerCall) throw Trip();
             _objectsInCall++;
         }
 
-        // Set by a map onto a destination the caller built: everything it builds is under that
-        // root, so it is counted at the top too.
+        // How many objects about to be built are the door's own plain root or items.
         [ThreadStatic]
-        private static bool _countsAtTop;
+        private static int _freeCount;
+
+        // The collection the outermost door was handed, until the code mapping it takes it.
+        [ThreadStatic]
+        private static object? _root;
+
+        private static readonly ConcurrentDictionary<Type, bool> _plainTypes = new();
+
+        /// <summary>Whether a type holds no collection and no object, so mapping it builds one object.</summary>
+        internal static bool IsPlainType(Type type) =>
+            _plainTypes.GetOrAdd(type, static t => !IsCollection(t) && !HasNestedComplexTypes(t));
+
+        /// <summary>Whether this collection is the one the door was handed. Answers yes once.</summary>
+        private static bool TakeRoot(object source)
+        {
+            if (_root is null || !ReferenceEquals(source, _root)) return false;
+            _root = null;
+            return true;
+        }
+
+        /// <summary>Marks the next object built as the caller's own, or not.</summary>
+        private static void FreeNext(bool free) => _freeCount = free ? 1 : 0;
+
+        /// <summary>Hands the door's source to the code that maps it: a plain root is not counted.</summary>
+        private static void KeepDoorSource(object source)
+        {
+            if (IsPlainType(source.GetType())) _freeCount = 1;
+            else _root = source;
+        }
 
         private static readonly MethodInfo ChargeBuiltMethod =
             typeof(Mapper).GetMethod(nameof(ChargeBuilt), BindingFlags.NonPublic | BindingFlags.Static)!;
@@ -1650,8 +1684,15 @@ namespace Mapsicle
             System.Threading.Interlocked.Increment(ref _cacheGeneration);
         }
 
-        private static void ApplyGenerated<TSource, TDest>(Func<TSource, TDest> mapper, bool requiresDepthTracking)
+        private static void ApplyGenerated<TSource, TDest>(Func<TSource, TDest> generated, bool requiresDepthTracking)
         {
+            // A generated mapper builds in code this library never compiled, so its object is
+            // counted here, for the typed cache, the untyped one and every list loop reading them.
+            Func<TSource, TDest> mapper = source =>
+            {
+                ChargeBuilt();
+                return generated(source);
+            };
             TypedMapperCache<TSource, TDest>.Initialize(mapper, requiresDepthTracking);
 
             // The untyped door keys on the runtime type of the source, so a generated mapper for
@@ -2893,7 +2934,7 @@ namespace Mapsicle
             var held = HoldCall();
             try
             {
-                if (held) _countsAtTop = true;
+                // The caller built the destination, so everything under it is counted.
                 if (!typeof(TDestination).IsValueType)
                 {
                     if (held && _preserving) KeepRoot(source, destination);
@@ -3072,6 +3113,7 @@ namespace Mapsicle
 
             // Each item starts at depth zero, so the list holds one object count for all of them.
             var held = HoldCall();
+            if (held) _root = source;
             try
             {
                 return MapTypedList<TSource, TDest>(source, nested: !held);
@@ -3100,12 +3142,20 @@ namespace Mapsicle
             }
 
             RegisterList(source, typeof(List<TDest>), result, nested);
-            FillTypedList(source, result);
+            var plainTop = TakeRoot(source) && IsPlainType(typeof(TSource));
+            try
+            {
+                FillTypedList(source, result, plainTop);
+            }
+            finally
+            {
+                if (plainTop) _freeCount = 0;
+            }
 
             return CountElements(result);
         }
 
-        private static List<TDest> FillTypedList<TSource, TDest>(IEnumerable<TSource> source, List<TDest> result)
+        private static List<TDest> FillTypedList<TSource, TDest>(IEnumerable<TSource> source, List<TDest> result, bool plainTop)
         {
             // Read entry once for thread-safe access
             var entry = TypedMapperCache<TSource, TDest>.Entry;
@@ -3122,6 +3172,7 @@ namespace Mapsicle
                         continue;
                     }
                     // This will initialize the cache
+                    FreeNext(plainTop);
                     result.Add(first.MapTo<TSource, TDest>()!);
 
                     // Null again if a trim or clear on another thread reset the pair after the map
@@ -3138,6 +3189,7 @@ namespace Mapsicle
                         }
                         else
                         {
+                            FreeNext(plainTop);
                             result.Add(entry is null || entry.RequiresDepthTracking ? item.MapTo<TSource, TDest>()! : entry.CompiledMapper(item)!);
                         }
                     }
@@ -3158,6 +3210,7 @@ namespace Mapsicle
                 }
                 else
                 {
+                    FreeNext(plainTop);
                     result.Add(trackDepth ? item.MapTo<TSource, TDest>()! : mapper(item)!);
                 }
             }
@@ -3173,6 +3226,7 @@ namespace Mapsicle
 
             // Each item may start at depth zero, so the list holds one object count for all of them.
             var held = HoldCall();
+            if (held) _root = source;
             try
             {
                 return MapUntypedList<T>(source, nested: !held);
@@ -3197,7 +3251,7 @@ namespace Mapsicle
                 var result = new List<T>(array.Length);
                 RegisterList(source, typeof(List<T>), result, nested);
                 var cursor = new ArrayCursor(array);
-                MapItems(ref cursor, result, nested);
+                MapItems(ref cursor, result, TakeRoot(source));
                 return CountElements(result);
             }
 
@@ -3210,7 +3264,17 @@ namespace Mapsicle
                 {
                     if (!compiled.NeedsDepth)
                     {
-                        return CountElements(loop(source));
+                        // A plain item of the list passed in is the caller's: that many go uncounted.
+                        var plainTop = TakeRoot(source) && IsPlainType(source.GetType().GetGenericArguments()[0]);
+                        if (plainTop) _freeCount = list.Count;
+                        try
+                        {
+                            return CountElements(loop(source));
+                        }
+                        finally
+                        {
+                            if (plainTop) _freeCount = 0;
+                        }
                     }
 
                     // Mapping a collection is one level of nesting however many items it holds, so
@@ -3233,7 +3297,7 @@ namespace Mapsicle
                 var result = new List<T>(list.Count);
                 RegisterList(source, typeof(List<T>), result, nested);
                 var cursor = new ListCursor(list);
-                MapItems(ref cursor, result, nested);
+                MapItems(ref cursor, result, TakeRoot(source));
                 return CountElements(result);
             }
 
@@ -3459,7 +3523,7 @@ namespace Mapsicle
             try
             {
                 var cursor = new EnumeratorCursor(enumerator);
-                MapItems(ref cursor, result, nested);
+                MapItems(ref cursor, result, TakeRoot(source));
             }
             finally
             {
@@ -3520,9 +3584,11 @@ namespace Mapsicle
             public object? Current => _enumerator.Current;
         }
 
-        private static void MapItems<T, TCursor>(ref TCursor cursor, List<T> result, bool nested)
+        // top: the list is the one the door was handed, so its plain items are not counted.
+        private static void MapItems<T, TCursor>(ref TCursor cursor, List<T> result, bool top)
             where TCursor : struct, IItemCursor
         {
+            bool plainTop = false;
             Type? itemType = null;
             Func<object, T>? cachedMapper = null;
             bool depthHeld = false;
@@ -3560,6 +3626,7 @@ namespace Mapsicle
                     {
                         // Fall back to single-item MapTo which will cache the delegate. This
                         // adds the item, so it must not be mapped again by the loop body below.
+                        FreeNext(top && IsPlainType(itemType));
                         result.Add(item.MapTo<T>()!);
                         alreadyMapped = true;
 
@@ -3583,6 +3650,7 @@ namespace Mapsicle
                     // With PreserveReferences on, a collection item reached twice is one list, which
                     // only the entry point knows.
                     perItem = CanReachItself(itemType) || (_preserving && Reuses(itemType, typeof(T)));
+                    plainTop = top && IsPlainType(itemType);
 
                     if (!perItem && NeedsDepthTracking(itemType))
                     {
@@ -3602,6 +3670,7 @@ namespace Mapsicle
 
                     if (!alreadyMapped)
                     {
+                        FreeNext(plainTop);
                         result.Add(perItem ? item.MapTo<T>()! : cachedMapper(item)!);
                     }
                     break;
@@ -3628,10 +3697,12 @@ namespace Mapsicle
                     // still pays only one reference comparison.
                     else if (perItem || item.GetType() != itemType)
                     {
+                        FreeNext(top && IsPlainType(item.GetType()));
                         result.Add(item.MapTo<T>()!);
                     }
                     else
                     {
+                        FreeNext(plainTop);
                         result.Add(cachedMapper(item)!);
                     }
                 }
@@ -3929,12 +4000,28 @@ namespace Mapsicle
                 return result;
             }
 
-            foreach (System.Collections.DictionaryEntry entry in dictionary)
+            // A plain value of the dictionary passed in is the caller's, as a list's item is.
+            var top = TakeRoot(source);
+            try
             {
-                var key = entry.Key.MapTo<TKey>();
-                if (key is null) continue;
+                foreach (System.Collections.DictionaryEntry entry in dictionary)
+                {
+                    var key = entry.Key.MapTo<TKey>();
+                    if (key is null) continue;
 
-                result[key] = entry.Value is null ? default! : entry.Value.MapTo<TValue>()!;
+                    if (entry.Value is null)
+                    {
+                        result[key] = default!;
+                        continue;
+                    }
+
+                    FreeNext(top && IsPlainType(entry.Value.GetType()));
+                    result[key] = entry.Value.MapTo<TValue>()!;
+                }
+            }
+            finally
+            {
+                if (top) _freeCount = 0;
             }
 
             return result;
