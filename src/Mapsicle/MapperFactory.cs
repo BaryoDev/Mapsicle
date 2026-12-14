@@ -570,7 +570,7 @@ namespace Mapsicle
         {
             var depth = parent is null ? 0 : parent.Depth + 1;
             var sourceType = source.GetType();
-            var tracked = Mapper.TracksDepth(sourceType, out var checksInstances);
+            Mapper.TracksDepth(sourceType, out var checksInstances);
             var refusal = Refusal(parent, source, destination, depth, checksInstances);
             if (refusal != null)
             {
@@ -589,7 +589,7 @@ namespace Mapsicle
             PathFrame frame;
             if (call is null)
             {
-                var root = new CallFrame(source, destination, parent, depth, isChecked) { CountsRoot = tracked };
+                var root = new CallFrame(source, destination, parent, depth, isChecked) { Free = Mapper.IsPlainType(sourceType) ? 1 : 0 };
                 Mapper.FactoryCallOpened();
                 frame = root;
             }
@@ -630,24 +630,21 @@ namespace Mapsicle
         }
 
         /// <summary>
-        /// Counts one destination object about to be built, under the call on the path. An object
-        /// built directly under the call's own frame, its root or an item of the list passed in,
-        /// is the caller's own and is not counted.
+        /// Counts one destination object about to be built, under the call on the path. The door's
+        /// own plain root, or a plain item of the collection passed in, is the caller's and is not
+        /// counted: the door marks it on the call's frame just before it is built.
         /// </summary>
         private void ChargeBuilt()
         {
             var frame = _path.Value;
             if (frame is null) return;
-            if (frame is CallFrame root)
-            {
-                if (!root.CountsRoot) return;
-                root.CountsRoot = false;
-                Charge(root);
-                return;
-            }
-
+            if (frame is CallFrame root && Volatile.Read(ref root.Free) > 0 && Interlocked.Decrement(ref root.Free) >= 0) return;
             if (BudgetOf(frame) is { } call) Charge(call);
         }
+
+        /// <summary>The call's frame when this collection is what the call was handed, else null.</summary>
+        private static CallFrame? TopOf(PathFrame? frame, object source) =>
+            frame is CallFrame call && ReferenceEquals(call.Source, source) ? call : null;
 
         private Expression Charged(Expression construction) =>
             Expression.Block(construction.Type, Expression.Call(Expression.Constant(this), ChargeBuiltMethod), construction);
@@ -792,8 +789,9 @@ namespace Mapsicle
         {
             internal int Objects;
 
-            // The root, built under this frame, is counted once if it holds other objects.
-            internal bool CountsRoot;
+            // How many objects about to be built directly under this frame are the door's own
+            // plain root or items, which are not counted.
+            internal int Free;
 
             internal CallFrame(object source, Type destination, PathFrame? parent, int depth, bool isChecked)
                 : base(source, destination, parent, depth, isChecked)
@@ -989,7 +987,9 @@ namespace Mapsicle
 
             // Items that can lead back to their own type are checked one instance at a time.
             bool perItem = false;
-            bool itemTracked = false;
+
+            // The call's frame, when this list is what the call was handed and its items are plain.
+            CallFrame? plainTop = null;
             var context = _path.Value;
 
             // One count for every item, carried by a frame for the list. Items checked one at a
@@ -1020,6 +1020,7 @@ namespace Mapsicle
                     // different type. Map that item through its own delegate instead.
                     if (itemMapper is not null && item.GetType() != itemType)
                     {
+                        if (plainTop != null) plainTop.Free = 0;
                         if (call is null && (call = OpenCall(source, typeof(List<T>), context, onPath: false)) != null) list = call;
                         if (ReferenceEquals(list, context))
                         {
@@ -1048,19 +1049,20 @@ namespace Mapsicle
                         itemMapper = (Func<object, T>)_mapToCache.GetOrAdd(key, k => BuildMapToDelegate<T>(k.Item1, k.Item2));
                         // With PreserveReferences on, a collection item reached twice is one list.
                         perItem = Mapper.CanReachItself(itemType) || (_preserve && Mapper.SharesPair(itemType, typeof(T)));
-                        itemTracked = Mapper.TracksDepth(itemType, out _);
                         if ((call = OpenCall(source, typeof(List<T>), context, onPath: !perItem)) != null)
                         {
                             list = call;
                             if (!perItem) context = call;
                             if (_preserve) KeepRoot(call, source, result);
                         }
+
+                        if (!perItem && Mapper.IsPlainType(itemType)) plainTop = TopOf(context, source);
                     }
 
                     if (!perItem)
                     {
-                        // Built under the list's frame: counted here when it holds other objects.
-                        if (itemTracked && BudgetOf(list) is { } itemCall) Charge(itemCall);
+                        // Built under the list's frame, which counts it unless it is the caller's own.
+                        if (plainTop != null) plainTop.Free = 1;
                         result.Add(itemMapper(item)!);
                         continue;
                     }
@@ -1413,12 +1415,28 @@ namespace Mapsicle
             var result = new Dictionary<TKey, TValue>();
             if (source is not System.Collections.IDictionary dictionary) return result;
 
-            foreach (System.Collections.DictionaryEntry entry in dictionary)
+            // A plain value of the dictionary passed in is the caller's, as a list's item is.
+            var top = TopOf(_path.Value, source);
+            try
             {
-                var key = MapTo<TKey>(entry.Key);
-                if (key is null) continue;
+                foreach (System.Collections.DictionaryEntry entry in dictionary)
+                {
+                    var key = MapTo<TKey>(entry.Key);
+                    if (key is null) continue;
 
-                result[key] = entry.Value is null ? default! : MapTo<TValue>(entry.Value)!;
+                    if (entry.Value is null)
+                    {
+                        result[key] = default!;
+                        continue;
+                    }
+
+                    if (top != null) top.Free = Mapper.IsPlainType(entry.Value.GetType()) ? 1 : 0;
+                    result[key] = MapTo<TValue>(entry.Value)!;
+                }
+            }
+            finally
+            {
+                if (top != null) top.Free = 0;
             }
 
             return result;

@@ -977,9 +977,11 @@ null, and an instance reached by two paths is copied once per path.
 
 `MaxObjectsPerCall` is new. One call throws `InvalidOperationException` once it has built
 1,000,000 objects. Every destination object the call builds is counted where it is constructed,
-the elements of its collections and dictionaries included. A root, or an item of a list passed
-in, with only plain members is the caller's choice and is not counted, except under a fluent map
-or a map onto an existing destination, which count everything they build.
+the elements of its collections and dictionaries and the objects a registered generated mapper
+builds included. The root the call is handed, or an item or value of the list or dictionary it is
+handed, with only plain members is the caller's choice and is not counted. Anything deeper is,
+such as the items of a list held in that list. A fluent map and a map onto an existing
+destination count everything they build.
 A tree or a list maps each object once, so a 100,000 node tree uses a tenth of the limit, and so
 do 20,000 orders with a customer and four lines each. Items that all point at one owner whose list
 holds them all need n(n + 1) copies, so about 1,000 such items reach it. There are two ways out:
