@@ -267,10 +267,10 @@ namespace Mapsicle
         /// with no cycle at all. Without a limit such a graph ran until the process gave out. A
         /// call that reaches the limit throws <see cref="InvalidOperationException"/>.
         ///
-        /// Counted: each object of a type that holds another object, and each element of a
-        /// collection or dictionary built inside the result. The items of a list passed in count
-        /// when their type holds another object. An object with only plain members is not
-        /// counted on its own: it is a member of a counted object, a fixed number per object.
+        /// Every destination object the call builds is counted where it is constructed, the
+        /// elements of its collections and dictionaries included. A root, or an item of a list
+        /// passed in, with only plain members is the caller's choice and is not counted, except
+        /// under a fluent map or a map onto an existing destination, which count everything.
         ///
         /// One call is the outermost one and everything under it, whatever its types: every item
         /// of a collection passed in, every member of an object mapped onto an existing
@@ -663,8 +663,9 @@ namespace Mapsicle
         /// <summary>Enters one level for a mapper built on this one, counting the object it builds.</summary>
         internal static bool IncrementDepthCounted(object source)
         {
-            CountOne();
-            return IncrementDepth(source);
+            var entered = IncrementDepth(source);
+            if (entered) ChargeBuilt();
+            return entered;
         }
 
         /// <summary>
@@ -673,13 +674,7 @@ namespace Mapsicle
         /// </summary>
         internal static bool IncrementDepth(object source, object scope, bool checksInstances, bool counts)
         {
-            if (!checksInstances)
-            {
-                // Distinct types can still multiply: thirty of them, each with two members that
-                // lead to one object of the next, have 2^30 paths and no cycle.
-                if (counts) CountOne();
-                return IncrementDepth(source);
-            }
+            if (!checksInstances) return IncrementDepth(source);
 
             var steps = _stepsOnPath ??= new Dictionary<PathStep, long>(PathStepIdentity.Instance);
             var step = new PathStep(source, scope);
@@ -706,7 +701,6 @@ namespace Mapsicle
             {
                 steps.Add(step, ++_tick);
                 _mappingDepth++;
-                _objectsInCall++;
             }
 
             return entered;
@@ -1164,6 +1158,10 @@ namespace Mapsicle
             preserving = _preserving;
             var held = HoldCall();
             _preserving = false;
+
+            // A fluent map builds its own root, and what it builds under it may sit at the top of
+            // the core's depth, so all of it is counted.
+            if (held) _countsAtTop = true;
             return held;
         }
 
@@ -1184,6 +1182,7 @@ namespace Mapsicle
             _limitHit = null;
             _tripForCall = null;
             _derivedRoot = null;
+            _countsAtTop = false;
             if (_preserving) ForgetCopies();
             _preserving = false;
             if (hit != null) ExceptionDispatchInfo.Capture(hit).Throw();
@@ -1257,36 +1256,30 @@ namespace Mapsicle
               "Mapper.MaxObjectsPerCall, or MapperOptions.MaxObjectsPerCall for a MapperFactory mapper, " +
               "or turn on PreserveReferences to build each source object once.");
 
-        /// <summary>Counts one object for the call, or throws the limit before it is built.</summary>
-        private static void CountOne()
+        /// <summary>
+        /// Counts one destination object about to be built, or throws the limit instead. Every
+        /// compiled construction calls it first, so no path builds without counting. An object
+        /// built at the top of a call, a plain root or a plain item of the list passed in, is the
+        /// caller's own and is not counted.
+        /// </summary>
+        internal static void ChargeBuilt()
         {
+            if (_mappingDepth == 0 && !_countsAtTop) return;
             if (_objectsInCall >= MaxObjectsPerCall) throw Trip();
             _objectsInCall++;
         }
 
-        /// <summary>Counts the elements of a collection built inside the call.</summary>
-        private static void CountMany(int count)
-        {
-            if ((long)_objectsInCall + count > MaxObjectsPerCall)
-            {
-                _objectsInCall = MaxObjectsPerCall;
-                throw Trip();
-            }
+        // Set by a map onto a destination the caller built: everything it builds is under that
+        // root, so it is counted at the top too.
+        [ThreadStatic]
+        private static bool _countsAtTop;
 
-            _objectsInCall += count;
-        }
+        private static readonly MethodInfo ChargeBuiltMethod =
+            typeof(Mapper).GetMethod(nameof(ChargeBuilt), BindingFlags.NonPublic | BindingFlags.Static)!;
 
-        /// <summary>
-        /// Counts the elements of a list built inside the call that were not counted one at a
-        /// time, which is any list but the one a door was handed. With PreserveReferences on, the
-        /// rule of that setting counts them instead.
-        /// </summary>
-        private static List<T> Counted<T>(List<T> list, bool nested)
-        {
-            if (_preserving) return CountElements(list);
-            if (nested && list.Count > 0) CountMany(list.Count);
-            return list;
-        }
+        /// <summary>A construction that counts its object first.</summary>
+        internal static Expression Charged(Expression construction) =>
+            Expression.Block(construction.Type, Expression.Call(ChargeBuiltMethod), construction);
 
         /// <summary>Records the limit for this thread's call, then throws it.</summary>
         private static Exception Trip() => _limitHit = TooManyObjects(MaxObjectsPerCall, _preserving);
@@ -2313,8 +2306,8 @@ namespace Mapsicle
                 }
 
                 var init = Expression.MemberInit(Expression.New(destType), bindings);
-                var body = WithFilledCollections(
-                    WithCopyRegistered(init, sourceParam, sourceType, destType), sourceType, destType, sourceParam);
+                var body = Charged(WithFilledCollections(
+                    WithCopyRegistered(init, sourceParam, sourceType, destType), sourceType, destType, sourceParam));
                 return Expression.Lambda<Func<TSource, TDest>>(body, sourceParam).Compile();
             }
 
@@ -2479,7 +2472,7 @@ namespace Mapsicle
                 var newExp = Expression.New(ctor, args);
                 var body = CompleteConstructedDestination(
                     ctor, newExp, GetCachedWritableProperties(destType), sourceParam, sourceProps, BuildNestedMapCall);
-                body = WithCopyRegistered(body, sourceParam, typeof(TSource), destType);
+                body = Charged(WithCopyRegistered(body, sourceParam, typeof(TSource), destType));
                 return Expression.Lambda<Func<TSource, TDest>>(body, sourceParam).Compile();
             }
 
@@ -2684,8 +2677,8 @@ namespace Mapsicle
             var memberInit = TryBuildMemberInit(sourceType, destType, typedSource, sourceParam, isSourceVisible);
             if (memberInit != null)
             {
-                var body = WithFilledCollections(
-                    WithCopyRegistered(memberInit, sourceParam, sourceType, destType), sourceType, destType, typedSource);
+                var body = Charged(WithFilledCollections(
+                    WithCopyRegistered(memberInit, sourceParam, sourceType, destType), sourceType, destType, typedSource));
                 return Expression.Lambda<Func<object, T>>(body, sourceParam).Compile();
             }
 
@@ -2819,8 +2812,8 @@ namespace Mapsicle
                 }
             }
             var newExp = Expression.New(ctor, args);
-            var body = CompleteConstructedDestination(
-                ctor, newExp, GetCachedWritableProperties(destType), typedSource, sourceProps, nestedMapCall, memberRule);
+            var body = Charged(CompleteConstructedDestination(
+                ctor, newExp, GetCachedWritableProperties(destType), typedSource, sourceProps, nestedMapCall, memberRule));
             if (afters is null) return body;
 
             var built = Expression.Variable(destType, "built");
@@ -2900,6 +2893,7 @@ namespace Mapsicle
             var held = HoldCall();
             try
             {
+                if (held) _countsAtTop = true;
                 if (!typeof(TDestination).IsValueType)
                 {
                     if (held && _preserving) KeepRoot(source, destination);
@@ -3108,8 +3102,7 @@ namespace Mapsicle
             RegisterList(source, typeof(List<TDest>), result, nested);
             FillTypedList(source, result);
 
-            // An item of a type with a nested object was counted as it was mapped.
-            return Counted(result, nested && !NeedsDepthTracking(typeof(TSource)));
+            return CountElements(result);
         }
 
         private static List<TDest> FillTypedList<TSource, TDest>(IEnumerable<TSource> source, List<TDest> result)
@@ -3215,10 +3208,9 @@ namespace Mapsicle
                 var compiled = _preserving && (!nested || IsOwnStep(source, typeof(List<T>))) ? null : GetCompiledListLoop<T>(source.GetType());
                 if (compiled?.Loop is Func<object, List<T>> loop)
                 {
-                    // The loop builds each element itself, so none of them was counted.
                     if (!compiled.NeedsDepth)
                     {
-                        return Counted(loop(source), nested);
+                        return CountElements(loop(source));
                     }
 
                     // Mapping a collection is one level of nesting however many items it holds, so
@@ -3229,9 +3221,7 @@ namespace Mapsicle
                     {
                         try
                         {
-                            // Elements that hold other objects, built inline: each is counted
-                            // as it would be mapped alone.
-                            return Counted(loop(source), nested: true);
+                            return CountElements(loop(source));
                         }
                         finally
                         {
@@ -3385,7 +3375,7 @@ namespace Mapsicle
                 if (memberInit is null) return new ListLoop(null, needsDepth);
                 if (!destType.IsAssignableFrom(memberInit.Type)) return new ListLoop(null, needsDepth);
 
-                mapped = Expression.Convert(memberInit, typeof(TDest));
+                mapped = Expression.Convert(Charged(memberInit), typeof(TDest));
             }
 
             var fallback = Expression.Call(
@@ -3646,12 +3636,6 @@ namespace Mapsicle
                     }
                 }
 
-                // Items not entered one at a time: counted inside a call, and in the list passed
-                // in when they hold other objects, as each would be mapped alone.
-                if (!perItem && itemType != null && !_preserving && _callHeld && result.Count > 0 && (nested || NeedsDepthTracking(itemType)))
-                {
-                    CountMany(result.Count);
-                }
             }
             finally
             {
@@ -3793,6 +3777,7 @@ namespace Mapsicle
 
             if (type.IsValueType || type.GetConstructor(Type.EmptyTypes) != null)
             {
+                ChargeBuilt();
                 return Activator.CreateInstance<T>();
             }
 
@@ -3952,8 +3937,6 @@ namespace Mapsicle
                 result[key] = entry.Value is null ? default! : entry.Value.MapTo<TValue>()!;
             }
 
-            // Inside a map, the entries are counted like the elements of a list.
-            if (_callHeld && _mappingDepth > 0 && result.Count > 0) CountMany(result.Count);
             return result;
         }
 

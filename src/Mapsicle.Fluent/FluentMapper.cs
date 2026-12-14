@@ -1285,6 +1285,7 @@ namespace Mapsicle.Fluent
             bool usedFactory = false;
             if (factory != null)
             {
+                Mapper.ChargeBuilt();
                 result = (TDest)factory(source);
                 usedFactory = true;
             }
@@ -1359,6 +1360,7 @@ namespace Mapsicle.Fluent
             var typeMap = plan.TypeMap;
             var factory = typeMap?.GetConstructorFactory();
 
+            if (factory != null) Mapper.ChargeBuilt();
             object? boxed = factory != null ? factory(source)
                 : plan.Whole != null ? plan.Whole(source)
                 : source.MapTo<TDest>();
@@ -1475,7 +1477,7 @@ namespace Mapsicle.Fluent
             // still being mapped onto another destination from a hook, which makes that
             // destination its copy.
             internal bool Enter(object source) =>
-                Step is null || CopiesOnce ? Mapper.IncrementDepthCounted(source) : Mapper.IncrementDepth(source, Step, true);
+                Step is null || CopiesOnce ? Mapper.IncrementDepth(source) : Mapper.IncrementDepth(source, Step, true);
 
             internal void Leave(object source)
             {
@@ -1742,7 +1744,7 @@ namespace Mapsicle.Fluent
         /// </remarks>
         private TDest? MapCounted<TDest>(object source, Type sourceType, OverridePlan plan)
         {
-            if (!Mapper.IncrementDepthCounted(source)) return default;
+            if (!Mapper.IncrementDepth(source)) return default;
 
             try
             {
@@ -1963,7 +1965,7 @@ namespace Mapsicle.Fluent
 
                 try
                 {
-                    return Expression.Lambda<Func<TDest>>(Expression.New(type)).Compile();
+                    return Expression.Lambda<Func<TDest>>(Mapper.Charged(Expression.New(type))).Compile();
                 }
                 catch
                 {
