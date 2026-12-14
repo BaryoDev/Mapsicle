@@ -2122,9 +2122,15 @@ namespace Mapsicle.Fluent
                 Type? keyResolvedFor = null;
                 OverridePlan? keyPlan = null;
 
+                // An entry is counted when nothing built was counted for it, settled once its map
+                // has returned: the previous one here, the last one after the loop.
+                var settle = false;
+                var mark = 0;
                 foreach (System.Collections.DictionaryEntry entry in source)
                 {
-                    Mapper.ChargeElement();
+                    if (settle) Mapper.ChargeUnbuilt(mark);
+                    settle = true;
+                    mark = Mapper.ChargeMark;
                     var keyType = entry.Key.GetType();
                     if (!ReferenceEquals(keyType, keyResolvedFor))
                     {
@@ -2163,6 +2169,7 @@ namespace Mapsicle.Fluent
                         : mapper.MapInternal<TValue>(entry.Value, valueType, plan)!;
                 }
 
+                if (settle) Mapper.ChargeUnbuilt(mark);
                 return result;
             }
 
@@ -2207,9 +2214,16 @@ namespace Mapsicle.Fluent
 
                 return result;
 
+                // An element is counted when nothing built was counted for it, so one object costs one.
                 void Append(object? item)
                 {
-                    Mapper.ChargeElement();
+                    var mark = Mapper.ChargeMark;
+                    AppendOne(item);
+                    Mapper.ChargeUnbuilt(mark);
+                }
+
+                void AppendOne(object? item)
+                {
                     if (item is null)
                     {
                         result.Add(default!);
@@ -3262,9 +3276,15 @@ namespace Mapsicle.Fluent
                 Type? resolvedFor = null;
                 OverridePlan? plan = null;
 
+                // An element is counted when nothing built was counted for it, settled once its map
+                // has returned: the previous one here, the last one after the loop.
+                var settle = false;
+                var mark = 0;
                 foreach (var item in source)
                 {
-                    Mapper.ChargeElement();
+                    if (settle) Mapper.ChargeUnbuilt(mark);
+                    settle = true;
+                    mark = Mapper.ChargeMark;
                     if (item is null)
                     {
                         destination.Add(default!);
@@ -3283,6 +3303,8 @@ namespace Mapsicle.Fluent
                         ? same
                         : _mapper.MapInternal<TDest>(item, itemType, plan)!);
                 }
+
+                if (settle) Mapper.ChargeUnbuilt(mark);
             }
         }
 

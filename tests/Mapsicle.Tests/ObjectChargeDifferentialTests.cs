@@ -118,7 +118,7 @@ namespace Mapsicle.Tests
             return root;
         }
 
-        private static void Map(DfDoor door, DfRoot root, int? limit, bool preserve, IMapperInstance? factory)
+        private static object? Map(DfDoor door, DfRoot root, int? limit, bool preserve, IMapperInstance? factory)
         {
             factory ??= MapperFactory.Create(new MapperOptions { MaxObjectsPerCall = limit ?? Mapper.DefaultMaxObjectsPerCall, PreserveReferences = preserve });
             var saved = Mapper.MaxObjectsPerCall;
@@ -127,15 +127,17 @@ namespace Mapsicle.Tests
             {
                 switch (door)
                 {
-                    case DfDoor.CoreUntyped: Mapper.MapTo<DfRootDto>(root); break;
-                    case DfDoor.CoreTyped: root.MapTo<DfRoot, DfRootDto>(); break;
-                    case DfDoor.CoreOnto: root.Map(new DfRootDto()); break;
-                    case DfDoor.CoreList: ((IEnumerable)new List<DfRoot> { root, root }).MapTo<DfRootDto>(); break;
-                    case DfDoor.CoreTypedList: new List<DfRoot> { root, root }.MapTo<DfRoot, DfRootDto>(); break;
-                    case DfDoor.FactoryUntyped: factory.MapTo<DfRootDto>(root); break;
-                    case DfDoor.FactoryOnto: factory.Map(root, new DfRootDto()); break;
-                    case DfDoor.FactoryList: factory.MapTo<DfRootDto>((IEnumerable)new List<DfRoot> { root, root }); break;
+                    case DfDoor.CoreUntyped: return Mapper.MapTo<DfRootDto>(root);
+                    case DfDoor.CoreTyped: return root.MapTo<DfRoot, DfRootDto>();
+                    case DfDoor.CoreOnto: return root.Map(new DfRootDto());
+                    case DfDoor.CoreList: return ((IEnumerable)new List<DfRoot> { root, root }).MapTo<DfRootDto>();
+                    case DfDoor.CoreTypedList: return new List<DfRoot> { root, root }.MapTo<DfRoot, DfRootDto>();
+                    case DfDoor.FactoryUntyped: return factory.MapTo<DfRootDto>(root);
+                    case DfDoor.FactoryOnto: return factory.Map(root, new DfRootDto());
+                    case DfDoor.FactoryList: return factory.MapTo<DfRootDto>((IEnumerable)new List<DfRoot> { root, root });
                 }
+
+                return null;
             }
             finally
             {
@@ -185,8 +187,18 @@ namespace Mapsicle.Tests
 
                                         if (!warm) Mapper.ClearCache();
                                         Built = 0;
-                                        Map(door, root, null, preserve, factory);
+                                        var result = Map(door, root, null, preserve, factory);
                                         var built = Built;
+
+                                        // What was built and what had no object built for it: the call counted no more.
+                                        if (!warm) Mapper.ClearCache();
+                                        var over = built + Unbuilt(result) + Slack;
+                                        if (Stops(() => Map(door, root, over, preserve, warm ? Limited(over, preserve, kind) : null)))
+                                        {
+                                            failures.Add($"{name}: built {built}, stopped at {over}, so something was counted twice");
+                                            continue;
+                                        }
+
                                         if (built <= Slack + 1) continue;
 
                                         // Just under what was built: the call counted at least that much, so it stops.
@@ -301,7 +313,7 @@ namespace Mapsicle.Tests
         private static readonly MethodInfo FactoryOnto = Find(typeof(IMapperInstance), "Map", 1, p => p.Length == 2 && p[0].ParameterType == typeof(object));
 
         /// <summary>The doors a placed shape can go through, each a map of one call.</summary>
-        private static IEnumerable<(string Door, Action<IMapperInstance> Map)> DoorsFor(object source, Type sourceType, Type destType)
+        private static IEnumerable<(string Door, Func<IMapperInstance, object?> Map)> DoorsFor(object source, Type sourceType, Type destType)
         {
             yield return ("core object", _ => CoreObject.MakeGenericMethod(destType).Invoke(null, new[] { source }));
             yield return ("core typed", _ => CoreTyped.MakeGenericMethod(sourceType, destType).Invoke(null, new[] { source }));
@@ -351,7 +363,7 @@ namespace Mapsicle.Tests
             }
         }
 
-        private static bool Stops(Action<IMapperInstance> map, IMapperInstance factory, int limit)
+        private static bool Stops(Func<IMapperInstance, object?> map, IMapperInstance factory, int limit)
         {
             var saved = Mapper.MaxObjectsPerCall;
             Mapper.MaxObjectsPerCall = limit;
@@ -363,6 +375,56 @@ namespace Mapsicle.Tests
             {
                 Mapper.MaxObjectsPerCall = saved;
             }
+        }
+
+        /// <summary>
+        /// The most a result may cost beyond the objects it built: each collection element with no
+        /// object built for it, such as a null, a converted scalar or a refused repeat, and each
+        /// reference to an object the call had already built. A test object built once costs
+        /// one, so a call charged more than this charged some object twice.
+        /// </summary>
+        private static int Unbuilt(object? result)
+        {
+            var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+
+            int Member(object? value) =>
+                value is DfDto dto ? Visit(dto)
+                : value is IEnumerable collection && value is not string ? Elements(collection)
+                : 0;
+
+            int Element(object? value) =>
+                value is DfDto dto ? Visit(dto)
+                : value is IEnumerable collection && value is not string ? 1 + Elements(collection)
+                : 1;
+
+            int Elements(IEnumerable collection)
+            {
+                var sum = 0;
+                if (collection is IDictionary dictionary)
+                {
+                    foreach (var value in dictionary.Values) sum += Element(value);
+                }
+                else
+                {
+                    foreach (var value in collection) sum += Element(value);
+                }
+
+                return sum;
+            }
+
+            int Visit(DfDto dto)
+            {
+                if (!seen.Add(dto)) return 1;
+                var sum = 0;
+                foreach (var property in dto.GetType().GetProperties())
+                {
+                    if (property.GetIndexParameters().Length == 0) sum += Member(property.GetValue(dto));
+                }
+
+                return sum;
+            }
+
+            return Member(result);
         }
 
         /// <summary>How many elements the lazy sources of one case have handed out.</summary>
@@ -437,6 +499,11 @@ namespace Mapsicle.Tests
                                     if (ConvertsNothing(door, sourceType)) continue;
                                     cases++;
                                     var name = $"{form.Name} as {placement} through {door} preserve={preserve} lru={lru}";
+                                    Built = 0;
+                                    var result = map(MapperFactory.Create(new MapperOptions { PreserveReferences = preserve }));
+                                    var over = Built + Unbuilt(result) + Slack;
+                                    if (Stops(map, MapperFactory.Create(new MapperOptions { MaxObjectsPerCall = over, PreserveReferences = preserve }), over))
+                                        failures.Add($"{name}: stopped at {over}, so something was counted twice");
                                     var factory = MapperFactory.Create(new MapperOptions { MaxObjectsPerCall = limit, PreserveReferences = preserve });
                                     pulled.Count = 0;
                                     if (!Stops(map, factory, limit)) failures.Add($"{name}: {Scalars} elements converted under a limit of {limit}");
@@ -531,7 +598,7 @@ namespace Mapsicle.Tests
         }
 
         /// <summary>Whether the map stops with the static limit set apart from the factory's.</summary>
-        private static bool StopsUnderStatic(Action<IMapperInstance> map, IMapperInstance factory, int staticLimit)
+        private static bool StopsUnderStatic(Func<IMapperInstance, object?> map, IMapperInstance factory, int staticLimit)
         {
             var saved = Mapper.MaxObjectsPerCall;
             Mapper.MaxObjectsPerCall = staticLimit;
@@ -583,6 +650,12 @@ namespace Mapsicle.Tests
                                     cases++;
                                     var name = $"{formName} {(asItem ? "as a list item" : "as the root")} through {door} preserve={preserve} lru={lru}";
 
+                                    Built = 0;
+                                    var result = map(MapperFactory.Create(new MapperOptions { PreserveReferences = preserve }));
+                                    var over = Built + Unbuilt(result) + Slack;
+                                    if (StopsUnderStatic(map, MapperFactory.Create(new MapperOptions { MaxObjectsPerCall = over, PreserveReferences = preserve }), over))
+                                        failures.Add($"{name}: stopped at {over}, so something was counted twice");
+
                                     // Only the mapper that owns the call has the low limit: the other's is the default.
                                     var owned = door.StartsWith("factory", StringComparison.Ordinal);
                                     var factory = MapperFactory.Create(new MapperOptions
@@ -631,6 +704,60 @@ namespace Mapsicle.Tests
             {
                 Mapper.PreserveReferences = savedPreserve;
             }
+        }
+
+        public class DfOrder { public List<DfLeaf> Lines { get; set; } = new(); }
+        public class DfOrderDto : DfDto { public List<DfLeafDto> Lines { get; set; } = new(); }
+
+        /// <summary>Whether the map runs whole under this limit, static and factory alike.</summary>
+        private static bool MapsUnder(int limit, Func<IMapperInstance, object?> map) =>
+            !Stops(map, MapperFactory.Create(new MapperOptions { MaxObjectsPerCall = limit }), limit);
+
+        [Fact]
+        public void EachObjectBuiltCostsOneWhereverItSits()
+        {
+            var savedLru = Mapper.UseLruCache;
+            var failures = new List<string>();
+            try
+            {
+                foreach (var lru in new[] { false, true })
+                {
+                    Mapper.UseLruCache = lru;
+                    Mapper.ClearCache();
+
+                    // A list of 1,000 plain items costs 1,000, so the default admits a million.
+                    var leaves = Leaves(1_000);
+                    foreach (var (door, map) in DoorsFor(leaves, typeof(List<DfLeaf>), typeof(List<DfLeafDto>)))
+                    {
+                        if (ConvertsNothing(door, typeof(List<DfLeaf>))) continue;
+                        if (!MapsUnder(1_000, map)) failures.Add($"1,000 leaves through {door} lru={lru}: stopped at 1,000");
+                        if (MapsUnder(999, map)) failures.Add($"1,000 leaves through {door} lru={lru}: not stopped at 999");
+                    }
+
+                    // An order with five lines costs six.
+                    var orders = Enumerable.Range(0, 10).Select(_ => new DfOrder { Lines = Leaves(5) }).ToList();
+                    foreach (var (door, map) in DoorsFor(orders, typeof(List<DfOrder>), typeof(List<DfOrderDto>)))
+                    {
+                        if (ConvertsNothing(door, typeof(List<DfOrder>))) continue;
+                        if (!MapsUnder(60, map)) failures.Add($"10 orders through {door} lru={lru}: stopped at 60");
+                        if (MapsUnder(59, map)) failures.Add($"10 orders through {door} lru={lru}: not stopped at 59");
+                    }
+                }
+
+                // Each converted scalar has no object built for it and costs one, so two million throw.
+                var ints = new DfHold<List<int>> { Value = Enumerable.Range(0, 2_000_000).ToList() };
+                foreach (var (door, map) in DoorsFor(ints, ints.GetType(), typeof(DfHoldDto<List<long>>)))
+                {
+                    if (MapsUnder(Mapper.DefaultMaxObjectsPerCall, map)) failures.Add($"2,000,000 ints through {door}: not stopped by the default");
+                }
+            }
+            finally
+            {
+                Mapper.UseLruCache = savedLru;
+                Mapper.ClearCache();
+            }
+
+            Assert.True(failures.Count == 0, string.Join("\n", failures));
         }
 
         private static IEnumerable<DfLeaf?> LazyNullsThenLeaves(Pulled pulled, int nulls, int leaves)
@@ -718,9 +845,9 @@ namespace Mapsicle.Tests
                                             var slack = free + Slack;
                                             if (!warm) Mapper.ClearCache();
                                             Built = 0;
-                                            map(MapperFactory.Create(new MapperOptions { PreserveReferences = preserve }));
+                                            var result = map(MapperFactory.Create(new MapperOptions { PreserveReferences = preserve }));
                                             var built = Built;
-                                            if (built <= slack + 1) continue;
+                                            var over = built + Unbuilt(result) + slack;
 
                                             IMapperInstance Factory(int limit)
                                             {
@@ -732,6 +859,14 @@ namespace Mapsicle.Tests
                                                 return factory;
                                             }
 
+                                            if (!warm) Mapper.ClearCache();
+                                            if (Stops(map, Factory(over), over))
+                                            {
+                                                failures.Add($"{name}: built {built}, stopped at {over}, so something was counted twice");
+                                                continue;
+                                            }
+
+                                            if (built <= slack + 1) continue;
                                             if (!warm) Mapper.ClearCache();
                                             var under = built - slack - 1;
                                             if (!Stops(map, Factory(under), under))

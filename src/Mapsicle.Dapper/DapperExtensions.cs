@@ -416,8 +416,9 @@ namespace Mapsicle.Dapper
                     var target = new List<TDest>(list.Count);
                     for (var i = 0; i < list.Count; i++)
                     {
-                        Mapper.ChargeElement();
+                        var mark = Mapper.ChargeMark;
                         target.Add(MapRow<TDest>(list[i]));
+                        Mapper.ChargeUnbuilt(mark);
                     }
                     return target;
                 }
@@ -425,8 +426,9 @@ namespace Mapsicle.Dapper
                 var result = rows is ICollection<TSource> collection ? new List<TDest>(collection.Count) : new List<TDest>();
                 foreach (var row in rows)
                 {
-                    Mapper.ChargeElement();
+                    var mark = Mapper.ChargeMark;
                     result.Add(MapRow<TDest>(row));
+                    Mapper.ChargeUnbuilt(mark);
                 }
                 return result;
             }
@@ -447,8 +449,9 @@ namespace Mapsicle.Dapper
                     var target = new List<TDest>(list.Count);
                     for (var i = 0; i < list.Count; i++)
                     {
-                        Mapper.ChargeElement();
+                        var mark = Mapper.ChargeMark;
                         target.Add(mapper.Map<TSource, TDest>(list[i])!);
+                        Mapper.ChargeUnbuilt(mark);
                     }
                     return target;
                 }
@@ -456,8 +459,9 @@ namespace Mapsicle.Dapper
                 var result = rows is ICollection<TSource> collection ? new List<TDest>(collection.Count) : new List<TDest>();
                 foreach (var row in rows)
                 {
-                    Mapper.ChargeElement();
+                    var mark = Mapper.ChargeMark;
                     result.Add(mapper.Map<TSource, TDest>(row)!);
+                    Mapper.ChargeUnbuilt(mark);
                 }
                 return result;
             }

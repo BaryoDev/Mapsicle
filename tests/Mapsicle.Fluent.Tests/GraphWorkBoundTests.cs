@@ -105,8 +105,9 @@ namespace Mapsicle.Fluent.Tests
         }
 
         /// <summary>
-        /// The nodes a stopped call built. Each node costs one unit, and so does each element of
-        /// its list of links, so a node of nine that each link the other eight costs nine.
+        /// The nodes a stopped call built. Each copy costs one unit, and so does each link refused
+        /// as a repeat. Every link builds a copy or is refused, so in nine nodes that each link
+        /// the other eight a copy costs about eight.
         /// </summary>
         internal static void BuiltAbout(int units, int perNode, int built) =>
             Assert.InRange(built, units / perNode - 20, units / perNode + 20);
@@ -141,7 +142,7 @@ namespace Mapsicle.Fluent.Tests
 
             Stopped(() => WithLimit(250_000, () => Through(door, mapper, root, root, root)));
 
-            BuiltAbout(250_000, 9, FgNodeDto.Built);
+            BuiltAbout(250_000, 8, FgNodeDto.Built);
         }
 
         [Fact]
@@ -154,7 +155,7 @@ namespace Mapsicle.Fluent.Tests
 
             Stopped(() => WithLimit(250_000, () => mapper.Map<List<List<FgNodeDto>>>(groups)));
 
-            BuiltAbout(250_000, 9, FgNodeDto.Built);
+            BuiltAbout(250_000, 8, FgNodeDto.Built);
         }
 
         public struct FgBox { public FgNode? Node { get; set; } }
@@ -174,7 +175,7 @@ namespace Mapsicle.Fluent.Tests
                 ? (object)mapper.Map<List<Dictionary<string, FgNodeDto>>>(new List<Dictionary<string, FgNode>> { new() { ["a"] = root }, new() { ["b"] = root }, new() { ["c"] = root } })!
                 : mapper.Map<List<FgBoxDto>>(new List<FgBox> { new() { Node = root }, new() { Node = root }, new() { Node = root } })!));
 
-            BuiltAbout(250_000, 9, FgNodeDto.Built);
+            BuiltAbout(250_000, 8, FgNodeDto.Built);
         }
 
         [Fact]
@@ -186,7 +187,7 @@ namespace Mapsicle.Fluent.Tests
 
             Stopped(() => WithLimit(20_000, () => mapper.Map<HashSet<FgNodeDto>>(nodes)));
 
-            BuiltAbout(20_000, 12, FgNodeDto.Built);
+            BuiltAbout(20_000, 11, FgNodeDto.Built);
         }
     }
 
@@ -206,7 +207,7 @@ namespace Mapsicle.Fluent.Tests
 
             Stopped(() => WithLimit(20_000, () => Through(door, mapper, Complete(12))));
 
-            BuiltAbout(20_000, 12, FgNodeDto.Built);
+            BuiltAbout(20_000, 11, FgNodeDto.Built);
         }
 
         [Theory]
@@ -219,7 +220,7 @@ namespace Mapsicle.Fluent.Tests
             Stopped(() => WithLimit(20_000, () => Through(door, mapper, Ladder(30))));
 
             // A join costs three, itself and its two links; the nodes under it two.
-            BuiltAbout(20_000, 2, FgNodeDto.Built);
+            BuiltAbout(20_000, 1, FgNodeDto.Built);
         }
 
         [Theory]

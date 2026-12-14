@@ -1,10 +1,12 @@
 - **A call now throws `InvalidOperationException` once it has done `MaxObjectsPerCall` units of
-  work (default 1,000,000).** One unit is each destination object the mapper builds, each element
-  of a collection it builds element by element (converted scalars included), and with
+  work (default 1,000,000).** One unit is each destination object the mapper builds, wherever it
+  sits, each element of a collection it builds element by element that has no object built for it
+  (a null, a converted scalar, a refused repeat, an item handed back as it is), and with
   `PreserveReferences` on each reference to an object already built. This holds for every type,
-  not only types that can reach themselves, so a healthy linear map over a million objects now
-  throws by default: 200,000 orders with five lines each cost 2,400,000. A DTO holding a converted
-  list of more than a million scalars throws too. Raise `Mapper.MaxObjectsPerCall`, or
+  not only types that can reach themselves, so a linear map over a million objects now throws by
+  default: a list of 1,000,000 plain items maps and one more throws, and an order with five lines
+  costs 6, so about 166,000 such orders fit. A DTO holding a converted list of more than a million
+  scalars throws too. Raise `Mapper.MaxObjectsPerCall`, or
   `MapperOptions.MaxObjectsPerCall` for a `MapperFactory` mapper, or turn on `PreserveReferences`
   where the graph shares instances. Results under the limit are unchanged from 2.6.1. The items of
   a list or lazy sequence passed to any list door count as they are read, nulls included, so a
@@ -12,7 +14,7 @@
   call of the mapper filling it, and a `MapperFactory` mapper fills it with its own settings. A
   collection handed over whole, such as a `List<int>` member into a `List<int>`, costs nothing,
   and so does the plain root of a single map. 20,000 orders with a customer and four lines each
-  use about a fifth of the limit. A list of about 1,000 items that all point at one owner whose
+  cost 120,000. A list of about 1,000 items that all point at one owner whose
   list holds them all reaches it, because each item's path through the owner is a copy: n(n + 1)
   in all.
   `PreserveReferences` builds that owner and each item once. Zero or a negative limit keeps the
@@ -22,7 +24,7 @@
   did not return, and neither did a chain of 30 diamonds with no cycle at all (2^30 paths), or of
   30 distinct types that each lead twice to the next. The
   links are data, so whoever could add them decided whether the request returned. A tree or a
-  list maps each object once, so a 100,000 node tree uses about a fifth of the limit.
+  list maps each object once, so a 100,000 node tree costs 100,000, a tenth of the limit.
   Every outermost call holds one count, shared by everything under it: the items of a list passed
   in, whatever their shape, the members of an object mapped onto an existing destination, maps a
   getter starts, and on `MapperFactory` maps started on other threads or tasks under the call. It

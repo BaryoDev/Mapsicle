@@ -301,8 +301,9 @@ namespace Mapsicle.Validation
             {
                 foreach (var item in source)
                 {
-                    Mapper.ChargeElement();
+                    var mark = Mapper.ChargeMark;
                     var result = mapper.MapAndValidate<TSource, TDest, TValidator>(item);
+                    Mapper.ChargeUnbuilt(mark);
                     results.Add(result);
                     if (result.IsValid && result.Value is not null)
                     {

@@ -256,8 +256,8 @@ namespace Mapsicle
         private static bool _preserving;
 
         /// <summary>
-        /// The most units of work one call does before it throws: each object built and each element
-        /// of a collection built element by element. Default: 1,000,000. Zero or a
+        /// The most units of work one call does before it throws: each object built, and each element
+        /// of a collection with no object built for it. Default: 1,000,000. Zero or a
         /// negative value does not turn the limit off: it is refused and the default is kept. For
         /// no practical limit, set <see cref="int.MaxValue"/>.
         /// </summary>
@@ -268,11 +268,12 @@ namespace Mapsicle
         /// with no cycle at all. Without a limit such a graph ran until the process gave out. A
         /// call that reaches the limit throws <see cref="InvalidOperationException"/>.
         ///
-        /// The limit is on units of work. Each destination object the call builds counts one, and
-        /// so does each element of a collection it builds element by element, converted scalars
-        /// included, and the items of a list or lazy sequence passed to a list door as they are
-        /// read. A collection handed over whole costs nothing, and so does the plain root of a
-        /// single map.
+        /// The limit is on units of work. Each destination object the call builds counts one,
+        /// wherever it sits. An element of a collection the call builds element by element counts
+        /// one only when no object is built for it: a null, a converted scalar, a refused repeat,
+        /// or an item handed back as it is. The items of a list or lazy sequence passed to a list
+        /// door count as they are read. A collection handed over whole costs nothing, and so does
+        /// the plain root of a single map.
         ///
         /// One call is the outermost one and everything under it, whatever its types: every item
         /// of a collection passed in, every member of an object mapped onto an existing
@@ -285,12 +286,13 @@ namespace Mapsicle
         /// on its way out even when a getter or a task's caller caught it, so a call over the
         /// limit never returns a partial result.
         ///
-        /// A healthy map over a million objects reaches the default: 200,000 orders with five
-        /// lines each cost 2,400,000, objects and elements. Sharing multiplies: items that all point at one owner whose list holds
-        /// them all need n(n + 1) copies, so about 1,000 such items reach the default. For such a
+        /// A healthy map over a million objects reaches the default: a list of 1,000,000 plain
+        /// items maps and one more throws, and 200,000 orders with five lines each cost 1,200,000,
+        /// so about 166,000 such orders fit. Sharing multiplies: items that all point at one owner
+        /// whose list holds them all need n(n + 1) copies, so about 1,000 such items reach the default. For such a
         /// graph raise the limit, or turn on <see cref="PreserveReferences"/>, under which the
-        /// call builds each object once and the count also takes in references to objects
-        /// already built and the elements of each collection visited.
+        /// call builds each object once and the count also takes in each reference to an object
+        /// already built.
         /// </remarks>
         public static int MaxObjectsPerCall
         {
@@ -974,9 +976,9 @@ namespace Mapsicle
         }
 
         /// <summary>
-        /// Counts one element of a collection the mapper builds element by element, whatever the
-        /// element is, or throws the limit instead. Counted as it is reached, so a lazy source
-        /// stops at the limit. A collection handed over whole is not built here and costs nothing.
+        /// Counts one element of a collection the mapper builds element by element that has no
+        /// object built for it, such as a null or a converted scalar, or throws the limit instead.
+        /// A collection handed over whole is not built here and costs nothing.
         /// </summary>
         internal static void ChargeElement()
         {
@@ -985,17 +987,27 @@ namespace Mapsicle
             _objectsInCall++;
         }
 
-        /// <summary>Counts the elements of a list about to be mapped in one loop, before the loop.</summary>
-        private static void ChargeElements(int count)
-        {
-            if (count == 0 || (!_callHeld && _mappingDepth == 0)) return;
-            if ((long)_objectsInCall + count > MaxObjectsPerCall)
-            {
-                _objectsInCall = MaxObjectsPerCall;
-                throw Trip();
-            }
+        /// <summary>The count before an element is mapped, for <see cref="ChargeUnbuilt"/>.</summary>
+        internal static int ChargeMark => _objectsInCall;
 
-            _objectsInCall += count;
+        /// <summary>
+        /// Counts an element its map counted nothing for: a converted scalar, or an item handed
+        /// back as it is. An element whose object was built, or reused, was counted then, so one
+        /// object costs one wherever it sits. Counted as each element is mapped, so a lazy source
+        /// stops at the limit.
+        /// </summary>
+        internal static void ChargeUnbuilt(int mark)
+        {
+            if (_objectsInCall == mark) ChargeElement();
+        }
+
+        /// <summary>Maps an element the compiled list loop cannot inline, counting it if nothing was.</summary>
+        private static TDest? MapUnbuiltElement<TDest>(object item)
+        {
+            var mark = _objectsInCall;
+            var mapped = MapTo<TDest>(item);
+            if (_objectsInCall == mark) ChargeElement();
+            return mapped;
         }
 
         private static void ForgetCopies()
@@ -1255,12 +1267,13 @@ namespace Mapsicle
 
         internal static MaxObjectsPerCallException TooManyObjects(int limit, bool preserving = false) => new(preserving
             ? $"[Mapsicle] One call reached the MaxObjectsPerCall limit of {limit:N0}: each object built, each " +
-              "element of a collection built element by element and each reference to an object already " +
-              "built counts one, with PreserveReferences on. " +
+              "element of a collection with no object built for it, such as a converted scalar, and each " +
+              "reference to an object already built counts one, with PreserveReferences on. " +
               "If the graph is meant to be this large, raise Mapper.MaxObjectsPerCall, or " +
               "MapperOptions.MaxObjectsPerCall for a MapperFactory mapper."
-            : $"[Mapsicle] One call reached the MaxObjectsPerCall limit of {limit:N0}: each object built and " +
-              "each element of a collection built element by element counts one. A large map reaches it, and " +
+            : $"[Mapsicle] One call reached the MaxObjectsPerCall limit of {limit:N0}: each object built counts " +
+              "one, and so does each element of a collection with no object built for it, such as a converted " +
+              "scalar. A map over a million objects reaches it, and " +
               "so does a densely linked graph, where each path is a copy. Either raise Mapper.MaxObjectsPerCall, or " +
               "MapperOptions.MaxObjectsPerCall for a MapperFactory mapper, or turn on PreserveReferences " +
               "where the graph shares instances, to build each source object once.");
@@ -3157,14 +3170,16 @@ namespace Mapsicle
                 while (enumerator.MoveNext())
                 {
                     var first = enumerator.Current;
-                    ChargeElement();
                     if (first is null)
                     {
+                        ChargeElement();
                         result.Add(default!);
                         continue;
                     }
                     // This will initialize the cache
+                    var firstMark = _objectsInCall;
                     result.Add(first.MapTo<TSource, TDest>()!);
+                    ChargeUnbuilt(firstMark);
 
                     // Null again if a trim or clear on another thread reset the pair after the map
                     // above stored it. Under a small MaxCacheSize that dereferenced null below.
@@ -3174,14 +3189,16 @@ namespace Mapsicle
                     while (enumerator.MoveNext())
                     {
                         var item = enumerator.Current;
-                        ChargeElement();
                         if (item is null)
                         {
+                            ChargeElement();
                             result.Add(default!);
                         }
                         else
                         {
+                            var mark = _objectsInCall;
                             result.Add(entry is null || entry.RequiresDepthTracking ? item.MapTo<TSource, TDest>()! : entry.CompiledMapper(item)!);
+                            ChargeUnbuilt(mark);
                         }
                     }
                     return result;
@@ -3195,14 +3212,16 @@ namespace Mapsicle
             bool trackDepth = entry.RequiresDepthTracking;
             foreach (var item in source)
             {
-                ChargeElement();
                 if (item is null)
                 {
+                    ChargeElement();
                     result.Add(default!);
                 }
                 else
                 {
+                    var mark = _objectsInCall;
                     result.Add(trackDepth ? item.MapTo<TSource, TDest>()! : mapper(item)!);
+                    ChargeUnbuilt(mark);
                 }
             }
             return result;
@@ -3254,7 +3273,6 @@ namespace Mapsicle
                 {
                     if (!compiled.NeedsDepth)
                     {
-                        ChargeElements(list.Count);
                         return loop(source);
                     }
 
@@ -3266,7 +3284,6 @@ namespace Mapsicle
                     {
                         try
                         {
-                            ChargeElements(list.Count);
                             return loop(source);
                         }
                         finally
@@ -3427,8 +3444,10 @@ namespace Mapsicle
                     Charged(WithFilledCollections(memberInit, elementType, destType, item, ElementFill.Static)), typeof(TDest));
             }
 
+            // Each inlined element is built, and counted as it is. A null has nothing built for it
+            // and is counted here, and the odd element out is counted if its map counted nothing.
             var fallback = Expression.Call(
-                typeof(Mapper).GetMethod(nameof(MapTo), new[] { typeof(object) })!.MakeGenericMethod(destType),
+                typeof(Mapper).GetMethod(nameof(MapUnbuiltElement), BindingFlags.NonPublic | BindingFlags.Static)!.MakeGenericMethod(destType),
                 Expression.Convert(item, typeof(object)));
 
             // A sealed element type has no derived types, so every non-null element is exactly it
@@ -3444,7 +3463,9 @@ namespace Mapsicle
 
             var perItem = Expression.Condition(
                 Expression.ReferenceEqual(item, Expression.Constant(null, elementType)),
-                Expression.Default(typeof(TDest)),
+                Expression.Block(
+                    Expression.Call(typeof(Mapper).GetMethod(nameof(ChargeElement), BindingFlags.NonPublic | BindingFlags.Static)!),
+                    Expression.Default(typeof(TDest))),
                 matched);
 
             var body = Expression.Block(
@@ -3590,13 +3611,14 @@ namespace Mapsicle
                 while (cursor.MoveNext())
                 {
                     var item = cursor.Current;
-                    ChargeElement();
                     if (item is null)
                     {
+                        ChargeElement();
                         result.Add(default!);
                         continue;
                     }
 
+                    var mark = _objectsInCall;
                     itemType = item.GetType();
                     var key = (itemType, typeof(T));
                     bool alreadyMapped = false;
@@ -3612,6 +3634,7 @@ namespace Mapsicle
                         // adds the item, so it must not be mapped again by the loop body below.
                         result.Add(item.MapTo<T>()!);
                         alreadyMapped = true;
+                        ChargeUnbuilt(mark);
 
                         // Now get the cached delegate for subsequent items
                         if (!_useLruCache && _mapToCache.TryGetValue(key, out cached))
@@ -3641,6 +3664,7 @@ namespace Mapsicle
                             // The ceiling was already reached, so nothing deeper can map: the
                             // rest of the collection degrades to defaults, matching what the
                             // per-item flag did before this loop was split.
+                            ChargeUnbuilt(mark);
                             while (cursor.MoveNext())
                             {
                                 ChargeElement();
@@ -3654,6 +3678,7 @@ namespace Mapsicle
                     if (!alreadyMapped)
                     {
                         result.Add(perItem ? item.MapTo<T>()! : cachedMapper(item)!);
+                        ChargeUnbuilt(mark);
                     }
                     break;
                 }
@@ -3667,25 +3692,22 @@ namespace Mapsicle
                 while (cursor.MoveNext())
                 {
                     var item = cursor.Current;
-                    ChargeElement();
                     if (item is null)
                     {
+                        ChargeElement();
                         result.Add(default!);
+                        continue;
                     }
+
                     // The cached delegate is compiled for exactly one runtime type, and its first
                     // instruction is a cast to that type. A collection declared List<Animal> may hold a
                     // Dog and then a Cat, in which case applying Dog's delegate to the Cat threw
                     // InvalidCastException from inside the compiled lambda. Fall back to the per-item
                     // path for the odd item out; the homogeneous case, which is nearly all of them,
                     // still pays only one reference comparison.
-                    else if (perItem || item.GetType() != itemType)
-                    {
-                        result.Add(item.MapTo<T>()!);
-                    }
-                    else
-                    {
-                        result.Add(cachedMapper(item)!);
-                    }
+                    var mark = _objectsInCall;
+                    result.Add(perItem || item.GetType() != itemType ? item.MapTo<T>()! : cachedMapper(item)!);
+                    ChargeUnbuilt(mark);
                 }
 
             }
@@ -3985,11 +4007,10 @@ namespace Mapsicle
 
             foreach (System.Collections.DictionaryEntry entry in dictionary)
             {
-                ChargeElement();
+                var mark = _objectsInCall;
                 var key = entry.Key.MapTo<TKey>();
-                if (key is null) continue;
-
-                result[key] = entry.Value is null ? default! : entry.Value.MapTo<TValue>()!;
+                if (key is not null) result[key] = entry.Value is null ? default! : entry.Value.MapTo<TValue>()!;
+                ChargeUnbuilt(mark);
             }
 
             return result;
