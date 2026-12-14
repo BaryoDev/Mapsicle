@@ -10,6 +10,7 @@ namespace Mapsicle.Fluent.Tests
     /// A 2,200 deep chain overflowed a default thread through the fluent mapper. On regression this
     /// file aborts the test host rather than failing an assertion.
     /// </remarks>
+    [Collection("StaticMapperTests")]
     public class FluentStackHeadroomTests
     {
         public class FshNode { public int Value { get; set; } public FshNode? Next { get; set; } }

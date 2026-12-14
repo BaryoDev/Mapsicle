@@ -414,12 +414,20 @@ namespace Mapsicle.Dapper
                 if (rows is List<TSource> list)
                 {
                     var target = new List<TDest>(list.Count);
-                    for (var i = 0; i < list.Count; i++) target.Add(MapRow<TDest>(list[i]));
+                    for (var i = 0; i < list.Count; i++)
+                    {
+                        Mapper.HandedIn(held, list[i]);
+                        target.Add(MapRow<TDest>(list[i]));
+                    }
                     return target;
                 }
 
                 var result = rows is ICollection<TSource> collection ? new List<TDest>(collection.Count) : new List<TDest>();
-                foreach (var row in rows) result.Add(MapRow<TDest>(row));
+                foreach (var row in rows)
+                {
+                    Mapper.HandedIn(held, row);
+                    result.Add(MapRow<TDest>(row));
+                }
                 return result;
             }
             finally
@@ -437,12 +445,20 @@ namespace Mapsicle.Dapper
                 if (rows is List<TSource> list)
                 {
                     var target = new List<TDest>(list.Count);
-                    for (var i = 0; i < list.Count; i++) target.Add(mapper.Map<TSource, TDest>(list[i])!);
+                    for (var i = 0; i < list.Count; i++)
+                    {
+                        Mapper.HandedIn(held, list[i]);
+                        target.Add(mapper.Map<TSource, TDest>(list[i])!);
+                    }
                     return target;
                 }
 
                 var result = rows is ICollection<TSource> collection ? new List<TDest>(collection.Count) : new List<TDest>();
-                foreach (var row in rows) result.Add(mapper.Map<TSource, TDest>(row)!);
+                foreach (var row in rows)
+                {
+                    Mapper.HandedIn(held, row);
+                    result.Add(mapper.Map<TSource, TDest>(row)!);
+                }
                 return result;
             }
             finally
