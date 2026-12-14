@@ -519,6 +519,178 @@ namespace Mapsicle.Tests
             Assert.True(failures.Count == 0, $"{failures.Count} of {cases} cases:\n" + string.Join("\n", failures));
         }
 
+        public class DfFill<T> { public IEnumerable<T>? Items { get; set; } }
+        public class DfFillDto<T> : DfDto { public List<T> Items { get; } = new(); }
+
+        /// <summary>Sources for a collection with no setter, which is filled in place element by element.</summary>
+        private static IEnumerable<(string Name, Type SourceType, Type DestType, Func<object> Make)> FillForms(Pulled pulled)
+        {
+            yield return ("leaves", typeof(DfFill<DfLeaf>), typeof(DfFillDto<DfLeafDto>), () => new DfFill<DfLeaf> { Items = Leaves(Scalars) });
+            yield return ("converted", typeof(DfFill<int>), typeof(DfFillDto<long>), () => new DfFill<int> { Items = Enumerable.Range(0, Scalars).ToList() });
+            yield return ("lazy converted", typeof(DfFill<int>), typeof(DfFillDto<long>), () => new DfFill<int> { Items = LazyInts(pulled, Scalars) });
+        }
+
+        /// <summary>Whether the map stops with the static limit set apart from the factory's.</summary>
+        private static bool StopsUnderStatic(Action<IMapperInstance> map, IMapperInstance factory, int staticLimit)
+        {
+            var saved = Mapper.MaxObjectsPerCall;
+            Mapper.MaxObjectsPerCall = staticLimit;
+            try
+            {
+                return Stops(() => map(factory));
+            }
+            finally
+            {
+                Mapper.MaxObjectsPerCall = saved;
+            }
+        }
+
+        [Fact]
+        public void AGetterOnlyCollectionIsCountedByTheMapperThatOwnsTheCall()
+        {
+            var savedPreserve = Mapper.PreserveReferences;
+            var savedLru = Mapper.UseLruCache;
+            var failures = new List<string>();
+            var cases = 0;
+            var pulled = new Pulled();
+            const int limit = Scalars / 3;
+            try
+            {
+                foreach (var (formName, holderType, holderDto, make) in FillForms(pulled))
+                    foreach (var asItem in new[] { false, true })
+                        foreach (var preserve in new[] { false, true })
+                            foreach (var lru in new[] { false, true })
+                            {
+                                Mapper.PreserveReferences = preserve;
+                                Mapper.UseLruCache = lru;
+                                Mapper.ClearCache();
+                                object source = make();
+                                var sourceType = holderType;
+                                var destType = holderDto;
+                                if (asItem)
+                                {
+                                    var list = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(holderType))!;
+                                    list.Add(source);
+                                    list.Add(make());
+                                    source = list;
+                                    sourceType = list.GetType();
+                                    destType = typeof(List<>).MakeGenericType(holderDto);
+                                }
+
+                                foreach (var (door, map) in DoorsFor(source, sourceType, destType))
+                                {
+                                    if (ConvertsNothing(door, sourceType)) continue;
+                                    cases++;
+                                    var name = $"{formName} {(asItem ? "as a list item" : "as the root")} through {door} preserve={preserve} lru={lru}";
+
+                                    // Only the mapper that owns the call has the low limit: the other's is the default.
+                                    var owned = door.StartsWith("factory", StringComparison.Ordinal);
+                                    var factory = MapperFactory.Create(new MapperOptions
+                                    {
+                                        MaxObjectsPerCall = owned ? limit : Mapper.DefaultMaxObjectsPerCall,
+                                        PreserveReferences = preserve,
+                                    });
+                                    pulled.Count = 0;
+                                    if (!StopsUnderStatic(map, factory, owned ? Mapper.DefaultMaxObjectsPerCall : limit))
+                                        failures.Add($"{name}: {Scalars} elements filled under a limit of {limit}");
+                                    else if (pulled.Count > limit + Slack) failures.Add($"{name}: pulled {pulled.Count} under a limit of {limit}");
+                                }
+                            }
+            }
+            finally
+            {
+                Mapper.PreserveReferences = savedPreserve;
+                Mapper.UseLruCache = savedLru;
+                Mapper.ClearCache();
+            }
+
+            Assert.True(cases >= 80, $"{cases} cases");
+            Assert.True(failures.Count == 0, $"{failures.Count} of {cases} cases:\n" + string.Join("\n", failures));
+        }
+
+        [Fact]
+        public void AGetterOnlyCollectionIsFilledWithTheFactorysSettings()
+        {
+            var savedPreserve = Mapper.PreserveReferences;
+            Mapper.PreserveReferences = false;
+            try
+            {
+                // A node can reach its own type, so with the factory's PreserveReferences on, the
+                // node held twice is one copy. The static mapper has it off and makes two.
+                var node = new DfNode();
+                var holder = new DfFill<DfNode> { Items = new List<DfNode> { node, node } };
+                var factory = MapperFactory.Create(new MapperOptions { PreserveReferences = true });
+
+                var built = factory.MapTo<DfFillDto<DfNodeDto>>(holder)!;
+                Assert.Same(built.Items[0], built.Items[1]);
+
+                var onto = factory.Map(holder, new DfFillDto<DfNodeDto>());
+                Assert.Same(onto.Items[0], onto.Items[1]);
+            }
+            finally
+            {
+                Mapper.PreserveReferences = savedPreserve;
+            }
+        }
+
+        private static IEnumerable<DfLeaf?> LazyNullsThenLeaves(Pulled pulled, int nulls, int leaves)
+        {
+            for (var i = 0; i < nulls; i++)
+            {
+                pulled.Count++;
+                yield return null;
+            }
+
+            for (var i = 0; i < leaves; i++)
+            {
+                pulled.Count++;
+                yield return new DfLeaf { X = i };
+            }
+        }
+
+        [Fact]
+        public void AListOfNullsIsCountedOnEveryListDoor()
+        {
+            var savedPreserve = Mapper.PreserveReferences;
+            var savedLru = Mapper.UseLruCache;
+            var failures = new List<string>();
+            var cases = 0;
+            const int limit = 1_000;
+            try
+            {
+                foreach (var (nulls, leaves) in new[] { (200_000, 0), (1_000_000, 10) })
+                    foreach (var preserve in new[] { false, true })
+                        foreach (var lru in new[] { false, true })
+                        {
+                            Mapper.PreserveReferences = preserve;
+                            Mapper.UseLruCache = lru;
+                            Mapper.ClearCache();
+                            var pulled = new Pulled();
+                            var source = LazyNullsThenLeaves(pulled, nulls, leaves);
+                            var sourceType = typeof(IEnumerable<DfLeaf>);
+                            foreach (var (door, map) in DoorsFor(source, sourceType, typeof(List<DfLeafDto>)))
+                            {
+                                if (ConvertsNothing(door, sourceType)) continue;
+                                cases++;
+                                var name = $"{nulls} nulls then {leaves} leaves through {door} preserve={preserve} lru={lru}";
+                                var factory = MapperFactory.Create(new MapperOptions { MaxObjectsPerCall = limit, PreserveReferences = preserve });
+                                pulled.Count = 0;
+                                if (!Stops(map, factory, limit)) failures.Add($"{name}: not stopped at {limit}");
+                                else if (pulled.Count > limit + Slack) failures.Add($"{name}: pulled {pulled.Count} under a limit of {limit}");
+                            }
+                        }
+            }
+            finally
+            {
+                Mapper.PreserveReferences = savedPreserve;
+                Mapper.UseLruCache = savedLru;
+                Mapper.ClearCache();
+            }
+
+            Assert.True(cases >= 40, $"{cases} cases");
+            Assert.True(failures.Count == 0, $"{failures.Count} of {cases} cases:\n" + string.Join("\n", failures));
+        }
+
         [Fact]
         public void EveryShapeIsCountedWhereverItSits()
         {

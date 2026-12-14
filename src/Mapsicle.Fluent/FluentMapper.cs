@@ -2927,7 +2927,7 @@ namespace Mapsicle.Fluent
 
             return _routedConventions.GetOrAdd(
                 (sourceType, destType, ExclusionKey(excluded)),
-                _ => Mapper.BuildInPlaceMapper(sourceType, destType, excluded, NestedCall));
+                _ => Mapper.BuildInPlaceMapper(sourceType, destType, excluded, NestedCall, ElementFill.Static));
         }
 
         private static string ExclusionKey(IReadOnlyCollection<string>? excluded)

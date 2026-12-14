@@ -2349,7 +2349,7 @@ namespace Mapsicle
 
                 var init = Expression.MemberInit(Expression.New(destType), bindings);
                 var body = Charged(WithFilledCollections(
-                    WithCopyRegistered(init, sourceParam, sourceType, destType), sourceType, destType, sourceParam));
+                    WithCopyRegistered(init, sourceParam, sourceType, destType), sourceType, destType, sourceParam, ElementFill.Static));
                 return Expression.Lambda<Func<TSource, TDest>>(body, sourceParam).Compile();
             }
 
@@ -2720,7 +2720,7 @@ namespace Mapsicle
             if (memberInit != null)
             {
                 var body = Charged(WithFilledCollections(
-                    WithCopyRegistered(memberInit, sourceParam, sourceType, destType), sourceType, destType, typedSource));
+                    WithCopyRegistered(memberInit, sourceParam, sourceType, destType), sourceType, destType, typedSource, ElementFill.Static));
                 return Expression.Lambda<Func<object, T>>(body, sourceParam).Compile();
             }
 
@@ -2999,7 +2999,7 @@ namespace Mapsicle
 
         private static Action<object, object> BuildInPlaceMapper(
             Type sourceType, Type destType, IReadOnlyCollection<string>? excludedMembers) =>
-            BuildInPlaceMapper(sourceType, destType, excludedMembers, BuildNestedMapCall);
+            BuildInPlaceMapper(sourceType, destType, excludedMembers, BuildNestedMapCall, ElementFill.Static);
 
         /// <summary>
         /// Builds the in-place mapping delegate for one pair, optionally skipping named members.
@@ -3012,7 +3012,7 @@ namespace Mapsicle
         /// </remarks>
         internal static Action<object, object> BuildInPlaceMapper(
             Type sourceType, Type destType, IReadOnlyCollection<string>? excludedMembers,
-            Func<Expression, Type, Expression> buildNestedMap)
+            Func<Expression, Type, Expression> buildNestedMap, ElementFill fill)
         {
             DynamicCodeGuard.EnsureSupported(sourceType, destType);
             var sourceParam = Expression.Parameter(typeof(object), "source");
@@ -3089,7 +3089,8 @@ namespace Mapsicle
                 assignments.Add(Expression.Call(
                     copy,
                     Expression.Property(typedSource, sourceProp),
-                    Expression.TypeAs(Expression.Property(typedDest, destProp), typeof(ICollection<>).MakeGenericType(destItem))));
+                    Expression.TypeAs(Expression.Property(typedDest, destProp), typeof(ICollection<>).MakeGenericType(destItem)),
+                    Expression.Constant(fill, typeof(ElementFill))));
             }
 
             if (assignments.Count == 0)
@@ -3420,7 +3421,10 @@ namespace Mapsicle
                 if (memberInit is null) return new ListLoop(null, needsDepth);
                 if (!destType.IsAssignableFrom(memberInit.Type)) return new ListLoop(null, needsDepth);
 
-                mapped = Expression.Convert(Charged(memberInit), typeof(TDest));
+                // Filled as the single object builder fills it: without this a collection with no
+                // setter, and every public field, came back empty from a list of more than one.
+                mapped = Expression.Convert(
+                    Charged(WithFilledCollections(memberInit, elementType, destType, item, ElementFill.Static)), typeof(TDest));
             }
 
             var fallback = Expression.Call(
@@ -4140,7 +4144,7 @@ namespace Mapsicle
         /// variable and the copies follow it.
         /// </remarks>
         internal static Expression WithFilledCollections(
-            Expression memberInit, Type sourceType, Type destType, Expression typedSource)
+            Expression memberInit, Type sourceType, Type destType, Expression typedSource, ElementFill fill)
         {
             var fillable = FindFillableCollections(sourceType, destType);
             var fieldMembers = FindFieldMembers(sourceType, destType);
@@ -4171,7 +4175,8 @@ namespace Mapsicle
                 body.Add(Expression.Call(
                     copy,
                     Expression.Property(typedSource, sourceProp),
-                    Expression.TypeAs(Expression.Property(result, destProp), typeof(ICollection<>).MakeGenericType(destItem))));
+                    Expression.TypeAs(Expression.Property(result, destProp), typeof(ICollection<>).MakeGenericType(destItem)),
+                    Expression.Constant(fill, typeof(ElementFill))));
             }
 
             body.Add(result);

@@ -117,6 +117,9 @@ namespace Mapsicle
         private readonly AsyncLocal<PathFrame?> _path = new();
         private bool _disposed;
 
+        // Fills a collection with no setter under this mapper's call and with its settings.
+        private ElementFill? _fill;
+
         // MapperOptions.PreserveReferences, read once, so no call can see it change.
         private readonly bool _preserve;
 
@@ -534,6 +537,18 @@ namespace Mapsicle
         private void ChargeElement(PathFrame? frame)
         {
             if (BudgetOf(frame) is { } call) Charge(call);
+        }
+
+        /// <summary>This mapper's fill for a collection with no setter.</summary>
+        private sealed class Fill : ElementFill
+        {
+            private readonly MapperInstance _owner;
+
+            internal Fill(MapperInstance owner) => _owner = owner;
+
+            internal override void Charge() => _owner.ChargeElement(_owner._path.Value);
+
+            internal override TDest? Map<TDest>(object item) where TDest : default => _owner.MapTo<TDest>(item);
         }
 
         private static void ForgetCopies(PathFrame frame)
@@ -992,6 +1007,7 @@ namespace Mapsicle
             // item that can lead to counted objects maps with it on the path.
             PathFrame? call = null;
             var list = context;
+            var first = true;
 
             // The frame of the item being mapped. The list's own context is put back as soon as
             // the item's map returns or throws, so the enumerator's MoveNext and Dispose run on
@@ -1003,9 +1019,20 @@ namespace Mapsicle
             {
                 foreach (var item in source)
                 {
-                    // Every element is counted, the first one once the call it opens is there.
-                    var counted = BudgetOf(call ?? context);
-                    if (counted != null) Charge(counted);
+                    // The call opens at the first element, null or not, so every element is
+                    // counted: a source of nulls was enumerated without limit while the call
+                    // waited for an item to open it.
+                    if (first)
+                    {
+                        first = false;
+                        if ((call = OpenCall(source, typeof(List<T>), context, onPath: false)) != null)
+                        {
+                            list = call;
+                            if (_preserve) KeepRoot(call, source, result);
+                        }
+                    }
+
+                    if (BudgetOf(call ?? context) is { } counted) Charge(counted);
                     if (item is null)
                     {
                         result.Add(default!);
@@ -1017,7 +1044,6 @@ namespace Mapsicle
                     // different type. Map that item through its own delegate instead.
                     if (itemMapper is not null && item.GetType() != itemType)
                     {
-                        if (call is null && (call = OpenCall(source, typeof(List<T>), context, onPath: false)) != null) list = call;
                         if (ReferenceEquals(list, context))
                         {
                             result.Add(MapTo<T>(item)!);
@@ -1045,14 +1071,11 @@ namespace Mapsicle
                         itemMapper = (Func<object, T>)_mapToCache.GetOrAdd(key, k => BuildMapToDelegate<T>(k.Item1, k.Item2));
                         // With PreserveReferences on, a collection item reached twice is one list.
                         perItem = Mapper.CanReachItself(itemType) || (_preserve && Mapper.SharesPair(itemType, typeof(T)));
-                        if ((call = OpenCall(source, typeof(List<T>), context, onPath: !perItem)) != null)
+                        if (!perItem && call != null)
                         {
-                            list = call;
-                            if (!perItem) context = call;
-                            if (_preserve) KeepRoot(call, source, result);
+                            _path.Value = call;
+                            context = call;
                         }
-
-                        if (counted is null && BudgetOf(call ?? context) is { } opened) Charge(opened);
                     }
 
                     if (!perItem)
@@ -1121,7 +1144,7 @@ namespace Mapsicle
             var key = (source.GetType(), typeof(TDest));
 
             var mapAction = _mapCache.GetOrAdd(
-                key, k => Mapper.BuildInPlaceMapper(k.Item1, k.Item2, null, BuildNestedMapCall));
+                key, k => Mapper.BuildInPlaceMapper(k.Item1, k.Item2, null, BuildNestedMapCall, _fill ??= new Fill(this)));
 
             // The destination is not a level, so each member starts at the top: one count for all.
             var call = OpenCall(source, typeof(TDest), _path.Value);
@@ -1237,7 +1260,7 @@ namespace Mapsicle
                 }
                 var init = Expression.MemberInit(Expression.New(destType), bindings);
                 var body = Charged(Mapper.WithFilledCollections(
-                    WithCopyRegistered(init, sourceParam, sourceType, destType), sourceType, destType, typedSource));
+                    WithCopyRegistered(init, sourceParam, sourceType, destType), sourceType, destType, typedSource, _fill ??= new Fill(this)));
                 return Expression.Lambda<Func<object, T>>(body, sourceParam).Compile();
             }
 

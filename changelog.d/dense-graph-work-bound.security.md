@@ -7,11 +7,14 @@
   list of more than a million scalars throws too. Raise `Mapper.MaxObjectsPerCall`, or
   `MapperOptions.MaxObjectsPerCall` for a `MapperFactory` mapper, or turn on `PreserveReferences`
   where the graph shares instances. Results under the limit are unchanged from 2.6.1. The items of
-  a list or lazy sequence passed to any list door count as they are read, so a lazy source stops
-  at the limit. A collection handed over whole, such as a `List<int>` member into a `List<int>`,
-  costs nothing, and so does the plain root of a single map. 20,000 orders with a customer and
-  four lines each use about a fifth of the limit. A list of about 1,000 items that all point at one
-  owner whose list holds them all reaches it, because each item's path through the owner is a copy: n(n + 1) in all.
+  a list or lazy sequence passed to any list door count as they are read, nulls included, so a
+  lazy source stops at the limit. The elements of a collection with no setter count against the
+  call of the mapper filling it, and a `MapperFactory` mapper fills it with its own settings. A
+  collection handed over whole, such as a `List<int>` member into a `List<int>`, costs nothing,
+  and so does the plain root of a single map. 20,000 orders with a customer and four lines each
+  use about a fifth of the limit. A list of about 1,000 items that all point at one owner whose
+  list holds them all reaches it, because each item's path through the owner is a copy: n(n + 1)
+  in all.
   `PreserveReferences` builds that owner and each item once. Zero or a negative limit keeps the
   default rather than turning the limit off.
   2.6.1 refuses a repeat on the current path, but every other path is mapped, so a densely linked

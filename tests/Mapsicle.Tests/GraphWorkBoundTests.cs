@@ -270,8 +270,10 @@ namespace Mapsicle.Tests
             var root = Complete(9);
             GwNodeDto.Built = 0;
 
-            // Each copy costs itself and the eight elements of its links, refused repeats included.
-            var dtos = WithLimit(27 * NineNodeCopies, () => Through(door, new[] { root, root, root }, 27 * NineNodeCopies));
+            // Each copy costs itself and the eight elements of its links, refused repeats included,
+            // and a list door counts each of the three roots as an element too.
+            const int limit = 27 * NineNodeCopies + 3;
+            var dtos = WithLimit(limit, () => Through(door, new[] { root, root, root }, limit));
 
             Assert.Equal(3, dtos.Count);
             Assert.Equal(3 * NineNodeCopies, GwNodeDto.Built);
