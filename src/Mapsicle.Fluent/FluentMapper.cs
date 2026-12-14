@@ -2124,6 +2124,7 @@ namespace Mapsicle.Fluent
 
                 foreach (System.Collections.DictionaryEntry entry in source)
                 {
+                    Mapper.ChargeElement();
                     var keyType = entry.Key.GetType();
                     if (!ReferenceEquals(keyType, keyResolvedFor))
                     {
@@ -2208,6 +2209,7 @@ namespace Mapsicle.Fluent
 
                 void Append(object? item)
                 {
+                    Mapper.ChargeElement();
                     if (item is null)
                     {
                         result.Add(default!);
@@ -3262,6 +3264,7 @@ namespace Mapsicle.Fluent
 
                 foreach (var item in source)
                 {
+                    Mapper.ChargeElement();
                     if (item is null)
                     {
                         destination.Add(default!);

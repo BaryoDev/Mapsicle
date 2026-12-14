@@ -62,7 +62,8 @@ namespace Mapsicle
         private int _maxObjectsPerCall = Mapper.DefaultMaxObjectsPerCall;
 
         /// <summary>
-        /// The most objects one call builds before it throws. Default: 1,000,000. Zero or a
+        /// The most units of work one call does before it throws: each object built and each element
+        /// of a collection built element by element. Default: 1,000,000. Zero or a
         /// negative value does not turn the limit off: it is refused and the default is kept. For
         /// no practical limit, set <see cref="int.MaxValue"/>.
         /// </summary>
@@ -527,14 +528,12 @@ namespace Mapsicle
         }
 
         /// <summary>
-        /// Counts the elements of a collection a call mapped, once it is under way: work, not only
-        /// objects, so a collection rebuilt over and over still reaches the limit.
+        /// Counts one element of a collection built element by element, whatever the element is,
+        /// under the call on the path. Counted as it is reached, so a lazy source stops at the limit.
         /// </summary>
-        private void CountElements(PathFrame? frame, int count)
+        private void ChargeElement(PathFrame? frame)
         {
-            if (count == 0 || BudgetOf(frame) is not { } call || Volatile.Read(ref call.Objects) == 0) return;
-            var limit = _options.MaxObjectsPerCall;
-            if (Interlocked.Add(ref call.Objects, count) > limit) Trip(call, limit);
+            if (BudgetOf(frame) is { } call) Charge(call);
         }
 
         private static void ForgetCopies(PathFrame frame)
@@ -642,9 +641,7 @@ namespace Mapsicle
             if (BudgetOf(frame) is { } call) Charge(call);
         }
 
-        /// <summary>The call's frame when this collection is what the call was handed, else null.</summary>
-        private static CallFrame? TopOf(PathFrame? frame, object source) =>
-            frame is CallFrame call && ReferenceEquals(call.Source, source) ? call : null;
+
 
         private Expression Charged(Expression construction) =>
             Expression.Block(construction.Type, Expression.Call(Expression.Constant(this), ChargeBuiltMethod), construction);
@@ -789,8 +786,7 @@ namespace Mapsicle
         {
             internal int Objects;
 
-            // How many objects about to be built directly under this frame are the door's own
-            // plain root or items, which are not counted.
+            // One while the plain root the call was handed is about to be built, which is not counted.
             internal int Free;
 
             internal CallFrame(object source, Type destination, PathFrame? parent, int depth, bool isChecked)
@@ -988,8 +984,6 @@ namespace Mapsicle
             // Items that can lead back to their own type are checked one instance at a time.
             bool perItem = false;
 
-            // The call's frame, when this list is what the call was handed and its items are plain.
-            CallFrame? plainTop = null;
             var context = _path.Value;
 
             // One count for every item, carried by a frame for the list. Items checked one at a
@@ -1009,6 +1003,9 @@ namespace Mapsicle
             {
                 foreach (var item in source)
                 {
+                    // Every element is counted, the first one once the call it opens is there.
+                    var counted = BudgetOf(call ?? context);
+                    if (counted != null) Charge(counted);
                     if (item is null)
                     {
                         result.Add(default!);
@@ -1020,7 +1017,6 @@ namespace Mapsicle
                     // different type. Map that item through its own delegate instead.
                     if (itemMapper is not null && item.GetType() != itemType)
                     {
-                        if (plainTop != null) plainTop.Free = 0;
                         if (call is null && (call = OpenCall(source, typeof(List<T>), context, onPath: false)) != null) list = call;
                         if (ReferenceEquals(list, context))
                         {
@@ -1056,13 +1052,12 @@ namespace Mapsicle
                             if (_preserve) KeepRoot(call, source, result);
                         }
 
-                        if (!perItem && Mapper.IsPlainType(itemType)) plainTop = TopOf(context, source);
+                        if (counted is null && BudgetOf(call ?? context) is { } opened) Charge(opened);
                     }
 
                     if (!perItem)
                     {
-                        // Built under the list's frame, which counts it unless it is the caller's own.
-                        if (plainTop != null) plainTop.Free = 1;
+                        // Built under the list's frame, which counts it.
                         result.Add(itemMapper(item)!);
                         continue;
                     }
@@ -1103,7 +1098,6 @@ namespace Mapsicle
                     }
                 }
 
-                if (_preserve) CountElements(list, result.Count);
 
             }
             finally
@@ -1415,28 +1409,14 @@ namespace Mapsicle
             var result = new Dictionary<TKey, TValue>();
             if (source is not System.Collections.IDictionary dictionary) return result;
 
-            // A plain value of the dictionary passed in is the caller's, as a list's item is.
-            var top = TopOf(_path.Value, source);
-            try
+            var frame = _path.Value;
+            foreach (System.Collections.DictionaryEntry entry in dictionary)
             {
-                foreach (System.Collections.DictionaryEntry entry in dictionary)
-                {
-                    var key = MapTo<TKey>(entry.Key);
-                    if (key is null) continue;
+                ChargeElement(frame);
+                var key = MapTo<TKey>(entry.Key);
+                if (key is null) continue;
 
-                    if (entry.Value is null)
-                    {
-                        result[key] = default!;
-                        continue;
-                    }
-
-                    if (top != null) top.Free = Mapper.IsPlainType(entry.Value.GetType()) ? 1 : 0;
-                    result[key] = MapTo<TValue>(entry.Value)!;
-                }
-            }
-            finally
-            {
-                if (top != null) top.Free = 0;
+                result[key] = entry.Value is null ? default! : MapTo<TValue>(entry.Value)!;
             }
 
             return result;

@@ -285,7 +285,7 @@ namespace Mapsicle.Tests
 
         private static Type? ElementOf(Type type) =>
             type.IsArray ? type.GetElementType()
-            : type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>) ? type.GetGenericArguments()[0]
+            : type.IsGenericType && (type.GetGenericTypeDefinition() == typeof(List<>) || type.GetGenericTypeDefinition() == typeof(IEnumerable<>)) ? type.GetGenericArguments()[0]
             : null;
 
         private static MethodInfo Find(Type owner, string name, int arity, Func<ParameterInfo[], bool> match) =>
@@ -334,20 +334,20 @@ namespace Mapsicle.Tests
             switch (placement)
             {
                 case Placement.Root:
-                    return (form.Make(size), form.Source, form.Destination, form.PlainItems(size) + 1);
+                    return (form.Make(size), form.Source, form.Destination, 1);
                 case Placement.Member:
                     var holder = Activator.CreateInstance(typeof(DfHold<>).MakeGenericType(form.Source))!;
                     holder.GetType().GetProperty("Value")!.SetValue(holder, form.Make(size));
-                    return (holder, holder.GetType(), typeof(DfHoldDto<>).MakeGenericType(form.Destination), 2);
+                    return (holder, holder.GetType(), typeof(DfHoldDto<>).MakeGenericType(form.Destination), 1);
                 case Placement.ListItem:
                     var listType = typeof(List<>).MakeGenericType(form.Source);
-                    return (Two(listType, form.Make(size)), listType, typeof(List<>).MakeGenericType(form.Destination), 2);
+                    return (Two(listType, form.Make(size)), listType, typeof(List<>).MakeGenericType(form.Destination), 1);
                 default:
                     var dictionaryType = typeof(Dictionary<,>).MakeGenericType(typeof(int), form.Source);
                     var dictionary = (IDictionary)Activator.CreateInstance(dictionaryType)!;
                     dictionary.Add(0, form.Make(size));
                     dictionary.Add(1, form.Make(size));
-                    return (dictionary, dictionaryType, typeof(Dictionary<,>).MakeGenericType(typeof(int), form.Destination), 2);
+                    return (dictionary, dictionaryType, typeof(Dictionary<,>).MakeGenericType(typeof(int), form.Destination), 1);
             }
         }
 
@@ -363,6 +363,160 @@ namespace Mapsicle.Tests
             {
                 Mapper.MaxObjectsPerCall = saved;
             }
+        }
+
+        /// <summary>How many elements the lazy sources of one case have handed out.</summary>
+        public sealed class Pulled
+        {
+            public int Count;
+        }
+
+        private static IEnumerable<int> LazyInts(Pulled pulled, int n)
+        {
+            for (var i = 0; i < n; i++)
+            {
+                pulled.Count++;
+                yield return i;
+            }
+        }
+
+        private static IEnumerable<DfLeaf> LazyLeaves(Pulled pulled, int n)
+        {
+            for (var i = 0; i < n; i++)
+            {
+                pulled.Count++;
+                yield return new DfLeaf { X = i };
+            }
+        }
+
+        private const int Scalars = 3_000;
+
+        private static bool IsCollectionType(Type? type) =>
+            type != null && type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type);
+
+        /// <summary>
+        /// The typed door maps a collection pair member by member, into an empty collection: it
+        /// converts no element, so there is no work to count.
+        /// </summary>
+        private static bool ConvertsNothing(string door, Type sourceType) =>
+            (door == "core typed" && IsCollectionType(sourceType))
+            || (door == "core typed list" && IsCollectionType(ElementOf(sourceType)));
+
+        /// <summary>Collections of scalars that each element has to be converted into.</summary>
+        internal static IEnumerable<Form> ConvertedForms(Pulled pulled)
+        {
+            yield return new Form("converted list", typeof(List<int>), typeof(List<long>), _ => Enumerable.Range(0, Scalars).ToList(), _ => 0);
+            yield return new Form("converted array", typeof(int[]), typeof(long[]), _ => Enumerable.Range(0, Scalars).ToArray(), _ => 0);
+            yield return new Form("converted set", typeof(HashSet<int>), typeof(HashSet<long>), _ => new HashSet<int>(Enumerable.Range(0, Scalars)), _ => 0);
+            yield return new Form("converted dictionary", typeof(Dictionary<int, int>), typeof(Dictionary<int, long>), _ => Enumerable.Range(0, Scalars).ToDictionary(i => i), _ => 0);
+            yield return new Form("lazy converted", typeof(IEnumerable<int>), typeof(List<long>), _ => LazyInts(pulled, Scalars), _ => 0);
+        }
+
+        [Fact]
+        public void EveryCollectionBuiltElementByElementIsCountedWhereverItSits()
+        {
+            var savedPreserve = Mapper.PreserveReferences;
+            var savedLru = Mapper.UseLruCache;
+            var failures = new List<string>();
+            var cases = 0;
+            var pulled = new Pulled();
+            const int limit = Scalars / 3;
+            try
+            {
+                foreach (var form in ConvertedForms(pulled))
+                    foreach (var placement in Enum.GetValues(typeof(Placement)).Cast<Placement>())
+                        foreach (var preserve in new[] { false, true })
+                            foreach (var lru in new[] { false, true })
+                            {
+                                Mapper.PreserveReferences = preserve;
+                                Mapper.UseLruCache = lru;
+                                Mapper.ClearCache();
+                                var (source, sourceType, destType, _) = Place(form, placement, 1);
+                                foreach (var (door, map) in DoorsFor(source, sourceType, destType))
+                                {
+                                    if (ConvertsNothing(door, sourceType)) continue;
+                                    cases++;
+                                    var name = $"{form.Name} as {placement} through {door} preserve={preserve} lru={lru}";
+                                    var factory = MapperFactory.Create(new MapperOptions { MaxObjectsPerCall = limit, PreserveReferences = preserve });
+                                    pulled.Count = 0;
+                                    if (!Stops(map, factory, limit)) failures.Add($"{name}: {Scalars} elements converted under a limit of {limit}");
+                                    else if (pulled.Count > limit + Slack) failures.Add($"{name}: pulled {pulled.Count} under a limit of {limit}");
+                                }
+                            }
+            }
+            finally
+            {
+                Mapper.PreserveReferences = savedPreserve;
+                Mapper.UseLruCache = savedLru;
+                Mapper.ClearCache();
+            }
+
+            Assert.True(cases >= 280, $"{cases} cases");
+            Assert.True(failures.Count == 0, $"{failures.Count} of {cases} cases:\n" + string.Join("\n", failures.Take(2000)));
+        }
+
+        [Fact]
+        public void ACollectionHandedOverWholeIsNotCounted()
+        {
+            var ints = new DfHold<List<int>> { Value = Enumerable.Range(0, 100_000).ToList() };
+            var array = new DfHold<int[]> { Value = Enumerable.Range(0, 100_000).ToArray() };
+            var saved = Mapper.MaxObjectsPerCall;
+            Mapper.MaxObjectsPerCall = 10;
+            try
+            {
+                Assert.Same(ints.Value, ints.MapTo<DfHoldDto<List<int>>>()!.Value);
+                Assert.Same(array.Value, array.MapTo<DfHold<int[]>, DfHoldDto<int[]>>()!.Value);
+                var factory = MapperFactory.Create(new MapperOptions { MaxObjectsPerCall = 10 });
+                Assert.Same(ints.Value, factory.MapTo<DfHoldDto<List<int>>>(ints)!.Value);
+            }
+            finally
+            {
+                Mapper.MaxObjectsPerCall = saved;
+            }
+        }
+
+        [Fact]
+        public void TheItemsOfARootListAreCountedOnEveryListDoor()
+        {
+            var savedPreserve = Mapper.PreserveReferences;
+            var savedLru = Mapper.UseLruCache;
+            var failures = new List<string>();
+            var cases = 0;
+            const int limit = 1_000;
+            const int endless = 200_000;
+            try
+            {
+                foreach (var lazy in new[] { false, true })
+                    foreach (var preserve in new[] { false, true })
+                        foreach (var lru in new[] { false, true })
+                        {
+                            Mapper.PreserveReferences = preserve;
+                            Mapper.UseLruCache = lru;
+                            Mapper.ClearCache();
+                            var pulled = new Pulled();
+                            object source = lazy ? LazyLeaves(pulled, endless) : Leaves(3 * limit);
+                            var sourceType = lazy ? typeof(IEnumerable<DfLeaf>) : typeof(List<DfLeaf>);
+                            foreach (var (door, map) in DoorsFor(source, sourceType, typeof(List<DfLeafDto>)))
+                            {
+                                if (ConvertsNothing(door, sourceType)) continue;
+                                cases++;
+                                var name = $"{(lazy ? "lazy" : "list")} root through {door} preserve={preserve} lru={lru}";
+                                var factory = MapperFactory.Create(new MapperOptions { MaxObjectsPerCall = limit, PreserveReferences = preserve });
+                                pulled.Count = 0;
+                                if (!Stops(map, factory, limit)) failures.Add($"{name}: not stopped at {limit}");
+                                else if (pulled.Count > limit + Slack) failures.Add($"{name}: pulled {pulled.Count} under a limit of {limit}");
+                            }
+                        }
+            }
+            finally
+            {
+                Mapper.PreserveReferences = savedPreserve;
+                Mapper.UseLruCache = savedLru;
+                Mapper.ClearCache();
+            }
+
+            Assert.True(cases >= 40, $"{cases} cases");
+            Assert.True(failures.Count == 0, $"{failures.Count} of {cases} cases:\n" + string.Join("\n", failures));
         }
 
         [Fact]

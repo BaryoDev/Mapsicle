@@ -205,6 +205,13 @@ namespace Mapsicle.Tests
             }
         }
 
+        /// <summary>
+        /// The nodes a stopped call built. Each node costs one unit, and so does each element of
+        /// its list of links, so a node of nine that each link the other eight costs nine.
+        /// </summary>
+        internal static void BuiltAbout(int units, int perNode, int built) =>
+            Assert.InRange(built, units / perNode - 20, units / perNode + 20);
+
         internal static InvalidOperationException Stopped(Action map)
         {
             var thrown = Assert.ThrowsAny<Exception>(map);
@@ -253,7 +260,7 @@ namespace Mapsicle.Tests
 
             Stopped(() => WithLimit(250_000, () => Through(door, new[] { root, root, root }, 250_000)));
 
-            Assert.Equal(250_000, GwNodeDto.Built);
+            BuiltAbout(250_000, 9, GwNodeDto.Built);
         }
 
         [Theory]
@@ -263,7 +270,8 @@ namespace Mapsicle.Tests
             var root = Complete(9);
             GwNodeDto.Built = 0;
 
-            var dtos = WithLimit(3 * NineNodeCopies, () => Through(door, new[] { root, root, root }, 3 * NineNodeCopies));
+            // Each copy costs itself and the eight elements of its links, refused repeats included.
+            var dtos = WithLimit(27 * NineNodeCopies, () => Through(door, new[] { root, root, root }, 27 * NineNodeCopies));
 
             Assert.Equal(3, dtos.Count);
             Assert.Equal(3 * NineNodeCopies, GwNodeDto.Built);
@@ -282,8 +290,7 @@ namespace Mapsicle.Tests
 
             Stopped(() => WithLimit(250_000, () => factory ? mapper.MapTo<GwWrapDto>((IEnumerable)wraps) : ((IEnumerable)wraps).MapTo<GwWrapDto>()));
 
-            // The three wrappers hold objects, so they are counted too.
-            Assert.Equal(250_000 - 3, GwNodeDto.Built);
+            BuiltAbout(250_000, 9, GwNodeDto.Built);
         }
 
         [Theory]
@@ -291,18 +298,19 @@ namespace Mapsicle.Tests
         [InlineData(100, true)]
         public void ItemsThatShareAnOwnerCountEachCopy(int items, bool throws)
         {
-            // Each item copies the owner, and the owner copies every other item: n(n + 1) objects.
+            // Each item copies the owner, and the owner copies every other item: n(n + 1) objects,
+            // and as many elements, n(n + 1) more units.
             var owner = new GwOwner { Name = "o" };
             for (var i = 0; i < items; i++) owner.Items.Add(new GwItem { Name = "i" + i, Owner = owner });
             GwItemDto.Built = 0;
             GwOwnerDto.Built = 0;
 
-            List<GwItemDto> Map() => WithLimit(10_000, () => owner.Items.MapTo<GwItem, GwItemDto>());
+            List<GwItemDto> Map() => WithLimit(20_000, () => owner.Items.MapTo<GwItem, GwItemDto>());
 
             if (throws)
             {
                 Stopped(() => Map());
-                Assert.Equal(10_000, GwItemDto.Built + GwOwnerDto.Built);
+                Assert.InRange(GwItemDto.Built + GwOwnerDto.Built, 9_900, 10_100);
             }
             else
             {
@@ -319,9 +327,9 @@ namespace Mapsicle.Tests
             var root = Complete(9);
             GwNodeDto.Built = 0;
 
-            WithLimit(NineNodeCopies, () =>
+            WithLimit(9 * NineNodeCopies, () =>
             {
-                for (var call = 0; call < 3; call++) Assert.NotNull(Through(door, new[] { root }, NineNodeCopies)[0]);
+                for (var call = 0; call < 3; call++) Assert.NotNull(Through(door, new[] { root }, 9 * NineNodeCopies)[0]);
                 return 0;
             });
 
@@ -343,8 +351,7 @@ namespace Mapsicle.Tests
 
             Stopped(() => WithLimit(250_000, () => Mapper.MapTo<GwHookDto>(hook)));
 
-            // The hook is one of the counted objects.
-            Assert.Equal(249_999, GwNodeDto.Built);
+            BuiltAbout(250_000, 9, GwNodeDto.Built);
         }
 
         [Fact]
@@ -357,8 +364,7 @@ namespace Mapsicle.Tests
 
             Stopped(() => factory.MapTo<GwHookDto>(hook));
 
-            // The hook is one of the counted objects.
-            Assert.Equal(249_999, GwNodeDto.Built);
+            BuiltAbout(250_000, 9, GwNodeDto.Built);
         }
 
         [Fact]
@@ -377,8 +383,7 @@ namespace Mapsicle.Tests
 
             Stopped(() => factory.MapTo<GwHookDto>(hook));
 
-            // The hook is one of the counted objects.
-            Assert.Equal(249_999, GwNodeDto.Built);
+            BuiltAbout(250_000, 9, GwNodeDto.Built);
         }
 
         [Theory]
@@ -403,7 +408,7 @@ namespace Mapsicle.Tests
                 _ => throw new ArgumentOutOfRangeException(nameof(door)),
             }));
 
-            Assert.Equal(250_000, GwNodeDto.Built);
+            BuiltAbout(250_000, 9, GwNodeDto.Built);
         }
 
         [Theory]
@@ -420,7 +425,7 @@ namespace Mapsicle.Tests
                 ? Mapper.MapTo<List<List<GwNodeDto>>>(groups)
                 : factory.MapTo<List<List<GwNodeDto>>>(groups)));
 
-            Assert.Equal(250_000, GwNodeDto.Built);
+            BuiltAbout(250_000, 9, GwNodeDto.Built);
         }
 
         [Theory]
@@ -445,7 +450,7 @@ namespace Mapsicle.Tests
                 _ => throw new ArgumentOutOfRangeException(nameof(door)),
             }));
 
-            Assert.Equal(20_000, GwNodeDto.Built);
+            BuiltAbout(20_000, 12, GwNodeDto.Built);
         }
 
         [Theory]
@@ -466,7 +471,7 @@ namespace Mapsicle.Tests
                 _ => throw new ArgumentOutOfRangeException(nameof(door)),
             }));
 
-            Assert.Equal(20_000, GwSetNodeDto.Built);
+            BuiltAbout(20_000, 12, GwSetNodeDto.Built);
         }
 
         [Theory]
@@ -489,7 +494,7 @@ namespace Mapsicle.Tests
                     door, new List<GwBox> { new() { Node = root }, new() { Node = root }, new() { Node = root } }, factory),
             }));
 
-            Assert.InRange(GwNodeDto.Built, 249_990, 250_000);
+            BuiltAbout(250_000, 9, GwNodeDto.Built);
         }
 
         [Fact]
@@ -512,7 +517,7 @@ namespace Mapsicle.Tests
             Stopped(() => WithLimit(20_000, () => Mapper.MapTo<GwHookDto>(hook)));
 
             Assert.Equal(1, swallowed);
-            Assert.Equal(19_999, GwNodeDto.Built);
+            BuiltAbout(20_000, 12, GwNodeDto.Built);
 
             // The next call on the thread starts clean.
             GwNodeDto.Built = 0;
@@ -541,10 +546,10 @@ namespace Mapsicle.Tests
             Stopped(() => factory.MapTo<GwHookDto>(hook));
 
             Assert.Equal(1, swallowed);
-            Assert.Equal(19_999, GwNodeDto.Built);
+            BuiltAbout(20_000, 12, GwNodeDto.Built);
 
             GwNodeDto.Built = 0;
-            Assert.NotNull(Factory(NineNodeCopies).MapTo<GwNodeDto>(Complete(9)));
+            Assert.NotNull(Factory(9 * NineNodeCopies).MapTo<GwNodeDto>(Complete(9)));
             Assert.Equal(NineNodeCopies, GwNodeDto.Built);
         }
 
@@ -556,7 +561,7 @@ namespace Mapsicle.Tests
 
             Stopped(() => WithLimit(250_000, () => ((IEnumerable)new List<GwNode> { root, root, root }).MapToArray<GwNodeDto>()));
 
-            Assert.Equal(250_000, GwNodeDto.Built);
+            BuiltAbout(250_000, 9, GwNodeDto.Built);
         }
 
         /// <summary>A setter that maps, which the dictionary door reaches by reflection.</summary>
@@ -576,7 +581,7 @@ namespace Mapsicle.Tests
             {
                 Stopped(() => WithLimit(20_000, () => new Dictionary<string, object?> { ["Name"] = "x" }.MapTo<GwDictionaryHook>()));
 
-                Assert.Equal(20_000, GwNodeDto.Built);
+                BuiltAbout(20_000, 12, GwNodeDto.Built);
             }
             finally
             {
@@ -617,12 +622,12 @@ namespace Mapsicle.Tests
         public void TwelveNodesThatEachLinkTheOthersStopAtTheLimit(Door door)
         {
             // Over a billion paths. This ran until the process gave out. The limit is checked
-            // before each object is built, so the call stops with exactly the limit built.
+            // before each object and each element, so the call stops at the limit.
             GwNodeDto.Built = 0;
 
             Stopped(() => WithLimit(20_000, () => Through(door, new[] { Complete(12) }, 20_000)));
 
-            Assert.Equal(20_000, GwNodeDto.Built);
+            BuiltAbout(20_000, 12, GwNodeDto.Built);
         }
 
         [Theory]
@@ -634,7 +639,8 @@ namespace Mapsicle.Tests
 
             Stopped(() => WithLimit(20_000, () => Through(door, new[] { Ladder(30) }, 20_000)));
 
-            Assert.Equal(20_000, GwNodeDto.Built);
+            // A join costs three, itself and its two links; the nodes under it two.
+            BuiltAbout(20_000, 2, GwNodeDto.Built);
         }
 
         [Theory]
@@ -646,7 +652,7 @@ namespace Mapsicle.Tests
 
             Stopped(() => Through(door, new[] { Complete(12) }, null));
 
-            Assert.Equal(1_000_000, GwNodeDto.Built);
+            BuiltAbout(1_000_000, 12, GwNodeDto.Built);
         }
 
         [Theory]
@@ -663,7 +669,7 @@ namespace Mapsicle.Tests
 
                 Stopped(() => WithLimit(20_000, () => Through(door, new[] { Complete(12) }, 20_000)));
 
-                Assert.Equal(20_000, GwNodeDto.Built);
+                BuiltAbout(20_000, 12, GwNodeDto.Built);
             }
             finally
             {
