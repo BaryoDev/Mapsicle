@@ -69,7 +69,9 @@ namespace Mapsicle.Dapper.Tests
                 while (thrown is AggregateException aggregate) thrown = aggregate.InnerExceptions[0];
                 Assert.IsAssignableFrom<InvalidOperationException>(thrown);
                 Assert.Contains("MaxObjectsPerCall", thrown.Message);
-                Assert.Equal(limit, OlNodeDto.Built);
+                // Each node costs one unit, and so does each element of its list of links.
+                var perNode = graph.Links.Count + 1;
+                Assert.InRange(OlNodeDto.Built, limit / perNode - 20, limit / perNode + 20);
             }
             finally
             {

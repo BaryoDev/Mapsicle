@@ -173,7 +173,7 @@ namespace Mapsicle.Caching
                 foreach (var item in source)
                 {
                     var key = keySelector(item);
-                    Mapper.HandedIn(held, item);
+                    Mapper.ChargeElement();
                     var mapped = item.MapToCached<TDest>(cache, key, options);
                     if (mapped is not null)
                     {

@@ -238,7 +238,7 @@ namespace Mapsicle.Json
             {
                 foreach (var item in source)
                 {
-                    Mapper.HandedIn(held, item);
+                    Mapper.ChargeElement();
                     mapped.Add(item is null ? default! : item.MapTo<TDest>()!);
                 }
             }
@@ -278,7 +278,7 @@ namespace Mapsicle.Json
             {
                 foreach (var item in intermediates)
                 {
-                    Mapper.HandedIn(held, item);
+                    Mapper.ChargeElement();
                     result.Add(item is null ? default! : item.MapTo<TDest>()!);
                 }
             }

@@ -350,6 +350,7 @@ namespace Mapsicle
 
             foreach (var item in source)
             {
+                Mapper.ChargeElement();
                 destination.Add(item is TDest already ? already : Mapper.MapTo<TDest>(item!)!);
             }
         }

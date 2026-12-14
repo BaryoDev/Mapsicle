@@ -284,6 +284,106 @@ namespace Mapsicle.Fluent.Tests
             }
         }
 
+        /// <summary>How many elements the lazy sources of one case have handed out.</summary>
+        public sealed class Pulled
+        {
+            public int Count;
+        }
+
+        private static IEnumerable<int> LazyInts(Pulled pulled, int n)
+        {
+            for (var i = 0; i < n; i++)
+            {
+                pulled.Count++;
+                yield return i;
+            }
+        }
+
+        private static IEnumerable<DfLeaf> LazyLeaves(Pulled pulled, int n)
+        {
+            for (var i = 0; i < n; i++)
+            {
+                pulled.Count++;
+                yield return new DfLeaf { X = i };
+            }
+        }
+
+        private const int Scalars = 3_000;
+
+        /// <summary>Collections of scalars that each element has to be converted into.</summary>
+        private static IEnumerable<Form> ConvertedForms(Pulled pulled)
+        {
+            yield return new Form("converted list", typeof(List<int>), typeof(List<long>), _ => Enumerable.Range(0, Scalars).ToList());
+            yield return new Form("converted array", typeof(int[]), typeof(long[]), _ => Enumerable.Range(0, Scalars).ToArray());
+            yield return new Form("converted set", typeof(HashSet<int>), typeof(HashSet<long>), _ => new HashSet<int>(Enumerable.Range(0, Scalars)));
+            yield return new Form("converted dictionary", typeof(Dictionary<int, int>), typeof(Dictionary<int, long>), _ => Enumerable.Range(0, Scalars).ToDictionary(i => i));
+            yield return new Form("lazy converted", typeof(IEnumerable<int>), typeof(List<long>), _ => LazyInts(pulled, Scalars));
+        }
+
+        [Fact]
+        public void EveryCollectionBuiltElementByElementIsCountedWhereverItSits()
+        {
+            var savedPreserve = Mapper.PreserveReferences;
+            var savedLru = Mapper.UseLruCache;
+            var failures = new List<string>();
+            var cases = 0;
+            var pulled = new Pulled();
+            const int limit = Scalars / 3;
+            try
+            {
+                foreach (var form in ConvertedForms(pulled))
+                    foreach (var placement in Enum.GetValues(typeof(Placement)).Cast<Placement>())
+                        foreach (var preserve in new[] { false, true })
+                            foreach (var everyPair in new[] { false, true })
+                            {
+                                Mapper.PreserveReferences = preserve;
+                                var (source, sourceType, destType) = Place(form, placement, 1);
+                                var mapper = Configured(everyPair);
+                                foreach (var (door, map) in DoorsFor(source, sourceType, destType))
+                                {
+                                    cases++;
+                                    var name = $"{form.Name} as {placement} through {door} preserve={preserve} everyPair={everyPair}";
+                                    pulled.Count = 0;
+                                    if (!Stops(map, mapper, limit)) failures.Add($"{name}: {Scalars} elements converted under a limit of {limit}");
+                                    else if (pulled.Count > limit + Slack) failures.Add($"{name}: pulled {pulled.Count} under a limit of {limit}");
+                                }
+                            }
+            }
+            finally
+            {
+                Mapper.PreserveReferences = savedPreserve;
+                Mapper.UseLruCache = savedLru;
+                Mapper.ClearCache();
+            }
+
+            Assert.True(cases >= 100, $"{cases} cases");
+            Assert.True(failures.Count == 0, $"{failures.Count} of {cases} cases:\n" + string.Join("\n", failures.Take(2000)));
+        }
+
+        [Fact]
+        public void TheItemsOfARootListAreCountedOnEveryListDoor()
+        {
+            var failures = new List<string>();
+            const int limit = 1_000;
+            foreach (var lazy in new[] { false, true })
+                foreach (var everyPair in new[] { false, true })
+                {
+                    var pulled = new Pulled();
+                    object source = lazy ? LazyLeaves(pulled, 200_000) : Leaves(3 * limit);
+                    var sourceType = lazy ? typeof(IEnumerable<DfLeaf>) : typeof(List<DfLeaf>);
+                    var mapper = Configured(everyPair);
+                    foreach (var (door, map) in DoorsFor(source, sourceType, typeof(List<DfLeafDto>)))
+                    {
+                        var name = $"{(lazy ? "lazy" : "list")} root through {door} everyPair={everyPair}";
+                        pulled.Count = 0;
+                        if (!Stops(map, mapper, limit)) failures.Add($"{name}: not stopped at {limit}");
+                        else if (pulled.Count > limit + Slack) failures.Add($"{name}: pulled {pulled.Count} under a limit of {limit}");
+                    }
+                }
+
+            Assert.True(failures.Count == 0, string.Join("\n", failures));
+        }
+
         [Fact]
         public void EveryShapeIsCountedWhereverItSits()
         {

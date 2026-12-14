@@ -975,22 +975,32 @@ var dto = mapper.MapTo<UserDto>(user);  // Uses isolated cache
 Default results are unchanged from 2.6.1: a reference back to an instance still being mapped is
 null, and an instance reached by two paths is copied once per path.
 
-`MaxObjectsPerCall` is new. One call throws `InvalidOperationException` once it has built
-1,000,000 objects. The limit counts every object the mapper builds in one call, not only types
-that can reach themselves, so a healthy linear map over a million objects now throws by default:
-200,000 orders with five lines each build 1,200,000. The ways out are to raise
-`Mapper.MaxObjectsPerCall`, or `MapperOptions.MaxObjectsPerCall` for a `MapperFactory` mapper, or
-to turn on `PreserveReferences` where the graph shares instances.
+`MaxObjectsPerCall` is new. One call throws `InvalidOperationException` once it has done
+1,000,000 units of work. Each of these counts one unit, for every type, not only types that can
+reach themselves:
 
-Each destination object is counted where it is constructed,
-the elements of its collections and dictionaries and the objects a registered generated mapper
-builds included. The root the call is handed, or an item or value of the list or dictionary it is
-handed, with only plain members is the caller's choice and is not counted. Anything deeper is,
-such as the items of a list held in that list. A fluent map and a map onto an existing
-destination count everything they build.
-A tree or a list maps each object once, so a 100,000 node tree uses a tenth of the limit, and so
-do 20,000 orders with a customer and four lines each. Items that all point at one owner whose list
-holds them all need n(n + 1) copies, so about 1,000 such items reach it.
+- each destination object the mapper builds, including those a registered generated mapper builds;
+- each element of a collection the mapper builds element by element, whatever the element is:
+  a list, array, set or other collection rebuilt from converted or mapped elements, a
+  dictionary, a collection member of an existing destination filled in place, and the list a
+  list door returns. The items of a list or lazy sequence passed to a list door count as they are
+  read, on every door: `MapTo`, `MapperFactory`, the fluent mapper and the collection helpers of
+  the add-on packages;
+- with `PreserveReferences` on, each reference to an object already built.
+
+A collection member whose source can be assigned to the destination as it is, such as a
+`List<int>` into a `List<int>` or an `int[]` into an `int[]`, is handed over whole and costs
+nothing, and so is the copy of an already counted list into an array or a set. The plain root
+that a single map is handed costs nothing either.
+
+So a healthy linear map over a million objects now throws by default: 200,000 orders with five
+lines each cost 2,400,000, the 1,200,000 objects and as many elements. A DTO holding a converted
+list of more than a million scalars, a `List<int>` into a `List<long>`, throws too. The ways out
+are to raise `Mapper.MaxObjectsPerCall`, or `MapperOptions.MaxObjectsPerCall` for a
+`MapperFactory` mapper, or to turn on `PreserveReferences` where the graph shares instances.
+A 100,000 node tree costs about a fifth of the limit, and so do 20,000 orders with a customer and
+four lines each. Items that all point at one owner whose list holds them all need n(n + 1) copies,
+so about 1,000 such items reach it.
 
 ```csharp
 Mapper.MaxObjectsPerCall = 5_000_000;  // raise the limit
