@@ -62,8 +62,8 @@ namespace Mapsicle
         private int _maxObjectsPerCall = Mapper.DefaultMaxObjectsPerCall;
 
         /// <summary>
-        /// The most units of work one call does before it throws: each object built and each element
-        /// of a collection built element by element. Default: 1,000,000. Zero or a
+        /// The most units of work one call does before it throws: each object built, and each element
+        /// of a collection with no object built for it. Default: 1,000,000. Zero or a
         /// negative value does not turn the limit off: it is refused and the default is kept. For
         /// no practical limit, set <see cref="int.MaxValue"/>.
         /// </summary>
@@ -531,12 +531,26 @@ namespace Mapsicle
         }
 
         /// <summary>
-        /// Counts one element of a collection built element by element, whatever the element is,
-        /// under the call on the path. Counted as it is reached, so a lazy source stops at the limit.
+        /// Counts one element of a collection that has no object built for it, under the call on
+        /// the path.
         /// </summary>
         private void ChargeElement(PathFrame? frame)
         {
             if (BudgetOf(frame) is { } call) Charge(call);
+        }
+
+        // Counts charged on this thread, by any factory mapper. An element's map is measured by
+        // it: the call's own count also moves with maps on other threads under the call.
+        [ThreadStatic]
+        private static int _charges;
+
+        /// <summary>
+        /// Counts an element its map counted nothing for, under the call on the path. An element
+        /// whose object was built, or reused, was counted then, so one object costs one.
+        /// </summary>
+        private void ChargeUnbuilt(PathFrame? frame, int mark)
+        {
+            if (_charges == mark) ChargeElement(frame);
         }
 
         /// <summary>This mapper's fill for a collection with no setter.</summary>
@@ -546,7 +560,9 @@ namespace Mapsicle
 
             internal Fill(MapperInstance owner) => _owner = owner;
 
-            internal override void Charge() => _owner.ChargeElement(_owner._path.Value);
+            internal override int Mark => _charges;
+
+            internal override void ChargeUnbuilt(int mark) => _owner.ChargeUnbuilt(_owner._path.Value, mark);
 
             internal override TDest? Map<TDest>(object item) where TDest : default => _owner.MapTo<TDest>(item);
         }
@@ -638,6 +654,7 @@ namespace Mapsicle
         private void Charge(CallFrame call)
         {
             var limit = _options.MaxObjectsPerCall;
+            _charges++;
             if (Interlocked.Increment(ref call.Objects) <= limit) return;
 
             Trip(call, limit);
@@ -1008,6 +1025,8 @@ namespace Mapsicle
             PathFrame? call = null;
             var list = context;
             var first = true;
+            var unsettled = false;
+            var mark = 0;
 
             // The frame of the item being mapped. The list's own context is put back as soon as
             // the item's map returns or throws, so the enumerator's MoveNext and Dispose run on
@@ -1032,12 +1051,25 @@ namespace Mapsicle
                         }
                     }
 
-                    if (BudgetOf(call ?? context) is { } counted) Charge(counted);
+                    // An element is counted when nothing was counted for it: a null, a refused
+                    // repeat, a converted scalar. The previous one is settled here, once its map
+                    // has returned, and the last one after the loop.
+                    var counted = BudgetOf(call ?? context);
+                    if (unsettled)
+                    {
+                        unsettled = false;
+                        if (_charges == mark && counted != null) Charge(counted);
+                    }
+
                     if (item is null)
                     {
+                        if (counted != null) Charge(counted);
                         result.Add(default!);
                         continue;
                     }
+
+                    unsettled = true;
+                    mark = _charges;
 
                     // Same reason as the static Mapper: the cached delegate casts to one runtime
                     // type, so a mixed collection threw InvalidCastException on the first item of a
@@ -1121,7 +1153,7 @@ namespace Mapsicle
                     }
                 }
 
-
+                if (unsettled && _charges == mark && BudgetOf(call ?? context) is { } last) Charge(last);
             }
             finally
             {
@@ -1435,11 +1467,10 @@ namespace Mapsicle
             var frame = _path.Value;
             foreach (System.Collections.DictionaryEntry entry in dictionary)
             {
-                ChargeElement(frame);
+                var mark = _charges;
                 var key = MapTo<TKey>(entry.Key);
-                if (key is null) continue;
-
-                result[key] = entry.Value is null ? default! : MapTo<TValue>(entry.Value)!;
+                if (key is not null) result[key] = entry.Value is null ? default! : MapTo<TValue>(entry.Value)!;
+                ChargeUnbuilt(frame, mark);
             }
 
             return result;

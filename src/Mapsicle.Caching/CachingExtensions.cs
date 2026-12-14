@@ -173,8 +173,9 @@ namespace Mapsicle.Caching
                 foreach (var item in source)
                 {
                     var key = keySelector(item);
-                    Mapper.ChargeElement();
+                    var mark = Mapper.ChargeMark;
                     var mapped = item.MapToCached<TDest>(cache, key, options);
+                    Mapper.ChargeUnbuilt(mark);
                     if (mapped is not null)
                     {
                         result.Add(mapped);

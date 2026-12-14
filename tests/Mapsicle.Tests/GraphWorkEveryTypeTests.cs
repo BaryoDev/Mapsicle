@@ -156,43 +156,43 @@ namespace Mapsicle.Tests
         [MemberData(nameof(EvDoors))]
         public void PlainItemsInAGraphAreCounted(EvDoor door)
         {
-            // 65 copies of the nodes, each holding 100 items: 6,500 items and 65 nodes, and an
-            // element for each item and each link, about 13,100 units in all.
+            // 65 copies of the nodes, each holding 100 items: 6,500 items, 65 nodes, and 196 links
+            // refused as repeats (four links each, less the 64 that built a copy). 6,761 units.
             EvItemDto.Built = 0;
-            var dto = (EvNodeDto?)Unwrap(Through<EvNode, EvNodeDto>(door, Loaded(100, keyed: false), 14_000));
+            var dto = (EvNodeDto?)Unwrap(Through<EvNode, EvNodeDto>(door, Loaded(100, keyed: false), 6_761));
             Assert.Equal(6_500, EvItemDto.Built);
             Assert.Equal(100, dto!.Links[0].Links[1].Items.Count);
 
             EvItemDto.Built = 0;
-            Stopped(() => Through<EvNode, EvNodeDto>(door, Loaded(100, keyed: false), 12_000));
-            Assert.True(EvItemDto.Built <= 6_100, $"{EvItemDto.Built} items");
+            Stopped(() => Through<EvNode, EvNodeDto>(door, Loaded(100, keyed: false), 6_000));
+            Assert.True(EvItemDto.Built <= 6_000, $"{EvItemDto.Built} items");
         }
 
         [Theory]
         [MemberData(nameof(EvDoors))]
         public void PlainEntriesInAGraphAreCounted(EvDoor door)
         {
-            // Each entry costs itself and its element, as an item does.
+            // Each entry costs the object built for it, as an item does.
             EvItemDto.Built = 0;
-            Unwrap(Through<EvNode, EvNodeDto>(door, Loaded(100, keyed: true), 14_000));
+            Unwrap(Through<EvNode, EvNodeDto>(door, Loaded(100, keyed: true), 6_761));
             Assert.Equal(6_500, EvItemDto.Built);
 
-            Stopped(() => Through<EvNode, EvNodeDto>(door, Loaded(100, keyed: true), 12_000));
+            Stopped(() => Through<EvNode, EvNodeDto>(door, Loaded(100, keyed: true), 6_000));
         }
 
         [Fact]
         public void AListOfPlainObjectsTheCallerHandsInIsCounted()
         {
-            // Each item costs itself and its element: 5,000 items cost 10,000.
+            // Each item costs the object built for it and nothing more: 5,000 items cost 5,000.
             var items = Enumerable.Range(0, 5_000).Select(i => new EvItem { X = i }).ToList();
 
-            Assert.Equal(5_000, WithLimit(10_000, () => ((IEnumerable)items).MapTo<EvItemDto>()).Count);
-            Assert.Equal(5_000, WithLimit(10_000, () => items.MapTo<EvItem, EvItemDto>()).Count);
-            Assert.Equal(5_000, Factory(10_000).MapTo<EvItemDto>((IEnumerable)items).Count);
+            Assert.Equal(5_000, WithLimit(5_000, () => ((IEnumerable)items).MapTo<EvItemDto>()).Count);
+            Assert.Equal(5_000, WithLimit(5_000, () => items.MapTo<EvItem, EvItemDto>()).Count);
+            Assert.Equal(5_000, Factory(5_000).MapTo<EvItemDto>((IEnumerable)items).Count);
 
-            Stopped(() => WithLimit(1_000, () => ((IEnumerable)items).MapTo<EvItemDto>()));
-            Stopped(() => WithLimit(1_000, () => items.MapTo<EvItem, EvItemDto>()));
-            Stopped(() => Factory(1_000).MapTo<EvItemDto>((IEnumerable)items));
+            Stopped(() => WithLimit(4_999, () => ((IEnumerable)items).MapTo<EvItemDto>()));
+            Stopped(() => WithLimit(4_999, () => items.MapTo<EvItem, EvItemDto>()));
+            Stopped(() => Factory(4_999).MapTo<EvItemDto>((IEnumerable)items));
         }
 
         /// <summary>Runs user code during a map and swallows what it throws, as a getter can.</summary>

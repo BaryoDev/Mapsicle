@@ -230,8 +230,9 @@ namespace Mapsicle.AspNetCore
             {
                 foreach (var item in source)
                 {
-                    Mapper.ChargeElement();
+                    var mark = Mapper.ChargeMark;
                     var mappedItem = mapper.Map<TSource, TDest>(item);
+                    Mapper.ChargeUnbuilt(mark);
                     if (mappedItem is not null)
                     {
                         mapped.Add(mappedItem);

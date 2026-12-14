@@ -70,8 +70,9 @@ namespace Mapsicle.Caching.Tests
                 while (thrown is AggregateException aggregate) thrown = aggregate.InnerExceptions[0];
                 Assert.IsAssignableFrom<InvalidOperationException>(thrown);
                 Assert.Contains("MaxObjectsPerCall", thrown.Message);
-                // Each node costs one unit, and so does each element of its list of links.
-                var perNode = graph.Links.Count + 1;
+                // Each copy costs one, and so does each link refused as a repeat. Every link builds a
+                // copy or is refused, so a copy costs about as many units as a node has links.
+                var perNode = graph.Links.Count;
                 Assert.InRange(OlNodeDto.Built, limit / perNode - 20, limit / perNode + 20);
             }
             finally

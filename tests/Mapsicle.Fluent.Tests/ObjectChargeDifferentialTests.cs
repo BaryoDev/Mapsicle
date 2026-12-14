@@ -131,7 +131,7 @@ namespace Mapsicle.Fluent.Tests
             c.CreateMap<DfL3, DfL3Dto>();
         }).CreateMapper();
 
-        private static void Map(DfDoor door, DfRoot root, int? limit, IMapper mapper)
+        private static object? Map(DfDoor door, DfRoot root, int? limit, IMapper mapper)
         {
             var saved = Mapper.MaxObjectsPerCall;
             if (limit is int l) Mapper.MaxObjectsPerCall = l;
@@ -139,11 +139,13 @@ namespace Mapsicle.Fluent.Tests
             {
                 switch (door)
                 {
-                    case DfDoor.Untyped: mapper.Map<DfRootDto>(root); break;
-                    case DfDoor.Typed: mapper.Map<DfRoot, DfRootDto>(root); break;
-                    case DfDoor.Onto: mapper.Map(root, new DfRootDto()); break;
-                    case DfDoor.List: mapper.Map<List<DfRootDto>>(new List<DfRoot> { root, root }); break;
+                    case DfDoor.Untyped: return mapper.Map<DfRootDto>(root);
+                    case DfDoor.Typed: return mapper.Map<DfRoot, DfRootDto>(root);
+                    case DfDoor.Onto: return mapper.Map(root, new DfRootDto());
+                    case DfDoor.List: return mapper.Map<List<DfRootDto>>(new List<DfRoot> { root, root });
                 }
+
+                return null;
             }
             finally
             {
@@ -260,7 +262,7 @@ namespace Mapsicle.Fluent.Tests
             }
         }
 
-        private static IEnumerable<(string Door, Action<IMapper> Map)> DoorsFor(object source, Type sourceType, Type destType)
+        private static IEnumerable<(string Door, Func<IMapper, object?> Map)> DoorsFor(object source, Type sourceType, Type destType)
         {
             yield return ("untyped", m => UntypedMap.MakeGenericMethod(destType).Invoke(m, new[] { source }));
             yield return ("typed", m => TypedMap.MakeGenericMethod(sourceType, destType).Invoke(m, new[] { source }));
@@ -270,7 +272,7 @@ namespace Mapsicle.Fluent.Tests
             }
         }
 
-        private static bool Stops(Action<IMapper> map, IMapper mapper, int limit)
+        private static bool Stops(Func<IMapper, object?> map, IMapper mapper, int limit)
         {
             var saved = Mapper.MaxObjectsPerCall;
             Mapper.MaxObjectsPerCall = limit;
@@ -282,6 +284,56 @@ namespace Mapsicle.Fluent.Tests
             {
                 Mapper.MaxObjectsPerCall = saved;
             }
+        }
+
+        /// <summary>
+        /// The most a result may cost beyond the objects it built: each collection element with no
+        /// object built for it, such as a null, a converted scalar or a refused repeat, and each
+        /// reference to an object the call had already built. A test object built once costs
+        /// one, so a call charged more than this charged some object twice.
+        /// </summary>
+        private static int Unbuilt(object? result)
+        {
+            var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+
+            int Member(object? value) =>
+                value is DfDto dto ? Visit(dto)
+                : value is IEnumerable collection && value is not string ? Elements(collection)
+                : 0;
+
+            int Element(object? value) =>
+                value is DfDto dto ? Visit(dto)
+                : value is IEnumerable collection && value is not string ? 1 + Elements(collection)
+                : 1;
+
+            int Elements(IEnumerable collection)
+            {
+                var sum = 0;
+                if (collection is IDictionary dictionary)
+                {
+                    foreach (var value in dictionary.Values) sum += Element(value);
+                }
+                else
+                {
+                    foreach (var value in collection) sum += Element(value);
+                }
+
+                return sum;
+            }
+
+            int Visit(DfDto dto)
+            {
+                if (!seen.Add(dto)) return 1;
+                var sum = 0;
+                foreach (var property in dto.GetType().GetProperties())
+                {
+                    if (property.GetIndexParameters().Length == 0) sum += Member(property.GetValue(dto));
+                }
+
+                return sum;
+            }
+
+            return Member(result);
         }
 
         /// <summary>How many elements the lazy sources of one case have handed out.</summary>
@@ -343,6 +395,10 @@ namespace Mapsicle.Fluent.Tests
                                 {
                                     cases++;
                                     var name = $"{form.Name} as {placement} through {door} preserve={preserve} everyPair={everyPair}";
+                                    Built = 0;
+                                    var result = map(mapper);
+                                    var over = Built + Unbuilt(result) + Slack;
+                                    if (Stops(map, mapper, over)) failures.Add($"{name}: stopped at {over}, so something was counted twice");
                                     pulled.Count = 0;
                                     if (!Stops(map, mapper, limit)) failures.Add($"{name}: {Scalars} elements converted under a limit of {limit}");
                                     else if (pulled.Count > limit + Slack) failures.Add($"{name}: pulled {pulled.Count} under a limit of {limit}");
@@ -410,8 +466,15 @@ namespace Mapsicle.Fluent.Tests
                                             cases++;
                                             var name = $"{form.Name} as {placement} size {size} through {door} preserve={preserve} lru={lru} everyPair={everyPair}";
                                             Built = 0;
-                                            map(mapper);
+                                            var result = map(mapper);
                                             var built = Built;
+                                            var over = built + Unbuilt(result) + Slack;
+                                            if (Stops(map, mapper, over))
+                                            {
+                                                failures.Add($"{name}: built {built}, stopped at {over}, so something was counted twice");
+                                                continue;
+                                            }
+
                                             if (built <= Slack + 1) continue;
 
                                             var under = built - Slack - 1;
@@ -467,8 +530,15 @@ namespace Mapsicle.Fluent.Tests
                                         var name = $"{kind} size {size} {door} preserve={preserve} lru={lru} everyPair={everyPair}";
 
                                         Built = 0;
-                                        Map(door, root, null, mapper);
+                                        var result = Map(door, root, null, mapper);
                                         var built = Built;
+                                        var over = built + Unbuilt(result) + Slack;
+                                        if (Stops(() => Map(door, root, over, mapper)))
+                                        {
+                                            failures.Add($"{name}: built {built}, stopped at {over}, so something was counted twice");
+                                            continue;
+                                        }
+
                                         if (built <= Slack + 1) continue;
 
                                         var under = built - Slack - 1;

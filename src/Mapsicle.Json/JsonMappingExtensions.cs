@@ -238,8 +238,9 @@ namespace Mapsicle.Json
             {
                 foreach (var item in source)
                 {
-                    Mapper.ChargeElement();
+                    var mark = Mapper.ChargeMark;
                     mapped.Add(item is null ? default! : item.MapTo<TDest>()!);
+                    Mapper.ChargeUnbuilt(mark);
                 }
             }
             finally
@@ -278,8 +279,9 @@ namespace Mapsicle.Json
             {
                 foreach (var item in intermediates)
                 {
-                    Mapper.ChargeElement();
+                    var mark = Mapper.ChargeMark;
                     result.Add(item is null ? default! : item.MapTo<TDest>()!);
+                    Mapper.ChargeUnbuilt(mark);
                 }
             }
             finally

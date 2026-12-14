@@ -38,13 +38,19 @@ namespace Mapsicle
         /// <summary>The static mapper's fill.</summary>
         internal static readonly ElementFill Static = new StaticFill();
 
-        internal abstract void Charge();
+        /// <summary>The owner's count before an element is mapped.</summary>
+        internal abstract int Mark { get; }
+
+        /// <summary>Counts the element if its map counted nothing since the mark.</summary>
+        internal abstract void ChargeUnbuilt(int mark);
 
         internal abstract TDest? Map<TDest>(object item);
 
         private sealed class StaticFill : ElementFill
         {
-            internal override void Charge() => Mapper.ChargeElement();
+            internal override int Mark => Mapper.ChargeMark;
+
+            internal override void ChargeUnbuilt(int mark) => Mapper.ChargeUnbuilt(mark);
 
             internal override TDest? Map<TDest>(object item) where TDest : default => Mapper.MapTo<TDest>(item);
         }
@@ -375,8 +381,9 @@ namespace Mapsicle
 
             foreach (var item in source)
             {
-                fill.Charge();
+                var mark = fill.Mark;
                 destination.Add(item is TDest already ? already : fill.Map<TDest>(item!)!);
+                fill.ChargeUnbuilt(mark);
             }
         }
 
