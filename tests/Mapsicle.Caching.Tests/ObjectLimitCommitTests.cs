@@ -124,5 +124,82 @@ namespace Mapsicle.Caching.Tests
             Assert.Equal(0, memory.Count);
             Assert.Null(distributed.Get("k"));
         }
+
+        [Fact]
+        public void ACacheHoldsNothingAfterAFactoryLimitSwallowedInsideTheCall()
+        {
+            var memory = new MemoryCache(new MemoryCacheOptions());
+
+            Trips(() => new OlFactorySwallow().MapToCached<OlHookDto>(memory, "k"), inside: true);
+
+            Assert.Equal(0, memory.Count);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ACacheHoldsNothingAfterALimitReachedWhileTheValueIsSerialized(bool fluent)
+        {
+            var distributed = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
+
+            Trips(() =>
+            {
+                if (fluent)
+                {
+                    new MapperConfiguration(c => c.CreateMap<OlPlain, OlSerializedDto>()).CreateMapper()
+                        .MapToCachedAsync<OlSerializedDto>(new OlPlain(), distributed, "k").GetAwaiter().GetResult();
+                }
+                else
+                {
+                    new OlPlain().MapToCachedAsync<OlSerializedDto>(distributed, "k").GetAwaiter().GetResult();
+                }
+            }, inside: true);
+
+            Assert.Null(distributed.Get("k"));
+        }
+    }
+
+    /// <summary>A source whose getter runs a factory map over the limit and swallows it.</summary>
+    public class OlFactorySwallow
+    {
+        public int Id { get; set; } = 1;
+
+        public string Dense
+        {
+            get
+            {
+                try
+                {
+                    return MapperFactory.Create(new MapperOptions { MaxObjectsPerCall = 1_000 }).MapTo<OlNodeDto>(OlHook.Graph)!.Name;
+                }
+                catch (InvalidOperationException)
+                {
+                    return "swallowed";
+                }
+            }
+        }
+    }
+
+    public class OlPlain { public string Name { get; set; } = "a"; }
+
+    /// <summary>A destination whose getter, read when it is serialized, maps a graph and swallows the limit.</summary>
+    public class OlSerializedDto
+    {
+        public string Name { get; set; } = "";
+
+        public string Dense
+        {
+            get
+            {
+                try
+                {
+                    return Mapper.MapTo<OlNodeDto>(OlHook.Graph)!.Name;
+                }
+                catch (InvalidOperationException)
+                {
+                    return "swallowed";
+                }
+            }
+        }
     }
 }

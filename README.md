@@ -1015,12 +1015,13 @@ var sharing = MapperFactory.Create(new MapperOptions { PreserveReferences = true
 ```
 
 `PreserveReferences` is off by default. On, one call builds one destination object per source
-instance and destination type:
+instance and destination type, for a type that can reach its own type:
 
 - A reference back to an instance still being mapped holds its object, so `order.Customer.Orders`
   contains `order`. 1,000 orders that share a customer build 1,001 objects with no null customer.
-- An instance reached by two paths is one object, and a source list reached twice is one
-  destination list.
+- Such an instance reached by two paths is one object, and a list of them reached twice is one
+  destination list. An instance of a type that cannot reach its own type, such as a leaf holding
+  only scalars, is copied on each path, as with the setting off.
 - A destination built through its constructor does not exist while its arguments are mapped, so a
   reference back to it from there is null, and an object that leads to that null is not handed to
   a later reference.

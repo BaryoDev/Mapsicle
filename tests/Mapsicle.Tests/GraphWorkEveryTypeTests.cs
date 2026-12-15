@@ -271,7 +271,7 @@ namespace Mapsicle.Tests
         public class EvNumbersDto { public int Id { get; set; } public List<long> Numbers { get; set; } = new(); }
 
         [Fact]
-        public void AMapIntoScalarsHoldsNoCountAndAMapWithACollectionStillCounts()
+        public void AMapIntoScalarsFitsTheSmallestLimitAndAMapWithACollectionStillCounts()
         {
             var source = new EvScalars { Id = 1, Item = new EvItem { X = 7 }, Numbers = Enumerable.Range(0, 20).ToList() };
 
@@ -288,7 +288,7 @@ namespace Mapsicle.Tests
             Assert.Equal(20, Mapper.MapTo<EvNumbersDto>(source)!.Numbers.Count);
 
             // A limit reached inside, and swallowed by a getter, still ends a map into scalars.
-            // Each pair is mapped once first, so the map is the one that holds no call.
+            // Each pair is mapped once first, so the maps below are the warm ones.
             Assert.NotNull(new GwHook().MapTo<GwHook, GwHookDto>());
             Assert.NotNull(Mapper.MapTo<GwHookDto>(new GwHook()));
             Assert.Equal("f", new EvSwallow().MapTo<EvSwallow, EvSwallowDto>()!.Fire);
@@ -306,6 +306,143 @@ namespace Mapsicle.Tests
 
             var swallow = new EvSwallow { Run = () => Factory(1_000).MapTo<GwNodeDto>(Complete(9)) };
             Stopped(() => swallow.MapTo<EvSwallow, EvSwallowDto>());
+        }
+
+        public class EvPair { public EvItem? Item { get; set; } }
+
+        public class EvPairDto { public EvItemDto? Item { get; set; } }
+
+        /// <summary>A plain source whose getter starts two maps, each building two objects.</summary>
+        public class EvGetterMaps
+        {
+            public static bool On;
+
+            public int Id { get; set; }
+
+            public string? Fire
+            {
+                get
+                {
+                    if (On)
+                    {
+                        Mapper.MapTo<EvPairDto>(new EvPair { Item = new EvItem() });
+                        Mapper.MapTo<EvPairDto>(new EvPair { Item = new EvItem() });
+                    }
+
+                    return "f";
+                }
+            }
+        }
+
+        public class EvGetterMapsDto { public int Id { get; set; } public string? Fire { get; set; } }
+
+        [Fact]
+        public void MapsAGetterStartsShareTheCountOfAMapIntoScalars()
+        {
+            // Mapped once with the getter idle, so the maps below are the warm ones.
+            EvGetterMaps.On = false;
+            Assert.NotNull(Mapper.MapTo<EvGetterMapsDto>(new EvGetterMaps()));
+            Assert.NotNull(new EvGetterMaps().MapTo<EvGetterMaps, EvGetterMapsDto>());
+
+            EvGetterMaps.On = true;
+            try
+            {
+                // Each map the getter starts fits in 3; together they build 4.
+                Stopped(() => WithLimit(3, () => Mapper.MapTo<EvGetterMapsDto>(new EvGetterMaps())));
+                Stopped(() => WithLimit(3, () => new EvGetterMaps().MapTo<EvGetterMaps, EvGetterMapsDto>()));
+
+                // The plain root is still the caller's, so 4 is enough.
+                Assert.Equal("f", WithLimit(4, () => Mapper.MapTo<EvGetterMapsDto>(new EvGetterMaps()))!.Fire);
+                Assert.Equal("f", WithLimit(4, () => new EvGetterMaps().MapTo<EvGetterMaps, EvGetterMapsDto>())!.Fire);
+            }
+            finally
+            {
+                EvGetterMaps.On = false;
+            }
+        }
+
+        /// <summary>A source whose getter maps the same source into the same destination again.</summary>
+        public class EvEcho
+        {
+            public static int Depth;
+
+            public EvEcho? Next { get; set; }
+
+            public string? Echo
+            {
+                get
+                {
+                    if (Depth >= 200) return "deep";
+                    Depth++;
+                    return Mapper.MapTo<EvEchoDto>(this)?.Echo ?? "stopped";
+                }
+            }
+        }
+
+        public class EvEchoDto { public string? Echo { get; set; } }
+
+        [Fact]
+        public void AGetterMappingItsOwnSourceIntoScalarsIsStoppedByDepth()
+        {
+            Assert.NotNull(Mapper.MapTo<EvEchoDto>(new EvEcho()));
+            Assert.NotNull(new EvEcho().MapTo<EvEcho, EvEchoDto>());
+
+            EvEcho.Depth = 0;
+            Assert.Equal("stopped", Mapper.MapTo<EvEchoDto>(new EvEcho())!.Echo);
+            Assert.InRange(EvEcho.Depth, 1, Mapper.MaxDepth);
+
+            EvEcho.Depth = 0;
+            Assert.Equal("stopped", new EvEcho().MapTo<EvEcho, EvEchoDto>()!.Echo);
+            Assert.InRange(EvEcho.Depth, 1, Mapper.MaxDepth);
+        }
+
+        public class EvStructSource
+        {
+            public List<EvItem>? A { get; set; }
+            public List<EvItem>? B { get; set; }
+        }
+
+        public struct EvStructDto
+        {
+            public List<EvItemDto>? A { get; set; }
+            public List<EvItemDto>? B { get; set; }
+        }
+
+        [Fact]
+        public void AFactoryMapIntoAStructCountsItsCollectionsWarmOrCold()
+        {
+            static EvStructSource Full() => new() { A = new List<EvItem> { new() }, B = new List<EvItem> { new() } };
+
+            // The struct and the two items it holds are three.
+            Stopped(() => Factory(2).MapTo<EvStructDto>(Full()));
+
+            var factory = Factory(2);
+            Assert.Empty(factory.MapTo<EvStructDto>(new EvStructSource { A = new(), B = new() }).A!);
+            Stopped(() => factory.MapTo<EvStructDto>(Full()));
+            Assert.Single(Factory(3).MapTo<EvStructDto>(Full()).B!);
+        }
+
+        public class EvPoint
+        {
+            public EvPoint(int x) { X = x; }
+
+            public int X { get; }
+        }
+
+        [Fact]
+        public void ADictionaryMappedThroughAConstructorIsCounted()
+        {
+            var hook = new GwHook
+            {
+                Run = () =>
+                {
+                    Mapper.MapTo<EvPoint>(new Dictionary<string, object?> { ["x"] = 1 });
+                    Mapper.MapTo<EvPoint>(new Dictionary<string, object?> { ["x"] = 2 });
+                },
+            };
+
+            Stopped(() => WithLimit(1, () => Mapper.Map(hook, new GwHookDto())));
+            Assert.Equal("f", WithLimit(2, () => Mapper.Map(hook, new GwHookDto())).Fire);
         }
 
         private static object? Unwrap(object? mapped) => mapped is IList list ? list[0] : mapped;

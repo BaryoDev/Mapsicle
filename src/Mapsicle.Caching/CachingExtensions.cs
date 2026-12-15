@@ -224,7 +224,8 @@ namespace Mapsicle.Caching
             var mapped = Committable(source.MapTo<TDest>());
             if (mapped is null) return default;
 
-            var bytes = DistributedPayload.TryWrite(mapped);
+            // Serializing reads the destination's getters, and one can map and swallow the limit.
+            var bytes = Committable(DistributedPayload.TryWrite(mapped));
             if (bytes is null) return mapped;
 
             await cache.SetAsync(cacheKey, bytes, options ?? new DistributedCacheEntryOptions
@@ -268,7 +269,8 @@ namespace Mapsicle.Caching
             var mapped = Committable(mapper.Map<TDest>(source));
             if (mapped is null) return default;
 
-            var bytes = DistributedPayload.TryWrite(mapped);
+            // Serializing reads the destination's getters, and one can map and swallow the limit.
+            var bytes = Committable(DistributedPayload.TryWrite(mapped));
             if (bytes is null) return mapped;
 
             await cache.SetAsync(cacheKey, bytes, options ?? new DistributedCacheEntryOptions

@@ -76,8 +76,9 @@ namespace Mapsicle
 
         /// <summary>
         /// Off by default. On, one call builds one destination object per source instance and
-        /// destination type, and a reference back to an instance still being mapped holds that
-        /// object instead of null. Read when the mapper is created.
+        /// destination type for a type that can reach its own type, and a reference back to an
+        /// instance still being mapped holds that object instead of null. Read when the mapper is
+        /// created.
         /// </summary>
         /// <remarks>See <see cref="Mapper.PreserveReferences"/>.</remarks>
         public bool PreserveReferences { get; set; }
@@ -168,8 +169,9 @@ namespace Mapsicle
             var key = (source.GetType(), typeof(T));
             var destType = typeof(T);
 
-            // Fast path for primitives - no depth tracking needed
-            if (destType.IsValueType || destType == typeof(string))
+            // Fast path for scalars, which build nothing and need no call. A struct can hold
+            // collections and objects, so it goes through the call like a class.
+            if (Mapper.IsScalar(destType))
             {
                 if (_mapToCache.TryGetValue(key, out var cachedMapper))
                 {
@@ -382,7 +384,10 @@ namespace Mapsicle
                         break;
                     }
 
-                    if (entry.Claimant == me) return null;
+                    // A claim this branch's own path holds is a reference back to an instance still
+                    // being constructed, such as from a task its constructor waits on. Waiting
+                    // would never end, so it goes the way of any reference back.
+                    if (entry.Claimant == me || OnPath(parent, source, destination)) return null;
                     System.Threading.Monitor.Wait(state);
                 }
 
@@ -398,20 +403,34 @@ namespace Mapsicle
             return copy;
         }
 
+        private static bool OnPath(PathFrame? frame, object source, Type destination)
+        {
+            for (; frame != null; frame = frame.Parent)
+            {
+                if (ReferenceEquals(frame.Source, source) && frame.Destination == destination) return true;
+            }
+
+            return false;
+        }
+
         /// <summary>
         /// The destination a door was handed, or the list it is building, is the source's copy
         /// for the call it opened: no step on the path stands for it.
         /// </summary>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static void KeepRoot(PathFrame call, object source, object destination)
+        private static void KeepRoot(PathFrame call, object source, object destination, Type declared)
         {
             var type = destination.GetType();
             if (call is not CallFrame frame || !Mapper.SharesPair(source.GetType(), type)) return;
 
+            // Under the declared type too: its members were planned for it, so a reference back
+            // to the source asks for that type.
+            var both = declared != type && Mapper.SharesPair(source.GetType(), declared);
             var state = _copies.GetValue(frame, NewCopies);
             lock (state)
             {
                 state.Copies[(source, type)] = new Entry { Value = destination, Tick = Interlocked.Increment(ref state.Tick) };
+                if (both) state.Copies[(source, declared)] = new Entry { Value = destination, Tick = Interlocked.Increment(ref state.Tick) };
             }
         }
 
@@ -657,7 +676,7 @@ namespace Mapsicle
             _charges++;
             if (Interlocked.Increment(ref call.Objects) <= limit) return;
 
-            Trip(call, limit);
+            Trip(call, limit, _preserve);
         }
 
         /// <summary>
@@ -682,14 +701,14 @@ namespace Mapsicle
             typeof(MapperInstance).GetMethod(nameof(ChargeBuilt), BindingFlags.NonPublic | BindingFlags.Instance)!;
 
         // Its own method: a lambda capturing the limit in Charge cost a closure on every count.
-        private static void Trip(CallFrame call, int limit)
+        private static void Trip(CallFrame call, int limit, bool preserving)
         {
             MaxObjectsPerCallException hit;
             lock (_hits)
             {
                 if (!_hits.TryGetValue(call, out hit!))
                 {
-                    hit = Mapper.TooManyObjects(limit);
+                    hit = Mapper.TooManyObjects(limit, preserving);
                     _hits.Add(call, hit);
                 }
             }
@@ -1047,7 +1066,7 @@ namespace Mapsicle
                         if ((call = OpenCall(source, typeof(List<T>), context, onPath: false)) != null)
                         {
                             list = call;
-                            if (_preserve) KeepRoot(call, source, result);
+                            if (_preserve) KeepRoot(call, source, result, typeof(List<T>));
                         }
                     }
 
@@ -1184,7 +1203,7 @@ namespace Mapsicle
             {
                 if (!typeof(TDest).IsValueType)
                 {
-                    if (_preserve && call != null) KeepRoot(call, source, destination!);
+                    if (_preserve && call != null) KeepRoot(call, source, destination!, typeof(TDest));
                     mapAction(source, destination!);
                     return destination;
                 }
