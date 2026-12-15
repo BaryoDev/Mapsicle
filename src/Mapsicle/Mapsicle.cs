@@ -1152,7 +1152,23 @@ namespace Mapsicle
         /// <summary>A factory call reached its limit: a static call open on this thread throws it too.</summary>
         internal static void FactoryTripped(MaxObjectsPerCallException hit)
         {
+            Tripped(hit);
             if (_callHeld) _tripForCall ??= hit;
+        }
+
+        // Each limit reached on this thread, by either mapper, and the last one. A map into
+        // scalars holds no call, so it reads the count before and after instead, and throws what
+        // was reached in between, even when a getter swallowed it.
+        [ThreadStatic]
+        private static int _tripsOnThread;
+
+        [ThreadStatic]
+        private static MaxObjectsPerCallException? _lastTrip;
+
+        private static void Tripped(MaxObjectsPerCallException hit)
+        {
+            _lastTrip = hit;
+            _tripsOnThread++;
         }
 
         internal static bool HoldCall()
@@ -1286,13 +1302,15 @@ namespace Mapsicle
         /// </summary>
         internal static void ChargeBuilt()
         {
+            // First, so a map that holds no call reads no more than this. A free token is only
+            // ever given inside a held call.
+            if (!_callHeld && _mappingDepth == 0) return;
             if (_freeCount > 0)
             {
                 _freeCount--;
                 return;
             }
 
-            if (!_callHeld && _mappingDepth == 0) return;
             if (_objectsInCall >= MaxObjectsPerCall) throw Trip();
             _objectsInCall++;
         }
@@ -1306,6 +1324,49 @@ namespace Mapsicle
         /// <summary>Whether a type holds no collection and no object, so mapping it builds one object.</summary>
         internal static bool IsPlainType(Type type) =>
             _plainTypes.GetOrAdd(type, static t => !IsCollection(t) && !HasNestedComplexTypes(t));
+
+        /// <summary>
+        /// Whether a map into <typeparamref name="T"/> builds that object and nothing else: it is
+        /// no collection, and every public field, property and constructor parameter it has is a
+        /// scalar, which are all the mapper writes. The single doors map into such a type without
+        /// holding a call, since the count would end at zero.
+        /// </summary>
+        private static class ScalarsOnly<T>
+        {
+            internal static readonly bool Is = HoldsScalarsOnly(typeof(T));
+        }
+
+        private static bool HoldsScalarsOnly(Type type)
+        {
+            if (type.IsInterface || type.IsAbstract || type == typeof(object) || IsCollection(type)) return false;
+            foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public))
+            {
+                if (!IsScalar(field.FieldType)) return false;
+            }
+
+            foreach (var property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public))
+            {
+                if (!IsScalar(property.PropertyType)) return false;
+            }
+
+            foreach (var constructor in type.GetConstructors())
+            {
+                foreach (var parameter in constructor.GetParameters())
+                {
+                    if (!IsScalar(parameter.ParameterType)) return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static bool IsScalar(Type type)
+        {
+            type = Nullable.GetUnderlyingType(type) ?? type;
+            return type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal)
+                || type == typeof(DateTime) || type == typeof(DateTimeOffset) || type == typeof(TimeSpan)
+                || type == typeof(Guid);
+        }
 
         /// <summary>
         /// For a single door built on this one, such as the fluent mapper: the object it was
@@ -1330,7 +1391,12 @@ namespace Mapsicle
             Expression.Block(construction.Type, Expression.Call(ChargeBuiltMethod), construction);
 
         /// <summary>Records the limit for this thread's call, then throws it.</summary>
-        private static Exception Trip() => _limitHit = TooManyObjects(MaxObjectsPerCall, _preserving);
+        private static Exception Trip()
+        {
+            var hit = _limitHit = TooManyObjects(MaxObjectsPerCall, _preserving);
+            Tripped(hit);
+            return hit;
+        }
 
         /// <summary>
         /// The body of a catch that turns a failure into a default: first rethrows the limit if
@@ -1785,7 +1851,19 @@ namespace Mapsicle
         public static TDest? MapTo<TSource, TDest>(this TSource? source)
         {
             if (source is null) return default;
-            if (!_callHeld) return MapToHeld<TSource, TDest>(source);
+            if (!_callHeld)
+            {
+                if (ScalarsOnly<TDest>.Is && _mappingDepth == 0 && !_preserveReferences
+                    && TypedMapperCache<TSource, TDest>.Entry is { } scalars)
+                {
+                    var trips = _tripsOnThread;
+                    var mapped = scalars.CompiledMapper(source);
+                    if (_tripsOnThread != trips) ExceptionDispatchInfo.Capture(_lastTrip!).Throw();
+                    return mapped;
+                }
+
+                return MapToHeld<TSource, TDest>(source);
+            }
 
             // FAST PATH: Read entry once into local for thread-safe access
             var entry = TypedMapperCache<TSource, TDest>.Entry;
@@ -2547,7 +2625,20 @@ namespace Mapsicle
         public static T? MapTo<T>(this object? source)
         {
             if (source is null) return default;
-            if (!_callHeld) return MapToHeld<T>(source);
+            if (!_callHeld)
+            {
+                if (ScalarsOnly<T>.Is && _mappingDepth == 0 && !_preserveReferences && !_useLruCache
+                    && _mapToCache.TryGetValue((source.GetType(), typeof(T)), out var scalars))
+                {
+                    var trips = _tripsOnThread;
+                    var mapped = ((Func<object, T>)scalars)(source);
+                    if (_tripsOnThread != trips) ExceptionDispatchInfo.Capture(_lastTrip!).Throw();
+                    return mapped;
+                }
+
+                return MapToHeld<T>(source);
+            }
+
             if (_preserving) return MapToPreserving<T>(source);
 
             var sourceType = source.GetType();

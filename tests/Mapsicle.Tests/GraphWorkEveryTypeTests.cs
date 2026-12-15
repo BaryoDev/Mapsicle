@@ -259,6 +259,55 @@ namespace Mapsicle.Tests
             }
         }
 
+        public class EvScalars
+        {
+            public int Id { get; set; }
+            public EvItem? Item { get; set; }
+            public List<int> Numbers { get; set; } = new();
+        }
+
+        public class EvScalarsDto { public int Id { get; set; } public int ItemX { get; set; } }
+
+        public class EvNumbersDto { public int Id { get; set; } public List<long> Numbers { get; set; } = new(); }
+
+        [Fact]
+        public void AMapIntoScalarsHoldsNoCountAndAMapWithACollectionStillCounts()
+        {
+            var source = new EvScalars { Id = 1, Item = new EvItem { X = 7 }, Numbers = Enumerable.Range(0, 20).ToList() };
+
+            // Into scalars only the destination is built, so the smallest limit maps it, call after call.
+            for (var i = 0; i < 1_000; i++)
+            {
+                Assert.Equal(7, WithLimit(1, () => Mapper.MapTo<EvScalarsDto>(source))!.ItemX);
+                Assert.Equal(7, WithLimit(1, () => source.MapTo<EvScalars, EvScalarsDto>())!.ItemX);
+            }
+
+            // A collection member is still counted on both doors.
+            Stopped(() => WithLimit(10, () => Mapper.MapTo<EvNumbersDto>(source)));
+            Stopped(() => WithLimit(10, () => source.MapTo<EvScalars, EvNumbersDto>()));
+            Assert.Equal(20, Mapper.MapTo<EvNumbersDto>(source)!.Numbers.Count);
+
+            // A limit reached inside, and swallowed by a getter, still ends a map into scalars.
+            // Each pair is mapped once first, so the map is the one that holds no call.
+            Assert.NotNull(new GwHook().MapTo<GwHook, GwHookDto>());
+            Assert.NotNull(Mapper.MapTo<GwHookDto>(new GwHook()));
+            Assert.Equal("f", new EvSwallow().MapTo<EvSwallow, EvSwallowDto>()!.Fire);
+            var dense = Complete(12);
+            var hook = new GwHook
+            {
+                Run = () =>
+                {
+                    try { Mapper.MapTo<GwNodeDto>(dense); }
+                    catch (InvalidOperationException) { }
+                },
+            };
+            Stopped(() => WithLimit(20_000, () => hook.MapTo<GwHook, GwHookDto>()));
+            Stopped(() => WithLimit(20_000, () => Mapper.MapTo<GwHookDto>(hook)));
+
+            var swallow = new EvSwallow { Run = () => Factory(1_000).MapTo<GwNodeDto>(Complete(9)) };
+            Stopped(() => swallow.MapTo<EvSwallow, EvSwallowDto>());
+        }
+
         private static object? Unwrap(object? mapped) => mapped is IList list ? list[0] : mapped;
     }
 }
