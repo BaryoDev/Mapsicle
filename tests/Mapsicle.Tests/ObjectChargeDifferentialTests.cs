@@ -453,17 +453,6 @@ namespace Mapsicle.Tests
 
         private const int Scalars = 3_000;
 
-        private static bool IsCollectionType(Type? type) =>
-            type != null && type != typeof(string) && typeof(IEnumerable).IsAssignableFrom(type);
-
-        /// <summary>
-        /// The typed door maps a collection pair member by member, into an empty collection: it
-        /// converts no element, so there is no work to count.
-        /// </summary>
-        private static bool ConvertsNothing(string door, Type sourceType) =>
-            (door == "core typed" && IsCollectionType(sourceType))
-            || (door == "core typed list" && IsCollectionType(ElementOf(sourceType)));
-
         /// <summary>Collections of scalars that each element has to be converted into.</summary>
         internal static IEnumerable<Form> ConvertedForms(Pulled pulled)
         {
@@ -496,7 +485,6 @@ namespace Mapsicle.Tests
                                 var (source, sourceType, destType, _) = Place(form, placement, 1);
                                 foreach (var (door, map) in DoorsFor(source, sourceType, destType))
                                 {
-                                    if (ConvertsNothing(door, sourceType)) continue;
                                     cases++;
                                     var name = $"{form.Name} as {placement} through {door} preserve={preserve} lru={lru}";
                                     Built = 0;
@@ -565,7 +553,6 @@ namespace Mapsicle.Tests
                             var sourceType = lazy ? typeof(IEnumerable<DfLeaf>) : typeof(List<DfLeaf>);
                             foreach (var (door, map) in DoorsFor(source, sourceType, typeof(List<DfLeafDto>)))
                             {
-                                if (ConvertsNothing(door, sourceType)) continue;
                                 cases++;
                                 var name = $"{(lazy ? "lazy" : "list")} root through {door} preserve={preserve} lru={lru}";
                                 var factory = MapperFactory.Create(new MapperOptions { MaxObjectsPerCall = limit, PreserveReferences = preserve });
@@ -646,7 +633,6 @@ namespace Mapsicle.Tests
 
                                 foreach (var (door, map) in DoorsFor(source, sourceType, destType))
                                 {
-                                    if (ConvertsNothing(door, sourceType)) continue;
                                     cases++;
                                     var name = $"{formName} {(asItem ? "as a list item" : "as the root")} through {door} preserve={preserve} lru={lru}";
 
@@ -729,7 +715,6 @@ namespace Mapsicle.Tests
                     var leaves = Leaves(1_000);
                     foreach (var (door, map) in DoorsFor(leaves, typeof(List<DfLeaf>), typeof(List<DfLeafDto>)))
                     {
-                        if (ConvertsNothing(door, typeof(List<DfLeaf>))) continue;
                         if (!MapsUnder(1_000, map)) failures.Add($"1,000 leaves through {door} lru={lru}: stopped at 1,000");
                         if (MapsUnder(999, map)) failures.Add($"1,000 leaves through {door} lru={lru}: not stopped at 999");
                     }
@@ -738,7 +723,6 @@ namespace Mapsicle.Tests
                     var orders = Enumerable.Range(0, 10).Select(_ => new DfOrder { Lines = Leaves(5) }).ToList();
                     foreach (var (door, map) in DoorsFor(orders, typeof(List<DfOrder>), typeof(List<DfOrderDto>)))
                     {
-                        if (ConvertsNothing(door, typeof(List<DfOrder>))) continue;
                         if (!MapsUnder(60, map)) failures.Add($"10 orders through {door} lru={lru}: stopped at 60");
                         if (MapsUnder(59, map)) failures.Add($"10 orders through {door} lru={lru}: not stopped at 59");
                     }
@@ -797,7 +781,6 @@ namespace Mapsicle.Tests
                             var sourceType = typeof(IEnumerable<DfLeaf>);
                             foreach (var (door, map) in DoorsFor(source, sourceType, typeof(List<DfLeafDto>)))
                             {
-                                if (ConvertsNothing(door, sourceType)) continue;
                                 cases++;
                                 var name = $"{nulls} nulls then {leaves} leaves through {door} preserve={preserve} lru={lru}";
                                 var factory = MapperFactory.Create(new MapperOptions { MaxObjectsPerCall = limit, PreserveReferences = preserve });
