@@ -608,5 +608,84 @@ namespace Mapsicle.Tests
             Assert.False(source.IsAlive);
             Assert.False(copy.IsAlive);
         }
+
+        [Fact]
+        public void TheFactoryLimitMessageSaysReferencesCount()
+        {
+            var stopped = Stopped(() => Preserving(50).MapTo<GwNodeDto>(Complete(12)));
+            Assert.Contains("reference to an object already built", stopped.Message);
+        }
+
+        public class PrRoot
+        {
+            public string Name { get; set; } = "r";
+            public PrRoot? Back { get; set; }
+        }
+
+        public class PrRootDto
+        {
+            public string Name { get; set; } = "";
+            public PrRootDto? Back { get; set; }
+        }
+
+        public class PrRootDerivedDto : PrRootDto
+        {
+        }
+
+        [Fact]
+        public void ADerivedDestinationHandedInIsWhatABackReferenceOfTheDeclaredTypeGets()
+        {
+            var source = new PrRoot();
+            source.Back = source;
+
+            var given = new PrRootDerivedDto();
+            Assert.Same(given, Mapper.Map<PrRootDto>(source, given).Back);
+
+            var handed = new PrRootDerivedDto();
+            Assert.Same(handed, Preserving().Map<PrRootDto>(source, handed).Back);
+        }
+
+        public class PrWaitNode
+        {
+            public PrWaitNode? Next { get; set; }
+        }
+
+        public class PrWaitNodeDto
+        {
+            public static Action<int>? OnBuilt;
+            public static int Built;
+
+            public PrWaitNodeDto() => OnBuilt?.Invoke(Interlocked.Increment(ref Built));
+
+            public PrWaitNodeDto? Next { get; set; }
+        }
+
+        [Fact]
+        public void AConstructorWaitingOnAMapOfItsOwnSourceIsNotLeftWaiting()
+        {
+            var factory = Preserving();
+            var a = new PrWaitNode();
+            var b = new PrWaitNode { Next = a };
+            a.Next = b;
+
+            // The second object built is b's. Its constructor waits for a task that maps b again
+            // under the same call, as a reference back to an instance still being constructed.
+            var returned = true;
+            PrWaitNodeDto.Built = 0;
+            PrWaitNodeDto.OnBuilt = n =>
+            {
+                if (n == 2) returned = Task.Run(() => factory.MapTo<PrWaitNodeDto>(b)).Wait(TimeSpan.FromSeconds(30));
+            };
+            try
+            {
+                var mapped = factory.MapTo<PrWaitNodeDto>(a)!;
+                Assert.True(returned);
+                Assert.Same(mapped, mapped.Next!.Next);
+            }
+            finally
+            {
+                PrWaitNodeDto.OnBuilt = null;
+            }
+        }
     }
 }

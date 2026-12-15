@@ -66,7 +66,9 @@ change a major version exists to signal.
   into null rethrows it, and the call throws it on its way out even when a getter or a task's
   caller caught it, so a call over the limit never returns a partial result. This holds between
   the two mappers too: a static call stopped inside a `MapperFactory` call stops the factory
-  call, and the other way round. A partial result is never written where it would outlive the
+  call, and the other way round, on the same thread. A static call is one thread's, so a static
+  map a task runs under a factory call is a call of its own, and so is a factory map a task runs
+  under a static call. A partial result is never written where it would outlive the
   call: the Caching package checks the limit before each cache write, `MapToJsonAsync` before it
   writes to the stream, and the Serilog package before it logs a success.
   `Map(source, destination)` writes into the caller's destination as it goes, so a call stopped
@@ -75,10 +77,12 @@ change a major version exists to signal.
 ### Added
 
 - **`Mapper.PreserveReferences` and `MapperOptions.PreserveReferences`, off by default.** On, one
-  call builds one destination object per source instance and destination type, and a reference
-  back to an instance still being mapped holds that object instead of null. 1,000 orders that
-  share a customer build 1,001 objects with no null customer, nine nodes that each link the other
-  eight build nine, and a source list reached twice is one destination list. The destination
+  call builds one destination object per source instance and destination type, for a type that
+  can reach its own type, and a reference back to an instance still being mapped holds that
+  object instead of null. 1,000 orders that share a customer build 1,001 objects with no null
+  customer, nine nodes that each link the other eight build nine, and a list of such instances
+  reached twice is one destination list. An instance of any other type is copied on each path,
+  as with the setting off. The destination
   `Map(source, destination)` is handed and the list a list door builds are the copies of their
   sources, and a typed map of a derived instance is what a reference back to it gets. A
   destination built through its constructor does not exist while its arguments are mapped, so a

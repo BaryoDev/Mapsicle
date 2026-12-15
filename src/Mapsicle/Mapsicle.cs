@@ -223,14 +223,17 @@ namespace Mapsicle
 
         /// <summary>
         /// Off by default, which maps as 2.6.1 does. On, one call builds one destination object per
-        /// source instance and destination type, and a reference back to an instance still being
-        /// mapped holds that object instead of null. Read once when the outermost call starts.
+        /// source instance and destination type for a type that can reach its own type, and a
+        /// reference back to an instance still being mapped holds that object instead of null.
+        /// Read once when the outermost call starts.
         /// </summary>
         /// <remarks>
         /// The object is registered as soon as it is constructed, before its members are filled,
         /// so an order's customer is the customer's object, and that object's list of orders holds
-        /// the order objects. An instance reached by two paths is one object, and a source list
-        /// reached twice is one destination list. A destination built through its constructor
+        /// the order objects. Such an instance reached by two paths is one object, and a list of
+        /// them reached twice is one destination list. An instance of a type that cannot reach its
+        /// own type, such as a leaf holding only scalars, is copied on each path, as with the
+        /// setting off. A destination built through its constructor
         /// does not exist while its arguments are mapped, so a reference back to it from there is
         /// null, and an object that leads to such a null is not handed to a later reference.
         /// Arrays, sets, dictionaries and other collections built from their items are shared
@@ -913,12 +916,17 @@ namespace Mapsicle
             else if (Reuses(source.GetType(), destination)) Keep(source, destination, list, _tick);
         }
 
-        /// <summary>The destination a door was handed is the source's copy for the call.</summary>
+        /// <summary>
+        /// The destination a door was handed is the source's copy for the call, under its own type
+        /// and the declared one, which is the type its members were planned for.
+        /// </summary>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static void KeepRoot(object source, object destination)
+        private static void KeepRoot(object source, object destination, Type declared)
         {
             var type = destination.GetType();
-            if (Reuses(source.GetType(), type)) Keep(source, type, destination, _tick);
+            if (!Reuses(source.GetType(), type)) return;
+            Keep(source, type, destination, _tick);
+            if (declared != type && Reuses(source.GetType(), declared)) Keep(source, declared, destination, _tick);
         }
 
         // The source a typed door was handed when it is of a type derived from the declared one.
@@ -1152,23 +1160,7 @@ namespace Mapsicle
         /// <summary>A factory call reached its limit: a static call open on this thread throws it too.</summary>
         internal static void FactoryTripped(MaxObjectsPerCallException hit)
         {
-            Tripped(hit);
             if (_callHeld) _tripForCall ??= hit;
-        }
-
-        // Each limit reached on this thread, by either mapper, and the last one. A map into
-        // scalars holds no call, so it reads the count before and after instead, and throws what
-        // was reached in between, even when a getter swallowed it.
-        [ThreadStatic]
-        private static int _tripsOnThread;
-
-        [ThreadStatic]
-        private static MaxObjectsPerCallException? _lastTrip;
-
-        private static void Tripped(MaxObjectsPerCallException hit)
-        {
-            _lastTrip = hit;
-            _tripsOnThread++;
         }
 
         internal static bool HoldCall()
@@ -1223,12 +1215,13 @@ namespace Mapsicle
 
         /// <summary>
         /// For every catch that could turn a mapping failure into a default: rethrows the limit
-        /// if this thread's call has reached it, or if the caught exception carries it anywhere
-        /// in its inner exceptions, a reflection or task wrapper included.
+        /// if this thread's call has reached it, or a factory call under it did, or if the caught
+        /// exception carries it anywhere in its inner exceptions, a reflection or task wrapper
+        /// included.
         /// </summary>
         internal static void ThrowIfLimitHit(Exception? caught = null)
         {
-            if ((_limitHit ?? FindLimit(caught, 0)) is { } hit) ExceptionDispatchInfo.Capture(hit).Throw();
+            if ((_limitHit ?? _tripForCall ?? FindLimit(caught, 0)) is { } hit) ExceptionDispatchInfo.Capture(hit).Throw();
         }
 
         /// <summary>The limit exception in an exception or its inner ones, if it is there.</summary>
@@ -1328,12 +1321,59 @@ namespace Mapsicle
         /// <summary>
         /// Whether a map into <typeparamref name="T"/> builds that object and nothing else: it is
         /// no collection, and every public field, property and constructor parameter it has is a
-        /// scalar, which are all the mapper writes. The single doors map into such a type without
-        /// holding a call, since the count would end at zero.
+        /// scalar, which are all the mapper writes. The single doors hold the call for such a map
+        /// with less work: see <see cref="MapIntoScalars"/>.
         /// </summary>
         private static class ScalarsOnly<T>
         {
             internal static readonly bool Is = HoldsScalarsOnly(typeof(T));
+
+            // The last source type mapped into T, and whether it is plain, so a warm map asks no dictionary.
+            internal static SourceKind? Last;
+        }
+
+        private sealed class SourceKind
+        {
+            internal readonly Type Type;
+            internal readonly bool Plain;
+
+            internal SourceKind(Type type, bool plain)
+            {
+                Type = type;
+                Plain = plain;
+            }
+        }
+
+        /// <summary>
+        /// A single door's map into scalars. It holds the call as any door does, so a map a getter
+        /// starts shares its count and its depth, but sets only what this map can change: on a
+        /// call not held, the rest of the call's state is already clear, and on a flat DTO the
+        /// writes <see cref="HoldCall"/> and <see cref="ReleaseCall"/> make were most of its cost.
+        /// </summary>
+        private static TDest MapIntoScalars<TSource, TDest>(TSource source, Func<TSource, TDest> map)
+        {
+            _callHeld = true;
+            var type = source!.GetType();
+            var last = ScalarsOnly<TDest>.Last;
+            if (last is null || last.Type != type) ScalarsOnly<TDest>.Last = last = new SourceKind(type, IsPlainType(type));
+            if (last.Plain) _freeCount = 1;
+            try
+            {
+                return map(source);
+            }
+            finally
+            {
+                if (_limitHit is null && _tripForCall is null)
+                {
+                    _callHeld = false;
+                    _objectsInCall = 0;
+                    _freeCount = 0;
+                }
+                else
+                {
+                    ReleaseCall();
+                }
+            }
         }
 
         private static bool HoldsScalarsOnly(Type type)
@@ -1360,7 +1400,7 @@ namespace Mapsicle
             return true;
         }
 
-        private static bool IsScalar(Type type)
+        internal static bool IsScalar(Type type)
         {
             type = Nullable.GetUnderlyingType(type) ?? type;
             return type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal)
@@ -1393,9 +1433,7 @@ namespace Mapsicle
         /// <summary>Records the limit for this thread's call, then throws it.</summary>
         private static Exception Trip()
         {
-            var hit = _limitHit = TooManyObjects(MaxObjectsPerCall, _preserving);
-            Tripped(hit);
-            return hit;
+            return _limitHit = TooManyObjects(MaxObjectsPerCall, _preserving);
         }
 
         /// <summary>
@@ -1856,10 +1894,7 @@ namespace Mapsicle
                 if (ScalarsOnly<TDest>.Is && _mappingDepth == 0 && !_preserveReferences
                     && TypedMapperCache<TSource, TDest>.Entry is { } scalars)
                 {
-                    var trips = _tripsOnThread;
-                    var mapped = scalars.CompiledMapper(source);
-                    if (_tripsOnThread != trips) ExceptionDispatchInfo.Capture(_lastTrip!).Throw();
-                    return mapped;
+                    return MapIntoScalars(source!, scalars.CompiledMapper);
                 }
 
                 return MapToHeld<TSource, TDest>(source);
@@ -2630,10 +2665,7 @@ namespace Mapsicle
                 if (ScalarsOnly<T>.Is && _mappingDepth == 0 && !_preserveReferences && !_useLruCache
                     && _mapToCache.TryGetValue((source.GetType(), typeof(T)), out var scalars))
                 {
-                    var trips = _tripsOnThread;
-                    var mapped = ((Func<object, T>)scalars)(source);
-                    if (_tripsOnThread != trips) ExceptionDispatchInfo.Capture(_lastTrip!).Throw();
-                    return mapped;
+                    return MapIntoScalars(source, (Func<object, T>)scalars);
                 }
 
                 return MapToHeld<T>(source);
@@ -3042,7 +3074,7 @@ namespace Mapsicle
                 // The caller built the destination, so everything under it is counted.
                 if (!typeof(TDestination).IsValueType)
                 {
-                    if (held && _preserving) KeepRoot(source, destination);
+                    if (held && _preserving) KeepRoot(source, destination, typeof(TDestination));
                     map(source, destination);
                     return destination;
                 }
@@ -3991,6 +4023,7 @@ namespace Mapsicle
                 constructed.Add(name);
             }
 
+            ChargeBuilt();
             try
             {
                 return (T)ctor.Invoke(args);
