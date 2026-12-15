@@ -1933,7 +1933,9 @@ namespace Mapsicle.Fluent.Tests
         }
 
         /// <summary>Runs on a thread no earlier map has touched, so what a call leaves behind shows.</summary>
-        private static void OnANewThread(Action body)
+        /// <param name="body">What to run.</param>
+        /// <param name="maxStackSize">The thread's stack in bytes, or zero for the default.</param>
+        private static void OnANewThread(Action body, int maxStackSize = 0)
         {
             System.Runtime.ExceptionServices.ExceptionDispatchInfo? failure = null;
             var thread = new System.Threading.Thread(() =>
@@ -1946,7 +1948,7 @@ namespace Mapsicle.Fluent.Tests
                 {
                     failure = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e);
                 }
-            });
+            }, maxStackSize);
 
             thread.Start();
             thread.Join();
@@ -3310,7 +3312,11 @@ namespace Mapsicle.Fluent.Tests
                 last = last.Next;
             }
 
-            var view = mapper.Map<FncBead, FncBeadView>(first)!;
+            // On a thread of its own with room to spare. The stack guard ends a chain early when the
+            // thread is low on stack, and how much the runner's thread has left is not the test's to
+            // know: on a thread of 384 KB this chain stopped at 159.
+            FncBeadView view = null!;
+            OnANewThread(() => view = mapper.Map<FncBead, FncBeadView>(first)!, 16 * 1024 * 1024);
 
             Assert.Equal(200, built);
             Assert.Equal(200, Length(view));

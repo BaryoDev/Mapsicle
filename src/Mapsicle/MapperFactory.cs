@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 
 namespace Mapsicle
@@ -58,6 +59,30 @@ namespace Mapsicle
             set => _maxDepth = value > 0 ? value : 32;
         }
 
+        private int _maxObjectsPerCall = Mapper.DefaultMaxObjectsPerCall;
+
+        /// <summary>
+        /// The most units of work one call does before it throws: each object built, and each element
+        /// of a collection with no object built for it. Default: 1,000,000. Zero or a
+        /// negative value does not turn the limit off: it is refused and the default is kept. For
+        /// no practical limit, set <see cref="int.MaxValue"/>.
+        /// </summary>
+        /// <remarks>See <see cref="Mapper.MaxObjectsPerCall"/>.</remarks>
+        public int MaxObjectsPerCall
+        {
+            get => _maxObjectsPerCall;
+            set => _maxObjectsPerCall = value > 0 ? value : Mapper.DefaultMaxObjectsPerCall;
+        }
+
+        /// <summary>
+        /// Off by default. On, one call builds one destination object per source instance and
+        /// destination type for a type that can reach its own type, and a reference back to an
+        /// instance still being mapped holds that object instead of null. Read when the mapper is
+        /// created.
+        /// </summary>
+        /// <remarks>See <see cref="Mapper.PreserveReferences"/>.</remarks>
+        public bool PreserveReferences { get; set; }
+
         /// <summary>
         /// Logger for diagnostic output. Null disables logging.
         /// </summary>
@@ -93,12 +118,19 @@ namespace Mapsicle
         private readonly AsyncLocal<PathFrame?> _path = new();
         private bool _disposed;
 
+        // Fills a collection with no setter under this mapper's call and with its settings.
+        private ElementFill? _fill;
+
+        // MapperOptions.PreserveReferences, read once, so no call can see it change.
+        private readonly bool _preserve;
+
         // PropertyInfo cache for this instance
         private readonly ConcurrentDictionary<Type, PropertyInfo[]> _propertyCache = new();
 
         public MapperInstance(MapperOptions options)
         {
             _options = options;
+            _preserve = options.PreserveReferences;
             _mapToCache = new LruCache<(Type, Type), Delegate>(options.MaxCacheSize);
             _mapCache = new LruCache<(Type, Type), Action<object, object>>(options.MaxCacheSize);
         }
@@ -137,14 +169,17 @@ namespace Mapsicle
             var key = (source.GetType(), typeof(T));
             var destType = typeof(T);
 
-            // Fast path for primitives - no depth tracking needed
-            if (destType.IsValueType || destType == typeof(string))
+            // Fast path for scalars, which build nothing and need no call. A struct can hold
+            // collections and objects, so it goes through the call like a class.
+            if (Mapper.IsScalar(destType))
             {
                 if (_mapToCache.TryGetValue(key, out var cachedMapper))
                 {
                     return ((Func<object, T>)cachedMapper)(source);
                 }
             }
+
+            if (_preserve) return MapPreserving<T>(source);
 
             var frame = Enter(source, destType);
             if (frame is null) return default;
@@ -166,6 +201,396 @@ namespace Mapsicle
             }
         }
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private T? MapPreserving<T>(object source)
+        {
+            var parent = _path.Value;
+            return MapObject<T>(source, parent, parent);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        private PathFrame? Enter(object source, Type destination) => Enter(source, destination, _path.Value);
+
+        private void Leave(PathFrame frame)
+        {
+            _path.Value = frame.Parent;
+            Closed(frame);
+            ThrowIfHit(frame);
+        }
+
+        /// <summary>
+        /// Maps one object under <paramref name="parent"/> with PreserveReferences on, and puts
+        /// <paramref name="restore"/> back on the path when it is done.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private T? MapObject<T>(object source, PathFrame? parent, PathFrame? restore)
+        {
+            var destType = typeof(T);
+            var copy = TryReuse(source, destType, parent);
+            if (copy is not null && copy != Claimed) return (T)copy;
+
+            var frame = Enter(source, destType, parent, claimed: copy is not null);
+            if (frame is null) return default;
+
+            T? mapped;
+            try
+            {
+                // Use THIS instance's cache, not static Mapper. Asked first, because the factory
+                // lambda captures this mapper and so is a new delegate on every call.
+                var key = (source.GetType(), destType);
+                if (!_mapToCache.TryGetValue(key, out var cached))
+                {
+                    cached = _mapToCache.GetOrAdd(key, k => BuildMapToDelegate<T>(k.Item1, k.Item2));
+                }
+
+                mapped = Keep(frame, source, destType, ((Func<object, T>)cached)(source));
+            }
+            catch (Exception) when (Abandon(frame, source, destType))
+            {
+                throw;
+            }
+            finally
+            {
+                Leave(frame, restore);
+            }
+
+            return mapped;
+        }
+
+        // ---- One destination object per instance in a call -----------------------------------------
+        //
+        // For a type that can reach its own type, each source instance has one destination object
+        // per destination type in a call. It is registered as soon as it is constructed, before its
+        // members are filled, so a reference back to an instance still being mapped gets the
+        // object being filled, and every later reference in the call gets the same object, on any
+        // task or Parallel branch under the call.
+        //
+        // Kept in a table beside the call's frame rather than on it, so a call that maps nothing of
+        // the kind allocates nothing more, and taken off when the call's frame closes, thrown or not.
+        //
+        // Two branches that reach the same instance at once: the first claims it, and the other
+        // waits only until the first has constructed its object, which happens before any member
+        // is mapped, so the wait cannot hold on a map of its own. It then shares that object, which
+        // may still be being filled; the graph is complete when the call returns, as any graph with
+        // a cycle is. One copy per instance either way. An object built through a constructor with
+        // arguments maps those arguments before it exists, so it is not claimed: two branches may
+        // build one each, and the first registered is the one every later reference gets.
+        //
+        // A reference to an instance still building its constructor arguments stays null, and a map
+        // that throws leaves its object half-filled. Either way a copy registered since that map
+        // started may lead to the null or the half-filled object, so the ticks from its start to
+        // now are void: a copy stamped inside them is never handed out again, and the instance is
+        // mapped again if it is reached. Voiding is one entry, merged with the ones it overlaps,
+        // and a lookup is a binary search of the entries, so neither scans the copies.
+
+        private struct Entry
+        {
+            internal object? Value;
+            internal long Tick;
+            internal int Claimant;
+        }
+
+        private sealed class CallCopies
+        {
+            internal readonly Dictionary<(object, Type), Entry> Copies = new(PathKeyIdentity.Instance);
+            internal long Tick;
+            internal long LastRefusal;
+
+            // Disjoint (From, To] ranges of void ticks, in order.
+            internal List<(long From, long To)>? Voided;
+
+            internal bool IsVoid(long tick)
+            {
+                var voided = Voided;
+                if (voided is null) return false;
+                int low = 0, high = voided.Count - 1;
+                while (low <= high)
+                {
+                    var middle = (low + high) / 2;
+                    var range = voided[middle];
+                    if (tick <= range.From) high = middle - 1;
+                    else if (tick > range.To) low = middle + 1;
+                    else return true;
+                }
+
+                return false;
+            }
+
+            /// <summary>Voids every tick after this one up to now. Called under the lock.</summary>
+            internal void VoidSince(long after)
+            {
+                var to = Interlocked.Increment(ref Tick);
+                var voided = Voided ??= new List<(long From, long To)>();
+                while (voided.Count > 0 && voided[voided.Count - 1].To >= after)
+                {
+                    after = Math.Min(after, voided[voided.Count - 1].From);
+                    voided.RemoveAt(voided.Count - 1);
+                }
+
+                voided.Add((after, to));
+            }
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CallFrame, CallCopies> _copies = new();
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CallFrame, CallCopies>.CreateValueCallback NewCopies =
+            _ => new CallCopies();
+
+        private static readonly ConcurrentDictionary<Type, bool> _claims = new();
+
+        /// <summary>Whether the destination is constructed before anything is mapped into it.</summary>
+        private static bool Claims(Type destination) => _claims.GetOrAdd(destination, type =>
+            (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>))
+            || (!typeof(System.Collections.IEnumerable).IsAssignableFrom(type) && type.GetConstructor(Type.EmptyTypes) != null));
+
+        private static long StartOf(PathFrame frame) => frame is ReusingFrame reusing ? reusing.Started : 0;
+
+        /// <summary>What <see cref="TryReuse"/> returns when this branch now holds the claim.</summary>
+        private static readonly object Claimed = new();
+
+        /// <summary>
+        /// The object the call already has for the instance, finished or still being filled, or
+        /// <see cref="Claimed"/> when this branch now holds the claim on it. A hit is work, so it
+        /// counts against the limit.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private object? TryReuse(object source, Type destination, PathFrame? parent)
+        {
+            if (BudgetOf(parent) is not { } call || !Mapper.SharesPair(source.GetType(), destination)) return null;
+
+            var claims = Claims(destination);
+            if (!_copies.TryGetValue(call, out var state))
+            {
+                if (!claims) return null;
+                state = _copies.GetValue(call, NewCopies);
+            }
+
+            var key = (source, destination);
+            var me = Environment.CurrentManagedThreadId;
+            object? copy = null;
+            lock (state)
+            {
+                while (state.Copies.TryGetValue(key, out var entry))
+                {
+                    if (entry.Value != null)
+                    {
+                        if (state.IsVoid(entry.Tick))
+                        {
+                            state.Copies.Remove(key);
+                            continue;
+                        }
+
+                        copy = entry.Value;
+                        break;
+                    }
+
+                    // A claim this branch's own path holds is a reference back to an instance still
+                    // being constructed, such as from a task its constructor waits on. Waiting
+                    // would never end, so it goes the way of any reference back.
+                    if (entry.Claimant == me || OnPath(parent, source, destination)) return null;
+                    System.Threading.Monitor.Wait(state);
+                }
+
+                if (copy is null)
+                {
+                    if (!claims) return null;
+                    state.Copies[key] = new Entry { Claimant = me };
+                    return Claimed;
+                }
+            }
+
+            Charge(call);
+            return copy;
+        }
+
+        private static bool OnPath(PathFrame? frame, object source, Type destination)
+        {
+            for (; frame != null; frame = frame.Parent)
+            {
+                if (ReferenceEquals(frame.Source, source) && frame.Destination == destination) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// The destination a door was handed, or the list it is building, is the source's copy
+        /// for the call it opened: no step on the path stands for it.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void KeepRoot(PathFrame call, object source, object destination, Type declared)
+        {
+            var type = destination.GetType();
+            if (call is not CallFrame frame || !Mapper.SharesPair(source.GetType(), type)) return;
+
+            // Under the declared type too: its members were planned for it, so a reference back
+            // to the source asks for that type.
+            var both = declared != type && Mapper.SharesPair(source.GetType(), declared);
+            var state = _copies.GetValue(frame, NewCopies);
+            lock (state)
+            {
+                state.Copies[(source, type)] = new Entry { Value = destination, Tick = Interlocked.Increment(ref state.Tick) };
+                if (both) state.Copies[(source, declared)] = new Entry { Value = destination, Tick = Interlocked.Increment(ref state.Tick) };
+            }
+        }
+
+        /// <summary>Gives up a claim that was never registered, and wakes anyone waiting on it.</summary>
+        private static void Release(PathFrame? parent, object source, Type destination)
+        {
+            if (BudgetOf(parent) is not { } call || !_copies.TryGetValue(call, out var state)) return;
+            lock (state)
+            {
+                if (state.Copies.TryGetValue((source, destination), out var entry) && entry.Value is null)
+                {
+                    state.Copies.Remove((source, destination));
+                }
+
+                System.Threading.Monitor.PulseAll(state);
+            }
+        }
+
+        /// <summary>
+        /// Called by a compiled map right after it constructs the destination, before it fills a
+        /// member. Does nothing unless this map is the innermost one on the path.
+        /// </summary>
+        private void RegisterCopy(object source, Type destination, object copy)
+        {
+            var frame = _path.Value;
+            if (frame is null || !ReferenceEquals(frame.Source, source) || frame.Destination != destination) return;
+            if (BudgetOf(frame) is not { } call) return;
+
+            var started = StartOf(frame);
+            var state = _copies.GetValue(call, NewCopies);
+            lock (state)
+            {
+                var key = (source, destination);
+                var present = state.Copies.TryGetValue(key, out var entry);
+                if (state.LastRefusal > started)
+                {
+                    if (present && entry.Value is null) state.Copies.Remove(key);
+                }
+                else if (!present || entry.Value is null || state.IsVoid(entry.Tick))
+                {
+                    state.Copies[key] = new Entry { Value = copy, Tick = Interlocked.Increment(ref state.Tick) };
+                }
+
+                System.Threading.Monitor.PulseAll(state);
+            }
+        }
+
+        /// <summary>
+        /// Keeps a finished copy that was not registered when constructed, such as an array, or
+        /// hands back the one another branch registered first.
+        /// </summary>
+        private static T? Keep<T>(PathFrame frame, object source, Type destination, T? mapped)
+        {
+            if (!frame.Checked || !Mapper.SharesPair(source.GetType(), destination)) return mapped;
+            if (BudgetOf(frame) is not { } call) return mapped;
+
+            var started = StartOf(frame);
+            var state = _copies.GetValue(call, NewCopies);
+            lock (state)
+            {
+                var key = (source, destination);
+                var present = state.Copies.TryGetValue(key, out var entry);
+                if (present && entry.Value != null && !state.IsVoid(entry.Tick)) return (T)entry.Value;
+                if (present) state.Copies.Remove(key);
+                if (mapped != null && state.LastRefusal <= started)
+                {
+                    state.Copies[key] = new Entry { Value = mapped, Tick = Interlocked.Increment(ref state.Tick) };
+                }
+
+                System.Threading.Monitor.PulseAll(state);
+            }
+
+            return mapped;
+        }
+
+        /// <summary>
+        /// For an exception leaving a map: no copy that may lead to its half-filled object stays
+        /// reachable for the rest of the call. False, for a filter.
+        /// </summary>
+        private static bool Abandon(PathFrame frame, object source, Type destination)
+        {
+            if (BudgetOf(frame) is { } call && _copies.TryGetValue(call, out var state))
+            {
+                lock (state)
+                {
+                    state.VoidSince(StartOf(frame));
+                    if (state.Copies.TryGetValue((source, destination), out var entry) && entry.Value is null)
+                    {
+                        state.Copies.Remove((source, destination));
+                    }
+
+                    System.Threading.Monitor.PulseAll(state);
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>A reference refused while its instance was building its constructor arguments.</summary>
+        private static void Refused(PathFrame? parent, object source, Type destination)
+        {
+            if (BudgetOf(parent) is not { } call) return;
+
+            var refused = parent;
+            while (refused != null && !(refused.Checked && ReferenceEquals(refused.Source, source) && refused.Destination == destination))
+            {
+                refused = refused.Parent;
+            }
+
+            var state = _copies.GetValue(call, NewCopies);
+            lock (state)
+            {
+                state.LastRefusal = Interlocked.Increment(ref state.Tick);
+                state.VoidSince(refused is null ? 0 : StartOf(refused));
+                System.Threading.Monitor.PulseAll(state);
+            }
+        }
+
+        /// <summary>
+        /// Counts one element of a collection that has no object built for it, under the call on
+        /// the path.
+        /// </summary>
+        private void ChargeElement(PathFrame? frame)
+        {
+            if (BudgetOf(frame) is { } call) Charge(call);
+        }
+
+        // Counts charged on this thread, by any factory mapper. An element's map is measured by
+        // it: the call's own count also moves with maps on other threads under the call.
+        [ThreadStatic]
+        private static int _charges;
+
+        /// <summary>
+        /// Counts an element its map counted nothing for, under the call on the path. An element
+        /// whose object was built, or reused, was counted then, so one object costs one.
+        /// </summary>
+        private void ChargeUnbuilt(PathFrame? frame, int mark)
+        {
+            if (_charges == mark) ChargeElement(frame);
+        }
+
+        /// <summary>This mapper's fill for a collection with no setter.</summary>
+        private sealed class Fill : ElementFill
+        {
+            private readonly MapperInstance _owner;
+
+            internal Fill(MapperInstance owner) => _owner = owner;
+
+            internal override int Mark => _charges;
+
+            internal override void ChargeUnbuilt(int mark) => _owner.ChargeUnbuilt(_owner._path.Value, mark);
+
+            internal override TDest? Map<TDest>(object item) where TDest : default => _owner.MapTo<TDest>(item);
+        }
+
+        private static void ForgetCopies(PathFrame frame)
+        {
+            if (frame is CallFrame call && _copies.TryGetValue(call, out _)) _copies.Remove(call);
+        }
+
         /// <summary>Puts the map on the path, or refuses it with null.</summary>
         /// <remarks>
         /// Kept out of <see cref="MapTo{T}(object)"/>, which runs once per level of a deep graph: its
@@ -173,11 +598,28 @@ namespace Mapsicle
         /// whole was cut short.
         /// </remarks>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private PathFrame? Enter(object source, Type destination)
+        private PathFrame? Enter(object source, Type destination, PathFrame? parent, bool claimed)
         {
-            var parent = _path.Value;
+            // A claim this branch took and will not register is given up here, on the way out.
+            try
+            {
+                var frame = Enter(source, destination, parent);
+                if (frame is null && claimed) Release(parent, source, destination);
+                return frame;
+            }
+            catch
+            {
+                if (claimed) Release(parent, source, destination);
+                throw;
+            }
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private PathFrame? Enter(object source, Type destination, PathFrame? parent)
+        {
             var depth = parent is null ? 0 : parent.Depth + 1;
-            var checksInstances = Mapper.CanReachItself(source.GetType());
+            var sourceType = source.GetType();
+            Mapper.TracksDepth(sourceType, out var checksInstances);
             var refusal = Refusal(parent, source, destination, depth, checksInstances);
             if (refusal != null)
             {
@@ -189,20 +631,162 @@ namespace Mapsicle
                 return null;
             }
 
-            var frame = new PathFrame(source, destination, parent, depth, checksInstances || depth >= _options.MaxDepth);
+            // Every outermost map is a call, whatever it maps, and its frame holds the call's count.
+            // Every frame under it, on any thread or task, reaches that frame.
+            var isChecked = checksInstances || depth >= _options.MaxDepth;
+            var call = BudgetOf(parent);
+            PathFrame frame;
+            if (call is null)
+            {
+                var root = new CallFrame(source, destination, parent, depth, isChecked) { Free = Mapper.IsPlainType(sourceType) ? 1 : 0 };
+                Mapper.FactoryCallOpened();
+                frame = root;
+            }
+            else if (checksInstances && _preserve)
+            {
+                var state = _copies.GetValue(call, NewCopies);
+                frame = new ReusingFrame(source, destination, parent, depth, isChecked, call, Interlocked.Increment(ref state.Tick));
+            }
+            else
+            {
+                frame = new BudgetedFrame(source, destination, parent, depth, isChecked, call);
+            }
+
             Opened(frame);
             _path.Value = frame;
             return frame;
         }
 
-        private void Leave(PathFrame frame)
+        /// <summary>
+        /// The call a frame is under. A list item's frame is a plain one, the size it always was,
+        /// whose parent is the list's frame, so the call is found on the frame or the one above it.
+        /// </summary>
+        private static CallFrame? BudgetOf(PathFrame? frame) =>
+            frame as CallFrame ?? (frame as BudgetedFrame)?.Call
+            ?? frame?.Parent as CallFrame ?? (frame?.Parent as BudgetedFrame)?.Call;
+
+        /// <summary>
+        /// Counts one more object for the call, or records the limit on the call and throws it
+        /// before the object is built. Recorded first, so the call throws it on the way out even
+        /// when something between here and there swallowed it, a task's caller included.
+        /// </summary>
+        private void Charge(CallFrame call)
         {
-            _path.Value = frame.Parent;
+            var limit = _options.MaxObjectsPerCall;
+            _charges++;
+            if (Interlocked.Increment(ref call.Objects) <= limit) return;
+
+            Trip(call, limit, _preserve);
+        }
+
+        /// <summary>
+        /// Counts one destination object about to be built, under the call on the path. The door's
+        /// own plain root, or a plain item of the collection passed in, is the caller's and is not
+        /// counted: the door marks it on the call's frame just before it is built.
+        /// </summary>
+        private void ChargeBuilt()
+        {
+            var frame = _path.Value;
+            if (frame is null) return;
+            if (frame is CallFrame root && Volatile.Read(ref root.Free) > 0 && Interlocked.Decrement(ref root.Free) >= 0) return;
+            if (BudgetOf(frame) is { } call) Charge(call);
+        }
+
+
+
+        private Expression Charged(Expression construction) =>
+            Expression.Block(construction.Type, Expression.Call(Expression.Constant(this), ChargeBuiltMethod), construction);
+
+        private static readonly MethodInfo ChargeBuiltMethod =
+            typeof(MapperInstance).GetMethod(nameof(ChargeBuilt), BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+        // Its own method: a lambda capturing the limit in Charge cost a closure on every count.
+        private static void Trip(CallFrame call, int limit, bool preserving)
+        {
+            MaxObjectsPerCallException hit;
+            lock (_hits)
+            {
+                if (!_hits.TryGetValue(call, out hit!))
+                {
+                    hit = Mapper.TooManyObjects(limit, preserving);
+                    _hits.Add(call, hit);
+                }
+            }
+
+            Mapper.FactoryTripped(hit);
+
+            DropIfIdle();
+            ExceptionDispatchInfo.Capture(hit).Throw();
+        }
+
+        // The limit each call that reached it threw, kept off the frame so that every call's
+        // frame stays one int larger than a plain one and no more. Only a call over the limit
+        // has an entry, and it goes with the frame.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CallFrame, MaxObjectsPerCallException> _hits = new();
+
+        private static MaxObjectsPerCallException? HitOf(CallFrame call) =>
+            _hits.TryGetValue(call, out var hit) ? hit : null;
+
+        /// <summary>
+        /// For a catch that could turn a failure into a default: rethrows the limit if the call
+        /// reached it, or if the caught exception carries it.
+        /// </summary>
+        private void ThrowIfLimitHit(Exception caught)
+        {
+            if (BudgetOf(_path.Value) is { } call && HitOf(call) is { } hit) ExceptionDispatchInfo.Capture(hit).Throw();
+            Mapper.ThrowIfLimitHit(caught);
+        }
+
+        /// <summary>Throws the limit if the call reached it, once the call is over.</summary>
+        private void ThrowIfHit(PathFrame frame)
+        {
+            if (frame is not CallFrame call) return;
+
+            // A static call under this one that reached its limit throws it here too, even when
+            // a getter in between caught it.
+            var underneath = Mapper.FactoryCallClosed();
+            if (Volatile.Read(ref call.Objects) > _options.MaxObjectsPerCall && HitOf(call) is { } hit)
+            {
+                ExceptionDispatchInfo.Capture(hit).Throw();
+            }
+
+            if (underneath != null) ExceptionDispatchInfo.Capture(underneath).Throw();
+        }
+
+        /// <summary>
+        /// For a call whose parts each start at the top, a list's items or an existing
+        /// destination's members: one frame that is not a level and carries one count for them all.
+        /// </summary>
+        /// <returns>The frame, or null when the path already carries a count.</returns>
+        private PathFrame? OpenCall(object source, Type destination, PathFrame? context, bool onPath = true)
+        {
+            if (BudgetOf(context) != null) return null;
+
+            var call = new CallFrame(source, destination, context, context is null ? -1 : context.Depth, false);
+            Mapper.FactoryCallOpened();
+            Opened(call);
+            if (onPath) _path.Value = call;
+            return call;
+        }
+
+        private void CloseCall(PathFrame call)
+        {
+            if (ReferenceEquals(_path.Value, call)) _path.Value = call.Parent;
+            Closed(call);
+            if (_preserve) ForgetCopies(call);
+            ThrowIfHit(call);
+        }
+
+        private void Leave(PathFrame frame, PathFrame? restore)
+        {
+            _path.Value = restore;
             Closed(frame);
+            if (_preserve) ForgetCopies(frame);
+            ThrowIfHit(frame);
         }
 
         /// <summary>One map on this mapper's path. Never changed once made.</summary>
-        private sealed class PathFrame
+        private class PathFrame
         {
             internal readonly object Source;
             internal readonly Type Destination;
@@ -217,6 +801,48 @@ namespace Mapsicle
                 Parent = parent;
                 Depth = depth;
                 Checked = isChecked;
+            }
+        }
+
+        /// <summary>A frame inside a call, holding the call's frame.</summary>
+        private class BudgetedFrame : PathFrame
+        {
+            internal readonly CallFrame Call;
+
+            internal BudgetedFrame(object source, Type destination, PathFrame? parent, int depth, bool isChecked, CallFrame call)
+                : base(source, destination, parent, depth, isChecked)
+            {
+                Call = call;
+            }
+        }
+
+        /// <summary>A frame for an instance whose copy is reused, with the tick it started at.</summary>
+        private sealed class ReusingFrame : BudgetedFrame
+        {
+            internal readonly long Started;
+
+            internal ReusingFrame(object source, Type destination, PathFrame? parent, int depth, bool isChecked, CallFrame call, long started)
+                : base(source, destination, parent, depth, isChecked, call)
+            {
+                Started = started;
+            }
+        }
+
+        /// <summary>
+        /// The outermost frame of a call: a map with no call above it, a list, or a map onto an
+        /// existing destination. Holds the objects the call has built; past the limit, the
+        /// exception it threw is in <see cref="_hits"/>.
+        /// </summary>
+        private sealed class CallFrame : PathFrame
+        {
+            internal int Objects;
+
+            // One while the plain root the call was handed is about to be built, which is not counted.
+            internal int Free;
+
+            internal CallFrame(object source, Type destination, PathFrame? parent, int depth, bool isChecked)
+                : base(source, destination, parent, depth, isChecked)
+            {
             }
         }
 
@@ -377,9 +1003,10 @@ namespace Mapsicle
             }
 
             _lookups++;
-            return IsOnPath(parent, source, destination)
-                ? "[Mapsicle] Circular reference reached, the same instance is already being mapped"
-                : null;
+            if (!IsOnPath(parent, source, destination)) return null;
+
+            if (checksInstances && _preserve) Refused(parent, source, destination);
+            return "[Mapsicle] Circular reference reached, the same instance is already being mapped";
         }
 
         public List<T> MapTo<T>(System.Collections.IEnumerable? source)
@@ -398,13 +1025,27 @@ namespace Mapsicle
                 result = new List<T>();
             }
 
+            // A list this call shares is registered before it is filled.
+            if (_preserve) RegisterCopy(source, typeof(List<T>), result);
+
             // Get the item mapper once, then apply to all items
             Type? itemType = null;
             Func<object, T>? itemMapper = null;
 
             // Items that can lead back to their own type are checked one instance at a time.
             bool perItem = false;
+
             var context = _path.Value;
+
+            // One count for every item, carried by a frame for the list. Items checked one at a
+            // time hang their frames under it without it being put on the path, so the context
+            // put back after each item stays what it was and costs nothing to restore. Any other
+            // item that can lead to counted objects maps with it on the path.
+            PathFrame? call = null;
+            var list = context;
+            var first = true;
+            var unsettled = false;
+            var mark = 0;
 
             // The frame of the item being mapped. The list's own context is put back as soon as
             // the item's map returns or throws, so the enumerator's MoveNext and Dispose run on
@@ -416,18 +1057,60 @@ namespace Mapsicle
             {
                 foreach (var item in source)
                 {
+                    // The call opens at the first element, null or not, so every element is
+                    // counted: a source of nulls was enumerated without limit while the call
+                    // waited for an item to open it.
+                    if (first)
+                    {
+                        first = false;
+                        if ((call = OpenCall(source, typeof(List<T>), context, onPath: false)) != null)
+                        {
+                            list = call;
+                            if (_preserve) KeepRoot(call, source, result, typeof(List<T>));
+                        }
+                    }
+
+                    // An element is counted when nothing was counted for it: a null, a refused
+                    // repeat, a converted scalar. The previous one is settled here, once its map
+                    // has returned, and the last one after the loop.
+                    var counted = BudgetOf(call ?? context);
+                    if (unsettled)
+                    {
+                        unsettled = false;
+                        if (_charges == mark && counted != null) Charge(counted);
+                    }
+
                     if (item is null)
                     {
+                        if (counted != null) Charge(counted);
                         result.Add(default!);
                         continue;
                     }
+
+                    unsettled = true;
+                    mark = _charges;
 
                     // Same reason as the static Mapper: the cached delegate casts to one runtime
                     // type, so a mixed collection threw InvalidCastException on the first item of a
                     // different type. Map that item through its own delegate instead.
                     if (itemMapper is not null && item.GetType() != itemType)
                     {
-                        result.Add(MapTo<T>(item)!);
+                        if (ReferenceEquals(list, context))
+                        {
+                            result.Add(MapTo<T>(item)!);
+                            continue;
+                        }
+
+                        _path.Value = list;
+                        try
+                        {
+                            result.Add(MapTo<T>(item)!);
+                        }
+                        finally
+                        {
+                            _path.Value = context;
+                        }
+
                         continue;
                     }
 
@@ -437,17 +1120,32 @@ namespace Mapsicle
                         itemType = item.GetType();
                         var key = (itemType, typeof(T));
                         itemMapper = (Func<object, T>)_mapToCache.GetOrAdd(key, k => BuildMapToDelegate<T>(k.Item1, k.Item2));
-                        perItem = Mapper.CanReachItself(itemType);
+                        // With PreserveReferences on, a collection item reached twice is one list.
+                        perItem = Mapper.CanReachItself(itemType) || (_preserve && Mapper.SharesPair(itemType, typeof(T)));
+                        if (!perItem && call != null)
+                        {
+                            _path.Value = call;
+                            context = call;
+                        }
                     }
 
                     if (!perItem)
                     {
+                        // Built under the list's frame, which counts it.
                         result.Add(itemMapper(item)!);
                         continue;
                     }
 
-                    var depth = context is null ? 0 : context.Depth + 1;
-                    var refusal = Refusal(context, item, typeof(T), depth, true);
+                    if (_preserve)
+                    {
+                        // Under the list's frame, which carries the count, and off the path, so
+                        // the list's own context is what is put back after the item.
+                        result.Add(MapObject<T>(item, list, context)!);
+                        continue;
+                    }
+
+                    var depth = list is null ? 0 : list.Depth + 1;
+                    var refusal = Refusal(list, item, typeof(T), depth, true);
                     if (refusal != null)
                     {
                         _options.Logger?.Invoke(refusal);
@@ -455,7 +1153,12 @@ namespace Mapsicle
                         continue;
                     }
 
-                    var open = new PathFrame(item, typeof(T), context, depth, true);
+                    // Plain under the list's own frame, which carries the count. Under any other
+                    // frame, such as an item of an outer list, the item's frame carries it itself.
+                    var budget = BudgetOf(list)!;
+                    var open = list is CallFrame || list is BudgetedFrame
+                        ? new PathFrame(item, typeof(T), list, depth, true)
+                        : new BudgetedFrame(item, typeof(T), list, depth, true, budget);
                     Opened(open);
                     _path.Value = open;
                     try
@@ -468,9 +1171,12 @@ namespace Mapsicle
                         Closed(open);
                     }
                 }
+
+                if (unsettled && _charges == mark && BudgetOf(call ?? context) is { } last) Charge(last);
             }
             finally
             {
+                if (call != null) CloseCall(call);
                 if (holds && _cache is { } cache && --cache.OpenMaps <= 0)
                 {
                     cache.OpenMaps = 0;
@@ -489,18 +1195,28 @@ namespace Mapsicle
             var key = (source.GetType(), typeof(TDest));
 
             var mapAction = _mapCache.GetOrAdd(
-                key, k => Mapper.BuildInPlaceMapper(k.Item1, k.Item2, null, BuildNestedMapCall));
+                key, k => Mapper.BuildInPlaceMapper(k.Item1, k.Item2, null, BuildNestedMapCall, _fill ??= new Fill(this)));
 
-            if (!typeof(TDest).IsValueType)
+            // The destination is not a level, so each member starts at the top: one count for all.
+            var call = OpenCall(source, typeof(TDest), _path.Value);
+            try
             {
-                mapAction(source, destination!);
-                return destination;
-            }
+                if (!typeof(TDest).IsValueType)
+                {
+                    if (_preserve && call != null) KeepRoot(call, source, destination!, typeof(TDest));
+                    mapAction(source, destination!);
+                    return destination;
+                }
 
-            // Written through a box, so the box is the result. See Mapper.Map.
-            object boxed = destination!;
-            mapAction(source, boxed);
-            return (TDest)boxed;
+                // Written through a box, so the box is the result. See Mapper.Map.
+                object boxed = destination!;
+                mapAction(source, boxed);
+                return (TDest)boxed;
+            }
+            finally
+            {
+                if (call != null) CloseCall(call);
+            }
         }
 
         public void ClearCache()
@@ -594,7 +1310,8 @@ namespace Mapsicle
                     }
                 }
                 var init = Expression.MemberInit(Expression.New(destType), bindings);
-                var body = Mapper.WithFilledCollections(init, sourceType, destType, typedSource);
+                var body = Charged(Mapper.WithFilledCollections(
+                    WithCopyRegistered(init, sourceParam, sourceType, destType), sourceType, destType, typedSource, _fill ??= new Fill(this)));
                 return Expression.Lambda<Func<object, T>>(body, sourceParam).Compile();
             }
 
@@ -636,10 +1353,26 @@ namespace Mapsicle
                 var newExp = Expression.New(ctor, args);
                 var body = Mapper.CompleteConstructedDestination(
                     ctor, newExp, destProps, typedSource, sourceProps, BuildNestedMapCall);
+                body = Charged(WithCopyRegistered(body, sourceParam, sourceType, destType));
                 return Expression.Lambda<Func<object, T>>(body, sourceParam).Compile();
             }
 
             return Expression.Lambda<Func<object, T>>(Expression.Default(destType), sourceParam).Compile();
+        }
+
+        private static readonly MethodInfo RegisterCopyMethod =
+            typeof(MapperInstance).GetMethod(nameof(RegisterCopy), BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+        /// <summary>This factory's register call, for a map of this pair whose copies are reused.</summary>
+        private Expression WithCopyRegistered(Expression body, ParameterExpression source, Type sourceType, Type destType)
+        {
+            if (!_preserve || !Mapper.SharesPair(sourceType, destType)) return body;
+            return Mapper.RegisteringCopy(body, source, destType, built => Expression.Call(
+                Expression.Constant(this),
+                RegisterCopyMethod,
+                source,
+                Expression.Constant(destType, typeof(Type)),
+                Expression.Convert(built, typeof(object))));
         }
 
         private Delegate BuildCollectionMapper<T>(Type sourceType, Type destType, ParameterExpression sourceParam)
@@ -718,12 +1451,17 @@ namespace Mapsicle
                     built,
                     Expression.Catch(
                         exception,
-                        Expression.Call(
-                            Expression.Constant(this),
-                            typeof(MapperInstance)
-                                .GetMethod(nameof(LogCollectionFallback), BindingFlags.NonPublic | BindingFlags.Instance)!
-                                .MakeGenericMethod(destType),
-                            exception)));
+                        Expression.Block(
+                            Expression.Call(
+                                Expression.Constant(this),
+                                typeof(MapperInstance).GetMethod(nameof(ThrowIfLimitHit), BindingFlags.NonPublic | BindingFlags.Instance)!,
+                                exception),
+                            Expression.Call(
+                                Expression.Constant(this),
+                                typeof(MapperInstance)
+                                    .GetMethod(nameof(LogCollectionFallback), BindingFlags.NonPublic | BindingFlags.Instance)!
+                                    .MakeGenericMethod(destType),
+                                exception))));
 
                 return Expression.Lambda<Func<object, T>>(guarded, sourceParam).Compile();
             }
@@ -745,12 +1483,13 @@ namespace Mapsicle
             var result = new Dictionary<TKey, TValue>();
             if (source is not System.Collections.IDictionary dictionary) return result;
 
+            var frame = _path.Value;
             foreach (System.Collections.DictionaryEntry entry in dictionary)
             {
+                var mark = _charges;
                 var key = MapTo<TKey>(entry.Key);
-                if (key is null) continue;
-
-                result[key] = entry.Value is null ? default! : MapTo<TValue>(entry.Value)!;
+                if (key is not null) result[key] = entry.Value is null ? default! : MapTo<TValue>(entry.Value)!;
+                ChargeUnbuilt(frame, mark);
             }
 
             return result;

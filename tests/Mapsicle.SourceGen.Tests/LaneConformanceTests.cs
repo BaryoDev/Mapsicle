@@ -767,6 +767,38 @@ namespace Mapsicle.SourceGen.Tests
         }
 
         [Fact]
+        public void TheGeneratedLaneDoesNotReadPreserveReferences()
+        {
+            // The table above runs with the setting off. On, a generated pair is still never
+            // shared: through the object door the pet's reference back to the owner stays null,
+            // as it does off. The derived pet is not a generated pair, so the core maps it, and
+            // the core reads the setting: through the extension, where the pet's map is the
+            // outermost core call, the pet is shared and the owner it leads to is a second copy.
+            // The factory with the setting on is there to show the difference.
+            var owner = new ConfLoopOwner();
+            owner.Pet = new ConfLoopBack { Name = "Rex", Owner = owner };
+            var saved = Mapper.PreserveReferences;
+            Mapper.PreserveReferences = true;
+            try
+            {
+                var generated = ((object)owner).MapTo<ConfLoopOwnerDto>();
+                var typed = owner.MapTo<ConfLoopOwnerDto>();
+                using var runtime = MapperFactory.Create(new MapperOptions { PreserveReferences = true });
+                var interpreted = runtime.MapTo<ConfLoopOwnerDto>(owner);
+
+                Assert.Equal("Rex", generated!.Pet!.Name);
+                Assert.Null(generated.Pet.Owner);
+                Assert.NotSame(typed, typed!.Pet!.Owner);
+                Assert.Same(typed.Pet, typed.Pet.Owner!.Pet);
+                Assert.Same(interpreted, interpreted!.Pet!.Owner);
+            }
+            finally
+            {
+                Mapper.PreserveReferences = saved;
+            }
+        }
+
+        [Fact]
         public void TheDeclaredTypeItselfStillMapsThroughTheExtension()
         {
             var generated = new ConfRoot { Name = "n" }.MapTo<ConfRootDto>();

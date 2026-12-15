@@ -595,8 +595,9 @@ namespace Mapsicle.Caching
                             ? LeafText(value)
                             : ((IFormattable)value).ToString("O", CultureInfo.InvariantCulture));
                     }
-                    catch (Exception)
+                    catch (Exception ex)
                     {
+                        Mapper.ThrowIfLimitHit(ex);
                         return false;
                     }
 
@@ -642,8 +643,9 @@ namespace Mapsicle.Caching
                             if (!Value(item, depth + 1)) return false;
                         }
                     }
-                    catch (Exception)
+                    catch (Exception ex)
                     {
+                        Mapper.ThrowIfLimitHit(ex);
                         return false;
                     }
 
@@ -661,8 +663,11 @@ namespace Mapsicle.Caching
                     result = member is PropertyInfo p ? p.GetValue(value) : ((FieldInfo)member).GetValue(value);
                     return true;
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
+                    // A getter that maps can reach the limit on objects per call: that is not a
+                    // value this fingerprint cannot read, and must reach the caller.
+                    Mapper.ThrowIfLimitHit(ex);
                     result = null;
                     return false;
                 }

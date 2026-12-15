@@ -612,7 +612,52 @@ namespace Mapsicle.Fluent
 
         MapperConfiguration? IConfiguredMapper.Configuration => _config;
 
+        // Each public door holds one object count for the call, so a root collection's items, or
+        // an existing destination's members, share one MaxObjectsPerCall instead of one each. The
+        // fluent mapper does not read Mapper.PreserveReferences: the setting is off for as long as
+        // a fluent door runs, even inside a core call that has it on.
         public TDest? Map<TDest>(object? source)
+        {
+            var held = Mapper.HoldFluentCall(out var preserving);
+            try
+            {
+                Mapper.HandedIn(held, source);
+                return MapObject<TDest>(source);
+            }
+            finally
+            {
+                Mapper.ReleaseFluentCall(held, preserving);
+            }
+        }
+
+        public TDest? Map<TSource, TDest>(TSource? source)
+        {
+            var held = Mapper.HoldFluentCall(out var preserving);
+            try
+            {
+                Mapper.HandedIn(held, source);
+                return MapDeclared<TSource, TDest>(source);
+            }
+            finally
+            {
+                Mapper.ReleaseFluentCall(held, preserving);
+            }
+        }
+
+        public TDest Map<TSource, TDest>(TSource source, TDest destination)
+        {
+            var held = Mapper.HoldFluentCall(out var preserving);
+            try
+            {
+                return MapOnto(source, destination);
+            }
+            finally
+            {
+                Mapper.ReleaseFluentCall(held, preserving);
+            }
+        }
+
+        private TDest? MapObject<TDest>(object? source)
         {
             if (source is null) return default;
 
@@ -622,7 +667,7 @@ namespace Mapsicle.Fluent
                 : MapInternal<TDest>(source, sourceType);
         }
 
-        public TDest? Map<TSource, TDest>(TSource? source)
+        private TDest? MapDeclared<TSource, TDest>(TSource? source)
         {
             if (source is null) return default;
 
@@ -723,7 +768,7 @@ namespace Mapsicle.Fluent
             }
         }
 
-        public TDest Map<TSource, TDest>(TSource source, TDest destination)
+        private TDest MapOnto<TSource, TDest>(TSource source, TDest destination)
         {
             if (source is null || destination is null) return destination;
 
@@ -1242,6 +1287,7 @@ namespace Mapsicle.Fluent
             bool usedFactory = false;
             if (factory != null)
             {
+                Mapper.ChargeBuilt();
                 result = (TDest)factory(source);
                 usedFactory = true;
             }
@@ -1316,6 +1362,7 @@ namespace Mapsicle.Fluent
             var typeMap = plan.TypeMap;
             var factory = typeMap?.GetConstructorFactory();
 
+            if (factory != null) Mapper.ChargeBuilt();
             object? boxed = factory != null ? factory(source)
                 : plan.Whole != null ? plan.Whole(source)
                 : source.MapTo<TDest>();
@@ -1920,7 +1967,7 @@ namespace Mapsicle.Fluent
 
                 try
                 {
-                    return Expression.Lambda<Func<TDest>>(Expression.New(type)).Compile();
+                    return Expression.Lambda<Func<TDest>>(Mapper.Charged(Expression.New(type))).Compile();
                 }
                 catch
                 {
@@ -2075,8 +2122,15 @@ namespace Mapsicle.Fluent
                 Type? keyResolvedFor = null;
                 OverridePlan? keyPlan = null;
 
+                // An entry is counted when nothing built was counted for it, settled once its map
+                // has returned: the previous one here, the last one after the loop.
+                var settle = false;
+                var mark = 0;
                 foreach (System.Collections.DictionaryEntry entry in source)
                 {
+                    if (settle) Mapper.ChargeUnbuilt(mark);
+                    settle = true;
+                    mark = Mapper.ChargeMark;
                     var keyType = entry.Key.GetType();
                     if (!ReferenceEquals(keyType, keyResolvedFor))
                     {
@@ -2115,6 +2169,7 @@ namespace Mapsicle.Fluent
                         : mapper.MapInternal<TValue>(entry.Value, valueType, plan)!;
                 }
 
+                if (settle) Mapper.ChargeUnbuilt(mark);
                 return result;
             }
 
@@ -2159,7 +2214,15 @@ namespace Mapsicle.Fluent
 
                 return result;
 
+                // An element is counted when nothing built was counted for it, so one object costs one.
                 void Append(object? item)
+                {
+                    var mark = Mapper.ChargeMark;
+                    AppendOne(item);
+                    Mapper.ChargeUnbuilt(mark);
+                }
+
+                void AppendOne(object? item)
                 {
                     if (item is null)
                     {
@@ -2878,7 +2941,7 @@ namespace Mapsicle.Fluent
 
             return _routedConventions.GetOrAdd(
                 (sourceType, destType, ExclusionKey(excluded)),
-                _ => Mapper.BuildInPlaceMapper(sourceType, destType, excluded, NestedCall));
+                _ => Mapper.BuildInPlaceMapper(sourceType, destType, excluded, NestedCall, ElementFill.Static));
         }
 
         private static string ExclusionKey(IReadOnlyCollection<string>? excluded)
@@ -3213,8 +3276,15 @@ namespace Mapsicle.Fluent
                 Type? resolvedFor = null;
                 OverridePlan? plan = null;
 
+                // An element is counted when nothing built was counted for it, settled once its map
+                // has returned: the previous one here, the last one after the loop.
+                var settle = false;
+                var mark = 0;
                 foreach (var item in source)
                 {
+                    if (settle) Mapper.ChargeUnbuilt(mark);
+                    settle = true;
+                    mark = Mapper.ChargeMark;
                     if (item is null)
                     {
                         destination.Add(default!);
@@ -3233,6 +3303,8 @@ namespace Mapsicle.Fluent
                         ? same
                         : _mapper.MapInternal<TDest>(item, itemType, plan)!);
                 }
+
+                if (settle) Mapper.ChargeUnbuilt(mark);
             }
         }
 

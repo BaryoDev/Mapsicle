@@ -113,6 +113,9 @@ namespace Mapsicle.Json
             var mapped = source.MapTo<TDest>();
             if (mapped is null) return;
 
+            // The stream outlives the call: a partial map inside a larger call over the limit on
+            // objects per call is not written to it.
+            Mapper.ThrowIfLimitHit();
             await JsonSerializer.SerializeAsync(stream, mapped, options ?? DefaultOptions, cancellationToken);
         }
 
@@ -229,9 +232,20 @@ namespace Mapsicle.Json
             // Null elements are kept as null so positions line up with the source; dropping them
             // shifted every later element and broke callers that zip the output with the input.
             var mapped = new List<TDest>();
-            foreach (var item in source)
+            // One call for the limit on objects per call: the items share one count.
+            var held = Mapper.HoldCall();
+            try
             {
-                mapped.Add(item is null ? default! : item.MapTo<TDest>()!);
+                foreach (var item in source)
+                {
+                    var mark = Mapper.ChargeMark;
+                    mapped.Add(item is null ? default! : item.MapTo<TDest>()!);
+                    Mapper.ChargeUnbuilt(mark);
+                }
+            }
+            finally
+            {
+                if (held) Mapper.ReleaseCall();
             }
 
             return JsonSerializer.Serialize(mapped, options ?? DefaultOptions);
@@ -259,9 +273,20 @@ namespace Mapsicle.Json
             if (intermediates is null) return new List<TDest>();
 
             var result = new List<TDest>(intermediates.Count);
-            foreach (var item in intermediates)
+            // One call for the limit on objects per call: the items share one count.
+            var held = Mapper.HoldCall();
+            try
             {
-                result.Add(item is null ? default! : item.MapTo<TDest>()!);
+                foreach (var item in intermediates)
+                {
+                    var mark = Mapper.ChargeMark;
+                    result.Add(item is null ? default! : item.MapTo<TDest>()!);
+                    Mapper.ChargeUnbuilt(mark);
+                }
+            }
+            finally
+            {
+                if (held) Mapper.ReleaseCall();
             }
 
             return result;

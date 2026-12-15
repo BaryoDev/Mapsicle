@@ -224,13 +224,24 @@ namespace Mapsicle.AspNetCore
             if (source is null) return Results.Ok(Array.Empty<TDest>());
 
             var mapped = new List<TDest>();
-            foreach (var item in source)
+            // One call for the limit on objects per call: the items share one count.
+            var held = Mapper.HoldFluentCall(out var preserving);
+            try
             {
-                var mappedItem = mapper.Map<TSource, TDest>(item);
-                if (mappedItem is not null)
+                foreach (var item in source)
                 {
-                    mapped.Add(mappedItem);
+                    var mark = Mapper.ChargeMark;
+                    var mappedItem = mapper.Map<TSource, TDest>(item);
+                    Mapper.ChargeUnbuilt(mark);
+                    if (mappedItem is not null)
+                    {
+                        mapped.Add(mappedItem);
+                    }
                 }
+            }
+            finally
+            {
+                Mapper.ReleaseFluentCall(held, preserving);
             }
             return Results.Ok(mapped);
         }
