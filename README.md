@@ -1027,9 +1027,8 @@ instance and destination type:
 - A destination type with value equality, such as a record or a class that overrides `Equals` or
   `GetHashCode`, is never shared and maps as it does with the setting off. A cycle of such objects
   makes `GetHashCode` recurse until the process dies, for example when a `HashSet<T>` is filled.
-- The limit counts each object built, each reference to an object already built, and each
-  element of each collection. 1,000 orders that share a customer cost 3,001: 1,001 objects, 1,000
-  references back to the customer and the 1,000 elements of its list.
+- The limit also counts each reference to an object already built. 1,000 orders that share a
+  customer cost 2,001: 1,001 objects and 1,000 references to ones already built.
 - `Mapper.PreserveReferences` is read once when the outermost call starts, and
   `MapperOptions.PreserveReferences` when the mapper is created.
 - The fluent mapper and source-generated maps do not read it. A derived instance that a generated
