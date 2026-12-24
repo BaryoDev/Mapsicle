@@ -66,7 +66,7 @@ internal static class ForeignPackages
                     else if (answer.Result == Dependence.Unknown && suspicious(id))
                         found.TryAdd(project, new($"{id} looks like an extension of it and its dependencies could not be read, so whether it brings the old package back is not known. Restore the project or name a feed that has it with --source, then run this again.", ids.First(), null));
                     else if (answer.Result == Dependence.Unknown)
-                        context.Report.Add("packages", Reporting.FindingKind.Note, project.Name, $"the dependencies of {id} {version} could not all be read, so a package that brings an old library back would not have been noticed");
+                        context.NoteUnread($"{id} {version}".TrimEnd(), project);
                 }
             }
         }

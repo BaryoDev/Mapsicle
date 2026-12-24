@@ -10,8 +10,10 @@ namespace Mapsicle.Migrate.Projects;
 internal sealed class PackageFeeds : IDisposable
 {
     private const string NuGetOrg = "https://api.nuget.org/v3-flatcontainer/";
+    private const int Attempts = 3;
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(20) };
     private string? _problem;
+    private volatile bool _down;
     private readonly Lazy<Task<IReadOnlyList<string>>> _bases;
 
     public PackageFeeds(string? source)
@@ -129,16 +131,31 @@ internal sealed class PackageFeeds : IDisposable
 
     private async Task<T?> GetAsync<T>(string url, Func<HttpContent, Task<T>> read) where T : class
     {
-        try
+        for (var attempt = 1; ; attempt++)
         {
-            using var response = await _http.GetAsync(url);
-            return response.StatusCode == HttpStatusCode.OK ? await read(response.Content) : null;
-        }
-        catch (Exception error) when (error is HttpRequestException or TaskCanceledException)
-        {
-            return null;
+            try
+            {
+                using var response = await _http.GetAsync(url);
+                if (!Passing(response.StatusCode))
+                {
+                    _down = false;
+                    return response.StatusCode == HttpStatusCode.OK ? await read(response.Content) : null;
+                }
+            }
+            catch (Exception error) when (error is HttpRequestException or TaskCanceledException)
+            {
+            }
+            // Without a network every request fails, so only the first ones are worth the wait.
+            if (attempt == Attempts || _down)
+            {
+                _down = true;
+                return null;
+            }
+            await Task.Delay(TimeSpan.FromMilliseconds(500 * attempt));
         }
     }
+
+    private static bool Passing(HttpStatusCode status) => status is HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests || (int)status >= 500;
 
     public void Dispose() => _http.Dispose();
 }

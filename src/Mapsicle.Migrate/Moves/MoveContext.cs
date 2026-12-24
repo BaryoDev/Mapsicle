@@ -21,6 +21,22 @@ internal sealed class MoveContext(Workspace workspace, PackageGraph packages, Mi
     /// <summary>Files that did not come from a build, relative to the root: what git has, and everything outside bin and obj.</summary>
     public required IReadOnlyCollection<string> CheckedInFiles { get; init; }
 
+    private readonly SortedDictionary<string, SortedSet<string>> _unread = new(StringComparer.OrdinalIgnoreCase);
+
+    public void NoteUnread(string package, Project project)
+    {
+        if (!_unread.TryGetValue(package, out var projects))
+            _unread[package] = projects = new(StringComparer.Ordinal);
+        projects.Add(project.Name);
+    }
+
+    /// <summary>Every move asks about the same packages, so this is one note for each package after the last of them.</summary>
+    public void ReportUnread()
+    {
+        foreach (var (package, projects) in _unread)
+            Report.Add("packages", FindingKind.Note, package, $"its dependencies could not all be read, so a package that brings an old library back would not have been noticed. Used by {string.Join(", ", projects)}.");
+    }
+
     /// <summary>What the moves so far decided, for the steps that need all of them together.</summary>
     public List<Replacement> Replacements { get; } = [];
 

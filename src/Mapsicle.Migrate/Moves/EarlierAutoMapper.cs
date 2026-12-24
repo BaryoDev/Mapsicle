@@ -1,5 +1,6 @@
 using Mapsicle.Migrate.Projects;
 using Mapsicle.Migrate.Reporting;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Mapsicle.Migrate.Moves;
@@ -76,6 +77,33 @@ internal static class EarlierAutoMapper
             .ToList();
         if (conventions.Count > 0)
             yield return $"it implements INamingConvention as versions before 12 declared it, with SplittingExpression where there is now a Split method: {string.Join("; ", conventions)}";
+    }
+
+    /// <summary>Such code builds and runs as before, so nothing else would point at the change.</summary>
+    public static void NoteMappingNull(MoveContext context, IEnumerable<Project> projects)
+    {
+        var first = context.Sources.Mentioning(projects, "Map")
+            .SelectMany(f => f.Root.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(MapsOntoAnObject).Select(c => context.Sources.Where(f, c)))
+            .Order(StringComparer.Ordinal).FirstOrDefault();
+        if (first is not null)
+        {
+            context.Report.Add(Core, FindingKind.Note, first,
+                "Map(null, existing) returned null before version 12 and now returns existing unchanged, so code that checks the result of a call like this one for null no longer notices a null source: https://github.com/BaryoDev/Mapsicle/blob/main/docs/compat-differences.md#coming-from-9-to-13");
+        }
+    }
+
+    /// <summary>Judged by the shape of the call, since the types are not known here.</summary>
+    private static bool MapsOntoAnObject(InvocationExpressionSyntax call)
+    {
+        var name = call.Expression switch
+        {
+            MemberAccessExpressionSyntax access => access.Name,
+            MemberBindingExpressionSyntax binding => binding.Name,
+            _ => null,
+        };
+        return name?.Identifier.ValueText == "Map"
+            && name is not GenericNameSyntax { TypeArgumentList.Arguments.Count: not 2 }
+            && call.ArgumentList.Arguments is [{ Expression: not LiteralExpressionSyntax { RawKind: (int)SyntaxKind.StringLiteralExpression } }, { Expression: not (AnonymousFunctionExpressionSyntax or TypeOfExpressionSyntax) }, ..];
     }
 
     private static bool Implements(MemberDeclarationSyntax member, params string[] interfaces)

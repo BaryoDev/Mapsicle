@@ -55,6 +55,11 @@ it, because they need Autofac and Entity Framework Core.
 [The migration guide](migrating-from-automapper.md#two-packages-to-replace-by-hand) has the lines that
 replace them.
 
+Two things from earlier releases are not in it, because the packages took them out themselves:
+`UseAsDataSource()` without a mapper, from ExpressionMapping 2 and earlier, and `IConfigurationObjectMapper`,
+from AutoMapper.Collection 7 and earlier. Code that uses one does not build after the move. Unless you passed
+`--no-verify`, `mapsicle-migrate` says so and exits with 1.
+
 Different on purpose:
 
 - Expression mapping: an expression too deep for the thread's stack, such as a filter with thousands of

@@ -14,6 +14,7 @@ public sealed class PackageFeedTests : IDisposable
     private readonly HttpListener _feed = new();
     private readonly Dictionary<string, string> _pages = [];
     private readonly List<string> _asked = [];
+    private readonly Dictionary<string, int> _failures = [];
     private readonly string _address;
 
     public PackageFeedTests()
@@ -50,7 +51,12 @@ public sealed class PackageFeedTests : IDisposable
             }
             var path = request.Request.Url!.AbsolutePath;
             _asked.Add(path);
-            if (_pages.TryGetValue(path, out var page))
+            if (_failures.GetValueOrDefault(path) > 0)
+            {
+                _failures[path]--;
+                request.Response.StatusCode = 503;
+            }
+            else if (_pages.TryGetValue(path, out var page))
                 request.Response.OutputStream.Write(Encoding.UTF8.GetBytes(page));
             else
                 request.Response.StatusCode = 404;
@@ -104,6 +110,44 @@ public sealed class PackageFeedTests : IDisposable
 
         Assert.Equal(ExitCodes.Done, result.ExitCode);
         Assert.DoesNotContain(result.Findings, f => f.Kind == "Note");
+    }
+
+    [Fact]
+    public async Task AFeedThatFailsForAMomentIsAskedAgain()
+    {
+        Publish("mapsicle.tests.onlyinthisfeed", "2.0.0", OnAutoMapper);
+        _failures["/flat/mapsicle.tests.onlyinthisfeed/2.0.0/mapsicle.tests.onlyinthisfeed.nuspec"] = 2;
+        AddProject("2.0.0");
+
+        var result = await _code.MoveOnlineAsync("--source", _address + "v3/index.json");
+
+        Assert.Equal(ExitCodes.Refused, result.ExitCode);
+        Assert.Contains("Mapsicle.Tests.OnlyInThisFeed -> AutoMapper", Assert.Single(result.Refusals).What);
+    }
+
+    [Fact]
+    public async Task AFeedThatDoesNotHaveAPackageIsNotAskedAgain()
+    {
+        AddProject("2.0.0");
+
+        var result = await _code.MoveOnlineAsync("--source", _address + "v3/index.json");
+
+        Assert.Single(result.Findings, f => f.Kind == "Note" && f.Where == "Mapsicle.Tests.OnlyInThisFeed 2.0.0");
+        Assert.Single(_asked, p => p.EndsWith("onlyinthisfeed.nuspec"));
+    }
+
+    [Fact]
+    public async Task APackageThatCannotBeReadIsNotedOnceWithTheProjectsThatHaveIt()
+    {
+        foreach (var name in new[] { "B", "A" })
+            _code.AddProject($"{name}/{name}.csproj", "<PackageReference Include=\"AutoMapper\" Version=\"10.1.1\" /><PackageReference Include=\"MediatR\" Version=\"13.0.0\" /><PackageReference Include=\"Nowhere\" Version=\"1.0.0\" />");
+        _code.AddProject("C/C.csproj", "<PackageReference Include=\"Nowhere\" Version=\"2.0.0\" />");
+
+        var notes = (await _code.MoveAsync()).Findings.Where(f => f.Kind == "Note" && f.Where.StartsWith("Nowhere")).ToList();
+
+        Assert.Equal(["Nowhere 1.0.0", "Nowhere 2.0.0"], notes.Select(n => n.Where));
+        Assert.EndsWith("Used by A/A.csproj, B/B.csproj.", notes[0].What);
+        Assert.EndsWith("Used by C/C.csproj.", notes[1].What);
     }
 
     [Fact]

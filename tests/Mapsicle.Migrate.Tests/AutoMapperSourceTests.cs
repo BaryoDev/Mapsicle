@@ -52,6 +52,39 @@ public sealed class AutoMapperSourceTests : IDisposable
     }
 
     [Theory]
+    [InlineData("9.0.0", "mapper.Map(source, target);")]
+    [InlineData("10.1.1", "_mapper?.Map<Source, Target>(source, target);")]
+    [InlineData("11.0.1", "mapper.Map(source, target, o => o.Items[\"a\"] = 1);")]
+    [InlineData("11.0.1", "mapper.Map(source, target, typeof(Source), typeof(Target));")]
+    public async Task MappingNullOntoAnObjectIsNotedOnceForCodeFromBefore12(string version, string call)
+    {
+        _code.AddProject("App/App.csproj", Reference(version)).AddProject("Other/Other.csproj", Reference(version));
+        _code.Add("App/A.cs", $"class A {{ void M() {{\n{call}\n{call} }} }}\n").Add("Other/B.cs", $"class B {{ void M() {{ {call} }} }}\n");
+
+        var result = await _code.MoveAsync();
+
+        var note = Assert.Single(result.Findings, f => f.What.Contains("Map(null, existing)"));
+        Assert.Equal(("Note", "App/A.cs:2"), (note.Kind, note.Where));
+        Assert.EndsWith("compat-differences.md#coming-from-9-to-13", note.What);
+        Assert.Equal(ExitCodes.Done, result.ExitCode);
+    }
+
+    [Theory]
+    [InlineData("12.0.1", "mapper.Map(source, target);")]
+    [InlineData("11.0.1", "mapper.Map<Target>(source);")]
+    [InlineData("11.0.1", "mapper.Map<Target>(source, options);")]
+    [InlineData("11.0.1", "mapper.Map<Source, Target>(source, o => o.Items[\"a\"] = 1);")]
+    [InlineData("11.0.1", "mapper.Map(source, typeof(Source), typeof(Target));")]
+    [InlineData("11.0.1", "app.Map(\"/health\", Health);")]
+    public async Task OtherVersionsAndCallsGetNoNoteAboutMappingNull(string version, string call)
+    {
+        _code.AddProject("App.csproj", Reference(version));
+        _code.Add("A.cs", $"class A {{ void M() {{ {call} }} }}\n");
+
+        Assert.DoesNotContain((await _code.MoveAsync()).Findings, f => f.What.Contains("Map(null, existing)"));
+    }
+
+    [Theory]
     [InlineData("AutoMapper", "10.1.1", "cfg.Advanced.BeforeSeal(p => { });", "BeforeSeal at A.cs:1")]
     [InlineData("AutoMapper.Extensions.Microsoft.DependencyInjection", "8.1.1", "cfg.Advanced.BeforeSeal(p => { });", "BeforeSeal at A.cs:1")]
     [InlineData("AutoMapper", "9.0.0", "using AutoMapper.QueryableExtensions; class B : IExpressionBinder { }", "IExpressionBinder at A.cs:1")]
