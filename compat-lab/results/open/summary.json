@@ -33,32 +33,32 @@
   },
   "headline": {
     "green": {
-      "moved": 173,
-      "passed": 169,
+      "moved": 196,
+      "passed": 191,
       "passedAndNoticeWhenEveryMapThrows": 47,
       "passedAndDoNotNotice": 47,
-      "passedAndNotCheckedYet": 75
+      "passedAndNotCheckedYet": 97
     },
     "partly green": {
-      "moved": 103,
-      "passed": 89,
+      "moved": 120,
+      "passed": 102,
       "passedAndNoticeWhenEveryMapThrows": 17,
       "passedAndDoNotNotice": 32,
-      "passedAndNotCheckedYet": 40
+      "passedAndNotCheckedYet": 53
     }
   },
   "move": {
     "green": {
-      "moved": 173,
-      "passed": 169,
-      "failed": 4,
-      "notTriedYet": 246
+      "moved": 196,
+      "passed": 191,
+      "failed": 5,
+      "notTriedYet": 223
     },
     "partly green": {
-      "moved": 103,
-      "passed": 89,
-      "failed": 14,
-      "notTriedYet": 165
+      "moved": 120,
+      "passed": 102,
+      "failed": 18,
+      "notTriedYet": 148
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1",
@@ -66,13 +66,15 @@
       "Mapsicle.Migrate.3.0.0-lab.10.nupkg sha256:7434cabe1c6f, package 3.0.0-lab.10",
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0e5a67383f96, package 3.0.0-lab.12",
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0f14f3062ced, package 3.0.0-lab.12",
-      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:c136eb81ec63, package 3.0.0-lab.12"
+      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:c136eb81ec63, package 3.0.0-lab.12",
+      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:cf5b5e6c91ac, package 3.0.0-lab.12"
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "move: refused part of it": 16,
-      "move: AutoMapper is still a dependency": 1,
-      "test: tests that passed now fail": 1
+      "move: refused part of it": 19,
+      "move: AutoMapper is still a dependency": 2,
+      "test: tests that passed now fail": 1,
+      "build: code does not compile": 1
     },
     "failures": [
       {
@@ -182,6 +184,36 @@
         "before": "green",
         "reason": "move: refused part of it",
         "error": "src/BlazorBoilerplate.Server/BlazorBoilerplate.Server.csproj: IdentityServer4.EntityFramework.Storage depends on it (IdentityServer4.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Replace or remove IdentityServer4.EntityFramework.Storage first."
+      },
+      {
+        "repo": "awancilik/mvctest",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "src/Abp.AutoMapper/Abp.AutoMapper.csproj: AutoMapper.Collection depends on it (AutoMapper.Collection -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Collection first."
+      },
+      {
+        "repo": "dogangsn/BrewCloud",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "Services/IdentityServer/BrewCloud.IdentityServer/BrewCloud.IdentityServer.csproj: IdentityServer4.EntityFramework depends on it (IdentityServer4.EntityFramework -> IdentityServer4.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Replace or remove Identit"
+      },
+      {
+        "repo": "mkhalesi/.NET-Microservices-Sample",
+        "before": "partly green",
+        "reason": "move: AutoMapper is still a dependency",
+        "error": "9.0.0"
+      },
+      {
+        "repo": "abdulbasetshahid/clean-architect-backend",
+        "before": "green",
+        "reason": "build: code does not compile",
+        "error": "old-code/RedPaperEMS.Application/Models/Authentication/AuthenticationRequest.cs(3,29): error CS0234: The type or namespace name 'DataAnnotations' does not exist in the namespace 'System.ComponentModel' (are you missing an assembly reference?)"
+      },
+      {
+        "repo": "olya757/net-course",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "FitnessClub/FitnessClub.Service/FitnessClub.Service.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no longer "
       }
     ]
   },
