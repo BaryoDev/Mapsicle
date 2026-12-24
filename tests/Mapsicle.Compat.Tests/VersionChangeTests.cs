@@ -211,6 +211,55 @@ public class VersionChangeTests
     public class JobCard(string state, List<InnerDto> steps) { public string State { get; } = state; public List<InnerDto> Steps { get; } = steps; }
 
     [Fact]
+    public void ANullClearsASimpleMemberThatUsesTheDestinationValue()
+    {
+        var mapper = Mapper(cfg => cfg.CreateMap<Pen, PenDto>().ForMember(d => d.Ink, o => o.UseDestinationValue()));
+
+        Assert.Null(mapper.Map(new Pen(), new PenDto { Ink = "old" }).Ink);
+        Assert.Equal("new", mapper.Map(new Pen { Ink = "new" }, new PenDto { Ink = "old" }).Ink);
+    }
+
+    [Fact]
+    public void AFalseConditionLeavesAListAloneForANullSourceListToo()
+    {
+        var mapper = Mapper(cfg => cfg.CreateMap<Pen, PenDto>().ForMember(d => d.Refills, o => o.Condition(s => false)));
+
+        Assert.Equal([1], mapper.Map(new Pen(), new PenDto { Refills = [1] }).Refills!);
+        Assert.Empty(Mapper(cfg => cfg.CreateMap<Pen, PenDto>()).Map(new Pen(), new PenDto { Refills = [1] }).Refills!);
+    }
+
+    [Fact]
+    public void ATransformAlsoChangesConstructorArguments() =>
+        Assert.Equal("a!", Mapper(cfg => cfg.CreateMap<Pen, Quill>().AddTransform<string>(s => s + "!")).Map<Quill>(new Pen { Ink = "a" }).Ink);
+
+    [Fact]
+    public void AConstructorArgumentIsSetWithForCtorParamInMapAndProjectTo()
+    {
+        var byMember = Mapper(cfg => cfg.CreateMap<Pen, Quill>().ForMember(d => d.Ink, o => o.MapFrom(s => s.Brand)));
+        var byParameter = Mapper(cfg => cfg.CreateMap<Pen, Quill>().ForCtorParam("ink", o => o.MapFrom(s => s.Brand)));
+        var pen = new Pen { Ink = "ink", Brand = "brand" };
+
+        Assert.Equal(("ink", "ink"), Both(byMember));
+        Assert.Equal(("brand", "brand"), Both(byParameter));
+
+        (string?, string?) Both(IMapper mapper) => (mapper.Map<Quill>(pen).Ink, mapper.ProjectTo<Quill>(new[] { pen }.AsQueryable()).Single().Ink);
+    }
+
+    [Fact]
+    public void ItemsOfACallWithoutOptionsAreReadWithTryGetItems()
+    {
+        var mapper = Mapper(cfg => cfg.CreateMap<Pen, PenDto>().ForMember(d => d.Ink, o => o.MapFrom((_, _, _, context) =>
+            context.TryGetItems(out var items) && items.TryGetValue("ink", out var ink) ? ink : "none")));
+
+        Assert.Equal("none", mapper.Map<PenDto>(new Pen()).Ink);
+        Assert.Equal("red", mapper.Map<PenDto>(new Pen(), o => o.Items["ink"] = "red").Ink);
+    }
+
+    public class Pen { public string? Ink { get; set; } public string? Brand { get; set; } public List<int>? Refills { get; set; } }
+    public class PenDto { public string? Ink { get; set; } public List<int>? Refills { get; set; } }
+    public class Quill(string? ink) { public string? Ink { get; set; } = ink; }
+
+    [Fact]
     public void ADefaultGivenToGetValueOrDefaultIsNotUsedForANull()
     {
         var mapper = Mapper(cfg => cfg.CreateMap<Switches, SwitchesDto>()

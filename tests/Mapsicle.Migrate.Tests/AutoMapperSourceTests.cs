@@ -103,6 +103,23 @@ public sealed class AutoMapperSourceTests : IDisposable
     }
 
     [Theory]
+    [InlineData("11.0.1", "using AutoMapper;", "context.Options.Items", true)]
+    [InlineData("9.0.0", "using AutoMapper;", "x.Context.Options.Items", true)]
+    [InlineData("12.0.1", "using AutoMapper;", "context.Options.Items", false)]
+    [InlineData("11.0.1", "using AutoMapper;", "options.Items", false)]
+    [InlineData("11.0.1", "using Other;", "context.Options.Items", false)]
+    public async Task ReadingItemsThroughTheOptionsOfTheContextIsNotedAtEachPlace(string version, string import, string items, bool noted)
+    {
+        _code.AddProject("App.csproj", Reference(version));
+        _code.Add("A.cs", $"{import}\nclass A {{ void M() {{\nif ({items}.ContainsKey(\"a\")) {{ }}\nvar b = {items}[\"b\"]; }} }}\n");
+
+        var result = await _code.MoveAsync();
+
+        var notes = result.Findings.Where(f => f.What.Contains("TryGetItems")).Select(f => (f.Kind, f.Where));
+        Assert.Equal(noted ? [("Note", "A.cs:3"), ("Note", "A.cs:4")] : [], notes);
+    }
+
+    [Theory]
     [InlineData("10.1.1", "s => s.On.GetValueOrDefault(true)", true)]
     [InlineData("9.0.0", "s => (object)s.Kid.On.GetValueOrDefault(true).ToString()", true)]
     [InlineData("11.0.1", "s => s.On.GetValueOrDefault(true)", false)]

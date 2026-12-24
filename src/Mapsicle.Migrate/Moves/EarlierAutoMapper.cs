@@ -107,6 +107,20 @@ internal static class EarlierAutoMapper
         }
     }
 
+    /// <summary>Such code builds as before, and throws in a call without options, where the items were empty.</summary>
+    public static void NoteItemsOfTheOptions(MoveContext context, IEnumerable<Project> projects)
+    {
+        var places = context.Sources.Mentioning(projects, "Items")
+            .SelectMany(f => f.Root.DescendantNodes().OfType<MemberAccessExpressionSyntax>()
+                .Where(items => items is { Name.Identifier.ValueText: "Items", Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Options" } } && ImportsAutoMapper(items.Name))
+                .Select(items => context.Sources.Where(f, items.Name)));
+        foreach (var place in places.Distinct().Order(StringComparer.Ordinal))
+        {
+            context.Report.Add(Core, FindingKind.Note, place,
+                "before version 12, context.Options.Items was empty in a call to Map without options. It now throws there. If such a call reaches this line, use context.TryGetItems(out var items): https://github.com/BaryoDev/Mapsicle/blob/main/docs/compat-differences.md#coming-from-9-to-13");
+        }
+    }
+
     /// <summary>Such code builds as before, and gives false or 0 where it gave the default it names.</summary>
     public static void NoteDefaultForNull(MoveContext context, IEnumerable<Project> projects)
     {

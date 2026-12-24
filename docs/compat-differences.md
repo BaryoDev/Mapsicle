@@ -89,6 +89,8 @@ way, from its own upgrade guides and from running the same code on 9.0.0, 10.1.1
 | 11 | A member whose type has a constructor with one parameter of the source type, such as `new Email(string)`, is built with it, without a map. It used to throw, and `AssertConfigurationIsValid()` reported it. |
 | 11 | Mapping onto an existing object that holds an array: where the member is declared as `ICollection<T>` or `IList<T>` and the source has a list, the call throws, because an array cannot be filled. The array used to be replaced. A member declared as an array is still replaced. |
 | 11 | An array member without a setter, on an existing object, has its elements set to null when the source list is null. It used to be left alone. |
+| 11 | A list with a `Condition` that is false, on an existing object, is left alone when the source list is null too. It used to be emptied. |
+| 11 | `AddTransform` on a map also changes what goes to a constructor. |
 | 11 | A string is no longer mapped to an array letter by letter, only to a list such as `List<char>`. A `string` to `char[]` throws, and `AssertConfigurationIsValid()` reports it. `cfg.CreateMap<string, char[]>().ConvertUsing(s => s == null ? new char[0] : s.ToCharArray())` brings it back. |
 | 11 | `ProjectTo` converts what it passes to a constructor, such as an enum to a string or a list of mapped items. It used to throw. |
 | 11 | `ProjectTo` maps a list to a string as the name of the list's type, as `Map` does. It used to throw, which showed the mistake. |
@@ -101,6 +103,9 @@ way, from its own upgrade guides and from running the same code on 9.0.0, 10.1.1
 | 12 | `Map(null, existing)` returns `existing`, unchanged. It used to return null, so code that checks the result for null stops noticing a null source. |
 | 12 | A null list mapped with a map of its own, such as `CreateMap<List<A>, IEnumerable<B>>()`, gives an empty list. In 11 it gave null. |
 | 12 | A null on the way to a flattened member, such as `Customer` for `CustomerName`, gives null or zero. The member used to be left alone, so a default set by the class, or the value of an existing destination, stayed. In 11 that also went for a path in `MapFrom`. |
+| 12 | A null source value clears a simple member set with `UseDestinationValue()`. The value of the destination used to stay. |
+| 12 | `ProjectTo` passes the constructor the source member with the same name, as `Map` does. `ForMember` for that member used to be used there, and now does nothing. `ForCtorParam` sets it for both. |
+| 12 | `context.Options` was removed. The drop-in keeps it, but `context.Options.Items` throws `InvalidOperationException` in a call to `Map` without options, as `context.Items` does. It used to be empty there. `context.TryGetItems(out var items)` works in both kinds of call. `mapsicle-migrate` points at each such line. |
 | 12 | `ProjectTo` over a map with a type converter, given as a class or an object, fills no members. It used to fill them as if the converter were not there. `ConvertUsing(s => new B { ... })` is used by both. |
 | 12 | For code that reads the configuration itself: `PropertyMap.SourceMember` is null when `MapFrom` takes a longer path, such as `s => s.Customer.Name`. It used to be the member of the source with the same name, if there is one. What a map gives is not affected. |
 | 12.0.1 | A null nested object clears the one on an existing destination, as before 12. Only 12.0.0 kept it. |
