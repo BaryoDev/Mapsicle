@@ -67,7 +67,7 @@ python3 probe.py summary --results open-apps
 | :-- | :-- |
 | identical | Every case that could be compared gives the same result as the project's own version |
 | different | The result is neither that of the project's own version nor that of 14.0.0. This is the drop-in's fault |
-| different as in 14 | It differs from the project's own version, and the result is the one 14.0.0 gives, apart from error messages and the kind of spaces in a text, which a newer .NET writes in another way |
+| different as in 14 | It differs from the project's own version, and the result is the one 14.0.0 gives, apart from error messages and the narrow space before AM and PM, which a newer .NET writes in another way |
 | different, no 14 to compare with | It differs, and 14.0.0 has no result for the case |
 | not comparable | With the reason. None is left out of the totals |
 

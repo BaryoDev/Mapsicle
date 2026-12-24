@@ -119,12 +119,13 @@ def usable(run, case):
 
 
 def worded(path, own, theirs):
-    """Whether two values can be one that .NET writes in another way in a newer version: an error message, or a text with other spaces."""
+    """Whether two values can be one that .NET writes in another way in a newer version: an error message, or a time with a narrow space in one of them."""
     if own is None or theirs is None:
         return False
     if path.startswith("throws") and path.endswith("message"):
         return True
-    return own.startswith('System.String "') and theirs.startswith('System.String "') and own.split() == theirs.split()
+    return (own.startswith('System.String "') and theirs.startswith('System.String "') and "\u202f" in own + theirs
+            and "".join(own.split()) == "".join(theirs.split()))
 
 
 def one_case(case, first, second, fourteen, ours):

@@ -113,6 +113,18 @@ class CompareTests(unittest.TestCase):
             self.assertEqual((compare.OURS, compare.VALUE, ["$.Name"]), found[:3])
             self.assertEqual(compare.VERSION, verdict(own, own, fourteen, fourteen)[0])
 
+    def test_a_net_that_leaves_the_narrow_space_out_writes_the_same_time(self):
+        # .NET 6 leaves out the narrow space a newer ICU puts before AM, so the text has no space at all there.
+        def day(text):
+            return "$.Day\tSystem.String \"%s\"" % text
+        own, fourteen = run(NAME, day("1/1/0001 12:00:00AM")), run(OTHER, day("1/1/0001 12:00:00\u202fAM"))
+        self.assertEqual(compare.VERSION, verdict(own, own, fourteen, run(OTHER, day("1/1/0001 12:00:00AM")))[0])
+        self.assertEqual(compare.OURS, verdict(own, own, fourteen, run(OTHER, day("1/1/0001 1:00:00AM")))[0])
+
+    def test_a_text_with_a_plain_space_is_not_the_one_without(self):
+        own, fourteen = run(NAME, "$.T\tSystem.String \"a  b\""), run(OTHER, "$.T\tSystem.String \"a b\"")
+        self.assertEqual(compare.OURS, verdict(own, own, fourteen, run(OTHER, "$.T\tSystem.String \"a  b\""))[0])
+
     def test_nothing_is_as_in_the_project_by_path_when_only_one_of_the_two_throws(self):
         throws, both = run("throws.type\tSystem.Exception"), run(NAME, NOW)
         found = compare.one_case(CASE, throws, throws, both, run(NAME))
