@@ -129,7 +129,7 @@ class ProbeTests(unittest.TestCase):
 
     def test_a_table_without_an_order_of_its_own_is_written_the_same_each_time(self):
         tables = next(m for m in self.maps if m["map"] == "App.Cart -> App.Tables")
-        self.assertEqual((compare.IDENTICAL, None), (tables["verdict"], tables.get("casesWithChangingValues")), tables)
+        self.assertEqual((compare.IDENTICAL, None, None), (tables["verdict"], tables.get("reasons"), tables.get("casesWithChangingValues")), tables)
 
     def test_a_map_that_ends_the_process_is_reported_and_the_run_goes_on(self):
         fatal = next(m for m in self.maps if m["map"] == "App.Fatal -> App.Marked")

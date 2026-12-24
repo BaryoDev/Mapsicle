@@ -95,7 +95,7 @@ sealed class Dump
     void Table(IDictionary table, string name, string path, int depth)
     {
         Line(path, name + " of " + table.Count);
-        var entries = table.Cast<DictionaryEntry>().Select(entry => (Key: Text(entry.Key, entry.Key.GetType()), entry.Value)).ToList();
+        var entries = table.Keys.Cast<object>().Select(key => (Key: Text(key, key.GetType()), Value: table[key])).ToList();
         if (entries.Any(entry => entry.Key is null)) return;
         foreach (var (key, value) in entries.OrderBy(entry => entry.Key, StringComparer.Ordinal).Take(MostItems)) Walk(value, path + "[" + key + "]", depth + 1);
     }

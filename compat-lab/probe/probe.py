@@ -271,6 +271,8 @@ class Runner:
                 except (OSError, ValueError):
                     part = b""
                 data += part
+                if "Unhandled exception." in text and "at MappingProbe.Dump." in text:
+                    raise RuntimeError("the probe itself failed at %s: %s" % (last_line(part)[0], problem(result, text)))
                 last, hang, done = last_line(part)
                 if done:
                     break
