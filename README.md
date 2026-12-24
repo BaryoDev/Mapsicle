@@ -75,6 +75,7 @@ configuring anything, and that an undeclared pair still maps instead of failing 
 | Types arriving from plugins, reflection or configuration | Compile-time generation is not available at all. |
 | Hundreds of DTOs and no appetite for a `CreateMap` per pair | Mapsicle maps by convention with no setup. AutoMapper throws when it reaches an unconfigured pair. `AssertConfigurationIsValid()` validates the maps you configured, so it does not catch a pair you never registered. |
 | Object graphs that contain cycles | Mapsicle returns the default where the cycle closes, with no configuration. AutoMapper needs `PreserveReferences()` or `MaxDepth(...)`, and an unhandled cycle can still overflow the stack. Mapperly needs `UseReferenceHandling` and Mapster needs `PreserveReference`; on default settings both abort the process. |
+| You want to keep code written for AutoMapper 9 to 14 as it is | [One command](docs/migrating-from-automapper.md#the-one-command) swaps the package for `Mapsicle.Compat`, and `using AutoMapper;` keeps compiling. It runs AutoMapper 14's own tests in CI. The known differences are [listed](docs/compat-differences.md). |
 | The licence has to be permissive | Only AutoMapper is a problem here. Mapperly and Mapster are MIT too, so this rules out one of the four rather than picking Mapsicle. |
 
 **Reach for something else when:**
@@ -85,7 +86,6 @@ configuring anything, and that an undeclared pair still maps instead of failing 
 | A rename must never silently unmap a member | **Mapperly.** Its `[MapProperty]` uses `nameof`, so a rename is a compile error. Mapsicle's `[MapFrom]` takes a string and quietly stops matching. |
 | You need AOT with no path that can fall back to runtime code generation | **Mapperly.** Mapsicle's declared pairs run under NativeAOT (CI publishes a smoke binary and runs it), though the library still emits trim and AOT analysis warnings from its runtime fallback, and an undeclared pair throws `NotSupportedException` at first use, and nothing at build time stops you leaving one undeclared by accident. |
 | Collection throughput at around a hundred elements bounds your workload | **Mapperly**, by about 12 percent over an undeclared Mapsicle pair on x64. A declared pair closes that. |
-| You want AutoMapper's configuration API without AutoMapper's licence | **Mapster.** Its fluent config is deliberately shaped like `CreateMap`, so porting is mechanical. Mapsicle's fluent API is its own shape. |
 
 Mapsicle is 1.30x to 1.44x faster than AutoMapper on single objects depending on the architecture,
 1.09x to 1.20x on collections, and faster again on deeply nested graphs and large collections. Against
@@ -249,7 +249,7 @@ loops side by side.
 | **Quick prototyping, zero setup** | **Mapsicle** or **Mapster** | Neither asks for configuration. Mapsicle additionally lets you add the generator later without touching a call site |
 | **A large graph you do not want to declare** | **Mapsicle** or **Mapster** | Neither needs a line of setup. An undeclared Mapsicle pair is 1.80x hand written and still 1.4x faster than AutoMapper; Mapster is 1.09x with no declaration at all |
 | **Need integrated validation** | **Mapsicle** | `Mapsicle.Validation`, no equivalent in any of the other three |
-| **Existing AutoMapper codebase** | **AutoMapper** (if licensed) or migrate | |
+| **Existing AutoMapper codebase** | **Mapsicle.Compat**, or **AutoMapper** if licensed | [One command](docs/migrating-from-automapper.md#the-one-command) swaps the package and compares your tests before and after |
 | **Budget-conscious or OSS project** | **Mapsicle**, **Mapperly** or **Mapster** | All three MIT. Permissive, and each asks only that the copyright and permission notice travels with the code |
 | **Complex mapping configurations** | **AutoMapper** or **Mapsicle** (fluent) | |
 | **ASP.NET Core Minimal APIs** | **Mapsicle** (AspNetCore package) | |
@@ -1883,6 +1883,9 @@ if you prefer not to branch on `IsValid`.
 ---
 
 ## Migration from AutoMapper
+
+To keep your code as it is, use [the one command](docs/migrating-from-automapper.md#the-one-command).
+The steps below are for rewriting it to Mapsicle's own API.
 
 ### API Compatibility
 
