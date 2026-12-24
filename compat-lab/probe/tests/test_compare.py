@@ -124,6 +124,17 @@ class CompareTests(unittest.TestCase):
         nothing = compare.Run(b"")
         self.assertEqual((2, 2), (compare.maps_in(plan), len(compare.project(plan, nothing, nothing, None, nothing)[1])))
 
+    def test_a_map_no_run_reached_is_not_compared_though_its_configuration_differs(self):
+        maps = [{"name": n, "profile": "P", "from": "A", "to": "B"} for n in ("reached", "not reached")]
+        plan = {"configurations": [{"name": "c", "kind": "in code", "skipped": "", "maps": maps}]}
+
+        def built(text, *cases):
+            return compare.Run("\n".join(json.dumps({"id": i, "src": "same", "v": [v]}) for i, v in (("0/build", text), *cases)).encode())
+        found = compare.project(plan, built(NAME, (CASE, NAME)), built(NAME, (CASE, NAME)), built(OTHER, (CASE, NAME)), built(OTHER, (CASE, NAME)))[1]
+        self.assertEqual([compare.IDENTICAL, compare.NOT_COMPARED], [m["verdict"] for m in found])
+        found = compare.project(plan, built(NAME, (CASE, NAME)), built(NAME, (CASE, NAME)), built(OTHER), built(OTHER))[1]
+        self.assertEqual([compare.VERSION] * 2, [m["verdict"] for m in found])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

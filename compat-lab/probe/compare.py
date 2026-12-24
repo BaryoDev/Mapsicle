@@ -214,6 +214,8 @@ def project(plan, first, second, fourteen, ours):
         parts = case.split("/", 2)
         if parts[1].isdigit():
             by_map.setdefault((int(parts[0]), int(parts[1])), []).append(case)
+    # A configuration of which the moved run mapped anything was built. A map without a case there was not reached.
+    built = {index for (index, _), cases in by_map.items() if any(c in ours.cases for c in cases)}
     for index, found in enumerate(plan["configurations"]):
         base = {"configuration": found["name"], "kind": found["kind"], "maps": len(found["maps"])}
         if not is_run(found):
@@ -224,17 +226,18 @@ def project(plan, first, second, fourteen, ours):
             configurations[-1]["controlCannotBuild"] = found["skipped"]
         for number, pair in enumerate(found["maps"]):
             maps.append(one_map(found, pair, by_map.get((index, number), []), first, second, fourteen, ours,
-                                configurations[-1]))
+                                None if index in built else configurations[-1]))
     return configurations, maps
 
 
 def one_map(found, pair, cases, first, second, fourteen, ours, configuration):
+    """The verdict of one map. The configuration is given only where the moved run could not build it."""
     record = {"map": pair["name"], "profile": pair["profile"], "configuration": found["name"]}
     if pair.get("open"):
         record["open"] = pair["open"]
     if pair["from"] is None:
         return {**record, "verdict": NOT_COMPARED, "reason": pair["open"]}
-    if configuration["verdict"] in (OURS, VERSION, UNEXPLAINED) and not any(c in ours.cases for c in cases):
+    if configuration and configuration["verdict"] in (OURS, VERSION, UNEXPLAINED):
         return {**record, "verdict": configuration["verdict"], "kinds": {"the configuration does not build": 1},
                 "examples": [configuration.get("example")]}
     counts, kinds, reasons, examples = Counter(), Counter(), Counter(), {}
