@@ -64,9 +64,8 @@ It would rather leave a project alone than move half of it. Each refusal is in t
 reason, and so is every project that has to stay because it shares AutoMapper types with a refused one.
 
 - **Another package that needs AutoMapper**, such as `AutoMapper.Collection.EntityFrameworkCore`,
-  `Volo.Abp.AutoMapper` or `KubernetesClient` in some versions. The old package would come back next to the drop-in, and every type would exist twice.
-  A project that has no AutoMapper of its own and only gets it this way is reported too. The rest
-  moves, and the command exits with 4, because the codebase still has the old package in it.
+  `Volo.Abp.AutoMapper` or `KubernetesClient` in some versions.
+  The old package would come back next to the drop-in, and every type would exist twice.
   When a newer release of that package no longer needs AutoMapper, the report names it. For two of
   them the lines to write instead are in [Two packages to replace by hand](#two-packages-to-replace-by-hand).
 - **A project that only gets AutoMapper from such a package.** There is nothing in it to change, and
