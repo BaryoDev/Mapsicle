@@ -1,0 +1,73 @@
+# How the public projects are chosen
+
+Written on 24 December 2026, before any compatibility code existed. A change after that date is
+listed at the bottom with its reason. The draw is made by a keeper who does not write the drop-in
+or the migration command.
+
+## The frame
+
+A repository is in the frame when all of these hold:
+
+1. It is public on GitHub, is not a fork, and is under 300 MB.
+2. A project or central version file declares a `PackageReference` or `PackageVersion` for
+   `AutoMapper`, or for `AutoMapper.Extensions.Microsoft.DependencyInjection`, and the version is
+   at least 9.0.0 and below 15.0.0.
+3. It has at least one test project, meaning one that references `Microsoft.NET.Test.Sdk`.
+4. That test project targets `netcoreapp3.1`, `net5.0` or later. A project that only targets .NET
+   Framework cannot run on Linux.
+5. It is not AutoMapper, an AutoMapper extension, a fork of it under another name, or Mapsicle.
+6. At most two repositories per owner, so one course author cannot fill the list.
+
+Stars, size, age and how a project uses AutoMapper play no part. GitHub search returns at most
+1,000 results per query, so the search is split by file size and by version string until each part
+is under that limit or exhausted, and the queries used are recorded.
+
+## The draw
+
+1. The keeper lists the frame, records the default branch commit of each repository, and shuffles
+   the list with a random seed the builders do not see.
+2. Working down the shuffled list, every third candidate goes to the sealed list and the other two
+   to the open list, until the open list holds at least 1,400 and the sealed list at least 700.
+3. The open list is published in `compat-lab/open/candidates.json`.
+4. The sealed list stays outside the builders' workspace. Its SHA-256, taken over the list plus a
+   secret salt, is published in `compat-lab/sealed/COMMITMENT.md` before work starts, so the list
+   cannot be changed later without that showing. The salt and the list are published with the
+   final result.
+
+## Which candidates count
+
+Each candidate is built and tested as it is, twice, before anything is changed. It is then one of:
+
+- **green**: it builds, at least one test passes, none fails, both runs agree, and AutoMapper is in
+  the dependency closure of at least one test project that ran. These are the projects the headline
+  number counts.
+- **partly green**: the same, but some tests fail beforehand, usually because they want a database
+  or a network. Counted and reported on its own line, never mixed into the headline.
+- **not usable**: it did not restore, did not build, ran no tests, or its two runs disagreed. Listed
+  with the reason.
+
+## What passing means
+
+The move is made by the published command with no hand edits. The project passes when it still
+builds and every test that passed in both runs beforehand passes afterwards. A test that has
+disappeared counts as a failure. A project the command refuses to move counts as a failure.
+
+The sandbox has no network during build and test, so a project that needs one is not usable or is
+partly green.
+
+## Order and stopping
+
+Candidates are taken in list order. Nobody may skip one because it looks hard. The open group stops
+at 350 green projects and the sealed group at 150 or more, or when a list runs out, in which case
+the real number is published.
+
+## The sealed group
+
+It is run rarely. Builders are told totals only: how many were green, how many passed, and nothing
+that identifies a project or an error. On the final run every project and every failure is
+published. No change to the drop-in or the command may follow the final run and still be reported
+under it.
+
+## Changes to this rule
+
+None.
