@@ -109,6 +109,18 @@ public class VersionChangeTests
         Assert.Equal(4, result.Rows[0][0].X);
     }
 
+    [Fact]
+    public void ANullInsideALambdaOfMapFromThrows()
+    {
+        var mapper = Mapper(cfg => cfg.CreateMap<Batch, BatchDto>().ForMember(d => d.Most, o => o.MapFrom(s => s.Rows!.Max(r => r!.X))));
+        Assert.Equal(3, mapper.Map<BatchDto>(new Batch { Rows = [new Inner { X = 3 }] }).Most);
+        Assert.Equal(0, mapper.Map<BatchDto>(new Batch()).Most);
+        var error = Assert.Throws<AutoMapperMappingException>(() => mapper.Map<BatchDto>(new Batch { Rows = [null] }));
+        Assert.IsType<NullReferenceException>(error.InnerException);
+    }
+
+    public class Batch { public List<Inner?>? Rows { get; set; } }
+    public class BatchDto { public int Most { get; set; } = 9; }
     public class Shelf { public Dictionary<string, List<Inner>> ByName { get; set; } = []; public List<List<Inner>> Rows { get; set; } = []; }
     public class ShelfCopy { public Dictionary<string, List<Inner>> ByName { get; set; } = []; public List<List<Inner>> Rows { get; set; } = []; }
     public class Place { public string? Name { get; set; } public int Floor { get; set; } }
