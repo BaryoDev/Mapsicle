@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Mapsicle.Migrate.Verification;
 
 namespace Mapsicle.Migrate.Reporting;
 
@@ -49,6 +50,8 @@ internal static class ReportWriter
         text.Append($"| Before | {tests.PassedBefore} | {tests.FailedBefore} |\n");
         text.Append($"| After | {tests.PassedAfter} | {tests.FailedAfter} |\n");
         Tests("Passed before and does not pass now", tests.Broken);
+        Tests($"Failed after the move, then passed {SecondLook.Repeats} times in a row", tests.Unsteady);
+        Tests("Does not pass a second time without the move either", tests.AlsoWithoutTheMove);
         Tests("Did not pass before and passes now", tests.Fixed);
         Tests("Not there before", tests.Added);
         return text.ToString();

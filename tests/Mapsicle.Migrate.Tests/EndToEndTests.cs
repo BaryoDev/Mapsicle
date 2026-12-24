@@ -373,6 +373,118 @@ public sealed class EndToEndTests(Feed feed) : IClassFixture<Feed>, IDisposable
         Assert.Contains(Destinations.DropInPackage, _code.Read("App/App.csproj"));
     }
 
+    /// <summary>A test that knows how often it ran. Run 1 is before the move, run 2 after it, and the rest are the second look.</summary>
+    private void AddTestThatFails(string when)
+    {
+        Directory.CreateDirectory(Path.Combine(_code.Root, "obj"));
+        _code.Add("App.Tests/CountedTests.cs", $$"""
+            using System.IO; using Xunit;
+            public class CountedTests
+            {
+                [Fact] public void Counts()
+                {
+                    var path = @"{{Path.Combine(_code.Root, "obj", "runs")}}";
+                    File.AppendAllText(path, "x");
+                    var run = new FileInfo(path).Length;
+                    Assert.False({{when}}, "run " + run);
+                }
+            }
+            """);
+    }
+
+    [Fact]
+    public async Task ATestThatFailsOnceAndThenPassesIsNamedAndNotPutDownToTheMove()
+    {
+        AddSample();
+        AddTestThatFails("run == 2");
+        await CommitAsync();
+
+        var (exitCode, output) = await RunAsync("--package-version", Feed.Working);
+
+        Assert.True(exitCode == ExitCodes.Done, output);
+        Assert.Contains("(3 of 3), 1 of them only when it was run again.", output);
+        Assert.Contains("### Failed after the move, then passed 3 times in a row", output);
+        Assert.Contains("- `CountedTests.Counts` in `App.Tests/App.Tests.csproj (net8.0)`: passed, then failed", output);
+        Assert.Equal(5, new FileInfo(Path.Combine(_code.Root, "obj", "runs")).Length);
+    }
+
+    /// <summary>A move can make a test fail now and then, so passing once is not enough. The files stay moved, lock file included.</summary>
+    [Fact]
+    public async Task ATestThatFailsAgainAfterTheMoveAndNotWithoutItIsPutDownToTheMove()
+    {
+        AddSample();
+        AddTestThatFails("run is 2 or 4");
+        _code.Add("Directory.Build.props", "<Project><PropertyGroup><RestorePackagesWithLockFile>true</RestorePackagesWithLockFile></PropertyGroup></Project>");
+        _code.Add("App/packages.lock.json", """{ "version": 1, "dependencies": {} }""");
+        await CommitAsync();
+
+        var (exitCode, output) = await RunAsync("--package-version", Feed.Working);
+
+        Assert.True(exitCode == ExitCodes.BehaviourChanged, output);
+        Assert.Contains("1 test that passed before the move does not pass after it", output);
+        Assert.Contains("### Passed before and does not pass now", output);
+        Assert.Equal(5, new FileInfo(Path.Combine(_code.Root, "obj", "runs")).Length);
+        Assert.Contains(Destinations.DropInPackage, _code.Read("App/App.csproj"));
+        Assert.Contains(Destinations.DropInPackage, _code.Read("App/packages.lock.json"));
+    }
+
+    [Fact]
+    public async Task ATestThatOnlyPassesTheFirstTimeIsNamedAndNotPutDownToTheMove()
+    {
+        AddSample();
+        AddTestThatFails("run > 1");
+        await CommitAsync();
+
+        var (exitCode, output) = await RunAsync("--package-version", Feed.Working);
+
+        Assert.True(exitCode == ExitCodes.Done, output);
+        Assert.Contains("(2 of 2), except 1 that does not pass a second time without the move either.", output);
+        Assert.Contains("### Does not pass a second time without the move either", output);
+        Assert.Contains(Destinations.DropInPackage, _code.Read("App/App.csproj"));
+    }
+
+    /// <summary>
+    /// A test project inside the folder of the project it tests: the second build of the outer one also
+    /// compiles what the first build of the inner one left in obj. The move was blamed for that.
+    /// </summary>
+    [Fact]
+    public async Task ProjectsThatOnlyBuildOnceCannotBeComparedAndAreNotTouched()
+    {
+        AddSample();
+        NestTheTests();
+        await CommitAsync();
+        var before = _code.Read("App/App.csproj");
+
+        var (exitCode, output) = await RunAsync("--package-version", Feed.Working);
+
+        Assert.True(exitCode == ExitCodes.NoBaseline, output);
+        Assert.Contains("does not build a second time without the move either", output);
+        Assert.Contains("CS0579", output);
+        Assert.Equal(before, _code.Read("App/App.csproj"));
+    }
+
+    [Fact]
+    public async Task AnErrorTheMoveBringsIsNotHiddenByAProjectThatOnlyBuildsOnce()
+    {
+        AddSample();
+        NestTheTests();
+        await CommitAsync();
+
+        var (exitCode, output) = await RunAsync("--package-version", "99.0.0-absent");
+
+        Assert.True(exitCode == ExitCodes.BehaviourChanged, output);
+        Assert.Contains("NU1102", output);
+    }
+
+    private void NestTheTests()
+    {
+        Directory.Move(Path.Combine(_code.Root, "App.Tests"), Path.Combine(_code.Root, "App", "Tests"));
+        var project = Path.Combine(_code.Root, "App", "Tests", "App.Tests.csproj");
+        File.WriteAllText(project, File.ReadAllText(project).Replace("../App/App.csproj", "../App.csproj"));
+        var outer = Path.Combine(_code.Root, "App", "App.csproj");
+        File.WriteAllText(outer, File.ReadAllText(outer).Replace("</Project>", "  <ItemGroup><Compile Remove=\"Tests/*.cs\" /></ItemGroup>\n</Project>"));
+    }
+
     [Fact]
     public async Task ABehaviourChangeIsPutBackWhenAskedTo()
     {

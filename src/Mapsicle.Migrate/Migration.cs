@@ -106,11 +106,45 @@ internal sealed class Migration(Options options, TextWriter output, string? pack
         var restored = Workspace.Open(options.Target);
         NoteOtherVersions(context, restored, report);
         await Leftovers.CheckAsync(context, restored);
-        var newFailures = after.Failures.Where(f => !before.Failures.ContainsKey(f.Key)).Select(f => $"{f.Key} does not build or finish after the move: {f.Value}.").ToList();
-        var tests = report.Verification = TestComparison.Compare(before.Tests, after.Tests, newFailures.Count == 0 ? null : string.Join("\n\n", newFailures));
+
+        var again = new SecondLook(verifier, before, after);
+        if (again.Needed)
+        {
+            output.WriteLine("Something went wrong after the move. Running it again, to see whether it always does");
+            await again.RepeatAfterTheMoveAsync();
+        }
+        if (again.Needed)
+        {
+            output.WriteLine("Running it once more without the move");
+            var written = lockFiles.Select(f => TextFile.Load(f.Path)).ToList();
+            foreach (var file in changed.Concat(lockFiles))
+                file.Restore();
+            try
+            {
+                await again.RepeatWithoutTheMoveAsync();
+            }
+            finally
+            {
+                Save(changed);
+                foreach (var file in written)
+                    file.Restore();
+            }
+        }
+        var tests = again.Report();
+        if (tests is { Unchanged: true, Compared: 0 })
+        {
+            foreach (var file in changed.Concat(lockFiles))
+                file.Restore();
+            report.Applied = false;
+            report.Outcome = $"Nothing was changed: no test that passed before the move passes a second time without it, so there is nothing to compare with. {string.Join(" ", again.BuildOnce.Select(f => $"{f.Key} does not build a second time without the move either: {f.Value}."))}";
+            return Finish(report, ExitCodes.NoBaseline);
+        }
+        report.Verification = tests;
+        foreach (var (project, reason) in again.BuildOnce)
+            report.Add("tests", FindingKind.Note, project, $"does not build a second time without the move either, so the move is not checked there: {reason}");
         if (tests.Unchanged)
         {
-            report.Outcome = $"{Summary(report, changed.Count)} Every test that passed before the move passes after it ({tests.PassedBefore} of {tests.PassedBefore}). Code your tests do not reach is not checked.";
+            report.Outcome = $"{Summary(report, changed.Count)} {Passed(tests)} Code your tests do not reach is not checked.";
             return Finish(report, report.Refused ? ExitCodes.Refused : ExitCodes.Done);
         }
 
@@ -144,6 +178,14 @@ internal sealed class Migration(Options options, TextWriter output, string? pack
             .Where(r => r.Resolved is not null && !r.Resolved.Equals(r.New.Version, StringComparison.OrdinalIgnoreCase)).Distinct();
         foreach (var (library, project, target, resolved) in used)
             report.Add(library, FindingKind.Note, project, $"{target.Id} {target.Version} was asked for and the restore used {resolved}, so the tests ran on that one");
+    }
+
+    private static string Passed(VerificationReport tests)
+    {
+        var also = tests.AlsoWithoutTheMove.Count;
+        return $"Every test that passed before the move passes after it ({tests.Compared} of {tests.Compared})"
+            + (tests.Unsteady.Count == 0 ? "" : $", {tests.Unsteady.Count} of them only when it was run again")
+            + (also == 0 ? "." : $", except {also} that {(also == 1 ? "does" : "do")} not pass a second time without the move either.");
     }
 
     private static string Failures(VerifierRun run)

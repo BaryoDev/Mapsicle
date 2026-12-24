@@ -25,7 +25,7 @@ internal static class CommandLine
           2   The command line is wrong
           3   Uncommitted changes. Nothing was changed
           4   Something was refused. The report lists it. What could move without it has moved
-          5   The code did not build before the move, or no test ran. Nothing was changed
+          5   The code did not build before the move, or there was no passing test to compare with. Nothing was changed
           70  The tool failed
         """;
 

@@ -13,17 +13,19 @@ internal sealed partial class Verifier(Workspace workspace, IReadOnlySet<Project
 
     public bool HasTests => _tests.Count > 0;
 
-    public async Task<VerifierRun> RunAsync(bool afterMove)
+    public async Task<VerifierRun> RunAsync(bool afterMove, IReadOnlySet<string>? only = null)
     {
         var run = new VerifierRun();
-        foreach (var project in _builds)
+        var builds = _builds.Where(p => only?.Contains(p.Name) != false).ToList();
+        for (var i = 0; i < builds.Count; i++)
         {
-            output.WriteLine($"Building {project.Name}");
+            var project = builds[i];
+            output.WriteLine($"Building {project.Name}{(builds.Count > 1 ? $" ({i + 1} of {builds.Count})" : "")}");
             var result = await DotnetAsync(project, ["build", project.Path, "--nologo", .. Restore(afterMove, project)]);
             if (result.ExitCode != 0)
                 run.Failures[project.Name] = Errors(result.Output);
         }
-        foreach (var project in _tests)
+        foreach (var project in _tests.Where(p => only?.Contains(p.Name) != false))
         {
             output.WriteLine($"Testing {project.Name}");
             await TestAsync(project, run, afterMove);
@@ -124,6 +126,9 @@ internal sealed class VerifierRun
 
     /// <summary>The projects that did not build or did not finish, and why.</summary>
     public Dictionary<string, string> Failures { get; } = [];
+
+    /// <summary>The project a test key names, which has the framework behind it when the results tell it.</summary>
+    public static string ProjectOf(string where) => where.EndsWith(')') && where.LastIndexOf(" (", StringComparison.Ordinal) is > 0 and var at ? where[..at] : where;
 
     /// <summary>The projects whose tests could only be read as one result.</summary>
     public List<string> WithoutNames { get; } = [];

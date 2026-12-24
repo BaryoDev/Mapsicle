@@ -39,9 +39,13 @@ What it does, in order:
    way. The report lists the strings it was not sure about.
 5. Runs your tests again and compares them by name. If a test that passed before does not pass now,
    it names the test and exits with 1. With `--rollback-on-failure` it also puts every file back.
+   Some tests fail now and then, and some projects do not build twice in a row. So before it says that,
+   it runs what went wrong up to three times more, and then once without the move. A test that passes all three
+   times, or that also fails without the move, is named in the report and is not held against the move.
 
 `--dry-run` prints the changes and writes nothing. `--no-verify` only edits. `--report result.md`
-writes down what happened. `--source` names your own feed, as a folder or as
+writes down what happened. A very large repository can take long: each project that no test project
+builds is built one after the other, and the command shows how many there are. `--source` names your own feed, as a folder or as
 the address of its `index.json`. `--only automapper` skips the other libraries it knows, which are described
 in [moving-off-paid-libraries.md](moving-off-paid-libraries.md).
 
@@ -55,7 +59,7 @@ move, the command changes nothing unless you pass `--no-verify`.
 | 2 | The command line is wrong |
 | 3 | Uncommitted changes. Nothing was changed |
 | 4 | Something was refused, and the report lists it. What could move without it has moved |
-| 5 | The code did not build before the move, or no test ran. Nothing was changed |
+| 5 | The code did not build before the move, or there was no passing test to compare with. Nothing was changed |
 | 70 | The tool failed |
 
 ### What it refuses

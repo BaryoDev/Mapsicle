@@ -22,7 +22,7 @@ internal sealed record Finding(string Library, FindingKind Kind, string Where, s
 
 internal sealed record TestDifference(string Project, string Test, string Before, string After);
 
-internal sealed class VerificationReport
+internal sealed record VerificationReport
 {
     public required bool Built { get; init; }
     public string? Problem { get; init; }
@@ -30,7 +30,16 @@ internal sealed class VerificationReport
     public required int FailedBefore { get; init; }
     public required int PassedAfter { get; init; }
     public required int FailedAfter { get; init; }
+
+    /// <summary>Of the tests that passed before, the ones that would pass a second time without the move, as far as is known.</summary>
+    public int Compared { get; init; }
     public required IReadOnlyList<TestDifference> Broken { get; init; }
+
+    /// <summary>Failed after the move and then passed each time it was run again.</summary>
+    public IReadOnlyList<TestDifference> Unsteady { get; init; } = [];
+
+    /// <summary>Did not pass after the move, and did not pass a second time without it either.</summary>
+    public IReadOnlyList<TestDifference> AlsoWithoutTheMove { get; init; } = [];
     public required IReadOnlyList<TestDifference> Fixed { get; init; }
     public required IReadOnlyList<TestDifference> Added { get; init; }
     public bool RolledBack { get; set; }
