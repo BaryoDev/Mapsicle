@@ -16,7 +16,7 @@ internal static class CommandLine
           --package-version <v>   Version of the drop-in package. Default: the version of this tool
           --source <feed>         An extra package feed, as a folder or the URL of a v3 index.json
           --offline               Do not ask any feed which packages depend on the old ones
-          --all                   Also move references that are still on a free version
+          --all                   Also move FluentAssertions 7, which is still free. AutoMapper always moves
           --report <file>         Write the report to a .json or .md file. Can be given twice
 
         Exit codes

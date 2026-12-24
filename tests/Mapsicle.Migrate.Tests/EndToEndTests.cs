@@ -298,7 +298,7 @@ public sealed class EndToEndTests(Feed feed) : IClassFixture<Feed>, IDisposable
         var (exitCode, output) = await RunAsync("--package-version", Feed.Working);
 
         Assert.True(exitCode == ExitCodes.Done, output);
-        Assert.True(output.Contains("Every test that passed before the move passes after it (4 of 4)."), output);
+        Assert.True(output.Contains("Every test that passed before the move passes after it (4 of 4). Code your tests do not reach is not checked."), output);
         Assert.Contains("using AutoMapper.Internal;", _code.Read("App/Orders.cs"));
         Assert.Contains("using AutoMapper.Internal.Mappers;", _code.Read("App/Orders.cs"));
     }

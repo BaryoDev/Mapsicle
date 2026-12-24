@@ -48,6 +48,24 @@ namespace Mapsicle.Parity.Tests
         }
 
         [Fact]
+        public void ACycle_IsKeptByAutoMapperWithNoConfiguration_AndByMapsicleWhenAskedTo()
+        {
+            var self = new ParitySelfReference();
+            self.Next = self;
+
+            var autoMapped = NewConfig(c => c.CreateMap<ParitySelfReference, ParitySelfReferenceDto>())
+                .Map<ParitySelfReferenceDto>(self);
+            Assert.Same(autoMapped, autoMapped.Next);
+
+            using var byDefault = MapperFactory.Create();
+            Assert.Null(byDefault.MapTo<ParitySelfReferenceDto>(self)!.Next);
+
+            using var preserving = MapperFactory.Create(new MapperOptions { PreserveReferences = true });
+            var kept = preserving.MapTo<ParitySelfReferenceDto>(self)!;
+            Assert.Same(kept, kept.Next);
+        }
+
+        [Fact]
         public void AListIntoInterfaceTypedMembers_BothFillThem()
         {
             var source = new SeqSource { Items = new List<SeqItem> { new() { A = 1 }, new() { A = 2 } } };
@@ -229,6 +247,9 @@ namespace Mapsicle.Parity.Tests
 
         public class Node { public string? Name { get; set; } public List<Node>? Children { get; set; } }
         public class NodeDto { public string? Name { get; set; } public List<NodeDto>? Children { get; set; } }
+
+        public class ParitySelfReference { public ParitySelfReference? Next { get; set; } }
+        public class ParitySelfReferenceDto { public ParitySelfReferenceDto? Next { get; set; } }
 
         public class Animal { public string? Name { get; set; } }
         public class Dog : Animal { }

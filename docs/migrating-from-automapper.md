@@ -216,10 +216,10 @@ a like-for-like swap.
 
 ## Behaviour differences a migration will actually hit
 
-**Cycles.** AutoMapper needs `PreserveReferences()` or `MaxDepth(...)` and an unhandled cycle can
-still overflow the stack. Mapsicle returns the destination default for the member that points back
-at an instance already being mapped, with no configuration. If you configured `PreserveReferences`, note that Mapsicle does not preserve
-identity: two references to the same object become two mapped objects.
+**Cycles.** AutoMapper finds a cycle in your maps and keeps the reference, with no configuration.
+Mapsicle returns the destination default for the member that points back at an instance already being
+mapped, and two references to the same object become two mapped objects. If you need either, set
+`Mapper.PreserveReferences = true`.
 
 **Very deep graphs.** A graph with no cycle in it maps whole, or throws an `InvalidOperationException`
 you can catch where the thread's stack cannot hold it. It does not overflow the stack and it does not

@@ -109,7 +109,7 @@ internal sealed class Migration(Options options, TextWriter output, string? pack
         var tests = report.Verification = TestComparison.Compare(before.Tests, after.Tests, newFailures.Count == 0 ? null : string.Join("\n\n", newFailures));
         if (tests.Unchanged)
         {
-            report.Outcome = $"{Summary(report, changed.Count)} Every test that passed before the move passes after it ({tests.PassedBefore} of {tests.PassedBefore}).";
+            report.Outcome = $"{Summary(report, changed.Count)} Every test that passed before the move passes after it ({tests.PassedBefore} of {tests.PassedBefore}). Code your tests do not reach is not checked.";
             return Finish(report, report.Refused ? ExitCodes.Refused : ExitCodes.Done);
         }
 

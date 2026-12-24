@@ -151,7 +151,8 @@ snake_case and friends, and `Mapsicle.Serilog`.
 Optional packages depend on the core, never the reverse.
 
 A few things the core does without configuration: cycles return the default at `MaxDepth` rather than
-overflowing the stack, where AutoMapper needs `PreserveReferences()` or `MaxDepth(...)`. There is an
+overflowing the stack. AutoMapper keeps the reference there, also without configuration. (An earlier
+version of this post said it needed `PreserveReferences()`. That was wrong.) There is an
 LRU cache option for long running processes that map types they discover at runtime. `CacheInfo()`
 reports what has been compiled.
 

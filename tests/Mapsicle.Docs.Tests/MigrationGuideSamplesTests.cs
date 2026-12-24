@@ -172,6 +172,20 @@ namespace Mapsicle.Docs.Tests
 
         public class OrderDto { public int Id { get; set; } public string? Reference { get; set; } }
 
+        [Fact]
+        public void AProfileStaysAClass_WhenItDerivesFromMapsicleProfile()
+        {
+            var mapper = new MapperConfiguration(cfg => cfg.AddProfile<OrderProfile>()).CreateMapper();
+            Assert.Equal("ref R1", mapper.Map<OrderWithNestedDto>(new ProfiledOrder { Number = "R1" })!.Reference);
+        }
+
+        public class ProfiledOrder { public string? Number { get; set; } }
+        public class OrderProfile : MapsicleProfile
+        {
+            protected override void Configure() =>
+                CreateMap<ProfiledOrder, OrderWithNestedDto>().ForMember(d => d.Reference, opt => opt.MapFrom(s => "ref " + s.Number));
+        }
+
         public class OrderWithRequiredDto { public required string Reference { get; set; } }
 
         public class OrderWithNestedDto

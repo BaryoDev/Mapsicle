@@ -33,7 +33,7 @@
 | **Mapsicle.DataAnnotations** | DataAnnotations validation        | Mapsicle.Fluent   |
 | **Mapsicle.Dapper**          | Dapper query-and-map helpers      | Mapsicle.Fluent   |
 | **Mapsicle.Serilog**         | Mapping diagnostics via Serilog   | Mapsicle          |
-| **Mapsicle.DependencyInjection** | `AddMapsicle()`, no configuration | Mapsicle      |
+| **Mapsicle.DependencyInjection** | `AddMapsicle()` with no maps to configure. The one that takes your maps is in Mapsicle.Fluent | Mapsicle      |
 | **Mapsicle.Compat**         | Code written for AutoMapper 9 to 14 keeps compiling, on Mapsicle's stack guard. Independent, not affiliated with AutoMapper | Mapsicle |
 | **Mapsicle.Migrate**         | `mapsicle-migrate`, a command that moves a codebase off AutoMapper and four other libraries | A tool, not a reference |
 
@@ -41,7 +41,14 @@
 
 Zero configuration by default. Configure only where a mapping is genuinely not conventional.
 
-Coming from AutoMapper? [docs/migrating-from-automapper.md](docs/migrating-from-automapper.md) covers what changes, what you can delete, and where Mapsicle is the wrong answer. It starts with [one command](docs/migrating-from-automapper.md#the-one-command) that swaps the package, leaves your code as it is, and compares your own tests before and after.
+Coming from AutoMapper? [docs/migrating-from-automapper.md](docs/migrating-from-automapper.md) covers what changes, what you can delete, and where Mapsicle is the wrong answer. If you want to keep your code as it is, two lines do the move:
+
+```bash
+dotnet tool install --global Mapsicle.Migrate
+mapsicle-migrate path/to/your/repository
+```
+
+They swap the package, leave `using AutoMapper;` in place, and compare your own tests before and after. See [Migration from AutoMapper](#migration-from-automapper).
 
 ---
 
@@ -63,8 +70,8 @@ That stopped being true in 2.2.0: declare a pair and it is measured at 1.00x han
 nine type aggregate, against 1.08 for Mapperly and 1.09 for Mapster. Undeclared pairs are a different
 story and are still 1.80x.
 
-Be honest about the size of that lead. Ten percent against two mappers that are also free and also
-MIT is a tiebreaker, not a migration. What is worth switching for is that you get it without
+Be honest about the size of that lead. Ten percent against two mappers that are also free, Mapster
+under MIT and Mapperly under Apache-2.0, is a tiebreaker, not a migration. What is worth switching for is that you get it without
 configuring anything, and that an undeclared pair still maps instead of failing to compile.
 
 **Reach for Mapsicle when:**
@@ -75,7 +82,7 @@ configuring anything, and that an undeclared pair still maps instead of failing 
 | A collection whose items have different runtime types | Same: nothing to generate, and the shape is only known at runtime. |
 | Types arriving from plugins, reflection or configuration | Compile-time generation is not available at all. |
 | Hundreds of DTOs and no appetite for a `CreateMap` per pair | Mapsicle maps by convention with no setup. AutoMapper throws when it reaches an unconfigured pair. `AssertConfigurationIsValid()` validates the maps you configured, so it does not catch a pair you never registered. |
-| Object graphs that contain cycles | Mapsicle returns the default where the cycle closes, with no configuration. AutoMapper needs `PreserveReferences()` or `MaxDepth(...)`, and an unhandled cycle can still overflow the stack. Mapperly needs `UseReferenceHandling` and Mapster needs `PreserveReference`; on default settings both abort the process. |
+| Object graphs that contain cycles | Mapsicle returns the default where the cycle closes, with no configuration. AutoMapper keeps the reference with no configuration, which is better if you need the cycle in the result. Mapperly needs `UseReferenceHandling` and Mapster needs `PreserveReference`; on default settings both abort the process. |
 | You want to keep code written for AutoMapper 9 to 14 as it is | [One command](docs/migrating-from-automapper.md#the-one-command) swaps the package for `Mapsicle.Compat`, and `using AutoMapper;` keeps compiling. It runs AutoMapper 14's own tests in CI. The known differences are [listed](docs/compat-differences.md). |
 | The licence has to be permissive | Only AutoMapper is a problem here. Mapster is MIT and Mapperly is Apache-2.0, both permissive, so this rules out one of the four rather than picking Mapsicle. |
 
@@ -104,7 +111,7 @@ only by `--band` on an idle machine, which no workflow runs, and the Mapperly an
 
 | Feature              | Mapsicle         | AutoMapper   | Mapperly     | Mapster      |
 | :------------------- | :--------------- | :----------- | :----------- | :----------- |
-| **License**          | **MIT**       | RPL-1.5, or a Lucky Penny Software agreement (a free Community License exists) | MIT | MIT |
+| **License**          | **MIT**       | RPL-1.5, or a Lucky Penny Software agreement (a free Community License exists) | Apache-2.0 | MIT |
 | **Architecture**     | Runtime + Caching, with an opt-in source generator | Runtime + Expressions | Source Generator | Runtime + Expressions, with an optional codegen tool |
 | **Setup Required**   | **None**, or one line to bind the assembly at compile time | Profiles, DI | Partial class | **None** |
 | **Dependencies**     | **0** (core)     | 8            | 1, attributes only | 1 (`Mapster.Core`) |
@@ -160,7 +167,7 @@ ecosystem is a separate opt-in package.
 | Inheritance/Polymorphism | ✅ `Include<>()` | ✅ `Include<>()` | ✅ |
 | Nested object mapping | ✅ | ✅ | ✅ |
 | Collection mapping | ✅ | ✅ | ✅ |
-| Constructor mapping | ✅ `ConstructUsing()` | ✅ `ConstructUsing()` | ✅ (automatic) |
+| Constructor mapping | ✅ `ConstructUsing()`, [with a difference](#api-compatibility) | ✅ `ConstructUsing()` | ✅ (automatic) |
 
 ### Configuration & Organization
 
@@ -351,7 +358,10 @@ List<UserDto> dtos = users.MapTo<UserDto>();  // Entire list mapped
 ### Which Package Do I Need?
 
 ```
-Do you need EF Core query translation (ProjectTo)?
+Do you have code written for AutoMapper that you want to keep?
+└─ YES → Run: mapsicle-migrate (it swaps AutoMapper for Mapsicle.Compat)
+
+For new code, do you need EF Core query translation (ProjectTo)?
 ├─ YES → Install: Mapsicle + Mapsicle.Fluent + Mapsicle.EntityFramework
 └─ NO
    ├─ Do you need post-mapping validation?
@@ -365,6 +375,7 @@ Do you need EF Core query translation (ProjectTo)?
 
 | Scenario | Packages Needed |
 |:---------|:----------------|
+| Existing AutoMapper 9 to 14 code, kept as it is | `Mapsicle.Compat`, put in by [the command](#migration-from-automapper) |
 | Simple POCO mapping | `Mapsicle` |
 | API DTOs with transformations | `Mapsicle.Fluent` |
 | EF Core with SQL projection | `Mapsicle.EntityFramework` |
@@ -955,7 +966,7 @@ public class UserDto
 }
 ```
 
-### Stability Features (NEW!)
+### Stability Features
 ```csharp
 // A cycle ends where an instance repeats. A graph too deep for the stack throws
 Mapper.MaxDepth = 32;  // Default. Deeper graphs still map whole
@@ -1206,7 +1217,7 @@ What is not covered:
 A nested member that holds another runtime type than on the call before allocates 32 B to remember
 the plan for the new type. One that keeps holding the same type allocates nothing for it.
 
-### DI Integration (NEW!)
+### DI Integration
 ```csharp
 // In Program.cs
 services.AddMapsicle(cfg =>
@@ -1221,27 +1232,27 @@ public class UserService(IMapper mapper)
 }
 ```
 
-### Lifecycle Hooks (NEW!)
+### Lifecycle Hooks
 ```csharp
 cfg.CreateMap<Order, OrderDto>()
     .BeforeMap((src, dest) => dest.CreatedAt = DateTime.UtcNow)
     .AfterMap((src, dest) => dest.WasProcessed = true);
 ```
 
-### Polymorphic Mapping (NEW!)
+### Polymorphic Mapping
 ```csharp
 cfg.CreateMap<Vehicle, VehicleDto>()
     .Include<Car, CarDto>()
     .Include<Truck, TruckDto>();
 ```
 
-### Custom Construction (NEW!)
+### Custom Construction
 ```csharp
 cfg.CreateMap<Order, OrderDto>()
     .ConstructUsing(src => OrderFactory.Create(src.Type));
 ```
 
-### Global Type Converters (NEW!)
+### Global Type Converters
 ```csharp
 cfg.CreateConverter<Money, decimal>(m => m.Amount);
 cfg.CreateConverter<Money, string>(m => $"{m.Currency} {m.Amount}");
@@ -1267,7 +1278,7 @@ var orders = _context.Orders
     .ToList();
 ```
 
-### ProjectTo with Fluent Configuration (NEW!)
+### ProjectTo with Fluent Configuration
 ```csharp
 // ForMember expressions are translated to SQL!
 var config = new MapperConfiguration(cfg =>
@@ -1885,8 +1896,42 @@ if you prefer not to branch on `IsValid`.
 
 ## Migration from AutoMapper
 
-To keep your code as it is, use [the one command](docs/migrating-from-automapper.md#the-one-command).
-The steps below are for rewriting it to Mapsicle's own API.
+There are two ways. Most codebases want the first one.
+
+### Keep your code: one command
+
+```bash
+dotnet tool install --global Mapsicle.Migrate
+mapsicle-migrate path/to/your/repository --dry-run
+mapsicle-migrate path/to/your/repository
+```
+
+The second line prints the changes and writes nothing. The third one:
+
+1. Stops if git has uncommitted changes, so commit first. If your build output is in git, commit that too, or pass `--allow-dirty`.
+2. Runs your tests.
+3. Replaces the AutoMapper package with `Mapsicle.Compat`.
+4. Runs your tests again and names every test that passed before and does not pass now.
+
+Your profiles, `IMapper`, `AddAutoMapper` and `ProjectTo` calls stay as they are. `using AutoMapper;`
+stays too, and that is the finished state: the names now come from `Mapsicle.Compat`.
+
+| Option | What it does |
+| :----- | :----------- |
+| `--only automapper` | Leaves MediatR, MassTransit, FluentAssertions and EPPlus alone. Without it the command also [moves those](docs/moving-off-paid-libraries.md) where the version in use charges |
+| `--rollback-on-failure` | Puts every file back when a test that passed before does not pass after |
+| `--source <feed>` | Adds your own package feed, as a folder or an address |
+| `--report result.md` | Writes down what changed and what was refused |
+
+It refuses, and says why, when another package you use still needs AutoMapper. Tests that never reach
+your maps cannot notice a wrong one, so look at what they cover. The [guide](docs/migrating-from-automapper.md#the-one-command)
+has every exit code and refusal, and [compat-differences.md](docs/compat-differences.md) lists where
+`Mapsicle.Compat` behaves differently from AutoMapper on purpose.
+
+### Rewrite to Mapsicle's own API
+
+The rest of this section is for this second way. You can also do the first one now and this later, one
+area at a time.
 
 ### API Compatibility
 
@@ -1906,7 +1951,7 @@ The steps below are for rewriting it to Mapsicle's own API.
 #### 1. Identify Your AutoMapper Usage
 
 **Simple mappings (no profiles)** → Use core `Mapsicle` package
-**Profiles with configuration** → Use `Mapsicle.Fluent`
+**Profiles with configuration** → Use `Mapsicle.Fluent`. A profile can stay a class: derive from `MapsicleProfile`, move the `CreateMap` calls into `protected override void Configure()`, and add it with `cfg.AddProfile<UserProfile>()`
 **EF Core ProjectTo** → Use `Mapsicle.EntityFramework`
 
 #### 2. Install Packages
@@ -1990,6 +2035,8 @@ public class UserService
 
 ### Known Incompatibilities
 
+These are about Mapsicle's own API. For `Mapsicle.Compat` see [compat-differences.md](docs/compat-differences.md).
+
 ❌ **Not Supported:**
 - `IMemberValueResolver` interface - use `ResolveUsing(func)` instead
 - `ITypeConverter` interface - use `CreateConverter<T, U>()` instead
@@ -2001,7 +2048,7 @@ public class UserService
 - Post-mapping validation → `Mapsicle.Validation`
 
 ⚠️ **Behavioral Differences:**
-- **Circular references**: Mapsicle returns the default where an instance repeats, with no configuration. AutoMapper needs `PreserveReferences()` or `MaxDepth(...)` to handle them. `Mapper.PreserveReferences = true` keeps the reference instead.
+- **Circular references**: Mapsicle returns the default where an instance repeats, with no configuration. AutoMapper keeps the reference with no configuration. `Mapper.PreserveReferences = true` makes Mapsicle keep it too.
 - **Very deep graphs**: Mapsicle throws an `InvalidOperationException` you can catch where the thread's stack cannot hold the graph, instead of overflowing it or returning part of the graph
 - **Unmapped properties**: Both ignore, but Mapsicle has `GetUnmappedProperties<T, U>()` for validation
 - **Null handling**: Both return null for null source, but Mapsicle is more aggressive with null-safe navigation
