@@ -2057,9 +2057,9 @@ public class UserService
 
 **Cause:** The graph nests deeper than the thread's stack can hold. Mapsicle maps a graph with no cycle
 in it whole, or throws this. It does not return part of it. On a 1 MB thread that is somewhere between
-340 and 3,300 levels, measured on .NET 8 and .NET 10, x64, depending on the types and the mapper: a
-tree of sets through the static mapper is the low end and a chain through a `MapperFactory` mapper the
-high one.
+420 and 4,000 levels, measured on .NET 8 and .NET 10, x64, in a process that had mapped nothing
+before. It depends on the types and the mapper: a tree of sets through the fluent mapper is the low
+end and a chain of records through the static mapper the high one.
 A larger `MaxDepth` does not change it.
 
 **Solutions:**

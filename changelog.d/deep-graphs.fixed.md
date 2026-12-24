@@ -14,3 +14,8 @@
 - Raising `Mapper.MaxDepth` or `MapperOptions.MaxDepth` no longer moves the stack check down with it. With
   `MaxDepth` at a million, a 30,000 element chain overflowed the stack, which ends the process. So did a
   fluent `CreateConverter` or `ConstructUsing` that maps its own members down such a chain. All throw.
+- The static mapper maps deeper graphs in a process that has just started. The runtime starts each
+  method on unoptimized code with frames about three times the size, so the first request after a
+  start had room for a third of the depth of a later one. A new process on .NET 10 with a 1 MB stack
+  mapped a chain 1,050 levels deep and a tree of lists 385, and now maps 3,520 and 830. A warm tree
+  of lists takes about a tenth longer on .NET 8, and no longer on .NET 10.
