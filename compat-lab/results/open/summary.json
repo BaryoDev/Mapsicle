@@ -1,51 +1,55 @@
 {
-  "candidatesTried": 90,
-  "triedFromTheTopWithoutAGap": 89,
+  "candidatesTried": 250,
+  "triedFromTheTopWithoutAGap": 250,
   "baseline": {
-    "not usable": 41,
-    "green": 28,
-    "partly green": 21
+    "not usable": 96,
+    "green": 94,
+    "partly green": 60
   },
   "notUsableReasons": {
-    "test: AutoMapper is not in any test project that ran": 14,
-    "build: code does not compile": 10,
-    "test: no test ran": 9,
-    "test: no test passes": 4,
+    "test: AutoMapper is not in any test project that ran": 31,
+    "build: code does not compile": 24,
+    "test: no test ran": 16,
+    "test: no test passes": 14,
+    "build: other": 3,
+    "restore: package needs a private or missing feed": 2,
     "test: windows only": 2,
-    "restore: package needs a private or missing feed": 1,
-    "build: package needs a private or missing feed": 1
+    "build: package needs a private or missing feed": 1,
+    "build: a build command failed": 1,
+    "restore: package conflict": 1,
+    "test: the two runs disagreed": 1
   },
   "testsPassingBefore": {
-    "green": 1054,
-    "partly green": 1680
+    "green": 4873,
+    "partly green": 7234
   },
   "headline": {
     "green": {
       "moved": 28,
       "passed": 28,
-      "passedAndNoticeWhenEveryMapThrows": 1,
-      "passedAndDoNotNotice": 1,
-      "passedAndNotCheckedYet": 26
+      "passedAndNoticeWhenEveryMapThrows": 10,
+      "passedAndDoNotNotice": 15,
+      "passedAndNotCheckedYet": 3
     },
     "partly green": {
-      "moved": 6,
-      "passed": 5,
+      "moved": 21,
+      "passed": 17,
       "passedAndNoticeWhenEveryMapThrows": 0,
       "passedAndDoNotNotice": 2,
-      "passedAndNotCheckedYet": 3
+      "passedAndNotCheckedYet": 15
     }
   },
   "move": {
     "green": {
       "moved": 28,
       "passed": 28,
-      "notTriedYet": 0
+      "notTriedYet": 66
     },
     "partly green": {
-      "moved": 6,
-      "passed": 5,
-      "failed": 1,
-      "notTriedYet": 15
+      "moved": 21,
+      "passed": 17,
+      "failed": 4,
+      "notTriedYet": 39
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1",
@@ -53,7 +57,8 @@
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "build: code does not compile": 1
+      "build: code does not compile": 2,
+      "move: refused part of it": 2
     },
     "failures": [
       {
@@ -61,30 +66,49 @@
         "before": "partly green",
         "reason": "build: code does not compile",
         "error": "src/Services/adminServices/stationeryServices/src/Stationery.Application/Common/Behaviors/LoggingBehavior.cs(2,28): error CS0234: The type or namespace name 'Logging' does not exist in the namespace 'Microsoft.Extensions' (are you missing an assembly reference?)"
+      },
+      {
+        "repo": "vsantele/AzureFunctions-CleanArchitecture",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "src/Infrastructure/Infrastructure.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no longer needs it, so upgra"
+      },
+      {
+        "repo": "URIS-2025/uris-2025-26-project-assignment-treningcentar_tim_3",
+        "before": "partly green",
+        "reason": "build: code does not compile",
+        "error": "LoggerService/LoggerService.Tests/Integration/LoggerIntegrationTests.cs(139,36): error CS1729: 'MapperConfiguration' does not contain a constructor that takes 2 arguments"
+      },
+      {
+        "repo": "mbRostik/TryIt",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "src/FetchPosts/FetchPosts/FetchPosts.csproj: EPPlus 5.8.14 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 8 lines to change: src/FetchPosts/FetchPosts/CreationModule/PostsCreation.cs:4 `using OfficeOpe"
       }
     ]
   },
   "sabotage": {
     "green": {
-      "moved": 2,
-      "failed": 1,
-      "passed": 1,
-      "notTriedYet": 26,
-      "testsNoticed": 1
+      "moved": 25,
+      "failed": 10,
+      "passed": 15,
+      "notTriedYet": 69,
+      "testsNoticed": 10
     },
     "partly green": {
       "moved": 3,
       "passed": 2,
       "failed": 1,
-      "notTriedYet": 18,
+      "notTriedYet": 57,
       "testsNoticed": 0
     },
     "mover": [
-      "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1-sabotage"
+      "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1-sabotage",
+      "Mapsicle.Migrate.2.7.0-lab.2.nupkg sha256:52d5cb82a56f, package 2.7.0-lab.2-sabotage"
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "test: tests that passed now fail": 1,
+      "test: tests that passed now fail": 10,
       "move: refused part of it": 1
     },
     "failures": [
@@ -99,6 +123,60 @@
         "before": "partly green",
         "reason": "move: refused part of it",
         "error": "src/Services/aimsServices/aimsTransactionServices/src/AimsTransactionService.Domain/AimsTransactionService.Domain.csproj: MediatR.Contracts looks like an extension of it and its dependencies could not be read, so whether it brings the old package back is not known. Restore the project or allow api.n"
+      },
+      {
+        "repo": "sryldrm2/focus-app-frontend",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "PomodoraBack.Tests/PomodoraBack.Tests.csproj::PomodoraBack.Tests.Integration.IntegrationTests.TaskService_Add_PersistsToDatabase"
+      },
+      {
+        "repo": "hack3rlife/cleanarchitecture-webapi-template",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "templates/tests/Application.UnitTest/Application.UnitTest.csproj::Application.UnitTest.Mappers.StatusProfileMapperTests.StatusMapper_FromStatusToStatusResponse_Success"
+      },
+      {
+        "repo": "MikKut/BookStore",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "BosStore.UnitTests/BosStore.UnitTests.csproj::BosStore.UnitTests.BookServiceTests.AddBookAsync_ShouldReturnAddedBookDto"
+      },
+      {
+        "repo": "iath-dev/RealEstateProject",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "backend/tests/RealEstate.Tests/RealEstate.Tests.csproj::RealEstate.Tests.Services.OwnerServiceTests.CreateOwnerAsync_ShouldGenerateIdOne_WhenNoExistingOwners"
+      },
+      {
+        "repo": "LukasH0lm/CoffeeShopApi",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "CoffeeShopApiTests/CoffeeShopApiTests.csproj::CoffeeShopApiTests.IngredientServiceTests.AddIngredientAsync_ShouldReturnNewIngredientId"
+      },
+      {
+        "repo": "DealFortress/DealFortress",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "server/src/Modules/Categories/DealFortress.Modules.Categories.Tests/DealFortress.Modules.Categories.Tests.Integration/DealFortress.Modules.Categories.Tests.Integration.csproj::DealFortress.Modules.Categories.Tests.Unit.CategoriesServicesTestsHappy.GetAll_should_return_all_categories"
+      },
+      {
+        "repo": "jorgelodev/HealthMedSys-Hackathon",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "HMS.Tests/HMS.Tests.csproj::HMS.Tests.Services.HorarioDisponivelServiceTests.Alterar_DeveRetornarHorarioDisponivelDtoQuandoAlteracaoForBemSucedida"
+      },
+      {
+        "repo": "melaniaion/InventoryManagerProject-TSS",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "InventoryManagerProject/InventoryManagerServiceTests/InventoryManagerServiceTests.csproj::InventoryManagerServiceTests.CategoryServiceTests.CreateCategory"
+      },
+      {
+        "repo": "mikolajmusiol/CarRentalAPI",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "CarRentalAPI.IntegrationTests/CarRentalAPI.IntegrationTests.csproj::CarRentalAPI.IntegrationTests.Controllers.CarControllerTests.AddCar_ForValidModel_ReturnsCreated"
       }
     ]
   }

@@ -1,0 +1,1 @@
+{"passedInBoth": {"RecruitmentSystem.Tests/RecruitmentSystem.Tests.csproj::RecruitmentSystem.Tests.Application.Features.Candidates.Handlers.CreateCandidateCommandHandlerTests.Handle_ValidCommand_ReturnsNewCandidateId": 1}, "casesWithChangingNames": {}}
