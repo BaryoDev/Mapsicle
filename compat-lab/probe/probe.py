@@ -475,8 +475,17 @@ def build_all(shared, kept, record, mover, noop=False):
     if not own["outputs"]:
         stored["lanes"][MOVED] = {"outputs": [], "problem": "not tried"}
         return stored
-    stored["lanes"][MOVED] = {**own, "mapper": ["unchanged"]} if noop else move(shared, kept, record, mover)
+    stored["lanes"][MOVED] = {**own, "mapper": ["unchanged"]} if noop else {**move(shared, kept, record, mover), "command": mover.version}
     return stored
+
+
+def move_again(shared, kept, record, mover, stored):
+    """A move that gave nothing is kept too, and another version of the command may do better."""
+    own, moved = stored["lanes"][OWN], stored["lanes"][MOVED]
+    if moved["outputs"] or not own["outputs"] or moved.get("command") == mover.version:
+        return False
+    stored["lanes"][MOVED] = {**move(shared, kept, {**record, "projects": own.get("projects")}, mover), "command": mover.version}
+    return True
 
 
 def move(shared, kept, record, mover):
@@ -517,6 +526,8 @@ def one(shared, kept, runner, output, mover, record, arguments):
         stored = kept.load(name_of(record, arguments))
         if stored is None:
             stored = build_all(shared, kept, record, mover)
+            kept.save(name_of(record, arguments), stored)
+        elif not arguments.noop and move_again(shared, kept, record, mover, stored):
             kept.save(name_of(record, arguments), stored)
         lanes = dict(stored["lanes"])
         if arguments.noop:

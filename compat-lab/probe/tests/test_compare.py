@@ -46,6 +46,16 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(compare.IDENTICAL, compare.one_case(case, onto(NOW), onto(LATER), None, onto(LAST))[0])
         self.assertEqual((compare.UNEXPLAINED, compare.VALUE), compare.one_case(case, onto(NOW), onto(LATER), None, onto(old))[:2])
 
+    def test_a_value_the_existing_object_makes_itself_is_no_difference_where_nothing_is_mapped_onto_it(self):
+        case = "0/0/existing/Null"
+
+        def onto(*values):
+            return compare.Run(json.dumps({"id": case, "src": "same", "v": list(values)}).encode())
+        fourteen = onto(NAME, NOW)
+        fourteen.more = [onto(NAME, LATER)]
+        self.assertEqual(compare.VERSION, compare.one_case(case, onto("$\tnull"), onto("$\tnull"), fourteen, onto(NAME, LAST))[0])
+        self.assertEqual(compare.OURS, compare.one_case(case, onto("$\tnull"), onto("$\tnull"), fourteen, onto(OTHER, LAST))[0])
+
     def test_a_value_that_seldom_changes_is_left_out_when_more_controls_show_it(self):
         again = run(NAME)
         self.assertEqual(compare.UNEXPLAINED, verdict(run(NAME), again, None, run(OTHER))[0])

@@ -93,7 +93,8 @@ def emptied(before, after):
 
 def left_alone(run, case, path, value):
     """Whether a changing value is simply the one the existing object had, which mapping nothing onto it shows."""
-    old = usable(run, case.rsplit("/", 1)[0] + "/Null") if "/existing/" in case else None
+    nothing = case.rsplit("/", 1)[0] + "/Null"
+    old = usable(run, nothing) if "/existing/" in case and case != nothing else None
     return old is not None and lines(old).get(path) == value
 
 
