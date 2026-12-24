@@ -110,7 +110,7 @@ class ProbeTests(unittest.TestCase):
                           "Person -> PersonDto", "PersonDto -> Person", "City -> System.String", "Pet -> PetDto", "Dog -> DogDto",
                           "Draft -> Post", "Draft -> Note", "Draft -> Stamp", "HallDto -> Hall", "ShowDto -> Show", "Shelf -> ShelfDto",
                           "Jar -> JarDto", "ParcelDto -> Parcel", "Cart -> CartDto", "CartLine -> CartLineDto", "Crate -> CrateDto", "Cart -> Tables",
-                          "Waiting -> WaitingDto"},
+                          "Waiting -> WaitingDto", "Paper -> PaperDto"},
                          set(self.verdicts(self.maps)))
 
     def test_values_that_change_by_themselves_are_left_out_and_the_rest_is_compared(self):
@@ -133,6 +133,10 @@ class ProbeTests(unittest.TestCase):
 
     def test_an_object_that_throws_when_asked_for_its_text_does_not_end_the_run(self):
         self.assertEqual(compare.IDENTICAL, self.verdicts(self.maps)["Cart -> Tables"])
+
+    def test_a_list_of_its_own_kind_is_made_with_an_end(self):
+        paper = next(m for m in self.maps if m["map"] == "App.Paper -> App.PaperDto")
+        self.assertEqual((compare.IDENTICAL, None), (paper["verdict"], paper.get("reasons")), paper)
 
     def test_a_map_that_ends_the_process_is_reported_and_the_run_goes_on(self):
         fatal = next(m for m in self.maps if m["map"] == "App.Fatal -> App.Marked")

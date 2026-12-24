@@ -241,6 +241,18 @@ sealed class Filler
         }
     }
 
+    // A JSON token is a list of JSON tokens. A list is not a level of its own, so such a type was
+    // made without end, and the runner was out of stack before anything was mapped.
+    static bool ListsItself(Type type)
+    {
+        var seen = new HashSet<Type>();
+        while (seen.Add(type))
+        {
+            if (!Element(type, out type)) return false;
+        }
+        return true;
+    }
+
     List<object> Items(Type element, Type target, Variant kind, int depth)
     {
         var count = kind switch { Variant.Extreme => 0, Variant.Parse or Variant.Deep => 1, Variant.Holes => Next(3), _ => 2 };
@@ -255,7 +267,7 @@ sealed class Filler
                 if (key is null) continue;
                 item = Activator.CreateInstance(element, key, Make(parts[1], "Value", null, depth + 1));
             }
-            else item = Make(element, "", target, depth);
+            else item = Make(element, "", target, ListsItself(element) ? depth + 1 : depth);
             // A null inside a list is a case of its own. Everywhere else it would only shorten the list.
             if (item is null && element.IsValueType && Nullable.GetUnderlyingType(element) is null) continue;
             if (item is null && kind != Variant.Holes) continue;

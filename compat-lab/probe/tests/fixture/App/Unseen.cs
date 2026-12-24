@@ -49,6 +49,11 @@ namespace App
     public class Crate { public string Text { get; set; } }
     public class CrateDto { public string Label { get; set; } public string Text { get; set; } public string Stack { get; set; } }
 
+    // A JSON token is made like this one: a list of its own kind.
+    public class Token : List<Token> { }
+    public class Paper { public string Title { get; set; } public Token Root { get; set; } }
+    public class PaperDto { public string Title { get; set; } public Token Root { get; set; } }
+
     // Neither table has an order of its own. It is another one in every process.
     public class Tables
     {
@@ -72,6 +77,7 @@ namespace App
             profile.CreateMap<ParcelDto, Parcel>();
             profile.CreateMap<Cart, CartDto>();
             profile.CreateMap<Cart, Tables>().ConvertUsing(s => new Tables());
+            profile.CreateMap<Paper, PaperDto>();
             profile.CreateMap<CartLine, CartLineDto>().ForMember(d => d.FromName, o => o.MapFrom(s => s.From != null ? s.From.Name : "nowhere"));
             profile.CreateMap<Crate, CrateDto>().ForMember(d => d.Label, o => o.MapFrom((source, destination, member, context) => context.Items["label"]))
                 .ForMember(d => d.Stack, o => o.MapFrom((source, destination, member, context) => context.Items["stack"]));
