@@ -61,6 +61,20 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(before, run.headline(self.folder, 350))
         self.assertEqual({"moved": 1, "passed": 0}, {k: before["green"][k] for k in ("moved", "passed")})
 
+    def flaky_then_lucky(self, cause):
+        self.results({"status": "green"}, name="baseline")
+        moves = self.results({"status": "failed", "reason": FAIL, "error": "", "testsNowFailing": 1, "testsGone": 0, "mover": "m"})
+        moves.add({**moves.load()[0], "status": "passed", "reason": "", "packageVersion": "2", "testsNowFailing": 0})
+        run.Results(self.folder, "recheck").add({"repo": "o/0", "sha": "s", "packageVersion": "1", "commit": "c",
+                                                 "status": "rechecked", "cause": cause, "tests": [], "runs": 10})
+        return run.headline(self.folder, 350)["green"]["passed"]
+
+    def test_a_lucky_pass_of_a_test_that_fails_at_random_stays_a_failure(self):
+        self.assertEqual(0, self.flaky_then_lucky("also fails without the move"))
+
+    def test_a_pass_after_a_failure_the_move_caused_counts(self):
+        self.assertEqual(1, self.flaky_then_lucky("only fails after the move"))
+
     def test_a_cause_found_for_another_version_is_not_shown(self):
         moves = self.results({"status": "failed", "reason": FAIL, "error": ""})
         rechecks = run.Results(self.folder, "recheck")

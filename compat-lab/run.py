@@ -688,6 +688,23 @@ def merge(arguments):
         raise SystemExit("%d projects had different answers on different machines, listed above" % conflicts)
 
 
+def counted_moves(folder):
+    """The newest move of each project, except that luck does not count.
+
+    When a recheck showed the failing tests also fail without the move, a later pass says nothing about the
+    newer version: those tests pass at random. The failure stays the project's answer.
+    """
+    random = {(r["repo"], r["sha"]) for r in Results(folder, "recheck").load() if r["cause"] == verdict.WITHOUT_IT_TOO}
+    answers = {}
+    for row in Results(folder, "move").load():
+        key = row["repo"], row["sha"]
+        lucky = (key in random and row["status"] == "passed" and key in answers
+                 and answers[key]["reason"] == TESTS_NOW_FAIL)
+        if not lucky:
+            answers[key] = row
+    return answers
+
+
 def headline(folder, stop_at_green):
     """How many passed, and of those, how many have tests that would have noticed a broken map.
 
@@ -700,7 +717,7 @@ def headline(folder, stop_at_green):
     counted = [r for r in before if stop is None or r["index"] <= stop]
     last = counted[-1]["index"] if counted else -1
     counts = {"stopsAtGreen": stop_at_green, "stopsAtPosition": stop, "positionsNotTriedBefore": last + 1 - len(counted)}
-    moves, broken = Results(folder, "move").latest(), Results(folder, "sabotage").latest()
+    moves, broken = counted_moves(folder), Results(folder, "sabotage").latest()
     for prefix, rows in (("", counted), ("extra ", before[len(counted):])):
         for status in (GREEN, PARTLY):
             group = [(r["repo"], r["sha"]) for r in rows if r["status"] == status]
@@ -748,7 +765,8 @@ def summary(arguments):
         if not match:
             continue
         history = Results(arguments.results, match.group(1))
-        rows = list(history.latest().values())
+        newest = counted_moves(arguments.results) if match.group(1) == "move" else history.latest()
+        rows = list(newest.values())
         section = {}
         for status in (GREEN, PARTLY):
             group = [r for r in rows if r["before"] == status]

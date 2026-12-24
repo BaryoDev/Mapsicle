@@ -55,7 +55,8 @@ only because tests that passed now fail. It runs the tests of the original 10 mo
 moved project 10 more times, and writes `recheck.jsonl` with how often each test failed in both. A test the
 original also failed at least once is marked "also fails without the move", any other "only fails after the
 move". The project gets the first cause only when all its failing tests do. The summary shows it next to the
-failure. The move stays a failure in every total.
+failure. The move stays a failure in every total, also when a later try passes: a test that fails at random
+without the move also passes at random after it. Run it before `move` tries the failures again.
 
 Raw logs, clones and packages are kept in `/var/tmp/compat-lab` (`COMPAT_LAB_SCRATCH` changes that). The
 sandbox account must be able to walk to it, so it cannot be under a private folder such as `/root`. The same
