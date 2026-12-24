@@ -246,6 +246,31 @@ public class VersionChangeTests
     }
 
     [Fact]
+    public void AnIgnoredFlattenedMemberIsNotWrittenBackByTheReversedMap()
+    {
+        Assert.Null(WrittenBack(cfg => cfg.CreateMap<Desk, DeskDto>().ForMember(d => d.LampColor, o => o.Ignore()).ReverseMap()).Lamp);
+        Assert.Equal("red", WrittenBack(cfg => cfg.CreateMap<Desk, DeskDto>().ForMember(d => d.LampColor, o => o.Ignore()).ReverseMap()
+            .ForPath(s => s.Lamp!.Color, o => o.MapFrom(d => d.LampColor))).Lamp!.Color);
+    }
+
+    [Fact]
+    public void AGlobalIgnoreDoesNotProtectAChildFromTheReversedMapAndIgnoreDoes()
+    {
+        Assert.Equal("red", WrittenBack(cfg =>
+        {
+            cfg.AddGlobalIgnore("Lamp");
+            cfg.CreateMap<Desk, DeskDto>().ReverseMap();
+        }).Lamp!.Color);
+        Assert.Null(WrittenBack(cfg => cfg.CreateMap<Desk, DeskDto>().ReverseMap().ForMember(s => s.Lamp, o => o.Ignore())).Lamp);
+    }
+
+    private static Desk WrittenBack(Action<IMapperConfigurationExpression> configure) => Mapper(configure).Map<Desk>(new DeskDto { LampColor = "red" });
+
+    public class Desk { public Lamp? Lamp { get; set; } }
+    public class Lamp { public string? Color { get; set; } }
+    public class DeskDto { public string? LampColor { get; set; } }
+
+    [Fact]
     public void ItemsOfACallWithoutOptionsAreReadWithTryGetItems()
     {
         var mapper = Mapper(cfg => cfg.CreateMap<Pen, PenDto>().ForMember(d => d.Ink, o => o.MapFrom((_, _, _, context) =>
