@@ -141,6 +141,24 @@ public class VersionChangeTests
         Assert.Throws<AutoMapperConfigurationException>(new MapperConfiguration(cfg => cfg.CreateMap<Person, HolderDto>()).AssertConfigurationIsValid);
     }
 
+    [Fact]
+    public void AStringIsMappedToAnArrayOnlyWithAMapOfItsOwn()
+    {
+        var without = new MapperConfiguration(cfg => cfg.CreateMap<Rack, RackDto>());
+        Assert.Throws<AutoMapperConfigurationException>(without.AssertConfigurationIsValid);
+        Assert.Throws<AutoMapperMappingException>(() => without.CreateMapper().Map(new Rack { Tiles = "abc" }, new RackDto()));
+        var with = new MapperConfiguration(cfg =>
+        {
+            cfg.CreateMap<Rack, RackDto>();
+            cfg.CreateMap<string, char[]>().ConvertUsing(s => s == null ? new char[0] : s.ToCharArray());
+        });
+        with.AssertConfigurationIsValid();
+        Assert.Equal("abc", new string(with.CreateMapper().Map(new Rack { Tiles = "abc" }, new RackDto { Tiles = ['x'] }).Tiles));
+        Assert.Empty(with.CreateMapper().Map(new Rack(), new RackDto { Tiles = ['x'] }).Tiles!);
+    }
+
+    public class Rack { public string? Tiles { get; set; } }
+    public class RackDto { public char[]? Tiles { get; set; } }
     public class Person { public string? Email { get; set; } }
     public class PersonDto { public Address? Email { get; set; } }
     public class PersonWithLists { public List<int>? Email { get; set; } }
