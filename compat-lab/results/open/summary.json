@@ -55,17 +55,17 @@
       "projects": 184,
       "moved": 184,
       "passed": 173,
-      "passedAndNoticeWhenEveryMapThrows": 60,
-      "passedAndDoNotNotice": 100,
-      "passedAndNotCheckedYet": 13
+      "passedAndNoticeWhenEveryMapThrows": 66,
+      "passedAndDoNotNotice": 107,
+      "passedAndNotCheckedYet": 0
     },
     "extra partly green": {
       "projects": 121,
       "moved": 121,
       "passed": 104,
-      "passedAndNoticeWhenEveryMapThrows": 43,
-      "passedAndDoNotNotice": 54,
-      "passedAndNotCheckedYet": 7
+      "passedAndNoticeWhenEveryMapThrows": 46,
+      "passedAndDoNotNotice": 57,
+      "passedAndNotCheckedYet": 1
     }
   },
   "move": {
@@ -555,18 +555,18 @@
   },
   "sabotage": {
     "green": {
-      "moved": 519,
-      "failed": 238,
-      "passed": 281,
-      "notTriedYet": 15,
-      "testsNoticed": 216
+      "moved": 534,
+      "failed": 246,
+      "passed": 288,
+      "notTriedYet": 0,
+      "testsNoticed": 222
     },
     "partly green": {
-      "moved": 332,
-      "passed": 167,
-      "failed": 165,
-      "notTriedYet": 9,
-      "testsNoticed": 122
+      "moved": 339,
+      "passed": 170,
+      "failed": 169,
+      "notTriedYet": 2,
+      "testsNoticed": 125
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1-sabotage",
@@ -581,8 +581,8 @@
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "test: tests that passed now fail": 338,
-      "move: refused part of it": 59,
+      "test: tests that passed now fail": 347,
+      "move: refused part of it": 62,
       "move: AutoMapper is still a dependency": 4,
       "build: code does not compile": 2
     },
@@ -2518,6 +2518,78 @@
         "before": "partly green",
         "reason": "test: tests that passed now fail",
         "error": "tests/DigitalTitans.DotnetApi.UnitTests/DigitalTitans.DotnetApi.UnitTests.csproj::DigitalTitans.DotnetApi.UnitTests.FeatureTests.Users.CreateUserTests.CreateUsers_ReturnsSuccess"
+      },
+      {
+        "repo": "TryCatchLearn/Carsties-2023",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionControllerTests.CreateAuction_FailedSave_Returns400BadRequest"
+      },
+      {
+        "repo": "MateiCiobanu/DotnetRepo",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Tema3.Tests/Tema3.Tests.csproj::Tema3.Tests.CreateProductHandlerIntegrationTests.Handle_HomeProductRequest_AppliesDiscountAndConditionalMapping"
+      },
+      {
+        "repo": "fokklz/nuget-ski-service-models",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "SkiServiceModels.BSON.Tests/SkiServiceModels.BSON.Tests.csproj::SkiOrderModels.BSON.Tests.Requests.CreateOrderRequestTests.MapToOrder_IncludeAllProperties_ForAdmins"
+      },
+      {
+        "repo": "afonsoft/EAF",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "Templates/Api/src/Eaf.ProjectName.Core/Eaf.ProjectName.Core.csproj: Eaf.Middleware.Core depends on it (Eaf.Middleware.Core -> AutoMapper), so the old package would come back beside the new one. Replace or remove Eaf.Middleware.Core first."
+      },
+      {
+        "repo": "BSzczerba/player-transaction-management",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Tests/Tests.csproj::Tests.Services.ApproveTests.ApproveAsync_GatewayFailure_MarksTransactionAsFailed_BalanceUnchanged"
+      },
+      {
+        "repo": "amai-brat/Netflix",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Tests/Tests.csproj::Tests.ContentAPITests.ContentApiIntegrationTests.AddMovieContent_CorrectContentGiven_ContentAdded"
+      },
+      {
+        "repo": "SOAT1-GRP13/TechChallenge-Produto",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "API/API.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so the old package would come back beside the new one. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
+      },
+      {
+        "repo": "Giovani-O/OrangeBranchTaskManager",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/OrangeBranchTaskManager.Application.Tests/OrangeBranchTaskManager.Application.Tests.csproj::OrangeBranchTaskManager.Application.Tests.UseCasesTests.Tasks.Create.CreateTests.Should_Throw_ErrorOnExecutionException"
+      },
+      {
+        "repo": "parshuramreddysudda/Antra_Assignments",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "Azure Learning/ECommerce/ECommerce.Api.Products.Tests/ECommerce.Api.Products.Tests.csproj::ECommerce.Api.Products.Tests.ProductServiceTest.GetProductsReturnsAllProducts"
+      },
+      {
+        "repo": "marcoaldana25/MusicAPI",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "7. Unit Tests/MusicAPI.Managers.UnitTests/MusicAPI.Managers.Tests.csproj::MusicAPI.Managers.Tests.Mapping.AlbumMappingProfileTests.Album_DataTransferObject_To_ViewModel_ShouldMap"
+      },
+      {
+        "repo": "turhany/ImMicro",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "ImMicro.Business/ImMicro.Business.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so the old package would come back beside the new one. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
+      },
+      {
+        "repo": "sadatnuman/News-Archive-.Net-Core-MVC-3-tier-Architecture-",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "NewsArchiveSolution/NewsArchive.Tests/NewsArchive.Tests.csproj::NewsArchive.Tests.Services.NewsletterServiceTests.Digest_skips_readers_who_got_one_this_week"
       },
       {
         "repo": "Wuerike/dotnet-microservices",
