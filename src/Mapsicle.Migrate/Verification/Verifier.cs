@@ -8,12 +8,8 @@ internal sealed partial class Verifier(Workspace workspace, IReadOnlySet<Project
 {
     private readonly List<Project> _tests = [.. workspace.Projects.Where(p => p.IsTestProject && p.Closure().Overlaps(affected))];
 
-    /// <summary>The affected projects no test project builds on its way.</summary>
-    private readonly List<Project> _builds =
-    [
-        .. affected.Where(a => !workspace.Projects.Any(p => p.IsTestProject && p.Closure().Contains(a))
-            && !affected.Any(other => other != a && other.Closure().Contains(a))),
-    ];
+    /// <summary>The affected projects, and the ones that use them, that no test project builds on its way.</summary>
+    private readonly List<Project> _builds = Untested(workspace, affected);
 
     public bool HasTests => _tests.Count > 0;
 
@@ -33,6 +29,14 @@ internal sealed partial class Verifier(Workspace workspace, IReadOnlySet<Project
             await TestAsync(project, run, afterMove);
         }
         return run;
+    }
+
+    private static List<Project> Untested(Workspace workspace, IReadOnlySet<Project> affected)
+    {
+        var tested = workspace.Projects.Where(p => p.IsTestProject).SelectMany(p => p.Closure()).ToHashSet();
+        var closures = workspace.Projects.Where(p => !tested.Contains(p)).ToDictionary(p => p, p => p.Closure());
+        var users = closures.Where(c => c.Value.Overlaps(affected)).Select(c => c.Key).ToList();
+        return [.. users.Where(p => !users.Any(other => other != p && closures[other].Contains(p)))];
     }
 
     private async Task TestAsync(Project project, VerifierRun run, bool afterMove)

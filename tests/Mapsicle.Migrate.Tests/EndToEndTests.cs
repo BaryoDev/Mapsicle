@@ -89,6 +89,33 @@ public sealed class EndToEndTests(Feed feed) : IClassFixture<Feed>, IDisposable
         Assert.Contains($"Include=\"{Destinations.DropInPackage}\" Version=\"{Feed.Working}\"", _code.Read("App/App.csproj"));
     }
 
+    /// <summary>
+    /// A web project had no tests and got the mapper through a library that has. It was not built, and
+    /// nothing said so.
+    /// </summary>
+    [Fact]
+    public async Task AProjectWithoutTestsThatUsesTheMovedOneIsBuilt()
+    {
+        AddSample();
+        _code.AddProject("Web/Web.csproj", "<ProjectReference Include=\"../App/App.csproj\" />");
+        // Only the drop-in has a type by this name, so it is ambiguous after the move and not before.
+        _code.Add("Web/Page.cs", """
+            using System; using AutoMapper; using Web.Errors;
+            namespace Web.Errors { public class MappingTooDeepException : Exception; }
+            namespace Web.Pages
+            {
+                public class Page { public Type Mapper = typeof(IMapper); public Type Error = typeof(MappingTooDeepException); }
+            }
+            """);
+        await CommitAsync();
+
+        var (exitCode, output) = await RunAsync("--package-version", Feed.Working);
+
+        Assert.True(exitCode == ExitCodes.BehaviourChanged, output);
+        Assert.Contains("Web/Web.csproj does not build or finish after the move: ", output);
+        Assert.Contains("CS0104", output);
+    }
+
     /// <summary>The companion package, the version of it for AutoMapper 12, code that needs it and a test of that code.</summary>
     public static TheoryData<string, string, string, string> Companions => new()
     {
