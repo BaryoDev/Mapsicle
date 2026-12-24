@@ -1,0 +1,1 @@
+{"passedInBoth": {"ValuationApp/ValuationApp.UnitTests/ValuationApp.UnitTests.csproj::ValuationApp.UnitTests.Services.VesselServiceTests.Create_ValidVessel_Ok": 1, "ValuationApp/ValuationApp.UnitTests/ValuationApp.UnitTests.csproj::ValuationApp.UnitTests.Services.VesselServiceTests.Create_VesselExist_ThrowException": 1}, "casesWithChangingNames": {}}

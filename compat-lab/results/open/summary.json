@@ -1,25 +1,26 @@
 {
-  "candidatesTried": 1150,
-  "triedFromTheTopWithoutAGap": 250,
+  "candidatesTried": 1450,
+  "triedFromTheTopWithoutAGap": 1450,
   "baseline": {
-    "not usable": 463,
-    "green": 419,
-    "partly green": 268
+    "not usable": 577,
+    "green": 534,
+    "partly green": 339
   },
   "notUsableReasons": {
-    "test: AutoMapper is not in any test project that ran": 184,
-    "build: code does not compile": 87,
-    "test: no test passes": 69,
-    "test: no test ran": 57,
-    "test: the two runs disagreed": 13,
-    "build: other": 9,
-    "restore: package needs a private or missing feed": 8,
-    "restore: package conflict": 7,
-    "restore: needs a workload": 7,
+    "test: AutoMapper is not in any test project that ran": 229,
+    "build: code does not compile": 99,
+    "test: no test passes": 87,
+    "test: no test ran": 74,
+    "test: the two runs disagreed": 20,
+    "build: other": 14,
+    "restore: package needs a private or missing feed": 11,
+    "restore: package conflict": 10,
+    "restore: needs a workload": 8,
+    "test: windows only": 4,
     "test: no test project finished": 4,
     "build: wrong letter case or missing file": 4,
-    "test: windows only": 3,
     "build: a build command failed": 3,
+    "restore: needs a newer sdk": 2,
     "restore: other": 2,
     "fetch: could not be cloned": 2,
     "build: package needs a private or missing feed": 1,
@@ -28,42 +29,43 @@
     "build: windows only": 1
   },
   "testsPassingBefore": {
-    "green": 25033,
-    "partly green": 33803
+    "green": 29980,
+    "partly green": 44798
   },
   "headline": {
     "green": {
-      "moved": 196,
-      "passed": 191,
+      "moved": 222,
+      "passed": 216,
       "passedAndNoticeWhenEveryMapThrows": 47,
       "passedAndDoNotNotice": 47,
-      "passedAndNotCheckedYet": 97
+      "passedAndNotCheckedYet": 122
     },
     "partly green": {
-      "moved": 120,
-      "passed": 102,
+      "moved": 135,
+      "passed": 116,
       "passedAndNoticeWhenEveryMapThrows": 17,
       "passedAndDoNotNotice": 32,
-      "passedAndNotCheckedYet": 53
+      "passedAndNotCheckedYet": 67
     }
   },
   "move": {
     "green": {
-      "moved": 196,
-      "passed": 191,
-      "failed": 5,
-      "notTriedYet": 223
+      "moved": 222,
+      "passed": 216,
+      "failed": 6,
+      "notTriedYet": 312
     },
     "partly green": {
-      "moved": 120,
-      "passed": 102,
-      "failed": 18,
-      "notTriedYet": 148
+      "moved": 135,
+      "passed": 116,
+      "failed": 19,
+      "notTriedYet": 204
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1",
       "Mapsicle.Migrate.2.7.0-lab.2.nupkg sha256:52d5cb82a56f, package 2.7.0-lab.2",
       "Mapsicle.Migrate.3.0.0-lab.10.nupkg sha256:7434cabe1c6f, package 3.0.0-lab.10",
+      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:06e654d2154a, package 3.0.0-lab.12",
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0e5a67383f96, package 3.0.0-lab.12",
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0f14f3062ced, package 3.0.0-lab.12",
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:c136eb81ec63, package 3.0.0-lab.12",
@@ -71,7 +73,7 @@
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "move: refused part of it": 19,
+      "move: refused part of it": 21,
       "move: AutoMapper is still a dependency": 2,
       "test: tests that passed now fail": 1,
       "build: code does not compile": 1
@@ -186,6 +188,18 @@
         "error": "src/BlazorBoilerplate.Server/BlazorBoilerplate.Server.csproj: IdentityServer4.EntityFramework.Storage depends on it (IdentityServer4.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Replace or remove IdentityServer4.EntityFramework.Storage first."
       },
       {
+        "repo": "fengrui358/NetLibCore",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "NetLib.Core.Framework/NetLib.Core.Framework.csproj: EPPlus 7.6.0 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 60 lines to change: NetLib.Core.Framework/Excel/EpplusExtensions.cs:14 `using OfficeOpenX"
+      },
+      {
+        "repo": "GowthamSivasubramaniam/Genspark-training",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "Migration Project/ShoppingApp/ShoppingApp.csproj: EPPlus 8.0.8 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 27 lines to change: Migration Project/ShoppingApp/Services/NewsManagementService.cs:8 `usin"
+      },
+      {
         "repo": "awancilik/mvctest",
         "before": "partly green",
         "reason": "move: refused part of it",
@@ -222,14 +236,14 @@
       "moved": 94,
       "failed": 47,
       "passed": 47,
-      "notTriedYet": 325,
+      "notTriedYet": 440,
       "testsNoticed": 47
     },
     "partly green": {
       "moved": 60,
       "passed": 32,
       "failed": 28,
-      "notTriedYet": 208,
+      "notTriedYet": 279,
       "testsNoticed": 17
     },
     "mover": [

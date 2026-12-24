@@ -1,0 +1,1 @@
+{"passedInBoth": {"GestionITM.Tests/GestionITM.Tests.csproj::GestionITM.Tests.ProfesorServiceTests.RegistrarProfesor_ConEspecialidadVacia_DebeRetornarFalse": 1, "GestionITM.Tests/GestionITM.Tests.csproj::GestionITM.Tests.ProfesorServiceTests.RegistrarProfesor_DatosCorrectos_DebeLllamarAlRepositorio": 1}, "casesWithChangingNames": {}}
