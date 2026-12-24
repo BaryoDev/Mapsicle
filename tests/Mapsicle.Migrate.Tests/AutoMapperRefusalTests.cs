@@ -67,6 +67,22 @@ public sealed class AutoMapperRefusalTests : IDisposable
         Assert.Contains("AutoMapper.Collection.EntityFrameworkCore -> AutoMapper", refusal.What);
     }
 
+    [Theory]
+    [InlineData("AutoMapper.Contrib.Autofac.DependencyInjection", "7.2.0", "RegisterAutoMapper")]
+    [InlineData("AutoMapper.Collection.EntityFrameworkCore", "9.0.0", "UseEntityFrameworkCoreModel")]
+    public async Task ACompanionTheDropInDoesNotContainSaysWhatToWriteInstead(string id, string version, string replaced)
+    {
+        _code.AddPackage(id, version, "AutoMapper").AddPackage("Other.Extension", "1.0.0", "AutoMapper");
+        _code.AddProject("Ext/Ext.csproj", $"{Plain}<PackageReference Include=\"{id}\" Version=\"{version}\" />");
+        _code.AddProject("Other/Other.csproj", $"{Plain}<PackageReference Include=\"Other.Extension\" Version=\"1.0.0\" />");
+
+        var refusals = (await _code.MoveAsync()).Refusals.ToDictionary(r => r.Where, r => r.What);
+
+        Assert.Contains($"replaces {replaced}", refusals["Ext/Ext.csproj"]);
+        Assert.Contains("migrating-from-automapper.md#two-packages-to-replace-by-hand", refusals["Ext/Ext.csproj"]);
+        Assert.DoesNotContain("migrating-from-automapper.md", refusals["Other/Other.csproj"]);
+    }
+
     [Fact]
     public async Task APackageThatBringsAutoMapperBackThroughAnother()
     {

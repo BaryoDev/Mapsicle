@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Mapsicle.DependencyInjection/Mapsicle.DependencyInjection.csproj" />
+    <ProjectReference Include="../../src/Mapsicle.Compat/Mapsicle.Compat.csproj" />
     <ProjectReference Include="../../src/Mapsicle.Fluent/Mapsicle.Fluent.csproj" />
     <ProjectReference Include="../../src/Mapsicle.EntityFramework/Mapsicle.EntityFramework.csproj" />
     <ProjectReference Include="../../src/Mapsicle.Serilog/Mapsicle.Serilog.csproj" />
@@ -19,6 +20,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Autofac" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.Caching.Memory" />
     <PackageReference Include="Serilog.Sinks.InMemory" />

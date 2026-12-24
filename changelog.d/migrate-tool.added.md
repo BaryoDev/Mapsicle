@@ -5,6 +5,8 @@
   project still gets a replaced library from another package: it names that project and the packages
   in between, and exits with 4. A package that only the old library brought is kept where the code
   uses its types. A string that names `AutoMapper.dll` in the build output is changed to the new name.
+  For `AutoMapper.Contrib.Autofac.DependencyInjection` and `AutoMapper.Collection.EntityFrameworkCore`
+  the refusal links to the lines that replace them, in `docs/migrating-from-automapper.md`.
 - `mapsicle-migrate` also moves MediatR 13, MassTransit 9 and FluentAssertions 8 and later to free
   versions, and lists every line that uses EPPlus 5 and later. `docs/moving-off-paid-libraries.md` has
   the reasons and what to know first.

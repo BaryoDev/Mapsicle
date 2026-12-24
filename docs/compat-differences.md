@@ -50,6 +50,11 @@ keep the code. Each follows the last release made for AutoMapper 14 and passes t
 | `AutoMapper.Extensions.EnumMapping` | 4.1.0 | 73 of 73 |
 | `AutoMapper.Collection` | 11.0.0 | 27 of 27 |
 
+`AutoMapper.Contrib.Autofac.DependencyInjection` and `AutoMapper.Collection.EntityFrameworkCore` are not in
+it, because they need Autofac and Entity Framework Core.
+[The migration guide](migrating-from-automapper.md#two-packages-to-replace-by-hand) has the lines that
+replace them.
+
 Different on purpose:
 
 - Expression mapping: an expression too deep for the thread's stack, such as a filter with thousands of

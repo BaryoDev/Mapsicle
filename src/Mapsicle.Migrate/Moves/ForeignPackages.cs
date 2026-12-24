@@ -17,6 +17,15 @@ internal static class ForeignPackages
     /// <summary>The other libraries the command moves. None of them depends on another one, so their dependencies are not asked for.</summary>
     private static readonly HashSet<string> Known = new(StringComparer.OrdinalIgnoreCase) { MediatRMove.Package, "MassTransit", FluentAssertionsMove.Package, FluentAssertionsMove.FreePackage, EpplusMove.Package };
 
+    private const string Guide = "https://github.com/BaryoDev/Mapsicle/blob/main/docs/migrating-from-automapper.md#two-packages-to-replace-by-hand";
+
+    /// <summary>What the guide replaces in each package that the drop-in leaves out for the dependency it needs.</summary>
+    private static readonly Dictionary<string, string> ByHand = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["AutoMapper.Contrib.Autofac.DependencyInjection"] = "RegisterAutoMapper with a few lines that register the profiles and the mapper with Autofac",
+        ["AutoMapper.Collection.EntityFrameworkCore"] = "UseEntityFrameworkCoreModel with EqualityComparison, and Persist with a query",
+    };
+
     public static async Task<Dictionary<Project, ForeignPackage>> FindAsync(MoveContext context, IReadOnlySet<string> ids, Func<string, Version?, bool> obstructs, Func<string, bool> suspicious, IReadOnlySet<string> harmless)
     {
         var found = new Dictionary<Project, ForeignPackage>();
@@ -70,5 +79,5 @@ internal static class ForeignPackages
     public static async Task<string> WayOutAsync(MoveContext context, string id, IReadOnlySet<string> ids, Func<string, Version?, bool> counts)
         => await context.Packages.NewestWithoutAsync(id, ids, counts) is { } newest
             ? $"{id} {newest} no longer needs it, so upgrade {id} first."
-            : $"Replace or remove {id} first.";
+            : $"Replace or remove {id} first.{(ByHand.TryGetValue(id, out var lines) ? $" By hand: {Guide} replaces {lines}." : "")}";
 }

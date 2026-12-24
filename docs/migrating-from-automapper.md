@@ -64,7 +64,8 @@ reason, and so is every project that has to stay because it shares AutoMapper ty
 
 - **Another package that needs AutoMapper**, such as `AutoMapper.Collection.EntityFrameworkCore`,
   `Volo.Abp.AutoMapper` or `KubernetesClient` in some versions. The old package would come back next to the drop-in, and every type would exist twice.
-  When a newer release of that package no longer needs AutoMapper, the report names it.
+  When a newer release of that package no longer needs AutoMapper, the report names it. For two of
+  them the lines to write instead are in [Two packages to replace by hand](#two-packages-to-replace-by-hand).
 - **A project that only gets AutoMapper from such a package.** There is nothing in it to change, and
   the old package is still there, so the command does not call that done. It reads what NuGet
   resolved for every project, names the project and the packages that bring AutoMapper in, and exits
@@ -80,6 +81,58 @@ reason, and so is every project that has to stay because it shares AutoMapper ty
   report lists the places.
 
 Code for 9 and 10 that only names a type which moved, such as `TypePair`, gets the `using` it needs.
+
+### Two packages to replace by hand
+
+The drop-in has no dependency on Autofac or Entity Framework Core, so it does not contain the packages
+that join AutoMapper to them. Replace the package while you are still on AutoMapper 9 to 14, run your
+tests, then run the command. If the package was the only thing that brought in `AutoMapper` or
+`AutoMapper.Collection`, reference that one yourself first, on the version you had.
+
+**`AutoMapper.Contrib.Autofac.DependencyInjection`.** `builder.RegisterAutoMapper(assembly)` becomes:
+
+```csharp
+builder.RegisterAssemblyTypes(assembly).AssignableTo<Profile>().As<Profile>().SingleInstance();
+
+foreach (var type in new[]
+{
+    typeof(ITypeConverter<,>), typeof(IValueResolver<,,>), typeof(IMemberValueResolver<,,,>),
+    typeof(IValueConverter<,>), typeof(IMappingAction<,>)
+})
+{
+    builder.RegisterAssemblyTypes(assembly).AsClosedTypesOf(type).AsSelf();
+}
+
+builder.Register(c => new MapperConfiguration(cfg => cfg.AddProfiles(c.Resolve<IEnumerable<Profile>>())))
+    .AsSelf().As<IConfigurationProvider>().SingleInstance();
+
+builder.Register(c => c.Resolve<MapperConfiguration>().CreateMapper(c.Resolve<IComponentContext>().Resolve))
+    .As<IMapper>().InstancePerLifetimeScope();
+```
+
+It needs `using Autofac;` and `using AutoMapper;`. If you passed a configuration of your own, call it
+on `cfg` before `AddProfiles`. If you passed `propertiesAutowired: true`, add `.PropertiesAutowired()`
+to the first two registrations.
+
+**`AutoMapper.Collection.EntityFrameworkCore`.** `UseEntityFrameworkCoreModel` read the keys from your
+model. Name the key on each map instead:
+
+```csharp
+cfg.AddCollectionMappers();
+cfg.CreateMap<OrderDto, Order>().EqualityComparison((dto, order) => dto.Id == order.Id);
+```
+
+`db.Orders.Persist(mapper).InsertOrUpdateAsync(dto)` becomes:
+
+```csharp
+var order = await db.Orders.FirstOrDefaultAsync(o => o.Id == dto.Id);
+if (order is null)
+    db.Orders.Add(mapper.Map<Order>(dto));
+else
+    mapper.Map(dto, order);
+```
+
+`Remove` is the same query, then `db.Orders.Remove(order)` when it found one.
 
 The rest of this page is the other road: moving to Mapsicle's own API. It is more work, and it is what
 lets you delete the profiles. You can take the command first and that road later, one area at a time.
