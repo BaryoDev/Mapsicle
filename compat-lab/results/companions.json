@@ -1,0 +1,34 @@
+{
+  "suite": "AutoMapper.Collection 11.0.0, commit eafbf005becf73f989e1b1c0d52e8699439f837c",
+  "generated": "2026-12-24T05:42:08Z",
+  "scored": "Compat",
+  "targetFramework": "net10.0",
+  "os": "Linux x86_64",
+  "upstreamFiles": 7,
+  "projects": {
+    "Collection": {
+      "control": {
+        "total": 27,
+        "passed": 27,
+        "notPassing": []
+      },
+      "dropIn": {
+        "of": 27,
+        "passed": 27,
+        "failed": 0,
+        "failedToCompile": 0,
+        "hostCrash": null,
+        "failures": []
+      }
+    }
+  },
+  "control": {
+    "total": 27,
+    "passed": 27
+  },
+  "score": {
+    "passed": 27,
+    "of": 27,
+    "percent": 100.0
+  }
+}

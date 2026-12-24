@@ -32,6 +32,7 @@ What it does, in order:
    `Microsoft.Extensions.Logging` with version 15, the project gets its own reference to it, on the
    version you had. The command compares the type names in that package with the ones in your code,
    and adds the reference as well when it cannot tell. The report says which of the two it was.
+   The drop-in also contains `AutoMapper.Collection`, so a reference to it is replaced in the same way.
 5. Runs your tests again and compares them by name. If a test that passed before does not pass now,
    it names the test and exits with 1. With `--rollback-on-failure` it also puts every file back.
 
@@ -58,7 +59,7 @@ move, the command changes nothing unless you pass `--no-verify`.
 It would rather leave a project alone than move half of it. Each refusal is in the report with its
 reason, and so is every project that has to stay because it shares AutoMapper types with a refused one.
 
-- **Another package that needs AutoMapper**, such as `AutoMapper.Collection`,
+- **Another package that needs AutoMapper**, such as `AutoMapper.Collection.EntityFrameworkCore`,
   `AutoMapper.Extensions.ExpressionMapping`, `Volo.Abp.AutoMapper` or `KubernetesClient` in some
   versions. The old package would come back next to the drop-in, and every type would exist twice.
   When a newer release of that package no longer needs AutoMapper, the report names it.

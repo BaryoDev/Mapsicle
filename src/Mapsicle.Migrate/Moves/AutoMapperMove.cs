@@ -10,16 +10,23 @@ internal sealed class AutoMapperMove : LibraryMove
     protected override string Library => "AutoMapper";
     protected override bool MovesWithoutVersion => true;
 
-    private static readonly HashSet<string> OwnIds = new(StringComparer.OrdinalIgnoreCase) { "AutoMapper", "AutoMapper.Extensions.Microsoft.DependencyInjection" };
+    /// <summary>
+    /// The packages the drop-in contains, each with the AutoMapper major one of its own majors was made
+    /// for. The registration package ran one or two numbers behind until version 11.
+    /// </summary>
+    private static readonly Dictionary<string, Func<int, int>> Contained = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["AutoMapper"] = major => major,
+        ["AutoMapper.Extensions.Microsoft.DependencyInjection"] = major => major switch { < 7 => 8, 7 => 9, 8 => 10, _ => major },
+        ["AutoMapper.Collection"] = major => major + 3,
+    };
+
+    private static readonly HashSet<string> OwnIds = new(Contained.Keys, StringComparer.OrdinalIgnoreCase);
 
     protected override PackageMap CreateMap(MoveContext context)
     {
         var target = new PackageTarget(Destinations.DropInPackage, context.Options.PackageVersion ?? Destinations.DefaultDropInVersion);
-        return new PackageMap(Library,
-        [
-            new("AutoMapper", target),
-            new("AutoMapper.Extensions.Microsoft.DependencyInjection", target),
-        ]);
+        return new PackageMap(Library, Contained.Keys.Select(id => KeyValuePair.Create<string, PackageTarget?>(id, target)));
     }
 
     /// <summary>Every version moves. The free ones have published crash advisories and no fix.</summary>
@@ -60,20 +67,9 @@ internal sealed class AutoMapperMove : LibraryMove
     /// </summary>
     private static (int? Lowest, int? Highest) CompiledAgainst(MoveContext context, Project project)
     {
-        var asked = project.Closure().SelectMany(p => new[]
-        {
-            VersionsOf(context, p, "AutoMapper").Select(v => v.Major).ToList(),
-            VersionsOf(context, p, "AutoMapper.Extensions.Microsoft.DependencyInjection").Select(v => FromRegistration(v.Major)).ToList(),
-        }).Where(v => v.Count > 0).ToList();
+        var asked = project.Closure()
+            .SelectMany(p => Contained.Select(package => VersionsOf(context, p, package.Key).Select(v => package.Value(v.Major)).ToList()))
+            .Where(v => v.Count > 0).ToList();
         return asked.Count == 0 ? (null, null) : (asked.Max(v => v.Min()), asked.Max(v => v.Max()));
     }
-
-    /// <summary>The dependency injection package ran one or two numbers behind until version 11.</summary>
-    private static int FromRegistration(int major) => major switch
-    {
-        < 7 => 8,
-        7 => 9,
-        8 => 10,
-        _ => major,
-    };
 }

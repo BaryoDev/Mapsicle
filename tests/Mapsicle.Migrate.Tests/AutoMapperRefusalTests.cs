@@ -56,15 +56,15 @@ public sealed class AutoMapperRefusalTests : IDisposable
     [Fact]
     public async Task AnExtensionThatBringsAutoMapperBack()
     {
-        _code.AddPackage("AutoMapper.Collection", "9.0.0", "AutoMapper");
+        _code.AddPackage("AutoMapper.Collection.EntityFrameworkCore", "9.0.0", "AutoMapper");
         _code.AddProject("Ext/Ext.csproj", $"""
             {Plain}
-                <PackageReference Include="AutoMapper.Collection" Version="9.0.0" />
+                <PackageReference Include="AutoMapper.Collection.EntityFrameworkCore" Version="9.0.0" />
             """);
 
         var refusal = await MoveAndExpectOneRefusal("Ext/Ext.csproj");
 
-        Assert.Contains("AutoMapper.Collection -> AutoMapper", refusal.What);
+        Assert.Contains("AutoMapper.Collection.EntityFrameworkCore -> AutoMapper", refusal.What);
     }
 
     [Fact]
@@ -113,13 +113,13 @@ public sealed class AutoMapperRefusalTests : IDisposable
             <Project>
               <ItemGroup>
                 <PackageVersion Include="AutoMapper" Version="12.0.1" />
-                <PackageVersion Include="AutoMapper.Collection" Version="9.0.0" />
+                <PackageVersion Include="AutoMapper.Collection.EntityFrameworkCore" Version="9.0.0" />
               </ItemGroup>
             </Project>
             """);
-        _code.AddPackage("AutoMapper.Collection", "9.0.0", "AutoMapper");
+        _code.AddPackage("AutoMapper.Collection.EntityFrameworkCore", "9.0.0", "AutoMapper");
         const string Central = "<PackageReference Include=\"AutoMapper\" />";
-        _code.AddProject("Data/Data.csproj", $"{Central}<PackageReference Include=\"AutoMapper.Collection\" />");
+        _code.AddProject("Data/Data.csproj", $"{Central}<PackageReference Include=\"AutoMapper.Collection.EntityFrameworkCore\" />");
         _code.AddProject("Core/Core.csproj", Central);
         _code.AddProject("Tests/Tests.csproj", "<ProjectReference Include=\"..\\Data\\Data.csproj\" /><ProjectReference Include=\"../Core/Core.csproj\" />");
         _code.AddProject("Alone/Alone.csproj", Central);
@@ -135,7 +135,7 @@ public sealed class AutoMapperRefusalTests : IDisposable
               <ItemGroup>
                 <PackageVersion Include="AutoMapper" Version="12.0.1" />
                 <PackageVersion Include="{New}" Version="{Codebase.Version}" />
-                <PackageVersion Include="AutoMapper.Collection" Version="9.0.0" />
+                <PackageVersion Include="AutoMapper.Collection.EntityFrameworkCore" Version="9.0.0" />
               </ItemGroup>
             </Project>
             """, _code.Read("Directory.Packages.props"));

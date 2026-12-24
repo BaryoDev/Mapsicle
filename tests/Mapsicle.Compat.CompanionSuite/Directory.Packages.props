@@ -1,0 +1,21 @@
+<Project>
+
+  <!--
+    Versions for this suite only: each companion package at its last release for AutoMapper 14, with
+    AutoMapper 14.0.0 itself, which NuGet audit rejects on purpose. These projects are not in Mapsicle.sln.
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageVersion Include="AutoMapper" Version="[14.0.0]" />
+    <PackageVersion Include="AutoMapper.Collection" Version="[11.0.0]" />
+    <PackageVersion Include="FluentAssertions" Version="4.15.0" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="10.0.401" />
+  </ItemGroup>
+
+</Project>

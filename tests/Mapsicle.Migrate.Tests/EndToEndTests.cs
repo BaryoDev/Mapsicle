@@ -89,6 +89,58 @@ public sealed class EndToEndTests(Feed feed) : IClassFixture<Feed>, IDisposable
         Assert.Contains($"Include=\"{Destinations.DropInPackage}\" Version=\"{Feed.Working}\"", _code.Read("App/App.csproj"));
     }
 
+    /// <summary>The companion package, the version of it for AutoMapper 12, code that needs it and a test of that code.</summary>
+    public static TheoryData<string, string, string, string> Companions => new()
+    {
+        {
+            "AutoMapper.Collection", "9.0.0",
+            """
+            using System.Collections.Generic; using AutoMapper; using AutoMapper.EquivalencyExpression;
+            namespace App;
+            public static class Merge
+            {
+                static readonly IMapper Mapper = new MapperConfiguration(c =>
+                {
+                    c.AddCollectionMappers();
+                    c.CreateMap<Order, OrderDto>().EqualityComparison((order, dto) => order.Id == dto.Id);
+                }).CreateMapper();
+                public static void Into(List<Order> orders, List<OrderDto> dtos) => Mapper.Map(orders, dtos);
+            }
+            """,
+            """
+            using System.Collections.Generic; using App; using Xunit;
+            public class MergeTests
+            {
+                [Fact] public void KeepsTheMatchedItem()
+                {
+                    var kept = new OrderDto { Id = 1 };
+                    var dtos = new List<OrderDto> { kept, new() { Id = 2 } };
+                    Merge.Into([new() { Id = 1, Name = "a" }], dtos);
+                    Assert.Same(kept, Assert.Single(dtos));
+                    Assert.Equal("a", kept.Name);
+                }
+            }
+            """
+        },
+    };
+
+    [Theory]
+    [MemberData(nameof(Companions))]
+    public async Task ACompanionPackageMovesWithTheCodeThatUsesIt(string id, string version, string code, string test)
+    {
+        AddSample();
+        _code.AddProject("App/App.csproj", $"<PackageReference Include=\"AutoMapper\" Version=\"12.0.1\" />\n    <PackageReference Include=\"{id}\" Version=\"{version}\" />");
+        _code.Add("App/Companion.cs", code);
+        _code.Add("App.Tests/CompanionTests.cs", test);
+        await CommitAsync();
+
+        var (exitCode, output) = await RunAsync("--package-version", Feed.Working);
+
+        Assert.True(exitCode == ExitCodes.Done, output);
+        Assert.True(output.Contains("Every test that passed before the move passes after it (3 of 3)."), output);
+        Assert.DoesNotContain("AutoMapper", _code.Read("App/App.csproj"));
+    }
+
     /// <summary>
     /// The tests pass and the old package is still there, brought by a framework that two of the
     /// projects use. The command said it was done, and exited with 0.

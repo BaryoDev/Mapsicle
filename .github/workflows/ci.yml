@@ -292,12 +292,16 @@ jobs:
         run: python3 -m unittest compat-lab/test_suite_score.py
       - name: Score the drop-in
         run: python3 compat-lab/suite-score.py --check
+      - name: Score it against the companion packages' own tests
+        run: python3 compat-lab/suite-score.py --suite companions --check
       - name: Upload the score
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: compat-suite
-          path: compat-lab/results/suite.json
+          path: |
+            compat-lab/results/suite.json
+            compat-lab/results/companions.json
           retention-days: 14
           if-no-files-found: ignore
 

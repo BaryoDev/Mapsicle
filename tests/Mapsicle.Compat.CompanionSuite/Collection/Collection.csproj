@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="FluentAssertions" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Mapper)' == 'AutoMapper14'">
+    <PackageReference Include="AutoMapper.Collection" />
+  </ItemGroup>
+
+</Project>

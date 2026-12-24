@@ -1,0 +1,20 @@
+<Project>
+
+  <PropertyGroup>
+    <ExclusionList Condition="'$(ExclusionList)' == '' and '$(Mapper)' == 'Compat'">$(Suite)does-not-compile.txt</ExclusionList>
+  </PropertyGroup>
+
+  <!--
+    Upstream files the scored library cannot compile, one path per line relative to upstream/. Every test
+    in them counts as a failure in the score. The control always compiles everything.
+  -->
+  <PropertyGroup Condition="'$(Mapper)' != 'AutoMapper14' and '$(ExclusionList)' != '' and Exists('$(ExclusionList)')">
+    <_ExcludedLines>$([System.IO.File]::ReadAllText('$(ExclusionList)').Trim())</_ExcludedLines>
+    <_ExcludedLines>$([System.Text.RegularExpressions.Regex]::Replace('$(_ExcludedLines)', '\s+', ';'))</_ExcludedLines>
+  </PropertyGroup>
+  <ItemGroup>
+    <_Excluded Include="$([MSBuild]::Unescape($(_ExcludedLines)))" />
+    <Compile Remove="@(_Excluded->'$(Suite)upstream/%(Identity)')" />
+  </ItemGroup>
+
+</Project>

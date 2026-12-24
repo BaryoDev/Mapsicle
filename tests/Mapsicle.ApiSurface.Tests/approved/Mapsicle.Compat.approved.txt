@@ -34,6 +34,19 @@ class AutoMapper.AutoMapperMappingException
     public System.Nullable<AutoMapper.Internal.TypePair> Types { get;set; }
     public virtual System.String Message { get; }
     public virtual System.String StackTrace { get; }
+class AutoMapper.Collection.Configuration.CollectionMappingExpressionFeature<TSource,TDestination>
+    .ctor(System.Linq.Expressions.Expression<System.Func<TSource,TDestination,System.Boolean>> expression)
+    public AutoMapper.Features.IMappingFeature Reverse()
+    public System.Void Configure(AutoMapper.TypeMap typeMap)
+class AutoMapper.Collection.Configuration.GeneratePropertyMapsExpressionFeature
+    .ctor(AutoMapper.Mappers.ObjectToEquivalencyExpressionByEquivalencyExistingMapper mapper)
+    public System.Void Add(System.Func<System.Func<System.Type,System.Object>,AutoMapper.EquivalencyExpression.IGeneratePropertyMaps> creator)
+class AutoMapper.Collection.Runtime.CollectionMappingFeature
+    .ctor(AutoMapper.EquivalencyExpression.IEquivalentComparer equivalentComparer)
+    public AutoMapper.EquivalencyExpression.IEquivalentComparer EquivalentComparer { get; }
+class AutoMapper.Collection.Runtime.GeneratePropertyMapsFeature
+    .ctor(System.Collections.Generic.List<AutoMapper.EquivalencyExpression.IGeneratePropertyMaps> generators)
+    public AutoMapper.EquivalencyExpression.IEquivalentComparer Get(AutoMapper.TypeMap typeMap)
 class AutoMapper.Configuration.Annotations.IgnoreAttribute
     .ctor()
     public System.Void ApplyConfiguration(AutoMapper.IMemberConfigurationExpression memberConfigurationExpression)
@@ -301,6 +314,11 @@ class AutoMapper.EarlierVersionExtensions
     public static System.Void AssertConfigurationIsValid(AutoMapper.IConfigurationProvider configuration, System.String profileName)
     public static System.Void AssertConfigurationIsValid<TProfile>(AutoMapper.IConfigurationProvider configuration) where TProfile : AutoMapper.Profile, new()
     public static T CreateInstance<T>(AutoMapper.IMappingOperationOptions options)
+class AutoMapper.EquivalencyExpression.EquivalentExpressions
+    public static AutoMapper.IMappingExpression<TSource,TDestination> EqualityComparison<TSource,TDestination>(AutoMapper.IMappingExpression<TSource,TDestination> mappingExpression, System.Linq.Expressions.Expression<System.Func<TSource,TDestination,System.Boolean>> EquivalentExpression)
+    public static System.Void AddCollectionMappers(AutoMapper.IMapperConfigurationExpression cfg)
+    public static System.Void SetGeneratePropertyMaps(AutoMapper.IMapperConfigurationExpression cfg, AutoMapper.EquivalencyExpression.IGeneratePropertyMaps generatePropertyMaps)
+    public static System.Void SetGeneratePropertyMaps<TGeneratePropertyMaps>(AutoMapper.IMapperConfigurationExpression cfg) where TGeneratePropertyMaps : AutoMapper.EquivalencyExpression.IGeneratePropertyMaps
 class AutoMapper.ExactMatchNamingConvention
     .ctor()
     public System.String SeparatorCharacter { get; }
@@ -599,8 +617,18 @@ class AutoMapper.MapperConfigurationExpression
     public System.Void AddProfiles(System.Collections.Generic.IEnumerable<AutoMapper.Profile> enumerableOfProfiles)
     public System.Void ConstructServicesUsing(System.Func<System.Type,System.Object> constructor)
     public System.Void CreateProfile(System.String profileName, System.Action<AutoMapper.IProfileExpression> config)
+class AutoMapper.Mappers.EquivalentExpressionAddRemoveCollectionMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair typePair)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configurationProvider, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+    public static TDestination Map<TSource,TSourceItem,TDestination,TDestinationItem>(TSource source, TDestination destination, AutoMapper.ResolutionContext context, AutoMapper.EquivalencyExpression.IEquivalentComparer equivalentComparer) where TSource : System.Collections.Generic.IEnumerable<TSourceItem> where TDestination : System.Collections.Generic.ICollection<TDestinationItem>
 class AutoMapper.Mappers.MapperRegistry
     public static System.Collections.Generic.List<AutoMapper.Internal.Mappers.IObjectMapper> Mappers()
+class AutoMapper.Mappers.ObjectToEquivalencyExpressionByEquivalencyExistingMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair typePair)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configurationProvider, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+    public static System.Linq.Expressions.Expression<System.Func<TDestination,System.Boolean>> Map<TSource,TDestination>(TSource source, AutoMapper.EquivalencyExpression.IEquivalentComparer<TSource,TDestination> toSourceExpression)
 class AutoMapper.MappingOperationOptions<TSource,TDestination>
     .ctor(System.Func<System.Type,System.Object> serviceCtor)
     public System.Action<TSource,TDestination> AfterMapAction { get; }
@@ -924,6 +952,13 @@ interface AutoMapper.Configuration.ISourceMemberConfiguration
     public abstract System.Void Configure(AutoMapper.TypeMap typeMap)
 interface AutoMapper.Configuration.ISourceMemberConfigurationExpression
     public abstract System.Void DoNotValidate()
+interface AutoMapper.EquivalencyExpression.IEquivalentComparer
+    public abstract System.Boolean IsEquivalent(System.Object source, System.Object destination)
+    public abstract System.Int32 GetHashCode(System.Object obj)
+interface AutoMapper.EquivalencyExpression.IEquivalentComparer<TSource,TDestination>
+    public abstract System.Linq.Expressions.Expression<System.Func<TDestination,System.Boolean>> ToSingleSourceExpression(TSource destination)
+interface AutoMapper.EquivalencyExpression.IGeneratePropertyMaps
+    public abstract System.Collections.Generic.IEnumerable<AutoMapper.PropertyMap> GeneratePropertyMaps(AutoMapper.TypeMap typeMap)
 interface AutoMapper.Execution.IValueResolver
     public abstract System.Linq.Expressions.Expression GetExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression source, System.Linq.Expressions.Expression destination, System.Linq.Expressions.Expression destinationMember)
     public abstract System.Reflection.MemberInfo GetSourceMember(AutoMapper.MemberMap memberMap)

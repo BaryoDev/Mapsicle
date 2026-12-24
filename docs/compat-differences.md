@@ -38,6 +38,21 @@ objects that is 196 levels instead of 438 on 256 KB, and 12,656 instead of 14,53
 stack maps it: `new Thread(work, maxStackSize)`. One of the 23, two list types that contain each
 other with no map configured, ends the process under 14 at any depth and is left out of its column.
 
+## Packages made for AutoMapper
+
+A package compiled against `AutoMapper.dll` cannot use the drop-in, so the drop-in contains the common
+ones itself, with the same namespaces, types and methods. Take out the reference to the package and
+keep the code. Each follows the last release made for AutoMapper 14 and passes that release's own tests.
+
+| Package | Follows | Its own tests |
+| :------ | :------ | :------------ |
+| `AutoMapper.Collection` | 11.0.0 | 27 of 27 |
+
+Different on purpose:
+
+- `AddCollectionMappers`: a custom `IObjectMapper` works only in the configuration it was added to. In
+  AutoMapper.Collection the first configuration to map a pair of collection types decides for all.
+
 ## Coming from 9 to 13
 
 Where an earlier version behaved differently, 14 wins. These are the changes AutoMapper made on the

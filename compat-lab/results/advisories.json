@@ -1058,7 +1058,7 @@
      ]
     }
    },
-   "generated": "2026-12-24T03:12:06Z",
+   "generated": "2026-12-24T05:50:17Z",
    "mainStackKB": 8192
   },
   "Compat": {
@@ -1083,7 +1083,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular, before the stack ran out, and no result wa"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular with more to map. The call stopped and "
       },
       {
        "levels": 30000,
@@ -1093,7 +1093,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular, before the stack ran out, and no result wa"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular with more to map. The call stopped and "
       },
       {
        "levels": 30000,
@@ -1103,7 +1103,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular, before the stack ran out, and no result wa"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular with more to map. The call stopped and "
       },
       {
        "levels": 1000000,
@@ -1113,7 +1113,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular, before the stack ran out, and no result wa"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular with more to map. The call stopped and "
       },
       {
        "levels": 1000000,
@@ -1123,7 +1123,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular, before the stack ran out, and no result wa"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular with more to map. The call stopped and "
       },
       {
        "levels": 1000000,
@@ -1133,7 +1133,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular, before the stack ran out, and no result wa"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular with more to map. The call stopped and "
       }
      ]
     },
@@ -1153,7 +1153,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.CircularClass to Mapsicle.Compat.Advisories.CircularClass, before the stack ran out, and no"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.CircularClass to Mapsicle.Compat.Advisories.CircularClass with more to map. The call st"
       },
       {
        "levels": 30000,
@@ -1163,7 +1163,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.CircularClass to Mapsicle.Compat.Advisories.CircularClass, before the stack ran out, and no"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.CircularClass to Mapsicle.Compat.Advisories.CircularClass with more to map. The call st"
       },
       {
        "levels": 30000,
@@ -1173,7 +1173,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.CircularClass to Mapsicle.Compat.Advisories.CircularClass, before the stack ran out, and no"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.CircularClass to Mapsicle.Compat.Advisories.CircularClass with more to map. The call st"
       },
       {
        "levels": 1000000,
@@ -1183,7 +1183,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.CircularClass to Mapsicle.Compat.Advisories.CircularClass, before the stack ran out, and no"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.CircularClass to Mapsicle.Compat.Advisories.CircularClass with more to map. The call st"
       },
       {
        "levels": 1000000,
@@ -1193,7 +1193,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.CircularClass to Mapsicle.Compat.Advisories.CircularClass, before the stack ran out, and no"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.CircularClass to Mapsicle.Compat.Advisories.CircularClass with more to map. The call st"
       },
       {
        "levels": 1000000,
@@ -1203,7 +1203,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.CircularClass to Mapsicle.Compat.Advisories.CircularClass, before the stack ran out, and no"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.CircularClass to Mapsicle.Compat.Advisories.CircularClass with more to map. The call st"
       }
      ]
     },
@@ -1222,7 +1222,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 30000,
@@ -1232,7 +1232,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 30000,
@@ -1242,7 +1242,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 1000000,
@@ -1252,7 +1252,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 1000000,
@@ -1262,7 +1262,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 1000000,
@@ -1272,7 +1272,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       }
      ]
     },
@@ -1292,7 +1292,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto with more to map. The call stopped and noth"
       },
       {
        "levels": 30000,
@@ -1302,7 +1302,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto with more to map. The call stopped and noth"
       },
       {
        "levels": 30000,
@@ -1312,7 +1312,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto with more to map. The call stopped and noth"
       },
       {
        "levels": 1000000,
@@ -1322,7 +1322,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto with more to map. The call stopped and noth"
       },
       {
        "levels": 1000000,
@@ -1332,7 +1332,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto with more to map. The call stopped and noth"
       },
       {
        "levels": 1000000,
@@ -1342,7 +1342,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto with more to map. The call stopped and noth"
       }
      ]
     },
@@ -1361,7 +1361,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result w"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and"
       },
       {
        "levels": 30000,
@@ -1371,7 +1371,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result w"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and"
       },
       {
        "levels": 30000,
@@ -1381,7 +1381,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result w"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and"
       },
       {
        "levels": 1000000,
@@ -1391,7 +1391,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result w"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and"
       },
       {
        "levels": 1000000,
@@ -1401,7 +1401,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result w"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and"
       },
       {
        "levels": 1000000,
@@ -1411,7 +1411,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result w"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and"
       }
      ]
     },
@@ -1430,7 +1430,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no resul"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped "
       },
       {
        "levels": 30000,
@@ -1440,7 +1440,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no resul"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped "
       },
       {
        "levels": 30000,
@@ -1450,7 +1450,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no resul"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped "
       },
       {
        "levels": 1000000,
@@ -1460,7 +1460,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no resul"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped "
       },
       {
        "levels": 1000000,
@@ -1470,7 +1470,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no resul"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped "
       },
       {
        "levels": 1000000,
@@ -1480,7 +1480,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no resul"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped "
       }
      ]
     },
@@ -1499,7 +1499,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at System.Int32 to System.Int32 with more to map. The call stopped and nothing was returned, rather than a graph cut "
       },
       {
        "levels": 30000,
@@ -1509,7 +1509,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at System.Int32 to System.Int32 with more to map. The call stopped and nothing was returned, rather than a graph cut "
       },
       {
        "levels": 30000,
@@ -1519,7 +1519,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at System.Int32 to System.Int32 with more to map. The call stopped and nothing was returned, rather than a graph cut "
       },
       {
        "levels": 1000000,
@@ -1529,7 +1529,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at System.Int32 to System.Int32 with more to map. The call stopped and nothing was returned, rather than a graph cut "
       },
       {
        "levels": 1000000,
@@ -1539,7 +1539,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at System.Int32 to System.Int32 with more to map. The call stopped and nothing was returned, rather than a graph cut "
       },
       {
        "levels": 1000000,
@@ -1549,7 +1549,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at System.Int32 to System.Int32 with more to map. The call stopped and nothing was returned, rather than a graph cut "
       }
      ]
     },
@@ -1568,7 +1568,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at System.Int32 to System.Int32 with more to map. The call stopped and nothing was returned, rather than a graph cut "
       },
       {
        "levels": 30000,
@@ -1578,7 +1578,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at System.Int32 to System.Int32 with more to map. The call stopped and nothing was returned, rather than a graph cut "
       },
       {
        "levels": 30000,
@@ -1588,7 +1588,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at System.Int32 to System.Int32 with more to map. The call stopped and nothing was returned, rather than a graph cut "
       },
       {
        "levels": 1000000,
@@ -1598,7 +1598,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at System.Int32 to System.Int32 with more to map. The call stopped and nothing was returned, rather than a graph cut "
       },
       {
        "levels": 1000000,
@@ -1608,7 +1608,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at System.Int32 to System.Int32 with more to map. The call stopped and nothing was returned, rather than a graph cut "
       },
       {
        "levels": 1000000,
@@ -1618,7 +1618,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at System.Int32 to System.Int32 with more to map. The call stopped and nothing was returned, rather than a graph cut "
       }
      ]
     },
@@ -1637,7 +1637,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 30000,
@@ -1647,7 +1647,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 30000,
@@ -1657,7 +1657,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 1000000,
@@ -1667,7 +1667,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 1000000,
@@ -1677,7 +1677,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 1000000,
@@ -1687,7 +1687,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       }
      ]
     },
@@ -1706,7 +1706,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 30000,
@@ -1716,7 +1716,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 30000,
@@ -1726,7 +1726,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 1000000,
@@ -1736,7 +1736,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 1000000,
@@ -1746,7 +1746,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 1000000,
@@ -1756,7 +1756,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       }
      ]
     },
@@ -1775,7 +1775,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass, before the stack ran out, and no result was r"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass with more to map. The call stopped and not"
       },
       {
        "levels": 30000,
@@ -1785,7 +1785,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass, before the stack ran out, and no result was r"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass with more to map. The call stopped and not"
       },
       {
        "levels": 30000,
@@ -1795,7 +1795,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass, before the stack ran out, and no result was r"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass with more to map. The call stopped and not"
       },
       {
        "levels": 1000000,
@@ -1805,7 +1805,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass, before the stack ran out, and no result was r"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass with more to map. The call stopped and not"
       },
       {
        "levels": 1000000,
@@ -1815,7 +1815,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass, before the stack ran out, and no result was r"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass with more to map. The call stopped and not"
       },
       {
        "levels": 1000000,
@@ -1825,7 +1825,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass, before the stack ran out, and no result was r"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass with more to map. The call stopped and not"
       }
      ]
     },
@@ -1844,7 +1844,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord, before the stack ran out, and no result was "
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord with more to map. The call stopped and no"
       },
       {
        "levels": 30000,
@@ -1854,7 +1854,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord, before the stack ran out, and no result was "
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord with more to map. The call stopped and no"
       },
       {
        "levels": 30000,
@@ -1864,7 +1864,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord, before the stack ran out, and no result was "
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord with more to map. The call stopped and no"
       },
       {
        "levels": 1000000,
@@ -1874,7 +1874,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord, before the stack ran out, and no result was "
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord with more to map. The call stopped and no"
       },
       {
        "levels": 1000000,
@@ -1884,7 +1884,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord, before the stack ran out, and no result was "
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord with more to map. The call stopped and no"
       },
       {
        "levels": 1000000,
@@ -1894,7 +1894,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord, before the stack ran out, and no result was "
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord with more to map. The call stopped and no"
       }
      ]
     },
@@ -1913,7 +1913,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto with more to map. The call stopped and noth"
       },
       {
        "levels": 30000,
@@ -1923,7 +1923,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto with more to map. The call stopped and noth"
       },
       {
        "levels": 30000,
@@ -1933,7 +1933,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto with more to map. The call stopped and noth"
       },
       {
        "levels": 1000000,
@@ -1943,7 +1943,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto with more to map. The call stopped and noth"
       },
       {
        "levels": 1000000,
@@ -1953,7 +1953,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto with more to map. The call stopped and noth"
       },
       {
        "levels": 1000000,
@@ -1963,7 +1963,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto with more to map. The call stopped and noth"
       }
      ]
     },
@@ -1982,7 +1982,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Collections.Generic.List`1[[Mapsicle.Compat.Advisories.Branch, Mapsicle.Compat.Advisories, Version=1.0.0.0, Cul"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at System.Collections.Generic.List`1[[Mapsicle.Compat.Advisories.Branch, Mapsicle.Compat.Advisories, Version=1.0.0.0,"
       },
       {
        "levels": 30000,
@@ -1992,7 +1992,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Collections.Generic.List`1[[Mapsicle.Compat.Advisories.Branch, Mapsicle.Compat.Advisories, Version=1.0.0.0, Cul"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at System.Collections.Generic.List`1[[Mapsicle.Compat.Advisories.Branch, Mapsicle.Compat.Advisories, Version=1.0.0.0,"
       },
       {
        "levels": 30000,
@@ -2002,7 +2002,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Collections.Generic.List`1[[Mapsicle.Compat.Advisories.Branch, Mapsicle.Compat.Advisories, Version=1.0.0.0, Cul"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at System.Collections.Generic.List`1[[Mapsicle.Compat.Advisories.Branch, Mapsicle.Compat.Advisories, Version=1.0.0.0,"
       },
       {
        "levels": 1000000,
@@ -2012,7 +2012,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Collections.Generic.List`1[[Mapsicle.Compat.Advisories.Branch, Mapsicle.Compat.Advisories, Version=1.0.0.0, Cul"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at System.Collections.Generic.List`1[[Mapsicle.Compat.Advisories.Branch, Mapsicle.Compat.Advisories, Version=1.0.0.0,"
       },
       {
        "levels": 1000000,
@@ -2022,7 +2022,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Collections.Generic.List`1[[Mapsicle.Compat.Advisories.Branch, Mapsicle.Compat.Advisories, Version=1.0.0.0, Cul"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at System.Collections.Generic.List`1[[Mapsicle.Compat.Advisories.Branch, Mapsicle.Compat.Advisories, Version=1.0.0.0,"
       },
       {
        "levels": 1000000,
@@ -2032,7 +2032,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Collections.Generic.List`1[[Mapsicle.Compat.Advisories.Branch, Mapsicle.Compat.Advisories, Version=1.0.0.0, Cul"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at System.Collections.Generic.List`1[[Mapsicle.Compat.Advisories.Branch, Mapsicle.Compat.Advisories, Version=1.0.0.0,"
       }
      ]
     },
@@ -2051,7 +2051,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Keyed to Mapsicle.Compat.Advisories.KeyedDto, before the stack ran out, and no result was r"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Keyed to Mapsicle.Compat.Advisories.KeyedDto with more to map. The call stopped and not"
       },
       {
        "levels": 30000,
@@ -2061,7 +2061,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Keyed to Mapsicle.Compat.Advisories.KeyedDto, before the stack ran out, and no result was r"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Keyed to Mapsicle.Compat.Advisories.KeyedDto with more to map. The call stopped and not"
       },
       {
        "levels": 30000,
@@ -2071,7 +2071,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Keyed to Mapsicle.Compat.Advisories.KeyedDto, before the stack ran out, and no result was r"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Keyed to Mapsicle.Compat.Advisories.KeyedDto with more to map. The call stopped and not"
       },
       {
        "levels": 1000000,
@@ -2081,7 +2081,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Keyed to Mapsicle.Compat.Advisories.KeyedDto, before the stack ran out, and no result was r"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Keyed to Mapsicle.Compat.Advisories.KeyedDto with more to map. The call stopped and not"
       },
       {
        "levels": 1000000,
@@ -2091,7 +2091,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Keyed to Mapsicle.Compat.Advisories.KeyedDto, before the stack ran out, and no result was r"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Keyed to Mapsicle.Compat.Advisories.KeyedDto with more to map. The call stopped and not"
       },
       {
        "levels": 1000000,
@@ -2101,7 +2101,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Keyed to Mapsicle.Compat.Advisories.KeyedDto, before the stack ran out, and no result was r"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Keyed to Mapsicle.Compat.Advisories.KeyedDto with more to map. The call stopped and not"
       }
      ]
     },
@@ -2120,7 +2120,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 30000,
@@ -2130,7 +2130,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 30000,
@@ -2140,7 +2140,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 1000000,
@@ -2150,7 +2150,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 1000000,
@@ -2160,7 +2160,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 1000000,
@@ -2170,7 +2170,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       }
      ]
     },
@@ -2189,7 +2189,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 30000,
@@ -2199,7 +2199,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 30000,
@@ -2209,7 +2209,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 1000000,
@@ -2219,7 +2219,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 1000000,
@@ -2229,7 +2229,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       },
       {
        "levels": 1000000,
@@ -2239,7 +2239,7 @@
        "exception": [
         "AutoMapper.MappingTooDeepException"
        ],
-       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
       }
      ]
     },
@@ -2323,7 +2323,7 @@
      ]
     }
    },
-   "generated": "2026-12-24T03:55:16Z",
+   "generated": "2026-12-24T05:50:50Z",
    "mainStackKB": 8192
   }
  }

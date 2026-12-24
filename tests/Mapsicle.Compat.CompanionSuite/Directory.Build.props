@@ -1,0 +1,44 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- AutoMapper14 is the control: the genuine companion package on the genuine AutoMapper 14.0.0.
+         Compat is the drop-in, which has all of them inside. -->
+    <Mapper Condition="'$(Mapper)' == ''">Compat</Mapper>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- The two references never share an output, so one run cannot test the other's binaries. -->
+    <BaseIntermediateOutputPath>obj/$(Mapper)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin/$(Mapper)/</BaseOutputPath>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Suite>$(MSBuildThisFileDirectory)</Suite>
+    <!-- The newest language when these tests were written. -->
+    <LangVersion>13</LangVersion>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <RunAnalyzers>false</RunAnalyzers>
+    <WarningLevel>0</WarningLevel>
+    <NoWarn>$(NoWarn);CS1701;CS1702;CS1591</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Mapper)' != 'Compat'">
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(Suite)upstream/$(MSBuildProjectName)/**/*.cs" LinkBase="upstream" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="All" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Mapper)' == 'AutoMapper14'">
+    <PackageReference Include="AutoMapper" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Mapper)' == 'Compat'">
+    <ProjectReference Include="$(Suite)../../src/Mapsicle.Compat/Mapsicle.Compat.csproj" />
+  </ItemGroup>
+
+</Project>

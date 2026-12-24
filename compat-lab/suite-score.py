@@ -9,6 +9,8 @@ Run AutoMapper 14.0.0's own tests against the genuine package and against the dr
     python3 compat-lab/suite-score.py --find-exclusions rebuild does-not-compile.txt, then both runs
     python3 compat-lab/suite-score.py --against MagicMapper --find-exclusions
                                                         score another package, results/suite-<package>.json
+    python3 compat-lab/suite-score.py --suite companions --check
+                                                        the same for the tests of the companion packages
 
 The score is: tests the genuine package passes here, and of those, how many the drop-in passes. A test that
 does not compile against the drop-in, or that never ran because the process died, counts as failed.
@@ -26,17 +28,45 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SUITE = ROOT / "tests" / "Mapsicle.Compat.AutoMapper14Suite"
-UPSTREAM = SUITE / "upstream"
-EXCLUSIONS = SUITE / "does-not-compile.txt"
-KNOWN = SUITE / "KNOWN-FAILURES.md"
-FLOOR = SUITE / "floor.json"
-RESULTS = ROOT / "compat-lab" / "results" / "suite.json"
-PROJECTS = {
-    "UnitTests": "UnitTests/AutoMapper.UnitTests.csproj",
-    "DI.Tests": "DI.Tests/AutoMapper.DI.Tests.csproj",
-    "IntegrationTests": "IntegrationTests/AutoMapper.IntegrationTests.csproj",
+COMPANIONS = {
+    "Collection": "AutoMapper.Collection 11.0.0, commit eafbf005becf73f989e1b1c0d52e8699439f837c",
 }
+SUITES = {
+    "automapper": {
+        "folder": "Mapsicle.Compat.AutoMapper14Suite",
+        "results": "suite.json",
+        "title": "AutoMapper v14.0.0, commit bf76a5819e1bad7af7db5382bf0f3a0178048a15",
+        "control": "AutoMapper 14.0.0",
+        "projects": {
+            "UnitTests": "UnitTests/AutoMapper.UnitTests.csproj",
+            "DI.Tests": "DI.Tests/AutoMapper.DI.Tests.csproj",
+            "IntegrationTests": "IntegrationTests/AutoMapper.IntegrationTests.csproj",
+        },
+    },
+    "companions": {
+        "folder": "Mapsicle.Compat.CompanionSuite",
+        "results": "companions.json",
+        "title": "; ".join(COMPANIONS.values()),
+        "control": "the genuine package",
+        "projects": {name: f"{name}/{name}.csproj" for name in COMPANIONS},
+    },
+}
+
+
+def use(suite):
+    """Points the script at one suite. Everything below works on that one."""
+    global SUITE, UPSTREAM, EXCLUSIONS, KNOWN, FLOOR, RESULTS, PROJECTS, TITLE, CONTROL_NAME
+    chosen = SUITES[suite]
+    SUITE = ROOT / "tests" / chosen["folder"]
+    UPSTREAM = SUITE / "upstream"
+    EXCLUSIONS = SUITE / "does-not-compile.txt"
+    KNOWN = SUITE / "KNOWN-FAILURES.md"
+    FLOOR = SUITE / "floor.json"
+    RESULTS = ROOT / "compat-lab" / "results" / chosen["results"]
+    PROJECTS, TITLE, CONTROL_NAME = chosen["projects"], chosen["title"], chosen["control"]
+
+
+use("automapper")
 CONTROL, DROP_IN = "AutoMapper14", "Compat"
 NS = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
 ENV = dict(os.environ, DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1", DOTNET_CLI_UI_LANGUAGE="en")
@@ -219,8 +249,10 @@ def main():
     parser.add_argument("--control-only", action="store_true")
     parser.add_argument("--find-exclusions", action="store_true")
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--suite", choices=SUITES, default="automapper")
     parser.add_argument("--against", default=DROP_IN, metavar="PACKAGE")
     options = parser.parse_args()
+    use(options.suite)
     other = options.against != DROP_IN
     if other and options.check:
         parser.error("the floor and the known failures are the drop-in's own")
@@ -237,7 +269,7 @@ def main():
 
     sources = file_of_class()
     report = {
-        "suite": "AutoMapper v14.0.0, commit bf76a5819e1bad7af7db5382bf0f3a0178048a15",
+        "suite": TITLE,
         "generated": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "scored": options.against,
         "targetFramework": "net10.0",
@@ -258,7 +290,7 @@ def main():
                                    for n, (o, e, _) in sorted(control.items()) if o != "Passed"],
                 }
             }
-            print(f"{project}: AutoMapper 14.0.0 passes {entry['control']['passed']} of {len(control)}")
+            print(f"{project}: {CONTROL_NAME} passes {entry['control']['passed']} of {len(control)}")
             if options.control_only:
                 continue
             drop_in, crash = run(project, options.against, trx_dir, exclusions)
