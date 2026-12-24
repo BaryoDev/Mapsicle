@@ -38,6 +38,14 @@ class CompareTests(unittest.TestCase):
         for gone in (run(NAME, NO_TIME), run(NAME), run(NAME, "$.At\tnull")):
             self.assertEqual((compare.UNEXPLAINED, compare.VALUE), verdict(run(NAME, NOW), run(NAME, LATER), None, gone))
 
+    def test_a_value_that_always_changes_is_not_the_one_that_was_there_before(self):
+        old, case = "$.At\tSystem.DateTime 2023-02-08T00:54:24.0000000Z Utc", "0/0/existing/Plain"
+
+        def onto(line):
+            return compare.Run("\n".join(json.dumps({"id": i, "src": "same", "v": [v]}) for i, v in (("0/0/existing/Null", old), (case, line))).encode())
+        self.assertEqual(compare.IDENTICAL, compare.one_case(case, onto(NOW), onto(LATER), None, onto(LAST))[0])
+        self.assertEqual((compare.UNEXPLAINED, compare.VALUE), compare.one_case(case, onto(NOW), onto(LATER), None, onto(old))[:2])
+
     def test_a_value_that_seldom_changes_is_left_out_when_more_controls_show_it(self):
         again = run(NAME)
         self.assertEqual(compare.UNEXPLAINED, verdict(run(NAME), again, None, run(OTHER))[0])
@@ -48,6 +56,31 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(compare.VERSION, verdict(run(NAME), run(NAME), run(OTHER), run(OTHER))[0])
         self.assertEqual(compare.OURS, verdict(run(NAME), run(NAME), run(NAME), run(OTHER))[0])
         self.assertEqual(compare.UNEXPLAINED, verdict(run(NAME), run(NAME), None, run(OTHER))[0])
+
+    def test_a_value_that_changes_on_14_too_is_left_out_where_the_control_only_throws(self):
+        throws, fourteen = run("throws.type\tSystem.Exception"), run(NAME, NOW)
+        fourteen.more = [run(NAME, LATER)]
+        self.assertEqual(compare.VERSION, verdict(throws, throws, fourteen, run(NAME, LAST))[0])
+        self.assertEqual(compare.OURS, verdict(throws, throws, fourteen, run(OTHER, LAST))[0])
+        self.assertEqual(compare.OURS, verdict(throws, throws, fourteen, run(NAME, NO_TIME))[0])
+
+    def test_a_case_that_comes_back_in_neither_build_is_the_same_and_in_one_of_them_is_a_difference(self):
+        def ends(how):
+            return compare.Run(b"", {CASE: how})
+        answers, hangs = run(NAME), ends(compare.HANGS)
+        self.assertEqual(compare.IDENTICAL, verdict(hangs, hangs, None, hangs)[0])
+        self.assertEqual((compare.OURS, "the drop-in does not come back"), verdict(answers, answers, answers, hangs))
+        self.assertEqual(compare.VERSION, verdict(answers, answers, hangs, hangs)[0])
+        self.assertEqual((compare.NOT_COMPARED, "the control does not come back"), verdict(hangs, hangs, None, answers))
+        self.assertEqual(compare.NOT_COMPARED, verdict(hangs, hangs, None, ends("ends the process"))[0])
+
+    def test_a_message_that_net_words_differently_under_14_is_not_a_difference_of_the_drop_in(self):
+        def failed(message, inner):
+            return run("throws.type\tE", "throws.message\t" + message, "throws.inner.message\t" + inner)
+        own, fourteen = failed("old", "bad input"), failed("new", "bad input ''")
+        self.assertEqual(compare.VERSION, verdict(own, own, fourteen, failed("new", "bad input"))[0])
+        self.assertEqual(compare.OURS, verdict(own, own, fourteen, failed("new", "something else"))[0])
+        self.assertEqual(compare.OURS, verdict(own, own, fourteen, failed("neither", "bad input"))[0])
 
 
 if __name__ == "__main__":

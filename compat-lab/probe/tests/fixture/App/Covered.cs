@@ -15,6 +15,15 @@ namespace App
     public class PetDto { public string Label { get; set; } }
     public class DogDto : PetDto { public int Tricks { get; set; } }
 
+    // Reading Value does not come back in the build that FIXTURE_WAITS names, or in every build when it says "all".
+    public class Waiting
+    {
+        static readonly string Where = Environment.GetEnvironmentVariable("FIXTURE_WAITS");
+        public int Id { get; set; }
+        public int Value { get { if (Where == "all" || Where == typeof(Profile).Assembly.GetName().Name) System.Threading.Thread.Sleep(-1); return Id + 1; } }
+    }
+    public class WaitingDto { public int Value { get; set; } }
+
     public class CoveredProfile : Profile
     {
         public CoveredProfile()
@@ -27,9 +36,11 @@ namespace App
                 .ForMember(d => d.Seen, o => o.Ignore())
                 .AfterMap((source, destination) => destination.Seen = 7)
                 .ReverseMap();
+            CreateMap<Waiting, WaitingDto>();
             CreateMap<City, string>().ConvertUsing<CityName>();
             CreateMap<Pet, PetDto>().ForMember(d => d.Label, o => o.MapFrom(s => s.Name + "!")).Include<Dog, DogDto>();
             CreateMap<Dog, DogDto>();
+            Unseen.Add(this);
         }
     }
 

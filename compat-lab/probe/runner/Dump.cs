@@ -62,6 +62,7 @@ sealed class Dump
         if (Library.IsPartOfMapper(type)) { Line(path, "part of the mapper"); return; }
         if (depth > Deepest) { Line(path, name + " deeper than looked"); Cut = true; return; }
         if (Cut) return;
+        if (value is Hashtable || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(System.Collections.Concurrent.ConcurrentDictionary<,>))) { Table((IDictionary)value, name, path, depth); return; }
         if (value is IEnumerable many) { Line(path, name); Items(many, path, depth); if (Filler.IsSystem(type) || type.IsArray) return; }
         else if (type.Assembly.IsDynamic) { Line(path, name); Properties(value, type, path, depth); return; }
         else if (Filler.IsSystem(type) && !IsPlain(type)) { Line(path, name + " " + Names.Clean(value.ToString())); return; }
@@ -88,6 +89,15 @@ sealed class Dump
         {
             foreach (var line in Names.Error(error)) _lines.Add(path + ".reading " + line);
         }
+    }
+
+    /// <summary>These tables come in another order in every process, so they are written by key, or as a number when the keys have no text.</summary>
+    void Table(IDictionary table, string name, string path, int depth)
+    {
+        Line(path, name + " of " + table.Count);
+        var entries = table.Cast<DictionaryEntry>().Select(entry => (Key: Text(entry.Key, entry.Key.GetType()), entry.Value)).ToList();
+        if (entries.Any(entry => entry.Key is null)) return;
+        foreach (var (key, value) in entries.OrderBy(entry => entry.Key, StringComparer.Ordinal).Take(MostItems)) Walk(value, path + "[" + key + "]", depth + 1);
     }
 
     void Properties(object value, Type type, string path, int depth)

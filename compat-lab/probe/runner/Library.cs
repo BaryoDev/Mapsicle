@@ -90,6 +90,34 @@ static class Library
     public static object Map(object source, object destination, Type from, Type to) =>
         Call(_mapper, Method(_mapperFace, "Map", typeof(object), typeof(object), typeof(Type), typeof(Type)), source, destination, from, to);
 
+    static void AddItems(Dictionary<string, object> items, object options)
+    {
+        var target = (IDictionary<string, object>)options.GetType().GetInterfaces().Prepend(options.GetType()).Select(t => t.GetProperty("Items")).First(p => p != null).GetValue(options);
+        foreach (var (key, value) in items) target[key] = value;
+    }
+
+    /// <summary>Maps with items in the context, as an application does that passes them. A missing one is added and the map tried again.</summary>
+    public static object MapWithItems(object source, Type from, Type to)
+    {
+        var method = Methods(_mapperFace, "Map").First(m => !m.IsGenericMethod && m.GetParameters() is { Length: 4 } p && p[1].ParameterType == typeof(Type) && p[2].ParameterType == typeof(Type));
+        var items = new Dictionary<string, object>();
+        var options = Delegate.CreateDelegate(method.GetParameters()[3].ParameterType, items, typeof(Library).GetMethod(nameof(AddItems), BindingFlags.Static | BindingFlags.NonPublic));
+        while (true)
+        {
+            try { return Call(_mapper, method, source, from, to, options); }
+            catch (Exception error) when (items.Count < 10 && MissingItem(error) is { } key && items.TryAdd(key, "item " + key)) { }
+        }
+    }
+
+    static string MissingItem(Exception error)
+    {
+        for (; error != null; error = error.InnerException)
+        {
+            if (error is KeyNotFoundException && error.Message.Split('\'') is { Length: 3 } parts) return parts[1];
+        }
+        return null;
+    }
+
     public static IEnumerable Project(Array source, Type from, Type to)
     {
         var query = typeof(Queryable).GetMethods().Single(m => m.Name == "AsQueryable" && m.IsGenericMethod).MakeGenericMethod(from).Invoke(null, new object[] { source });

@@ -27,6 +27,11 @@ SHA = "0" * 40
 FEED = VERSION = None
 RECORD = {"index": 0, "repo": "compat-lab-test/probe-fixture", "sha": SHA, "status": "green", "sdk": "8.0.134", "configuration": "Debug",
           "testProjects": [{"project": "App.Tests/App.Tests.csproj", "framework": "net8.0", "several": False, "autoMapper": "12.0.1"}]}
+LAST, LIST = "the last member is skipped", "a list loses its last item"
+# A fault that did not show in a map like this one, because of what the probe put in or found there before.
+ONCE_UNSEEN = [(LAST, "Draft -> Post"), (LAST, "Draft -> Note"), (LAST, "Draft -> Stamp"), (LAST, "ParcelDto -> Parcel"), (LAST, "Crate -> CrateDto"),
+               (LIST, "HallDto -> Hall"), (LIST, "Shelf -> ShelfDto"), ("null goes into a collection as null", "Shelf -> ShelfDto"),
+               ("a nested object is mapped without its map's configuration", "Cart -> CartDto")]
 MAP = "MemberMap memberMap, Expression sourceExpression, Expression destExpression)"
 # What the drop-in does with an enum that goes to another enum, and to the same one.
 ENUM_RULES = [
@@ -102,7 +107,10 @@ class ProbeTests(unittest.TestCase):
     def test_maps_in_profiles_in_code_and_between_open_types_are_found(self):
         self.assertEqual({"Buyer -> BuyerDto", "Chain -> Chain", "Line -> LineDto", "LineDto -> Line", "Order -> OrderDto",
                           "Point -> PointDto", "Box`1<Buyer> -> BoxDto`1<BuyerDto>", "Fatal -> Marked", "Marked -> Fatal",
-                          "Person -> PersonDto", "PersonDto -> Person", "City -> System.String", "Pet -> PetDto", "Dog -> DogDto"},
+                          "Person -> PersonDto", "PersonDto -> Person", "City -> System.String", "Pet -> PetDto", "Dog -> DogDto",
+                          "Draft -> Post", "Draft -> Note", "Draft -> Stamp", "HallDto -> Hall", "ShowDto -> Show", "Shelf -> ShelfDto",
+                          "Jar -> JarDto", "ParcelDto -> Parcel", "Cart -> CartDto", "CartLine -> CartLineDto", "Crate -> CrateDto", "Cart -> Tables",
+                          "Waiting -> WaitingDto"},
                          set(self.verdicts(self.maps)))
 
     def test_values_that_change_by_themselves_are_left_out_and_the_rest_is_compared(self):
@@ -110,10 +118,45 @@ class ProbeTests(unittest.TestCase):
         self.assertGreater(order["casesWithChangingValues"], 5)
         self.assertGreater(order["cases"][compare.IDENTICAL], 5)
 
+    def test_a_project_the_command_leaves_alone_is_compared_all_the_same(self):
+        refuses = probe.Command(HERE, ["/usr/bin/python3.12", "-c", "raise SystemExit(4)"])
+        refuses.version = VERSION
+        lane = probe.move(self.shared, self.kept, RECORD, refuses)
+        self.assertEqual(("", [VERSION], 1), (lane["problem"], lane.get("mapper"), len(lane["outputs"])))
+        self.assertTrue(lane["movedAsText"].startswith("move: exit code 4"), lane["movedAsText"])
+        result, _ = self.probe(moved=lane)
+        self.assertEqual(self.result["maps"], result["maps"])
+
+    def test_a_table_without_an_order_of_its_own_is_written_the_same_each_time(self):
+        tables = next(m for m in self.maps if m["map"] == "App.Cart -> App.Tables")
+        self.assertEqual((compare.IDENTICAL, None), (tables["verdict"], tables.get("casesWithChangingValues")), tables)
+
     def test_a_map_that_ends_the_process_is_reported_and_the_run_goes_on(self):
         fatal = next(m for m in self.maps if m["map"] == "App.Fatal -> App.Marked")
         self.assertTrue(any("ends the process" in r for r in fatal["reasons"]), fatal)
         self.assertGreater(next(m for m in self.maps if m["map"] == "App.Marked -> App.Fatal")["cases"][compare.IDENTICAL], 20)
+
+    def probe_while(self, waits):
+        """With a short limit, so that a map that takes up the whole time leaves none for the next."""
+        limit, probe.RUN_SECONDS = probe.RUN_SECONDS, 150
+        self.runner.variables = {"FIXTURE_WAITS": waits, "PROBE_SLOWEST": "6"}
+        try:
+            maps = self.probe()[1]
+        finally:
+            probe.RUN_SECONDS, self.runner.variables = limit, {}
+        others, waiting = self.verdicts(maps), next(m for m in maps if m["map"] == "App.Waiting -> App.WaitingDto")
+        del others["Waiting -> WaitingDto"]
+        self.assertEqual({k: v for k, v in self.verdicts(self.maps).items() if k in others}, others)
+        return waiting
+
+    def test_a_map_that_comes_back_in_no_build_is_the_same_and_takes_no_time_from_the_next(self):
+        waiting = self.probe_while("all")
+        self.assertEqual((compare.IDENTICAL, ["own", "14", "dropIn"]), (waiting["verdict"], waiting.get("doesNotComeBack")), waiting)
+
+    def test_a_map_that_comes_back_in_every_build_but_the_moved_one_is_a_difference(self):
+        waiting = self.probe_while("Mapsicle.Compat")
+        self.assertEqual((compare.OURS, ["dropIn"]), (waiting["verdict"], waiting.get("doesNotComeBack")), waiting)
+        self.assertEqual({compare.OURS + ": the drop-in does not come back": 2}, waiting["kinds"])
 
     def test_a_build_compared_with_itself_has_no_difference(self):
         result, maps = self.probe(moved=self.stored["lanes"]["own"])
@@ -138,6 +181,8 @@ class ProbeTests(unittest.TestCase):
             found = faults.count(self.runner, self.kept, feed, dict(self.stored["lanes"]), "fixture")["faults"]
         self.assertEqual([], found[faults.OFF]["exposed"] + found[faults.OFF]["falseAlarms"])
         self.assertEqual({f: True for f in faults.FAULTS}, {f: bool(found[f]["noticed"]) for f in faults.FAULTS}, found)
+        seen = {(fault, label.split(" | ")[1].replace("App.", "")) for fault in faults.FAULTS for label in found[fault]["noticed"]}
+        self.assertEqual([], [pair for pair in ONCE_UNSEEN if pair not in seen])
 
 
 if __name__ == "__main__":

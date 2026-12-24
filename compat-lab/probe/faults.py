@@ -39,11 +39,13 @@ internal static class Fault
     private static readonly string s_on = Environment.GetEnvironmentVariable("PROBE_FAULT");
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Type, Type, string), bool> s_exposed = new();
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TypeMap, TypeMap> s_plain = new();
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TypeMap, object> s_copies = new();
     [ThreadStatic] private static Stack<TypePair> s_plans;
 
     static Fault() => AppDomain.CurrentDomain.SetData("probe.altered", s_exposed);
 
-    internal static void Enter(TypePair types) => (s_plans ??= new()).Push(types);
+    // The copy without configuration is built inside the plan of another map, and what it lacks shows there.
+    internal static void Enter(TypeMap map) => (s_plans ??= new()).Push(InPlan && s_copies.TryGetValue(map, out _) ? s_plans.Peek() : map.Types);
     internal static void Leave() => s_plans.Pop();
     internal static bool InPlan => s_plans is { Count: > 0 };
 
@@ -76,8 +78,13 @@ internal static class Fault
     internal static bool SaysTheSame(IPropertyMapConfiguration member) =>
         string.Equals(member.SourceExpression?.SingleMember()?.Name, member.DestinationMember?.Name, StringComparison.OrdinalIgnoreCase);
 
-    internal static TypeMap ByConvention(TypeMap map) => s_plain.GetValue(map, configured => new(configured.SourceType, configured.DestinationType, configured.Profile, null)
-        { ConstructorMap = configured.ConstructorMap, PreserveReferences = configured.PreserveReferences, MaxDepth = configured.MaxDepth });
+    internal static TypeMap ByConvention(TypeMap map) => s_plain.GetValue(map, configured =>
+    {
+        TypeMap copy = new(configured.SourceType, configured.DestinationType, configured.Profile, null)
+            { ConstructorMap = configured.ConstructorMap, PreserveReferences = configured.PreserveReferences, MaxDepth = configured.MaxDepth };
+        s_copies.Add(copy, configured);
+        return copy;
+    });
 
     internal static Expression ButLast(Expression source, Type itemType)
     {
@@ -98,7 +105,7 @@ PLANS, MODEL, SETUP = "Execution/TypeMapPlanBuilder.cs", "Model/TypeMap.cs", "Co
 # Where each fault goes: name, file, the text there now, the text instead.
 CHANGES = [
     ("", PLANS, "    internal LambdaExpression Build()\n    {\n",
-     "    internal LambdaExpression Build()\n    {\n        Fault.Enter(typeMap.Types);\n        try { return BuildPlan(); }\n        finally { Fault.Leave(); }\n    }\n\n"
+     "    internal LambdaExpression Build()\n    {\n        Fault.Enter(typeMap);\n        try { return BuildPlan(); }\n        finally { Fault.Leave(); }\n    }\n\n"
      "    private LambdaExpression BuildPlan()\n    {\n"),
     ("an enum to another enum gives zero", "Mappers/AutoMapperConversions.cs", "        if (CoreAgrees(sourceExpression.Type, enumType))\n",
      "        if (sourceExpression.Type != enumType && Fault.Hits(NAME))\n        {\n            return Default(enumType);\n        }\n"

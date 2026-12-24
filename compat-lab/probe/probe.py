@@ -30,6 +30,7 @@ OUT = "/work/repo/out"
 OWN, FOURTEEN, MOVED = "own", "14", "moved"
 FOURTEEN_MOVER = ["/usr/bin/python3.12", "-I", "/mover/mover.py", "{path}", "{report}"]
 RESTARTS = 150
+HANGS = 2  # how often one map may take up all of its time before the rest of its cases is left out
 MORE_CONTROLS = 3
 RUN_SECONDS = 900
 KEPT_LIMIT = 9 * sandbox.GB
@@ -93,8 +94,8 @@ def build_lane(shared, record, before, kept, name, mover=None):
                 overrides, project.mounts.extra = project.mounts.extra, [(mover.folder, "/mover")]
                 moved, output = project._step("move", mover.fill(), sandbox.Limits(seconds=600), network="mirror")
                 if moved.killed or moved.exit:
-                    lines = [line for line in output.splitlines() if line.strip()] or [""]
-                    raise Unusable("move", "move: exit code %s %s" % (moved.exit, moved.killed), lines[-1][:300])
+                    lines = refusals(project) or [line for line in output.splitlines() if line.strip()][-1:] or [""]
+                    raise Unusable("move", "move: exit code %s %s" % (moved.exit, moved.killed), lines[0][:300])
                 project.mounts.extra = overrides
                 project.prepare(tests, before["sdk"])
                 ready = project.restore(tests)
@@ -108,6 +109,14 @@ def build_lane(shared, record, before, kept, name, mover=None):
             lane["problem"] = "%s: %s" % (failure.reason, failure.error)
     lane["seconds"] = round(time.monotonic() - started, 1)
     return lane
+
+
+def refusals(project):
+    try:
+        report = json.loads(sandbox.read_untrusted(project.host["results"], "report.json", 20_000_000))
+        return [("%s: %s" % (f.get("where"), f.get("what")))[:300] for f in report.get("findings", []) if f.get("kind") == "Refused"][:20]
+    except (OSError, ValueError, AttributeError):
+        return []
 
 
 def test_projects(before):
@@ -199,7 +208,7 @@ def swap_drop_in(lane, kept, feed, version):
 
 class Runner:
     def __init__(self, shared, kept, code):
-        self.shared, self.kept, self.code = shared, kept, code
+        self.shared, self.kept, self.code, self.variables = shared, kept, code, {}
 
     def open(self, files):
         folder = tempfile.mkdtemp(prefix="p%d-" % os.getpid(), dir=paths.scratch("work"))
@@ -218,7 +227,7 @@ class Runner:
             ["dotnet", "exec", "--depsfile", base + ".deps.json", "--runtimeconfig", base + ".runtimeconfig.json",
              "--additionalprobingpath", "/shared", "%s/%s.dll" % (OUT, RUNNER), *arguments],
             project.mounts, log, limits=sandbox.Limits(seconds=seconds), cwd=OUT,
-            variables={"PROBE_DEPS": output["name"] + ".deps.json", **(variables or {})})
+            variables={"PROBE_DEPS": output["name"] + ".deps.json", **self.variables, **(variables or {})})
         with open(log, errors="replace") as text:
             return result, text.read(200_000)
 
@@ -234,9 +243,12 @@ class Runner:
             shutil.rmtree(project.root, ignore_errors=True)
 
     def run(self, output, plan, variables=None):
-        """Runs every case. A case that ends the process is noted, and the run goes on after it."""
+        """Runs every case. A case that ends the process is noted, and the run goes on after it.
+
+        A case that hangs costs the time limit, so a map that hangs twice is given up and the run goes on with the next.
+        """
         project = self.open(output["files"])
-        data, ended, fatal, why = b"", {}, None, ""
+        data, ended, hangs, fatal, why = b"", {}, Counter(), None, ""
         deadline = time.monotonic() + RUN_SECONDS
         try:
             with open(os.path.join(project.host["lab"], "plan.json"), "w") as sink:
@@ -247,7 +259,9 @@ class Runner:
                 if left < 5:
                     why = "out of time"
                     break
-                result, text = self._start(project, output, ["run", "/lab/plan.json", "/results/" + name, *([fatal] if fatal else [])], left, variables)
+                given_up = sorted(m for m, count in hangs.items() if count >= HANGS)
+                result, text = self._start(project, output, ["run", "/lab/plan.json", "/results/" + name, *([fatal] if fatal else []),
+                                                         *([",".join(given_up)] if given_up else [])], left, variables)
                 try:
                     part = sandbox.read_untrusted(project.host["results"], name, 900_000_000)
                 except (OSError, ValueError):
@@ -260,7 +274,8 @@ class Runner:
                     why = result.killed or problem(result, text)
                     break
                 fatal = last
-                ended[last] = "does not come back" if hang else "ends the process"
+                ended[last] = compare.HANGS if hang else "ends the process"
+                hangs["/".join(last.split("/")[:2])] += hang
             else:
                 why = "stopped after %d restarts" % RESTARTS
             return compare.Run(data, ended), why
@@ -297,7 +312,7 @@ def probe(runner, record, stored):
     """All lanes of one project, from what was kept. Returns the project's line and one line per map."""
     lanes = stored["lanes"]
     result = {"index": record["index"], "repo": record["repo"], "sha": record["sha"], "before": stored["before"],
-              "own": lanes[OWN].get("mapper"), "dropIn": lanes[MOVED].get("mapper"), "fourteen": "", "problems": [],
+              "own": lanes[OWN].get("mapper"), "dropIn": lanes[MOVED].get("mapper"), "movedAsText": lanes[MOVED].get("movedAsText", ""), "fourteen": "", "problems": [],
               "profilesInSource": lanes[OWN].get("profilesInSource"), "profiles": Counter(), "configurations": [], "maps": Counter(),
               "cases": Counter(), "casesWhereTheControlThrew": 0, "alwaysThrew": 0}
     maps, seen, reached = [], set(lanes[OWN].get("seen", [])), []
@@ -344,6 +359,8 @@ def probe(runner, record, stored):
         if any(m["verdict"] in (compare.OURS, compare.UNEXPLAINED) for m in [*configurations, *found]):
             # A value that seldom changes, such as the order of a hash table, can look the same in two runs.
             runs["again"].more = [runner.run(output, plan)[0] for _ in range(MORE_CONTROLS)]
+            if fourteen is not None and runs[FOURTEEN]:
+                runs[FOURTEEN].more = [runner.run(in_lane(fourteen), plan)[0] for _ in range(MORE_CONTROLS)]
             configurations, found = compare.project(plan, runs[OWN], runs["again"], runs[FOURTEEN], runs[MOVED])
         result["configurations"] += configurations
         maps += found
@@ -386,7 +403,7 @@ class Output:
         self.maps.drop(lambda r: r["repo"] == result["repo"])
         self.projects.add(result)
         for item in maps:
-            if item["verdict"] != compare.IDENTICAL or item.get("reasons") or item.get("alwaysThrew"):
+            if item["verdict"] != compare.IDENTICAL or item.get("reasons") or item.get("alwaysThrew") or item.get("doesNotComeBack"):
                 self.maps.add(item)
 
 
@@ -458,8 +475,17 @@ def build_all(shared, kept, record, mover, noop=False):
     if not own["outputs"]:
         stored["lanes"][MOVED] = {"outputs": [], "problem": "not tried"}
         return stored
-    stored["lanes"][MOVED] = {**own, "mapper": ["unchanged"]} if noop else build_lane(shared, record, record, kept, MOVED, mover)
+    stored["lanes"][MOVED] = {**own, "mapper": ["unchanged"]} if noop else move(shared, kept, record, mover)
     return stored
+
+
+def move(shared, kept, record, mover):
+    """Moved by the migration command, or where that gives nothing to restore, by replacing the reference as text."""
+    lane = build_lane(shared, record, record, kept, MOVED, mover)
+    if lane["outputs"] or not lane["problem"].startswith(("move", "restore")):
+        return lane
+    by_text = build_lane(shared, record, record, kept, MOVED, Command(os.path.join(HERE, "to14"), FOURTEEN_MOVER + ["drop-in", mover.version]))
+    return {**by_text, "movedAsText": lane["problem"]} if by_text["outputs"] else lane
 
 
 def add_fourteen(shared, kept, record, stored):

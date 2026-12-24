@@ -10,7 +10,7 @@ For a project of the open list that the lab already built, inside the lab's sand
 2. A small runner (`runner/`) is put in each output folder. It finds the project's profiles, its `[AutoMap]`
    types and every method that configures a mapper in code, and builds those configurations.
 3. For every map it makes objects from a fixed seed, maps each to a new object, onto an existing one, through
-   `ProjectTo` over a list, and as a list, and writes down every value, its type, and which objects are the
+   `ProjectTo` over a list, as a list, and with items in the context, and writes down every value, its type, and which objects are the
    ones it was given. A failure is written down as its type and message.
 4. The results are compared, map by map.
 
@@ -70,9 +70,18 @@ python3 probe.py summary --results open-apps
 | not comparable | With the reason. None is left out of the totals |
 
 The project's own build runs twice. A value that is not the same in both, such as a new Guid or the time, is
-left out, and the rest of that result is still compared. It must still be there after the move: zero or
-nothing in its place is a difference. `casesWithChangingValues` counts those cases, and
+left out, and the rest of that result is still compared. It must still be there after the move: zero, nothing,
+or what an existing object held before is a difference. `casesWithChangingValues` counts those cases, and
 `whyCasesWereNotCompared` gives the reason for every case with no verdict.
+
+Where the migration command leaves a project alone, for example because another package needs AutoMapper, or where
+the result does not restore, the reference in the project files is replaced as text. `movedAsText` in the
+project's line then says what was wrong with the command's own move. Such a line is about the mapping only, and
+does not say that the project can move.
+
+A case gets 40 seconds. A map that takes them up twice is given up in that build: its other cases are left out,
+the run goes on with the next map, and `doesNotComeBack` names the builds it happened in. A case that comes back
+in neither build is the same result. One that comes back everywhere but after the move is a difference.
 
 Version 14 only runs on .NET 8. An older project is raised to `net8.0` for this one build, and its line says
 so. Where 14.0.0 still cannot be restored or compiled, its file replaces the older one in the project's own
@@ -99,5 +108,7 @@ changed rule gives the same result, as when a dropped member would have been fal
   that gives the same result here.
 - Only assemblies that a test project builds are looked at. `profilesInSource` counts the classes in the
   source text that derive from `Profile`, to compare with the number found.
+- A member that the project's own code reads from a fixed set of words, such as `"in-use"`, gets other words
+  here, so only what that code does with an unknown word is seen.
 - A map whose control throws for every source but null proves little, so those are counted apart.
 - A configuration made with `new MapperConfigurationExpression()` inside other code is not found.

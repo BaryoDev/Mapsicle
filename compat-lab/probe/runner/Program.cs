@@ -6,13 +6,13 @@ namespace MappingProbe;
 
 /// <summary>
 /// MappingProbe look  (plan file) (assembly names already looked at, separated by commas)
-/// MappingProbe run   (plan file) (results file) [the last case that ran]
+/// MappingProbe run   (plan file) (results file) [the last case that ran] [maps to leave out from there, separated by commas]
 ///
 /// It sits in the project's own output folder and runs with the project's own dependency file.
 /// </summary>
 static class Program
 {
-    const int Slowest = 40;
+    static readonly int Slowest = int.Parse(Environment.GetEnvironmentVariable("PROBE_SLOWEST") ?? "40");
     static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     static readonly object Gate = new();
     static StreamWriter _out;
@@ -33,7 +33,7 @@ static class Program
             return 0;
         }
         _out = new StreamWriter(new FileStream(arguments[2], FileMode.Append, FileAccess.Write)) { AutoFlush = true };
-        Run(Plan.Read(arguments[1]), arguments.Length > 3 ? arguments[3] : null);
+        Run(Plan.Read(arguments[1]), arguments.Length > 3 ? arguments[3] : null, arguments.Length > 4 ? arguments[4].Split(',').ToHashSet() : new());
         Write(new { done = true, library = Library.Description, trouble = Filler.Trouble, standIns = Stub.Made });
         return 0;
     }
@@ -56,9 +56,9 @@ static class Program
 
     /// <summary>
     /// A stack overflow or a hang ends the process, so the caller starts it again with the case that did it, and
-    /// everything up to that case is passed over.
+    /// everything up to that case is passed over. A map that hung often enough is left out for the rest of the run.
     /// </summary>
-    static void Run(Plan plan, string fatal)
+    static void Run(Plan plan, string fatal, HashSet<string> leaveOut)
     {
         var passing = fatal != null;
         for (var c = passing ? int.Parse(fatal.Split('/')[0]) : 0; c < plan.Configurations.Count; c++)
@@ -92,6 +92,7 @@ static class Program
                     if (operation == "derived" && derived.Length == 0) continue;
                     var id = c + "/" + m + "/" + operation + "/" + variant;
                     if (passing) { passing = id != fatal; continue; }
+                    if (leaveOut.Contains(c + "/" + m)) { Write(new { id, skip = "left out, because the map did not come back" }); continue; }
                     if (missing.Count > 0) { Write(new { id, skip = "a type is missing: " + missing[1] }); continue; }
                     Start(id);
                     One(id, from, to, operation, variant, operation == "derived" ? derived[(int)variant % derived.Length] : from);
@@ -109,7 +110,7 @@ static class Program
         pairs.Clear();
     }
 
-    // "derived" hands over an object of a derived type as its base.
+    // "derived" hands over an object of a derived type as its base. "items" passes what a map asks the context for.
     static IEnumerable<(string, Variant)> Cases()
     {
         foreach (var operation in new[] { "new", "existing", "project", "derived" })
@@ -120,6 +121,7 @@ static class Program
             }
         }
         yield return ("list", Variant.MixA);
+        foreach (var variant in new[] { Variant.Nulls, Variant.Plain, Variant.MixB }) yield return ("items", variant);
     }
 
     static void Start(string id)
@@ -159,7 +161,8 @@ static class Program
             if (source is null && variant != Variant.Null && operation != "list") { Write(new { id, skip = "no source object can be made" }); return; }
             if (operation == "existing")
             {
-                var filler = new Filler("old " + Names.Of(to), Variant.Plain);
+                // Half of the time each flag is the other way round.
+                var filler = new Filler("old " + Names.Of(to), Variant.Plain, variant != Variant.Null && (int)variant % 2 == 0);
                 old = to.IsValueType || Filler.Element(to, out _) ? filler.Make(to, "", null, 0) : to.IsAbstract || to == typeof(string) ? null : filler.Instance(to, null, 0);
                 if (old is null) { Write(new { id, skip = "no destination object can be made" }); return; }
             }
@@ -176,6 +179,7 @@ static class Program
             var result = operation switch
             {
                 "new" or "derived" => Library.Map(input, from, to),
+                "items" => Library.MapWithItems(input, from, to),
                 "existing" => Library.Map(input, old, from, to),
                 "project" => Library.Project((Array)input, from, to).Cast<object>().ToList(),
                 _ => Library.Map(input, typeof(IEnumerable<>).MakeGenericType(from), typeof(IEnumerable<>).MakeGenericType(to)),

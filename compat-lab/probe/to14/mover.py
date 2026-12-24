@@ -4,6 +4,9 @@ AutoMapper.Extensions.Microsoft.DependencyInjection became part of AutoMapper in
 into one to AutoMapper. Code that no longer compiles is not repaired: the project then has no second control.
 
 Version 14 only runs on .NET 8. With "raise" as the third argument, every older target becomes net8.0 as well.
+
+With "drop-in <version>" the drop-in goes in instead, for a project the migration command leaves alone. A package
+that brings the genuine AutoMapper along keeps it, but the project's own code is compiled without it.
 """
 import json
 import os
@@ -25,24 +28,36 @@ def raise_targets(match):
     return match.group(1) + ";".join(dict.fromkeys(names)) + match.group(3)
 
 
+HIDE = """  <Target Name="ProbeHidesAutoMapper" AfterTargets="ResolvePackageAssets">
+    <ItemGroup><ResolvedCompileFileDefinitions Remove="@(ResolvedCompileFileDefinitions)" Condition="'%(Filename)' == 'AutoMapper'" /></ItemGroup>
+  </Target>
+"""
+
+
+def hide(data):
+    end = data.rfind("</Project>")
+    return data if end < 0 else data[:end] + HIDE + data[end:]
+
+
 def newer(version):
     match = re.match(r"\D*(\d+)", version)
     return bool(match and int(match.group(1)) >= 15)
 
 
-def rewrite(item):
+def rewrite(item, package, version):
     text = item.group(0)
     if not NAME.search(text):
         return text
     versions = re.findall(r'\bVersion(?:Override)?\s*=\s*"([^"]*)"|<Version>([^<]*)</Version>', text, re.I)
     if any(newer(a or b) for a, b in versions):
         return text
-    text = NAME.sub(r'\1="AutoMapper"', text)
-    text = re.sub(r'(\bVersion(?:Override)?\s*=\s*")[^"]*"', r'\g<1>%s"' % VERSION, text, flags=re.I)
-    return re.sub(r"(<Version>)[^<]*(</Version>)", r"\g<1>%s\g<2>" % VERSION, text, flags=re.I)
+    text = NAME.sub(r'\1="%s"' % package, text)
+    text = re.sub(r'(\bVersion(?:Override)?\s*=\s*")[^"]*"', r'\g<1>%s"' % version, text, flags=re.I)
+    return re.sub(r"(<Version>)[^<]*(</Version>)", r"\g<1>%s\g<2>" % version, text, flags=re.I)
 
 
-def main(root, report, raised):
+def main(root, report, raised=False, drop_in=None):
+    package, version = ("Mapsicle.Compat", drop_in) if drop_in else ("AutoMapper", VERSION)
     changed = []
     for folder, folders, files in os.walk(root):
         folders[:] = [f for f in folders if f not in (".git", "bin", "obj", "node_modules")]
@@ -51,9 +66,11 @@ def main(root, report, raised):
                 path = os.path.join(folder, name)
                 with open(path, "rb") as source:
                     data = source.read().decode("utf-8", "surrogateescape")
-                rewritten = ITEM.sub(rewrite, data)
+                rewritten = ITEM.sub(lambda item: rewrite(item, package, version), data)
                 if raised:
                     rewritten = TARGETS.sub(raise_targets, rewritten)
+                if drop_in and name.lower().endswith("proj"):
+                    rewritten = hide(rewritten)
                 if rewritten != data:
                     with open(path, "wb") as sink:
                         sink.write(rewritten.encode("utf-8", "surrogateescape"))
@@ -63,4 +80,4 @@ def main(root, report, raised):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], sys.argv[3:] == ["raise"])
+    main(sys.argv[1], sys.argv[2], sys.argv[3:] == ["raise"], sys.argv[4] if sys.argv[3:4] == ["drop-in"] else None)

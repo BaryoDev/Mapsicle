@@ -11,6 +11,7 @@ SEVERITY = [THROWS, VALUE, ERROR, MESSAGE]
 
 IDENTICAL, OURS, VERSION, UNEXPLAINED, NOT_COMPARED = (
     "identical", "different", "different as in 14", "different, no 14 to compare with", "not comparable")
+HANGS = "does not come back"
 
 
 class Run:
@@ -86,6 +87,27 @@ def emptied(before, after):
     return kind != own or value in ("", '""') or (value == "0" and len(long) > 3) or value.startswith(("00000000-0000-0000-0000-000000000000", "0001-01-01T00:00:00"))
 
 
+def left_alone(run, case, path, value):
+    """Whether a changing value is simply the one the existing object had, which mapping nothing onto it shows."""
+    old = usable(run, case.rsplit("/", 1)[0] + "/Null") if "/existing/" in case else None
+    return old is not None and lines(old).get(path) == value
+
+
+def always_changing(control, others):
+    """Paths whose value differs in one of the other runs, or None when a run has another result altogether."""
+    found = [changing(control, other) if other else None for other in others]
+    return None if None in found else frozenset().union(*found)
+
+
+def still_there(changing_paths, control, result, ours, case):
+    """The changing values that are there in the result as well. The others are compared like any value."""
+    if not changing_paths or throws(lines(result)):
+        return changing_paths
+    before, after = lines(control), lines(result)
+    return frozenset(p for p in changing_paths if emptied(before[p], before[p])
+                     or not (emptied(before[p], after.get(p)) or left_alone(ours, case, p, after.get(p))))
+
+
 def usable(run, case):
     record = run.cases.get(case) if run else None
     return record if record and "v" in record else None
@@ -102,6 +124,8 @@ def one_case(case, first, second, fourteen, ours):
     if "ended" in control:
         how = "the control " + control["ended"]
         if result is not None and "ended" in result:
+            if control["ended"] == result["ended"] == HANGS:
+                return IDENTICAL, "", [], False
             how += ", and so did the drop-in"
         return NOT_COMPARED, how, [], False
     if result is None:
@@ -114,16 +138,10 @@ def one_case(case, first, second, fourteen, ours):
     again = usable(second, case)
     if again is None:
         return NOT_COMPARED, "the control's second run did not reach it", [], False
-    ignore = changing(control, again)
-    for run in second.more:
-        other = usable(run, case)
-        also = changing(control, other) if other else None
-        ignore = None if also is None or ignore is None else ignore | also
+    ignore = always_changing(control, [again, *(usable(run, case) for run in second.more)])
     if ignore is None:
         return NOT_COMPARED, "the control gives another result each time", [], True
-    if ignore and not throws(lines(result)):
-        before, after = lines(control), lines(result)
-        ignore = frozenset(p for p in ignore if emptied(before[p], before[p]) or not emptied(before[p], after.get(p)))
+    ignore = still_there(ignore, control, result, ours, case)
     if control.get("src") == again.get("src") and control.get("src") != result.get("src"):
         return NOT_COMPARED, "the source object is not the same after the move", [], False
     kind, paths = compare(control, result, ignore)
@@ -132,8 +150,12 @@ def one_case(case, first, second, fourteen, ours):
     other = usable(fourteen, case)
     if other is None:
         return UNEXPLAINED, kind, paths, bool(ignore)
-    kind14, paths14 = compare(other, result, ignore)
-    if kind14 == SAME:
+    # Where the project's own version only throws, its runs do not show which values change.
+    ignore14 = always_changing(other, [usable(run, case) for run in fourteen.more])
+    ignore14 = ignore if ignore14 is None else ignore | still_there(ignore14, other, result, ours, case)
+    kind14, paths14 = compare(other, result, ignore14)
+    # Version 14 can run on a newer .NET than the project, and .NET words its own errors in another way there.
+    if kind14 == SAME or (kind == kind14 == MESSAGE and not set(paths) & set(paths14)):
         return VERSION, kind, paths, bool(ignore)
     return OURS, kind, [p for p in paths if p in paths14] or paths, bool(ignore)
 
@@ -215,7 +237,10 @@ def one_map(found, pair, cases, first, second, fourteen, ours, configuration):
     compared = sum(counts.values()) - counts[NOT_COMPARED]
     verdict = next((v for v in (OURS, UNEXPLAINED, VERSION) if counts[v]), IDENTICAL if compared else NOT_COMPARED)
     record.update(verdict=verdict, cases=dict(counts), controlThrew=threw)
-    if compared and not answered:
+    stuck = [name for name, run in (("own", first), ("14", fourteen), ("dropIn", ours)) if run and any(run.ended.get(c) == HANGS for c in cases)]
+    if stuck:
+        record["doesNotComeBack"] = stuck
+    if compared and not answered and not stuck:
         record["alwaysThrew"] = True
     if partly:
         record["casesWithChangingValues"] = partly
