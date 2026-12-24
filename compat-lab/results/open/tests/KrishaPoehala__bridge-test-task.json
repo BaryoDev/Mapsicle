@@ -1,0 +1,1 @@
+{"passedInBoth": {"Bridge.UnitTests/Bridge.UnitTests.csproj::Bridge.UnitTests.DogsUnitTests.CreateNewDogCommandHandler_CreatesNewDog_WhenNameIsUnique": 1, "Bridge.UnitTests/Bridge.UnitTests.csproj::Bridge.UnitTests.DogsUnitTests.CreateNewDogCommandHandler_Throws_WhenDogNameAlreadExists": 1}, "casesWithChangingNames": {}}

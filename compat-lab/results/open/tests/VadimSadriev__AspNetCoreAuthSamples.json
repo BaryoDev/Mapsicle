@@ -1,0 +1,1 @@
+{"passedInBoth": {"src/backend/Auth.IntegrationTests/Auth.IntegrationTests.csproj::Auth.IntegrationTests.AccountControllerTests.Signip_Fail": 1, "src/backend/Auth.UnitTests/Auth.UnitTests.csproj::Auth.UnitTests.AutoMapperTests.TestConfiguration": 1}, "casesWithChangingNames": {}}

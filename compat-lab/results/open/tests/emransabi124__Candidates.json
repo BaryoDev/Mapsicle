@@ -1,0 +1,1 @@
+{"passedInBoth": {"TestCandidates/TestCandidates.csproj::TestCandidates.CandidatesControllerTests.AddOrUpdateCandidateWhenModelIsInvalid_ReturnsBadRequest": 1, "TestCandidates/TestCandidates.csproj::TestCandidates.CandidatesControllerTests.AddOrUpdateCandidateWhenModelIsValid_ReturnsOkResult": 1}, "casesWithChangingNames": {}}

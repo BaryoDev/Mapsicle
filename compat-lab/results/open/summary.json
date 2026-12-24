@@ -1,35 +1,35 @@
 {
-  "candidatesTried": 850,
+  "candidatesTried": 1150,
   "triedFromTheTopWithoutAGap": 250,
   "baseline": {
-    "not usable": 346,
-    "green": 309,
-    "partly green": 195
+    "not usable": 463,
+    "green": 419,
+    "partly green": 268
   },
   "notUsableReasons": {
-    "test: AutoMapper is not in any test project that ran": 133,
-    "build: code does not compile": 68,
-    "test: no test passes": 49,
-    "test: no test ran": 46,
-    "test: the two runs disagreed": 9,
-    "restore: package needs a private or missing feed": 7,
-    "build: other": 7,
+    "test: AutoMapper is not in any test project that ran": 184,
+    "build: code does not compile": 87,
+    "test: no test passes": 69,
+    "test: no test ran": 57,
+    "test: the two runs disagreed": 13,
+    "build: other": 9,
+    "restore: package needs a private or missing feed": 8,
     "restore: package conflict": 7,
-    "restore: needs a workload": 6,
-    "build: wrong letter case or missing file": 3,
-    "test: windows only": 2,
+    "restore: needs a workload": 7,
+    "test: no test project finished": 4,
+    "build: wrong letter case or missing file": 4,
+    "test: windows only": 3,
+    "build: a build command failed": 3,
+    "restore: other": 2,
     "fetch: could not be cloned": 2,
     "build: package needs a private or missing feed": 1,
-    "build: a build command failed": 1,
-    "restore: other": 1,
     "restore: missing project file": 1,
     "build: restores more packages while building": 1,
-    "build: windows only": 1,
-    "test: no test project finished": 1
+    "build: windows only": 1
   },
   "testsPassingBefore": {
-    "green": 15799,
-    "partly green": 24161
+    "green": 25033,
+    "partly green": 33803
   },
   "headline": {
     "green": {
@@ -52,13 +52,13 @@
       "moved": 149,
       "passed": 147,
       "failed": 2,
-      "notTriedYet": 160
+      "notTriedYet": 270
     },
     "partly green": {
       "moved": 87,
       "passed": 72,
       "failed": 15,
-      "notTriedYet": 108
+      "notTriedYet": 181
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1",
@@ -182,14 +182,14 @@
       "moved": 63,
       "failed": 28,
       "passed": 35,
-      "notTriedYet": 246,
+      "notTriedYet": 356,
       "testsNoticed": 28
     },
     "partly green": {
       "moved": 41,
       "passed": 23,
       "failed": 18,
-      "notTriedYet": 154,
+      "notTriedYet": 227,
       "testsNoticed": 10
     },
     "mover": [

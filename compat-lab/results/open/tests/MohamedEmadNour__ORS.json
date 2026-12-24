@@ -1,0 +1,1 @@
+{"passedInBoth": {"OrderManagementSystem.Test/OrderManagementSystem.Test.csproj::OrderManagementSystem.Test.Unit_Testing.PaymentServiceTests.ProcessPayment_ShouldReturnSuccess_ForValidPayPalPayment": 1, "OrderManagementSystem.Tests/OrderManagementSystem.Tests.csproj::OrderManagementSystem.Tests.UnitTest1.Test1": 1}, "casesWithChangingNames": {}}
