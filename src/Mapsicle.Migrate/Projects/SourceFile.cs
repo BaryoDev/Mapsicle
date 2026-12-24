@@ -52,6 +52,8 @@ internal sealed class SourceSet
 
     public IEnumerable<SourceFile> Changed => _loaded.Values.Where(f => !f.Edits.IsEmpty);
 
+    public IEnumerable<string> PathsOf(Project project) => _paths[project];
+
     /// <summary>The files of the given projects whose text mentions one of the words.</summary>
     public IEnumerable<SourceFile> Mentioning(IEnumerable<Project> projects, params string[] words)
     {

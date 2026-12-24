@@ -38,7 +38,7 @@ internal sealed class EditList
         var endsLine = lineEnd == text.Length || text[lineEnd] is '\r' or '\n';
         if (!startsLine || !endsLine)
         {
-            Replace(start, end, "");
+            Replace(start, startsLine ? lineEnd : end, "");
             return;
         }
         if (lineEnd < text.Length && text[lineEnd] == '\r')

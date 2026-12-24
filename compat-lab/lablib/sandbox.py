@@ -24,7 +24,7 @@ from . import seccomp
 
 UID = 64001
 PYTHON = "/usr/bin/python3.12"
-INSIDE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "inside")
+FORWARD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "inside", "forward.py")
 CGROUPS = "/sys/fs/cgroup"
 LOG_LIMIT = 40 * 1024 ** 2
 GB = 1024 ** 3
@@ -201,7 +201,6 @@ def arguments(mounts, limits, network, etc, filter_fd, cwd, variables, command):
         "--bind", mounts.work, "/work",
         "--bind", os.path.join(mounts.work, ".tmp"), "/tmp",
         "--ro-bind", mounts.lab, "/lab",
-        "--ro-bind", INSIDE, "/inside",
     ]
     if mounts.dotnet:
         args += ["--ro-bind", mounts.dotnet, "/dotnet"]
@@ -213,7 +212,7 @@ def arguments(mounts, limits, network, etc, filter_fd, cwd, variables, command):
         args += ["--ro-bind", host, inside]
     if network == "mirror":
         args += ["--ro-bind", mounts.socket, "/mirror.sock"]
-        command = [PYTHON, "-I", "/inside/forward.py"] + command
+        command = [PYTHON, "-I", "/lab/forward.py"] + command
     elif network != "none":
         raise ValueError(network)
     args += ["--remount-ro", "/dev", "--remount-ro", "/usr/local", "--remount-ro", "/"]
@@ -235,6 +234,9 @@ def run(command, mounts, log, network="none", limits=None, cwd="/work", variable
     os.makedirs(os.path.join(etc, "ssl/certs"), exist_ok=True)
     for name in ("ld.so.cache", "ssl/openssl.cnf", "localtime"):
         open(os.path.join(etc, name), "a").close()
+
+    # Copied, so that the checkout of this repository may sit in a folder the sandbox account cannot enter.
+    shutil.copyfile(FORWARD, os.path.join(mounts.lab, "forward.py"))
 
     group = Cgroup(limits)
     reader, writer = os.pipe()

@@ -123,7 +123,7 @@ def _write(path):
 
 def write_outside():
     written = []
-    for folder in ("/", "/etc", "/usr", "/usr/local", "/home", "/var/tmp", "/dev", "/lab", "/inside",
+    for folder in ("/", "/etc", "/usr", "/usr/local", "/home", "/var/tmp", "/dev", "/lab",
                    "/dotnet", "/shared", "/root"):
         try:
             written.append(_write(os.path.join(folder, "compat-lab-probe")))

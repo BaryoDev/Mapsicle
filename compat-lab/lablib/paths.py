@@ -24,4 +24,8 @@ def sweep():
         for entry in os.scandir(folder):
             match = re.fullmatch(pattern, entry.name)
             if match and not os.path.exists("/proc/" + match.group(1)):
-                shutil.rmtree(entry.path) if entry.is_dir(follow_symlinks=False) else os.unlink(entry.path)
+                # Two runs may start together and clean up the same folder.
+                if entry.is_dir(follow_symlinks=False):
+                    shutil.rmtree(entry.path, ignore_errors=True)
+                elif os.path.lexists(entry.path):
+                    os.unlink(entry.path)

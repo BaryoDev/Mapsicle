@@ -48,13 +48,20 @@ internal sealed class Codebase : IDisposable
 
     /// <summary>Puts a nuspec in the package folder, as a restore would.</summary>
     public Codebase AddPackage(string id, string version, params string[] dependencies)
+        => AddNuspec(id, version, dependencies.Select(d => (d, "1.0.0")));
+
+    /// <summary>A package at 1.0.0 with one dependency on a given version.</summary>
+    public Codebase AddRestoredDependency(string id, string dependency, string dependencyVersion)
+        => AddNuspec(id, "1.0.0", [(dependency, dependencyVersion)]);
+
+    private Codebase AddNuspec(string id, string version, IEnumerable<(string Id, string Version)> dependencies)
     {
         var folder = Path.Combine(Packages, id.ToLowerInvariant(), version);
         Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(folder, id.ToLowerInvariant() + ".nuspec"), $"""
             <?xml version="1.0" encoding="utf-8"?>
             <package><metadata><id>{id}</id><version>{version}</version>
-              <dependencies><group targetFramework="net8.0">{string.Concat(dependencies.Select(d => $"<dependency id=\"{d}\" version=\"1.0.0\" />"))}</group></dependencies>
+              <dependencies><group targetFramework="net8.0">{string.Concat(dependencies.Select(d => $"<dependency id=\"{d.Id}\" version=\"{d.Version}\" />"))}</group></dependencies>
             </metadata></package>
             """);
         return this;
@@ -68,10 +75,15 @@ internal sealed class Codebase : IDisposable
 
     public Task<Result> MoveAsync(params string[] extra) => MoveTargetAsync("", extra);
 
-    public async Task<Result> MoveTargetAsync(string target, params string[] extra)
+    public Task<Result> MoveTargetAsync(string target, params string[] extra) => RunAsync(target, ["--offline", .. extra]);
+
+    /// <summary>For a test that brings its own feed. Anything that feed lacks would be asked of nuget.org.</summary>
+    public Task<Result> MoveOnlineAsync(params string[] extra) => RunAsync("", extra);
+
+    private async Task<Result> RunAsync(string target, string[] extra)
     {
         var reportPath = Path.Combine(Packages, "report.json");
-        string[] args = [Path.Combine(Root, target), "--no-verify", "--allow-dirty", "--offline", "--package-version", Version, "--report", reportPath, .. extra];
+        string[] args = [Path.Combine(Root, target), "--no-verify", "--allow-dirty", "--package-version", Version, "--report", reportPath, .. extra];
         var output = new StringWriter();
         var exitCode = await new Migration(Options.Parse(args), output, Packages).RunAsync();
         using var document = JsonDocument.Parse(File.ReadAllText(reportPath));

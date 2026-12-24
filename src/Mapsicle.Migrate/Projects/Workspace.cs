@@ -41,6 +41,8 @@ internal sealed partial class Workspace
         workspace.ReadFiles();
         workspace.Properties = new PropertyTable(workspace.Files);
         workspace.LinkProjects();
+        foreach (var project in workspace.Projects)
+            project.AssetsFile = workspace.FindAssets(project);
         workspace.Select(target, isFolder);
         return workspace;
     }
@@ -184,6 +186,25 @@ internal sealed partial class Workspace
             return _files.Keys.Where(k => PathComparer.Equals(Path.GetFileName(k), fileName));
         }
         return candidates.SelectMany(c => Glob(Path.GetFullPath(Path.Combine(file.Directory, c.Replace('\\', '/')))));
+    }
+
+    /// <summary>obj, a folder set with BaseIntermediateOutputPath, or the shared artifacts folder of UseArtifactsOutput.</summary>
+    private string? FindAssets(Project project)
+    {
+        const string fileName = "project.assets.json";
+        var name = Path.GetFileNameWithoutExtension(project.Path);
+        var moved = project.Files
+            .SelectMany(f => new[] { "BaseIntermediateOutputPath", "MSBuildProjectExtensionsPath" }.SelectMany(f.Elements)
+                .SelectMany(e => Properties.Expand(KnownDirectories(e.InnerText(f.Text), f, project.File))))
+            .Where(p => !p.Contains("$(", StringComparison.Ordinal))
+            .Select(p => Path.Combine(project.File.Directory, p.Replace('\\', '/'), fileName));
+        var artifacts = project.Files.SelectMany(f => f.Elements("ArtifactsPath")
+                .SelectMany(e => Properties.Expand(KnownDirectories(e.InnerText(f.Text), f, project.File))))
+            .Where(p => !p.Contains("$(", StringComparison.Ordinal))
+            .Select(p => Path.Combine(project.File.Directory, p.Replace('\\', '/')))
+            .Concat(project.Files.Where(f => !f.IsProject).Select(f => Path.Combine(f.Directory, "artifacts")))
+            .Select(p => Path.Combine(p, "obj", name, fileName));
+        return moved.Concat(artifacts).Append(Path.Combine(project.File.Directory, "obj", fileName)).FirstOrDefault(File.Exists);
     }
 
     private IEnumerable<string> Glob(string path)

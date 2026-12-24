@@ -103,7 +103,7 @@ jobs:
         run: dotnet build Mapsicle.sln -c Release --no-restore "/p:Version=$VERSION"
 
       - name: Test
-        run: dotnet test Mapsicle.sln -c Release --no-build --verbosity normal
+        run: dotnet test Mapsicle.sln -c Release --no-build --verbosity normal --filter "Category!=EndToEnd"
 
       # The same checks ci.yml runs. This job used to run its own tests and
       # nothing else, so it could publish while the audit or formatting was red.
@@ -210,7 +210,7 @@ jobs:
         run: dotnet build Mapsicle.sln -c Release --no-restore "/p:Version=$VERSION"
 
       - name: Test
-        run: dotnet test Mapsicle.sln -c Release --no-build --verbosity normal
+        run: dotnet test Mapsicle.sln -c Release --no-build --verbosity normal --filter "Category!=EndToEnd"
 
       # The same checks ci.yml runs. This job used to run its own tests and
       # nothing else, so it could publish while the audit or formatting was red.

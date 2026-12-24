@@ -32,6 +32,28 @@ public sealed class AutoMapperReferenceTests : IDisposable
     }
 
     [Fact]
+    public async Task AReferenceThatTookItsVersionFromAnotherProjectGetsOneOfItsOwn()
+    {
+        _code.AddProject("Core/Core.csproj", "<PackageReference Include=\"AutoMapper\" Version=\"10.1.1\" />");
+        _code.AddProject("Web/Web.csproj", "<PackageReference Include=\"AutoMapper\" /><ProjectReference Include=\"../Core/Core.csproj\" />");
+
+        var result = await _code.MoveAsync();
+
+        Assert.Equal(ExitCodes.Done, result.ExitCode);
+        Assert.Contains($"<PackageReference Include=\"{New}\" Version=\"{V}\" /><ProjectReference", _code.Read("Web/Web.csproj"));
+    }
+
+    [Theory]
+    [InlineData("6.4.6", "6.5.0")]
+    [InlineData("6.4.0", "6.4.0")]
+    [InlineData("6.4.*", "6.4.0")]
+    [InlineData("*", "7.0.0")]
+    [InlineData("8.0.0", null)]
+    [InlineData("", "6.3.0")]
+    public void AVersionThatWasNeverPublishedResolvesAsARestoreWould(string asked, string? expected)
+        => Assert.Equal(expected, Projects.PackageFeeds.ChooseVersion(["6.3.0", "6.4.0", "6.5.0", "7.0.0"], asked));
+
+    [Fact]
     public async Task BothPackagesBecomeOneReferenceAndTheSpareLineGoes()
     {
         _code.AddProject("App.csproj", """

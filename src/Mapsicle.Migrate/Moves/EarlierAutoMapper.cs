@@ -1,0 +1,138 @@
+using Mapsicle.Migrate.Projects;
+using Mapsicle.Migrate.Reporting;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace Mapsicle.Migrate.Moves;
+
+/// <summary>
+/// Source written for AutoMapper 9 and 10. Version 11 moved some public types to other namespaces, and
+/// the drop-in has them where version 14 does, so files that name one get the using they now need.
+/// </summary>
+internal static class EarlierAutoMapper
+{
+    private const string Core = "AutoMapper";
+    private const string Configuration = "AutoMapper.Configuration";
+    private const string OldMappers = "AutoMapper.Mappers";
+    private const string Internal = "AutoMapper.Internal";
+    private const string Mappers = "AutoMapper.Internal.Mappers";
+
+    private static readonly Dictionary<string, (string From, string To)> MovedTypes = new()
+    {
+        ["TypePair"] = (Core, Internal),
+        ["TypeDetails"] = (Core, Internal),
+        ["MapRequest"] = (Core, Internal),
+        ["ICtorParamConfigurationExpression"] = (Core, Configuration),
+        ["IPathConfigurationExpression"] = (Core, Configuration),
+        ["ISourceMemberConfigurationExpression"] = (Core, Configuration),
+        ["ConditionParameters"] = (Core, Configuration),
+        ["ConfigurationValidator"] = (Core, Configuration),
+        ["ValidationContext"] = (Core, Configuration),
+        ["MapperConfigurationExpression"] = (Configuration, Core),
+        ["IProfileConfiguration"] = (Configuration, Core),
+        ["ObjectMapper"] = (Core, Mappers),
+        ["AssignableMapper"] = (OldMappers, Mappers),
+        ["CollectionMapper"] = (OldMappers, Mappers),
+        ["ConvertMapper"] = (OldMappers, Mappers),
+        ["EnumToEnumMapper"] = (OldMappers, Mappers),
+        ["FromDynamicMapper"] = (OldMappers, Mappers),
+        ["FromStringDictionaryMapper"] = (OldMappers, Mappers),
+        ["NullableDestinationMapper"] = (OldMappers, Mappers),
+        ["NullableSourceMapper"] = (OldMappers, Mappers),
+        ["StringToEnumMapper"] = (OldMappers, Mappers),
+        ["ToDynamicMapper"] = (OldMappers, Mappers),
+        ["ToStringDictionaryMapper"] = (OldMappers, Mappers),
+        ["TypeConverterMapper"] = (OldMappers, Mappers),
+    };
+
+    /// <summary>Members of the 9 and 10 configuration that version 11 took out with nothing in their place.</summary>
+    private static readonly HashSet<string> Gone = ["BeforeSeal", "QueryableBinders", "QueryableResultConverters", "AddMemberConfiguration"];
+
+    private static readonly HashSet<string> GoneTypes = ["IExpressionBinder", "IExpressionResultConverter", "AdvancedConfiguration"];
+
+    public static IEnumerable<string> Blockers(MoveContext context, Project project)
+    {
+        var sites = NewMembers.Find(context, project, Gone, name => name.Parent is MemberAccessExpressionSyntax access && access.Name == name)
+            .Concat(NewMembers.Find(context, project, GoneTypes, ImportsAutoMapper)).ToList();
+        if (sites.Count > 0)
+            yield return $"it uses members AutoMapper removed by version 11, which the drop-in does not have: {string.Join("; ", sites)}";
+
+        var mappers = context.Sources.Mentioning([project], "MapExpression")
+            .SelectMany(f => f.Root.DescendantNodes().OfType<MethodDeclarationSyntax>()
+                .Where(m => m.Identifier.ValueText == "MapExpression" && m.ParameterList.Parameters.Count == 6
+                    && m.Parent is TypeDeclarationSyntax { BaseList: { } bases }
+                    && bases.Types.Any(b => b.Type.ToString() is "IObjectMapper" or "IObjectMapperInfo" or "AutoMapper.IObjectMapper" or "AutoMapper.IObjectMapperInfo"))
+                .Select(m => context.Sources.Where(f, m)))
+            .ToList();
+        if (mappers.Count > 0)
+            yield return $"it implements IObjectMapper as versions 9 and 10 declared it, and MapExpression takes five arguments since version 11: {string.Join("; ", mappers)}";
+    }
+
+    public static void Rewrite(MoveContext context, IReadOnlySet<Project> projects)
+    {
+        var seen = new HashSet<SourceFile>();
+        foreach (var project in projects)
+        {
+            var everywhere = GlobalUsings(context, project);
+            foreach (var file in context.Sources.Mentioning([project], [.. MovedTypes.Keys]).Where(seen.Add))
+                Rewrite(context, file, everywhere);
+        }
+    }
+
+    private static void Rewrite(MoveContext context, SourceFile file, IReadOnlySet<string> everywhere)
+    {
+        var usings = file.Root.DescendantNodes().OfType<UsingDirectiveSyntax>().ToList();
+        var imported = usings.SelectMany(Imported).Concat(everywhere).ToHashSet();
+        var needed = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var name in file.Root.DescendantNodes().OfType<SimpleNameSyntax>())
+        {
+            if (!MovedTypes.TryGetValue(name.Identifier.ValueText, out var move))
+                continue;
+            // Without type arguments this is somebody's property, not the base class.
+            if (name.Identifier.ValueText == "ObjectMapper" && name is not GenericNameSyntax)
+                continue;
+            switch (name.Parent)
+            {
+                case QualifiedNameSyntax qualified when qualified.Right == name:
+                    if (qualified.Left.ToString() == move.From)
+                        file.Edits.Replace(qualified.Left.SpanStart, qualified.Left.Span.End, move.To);
+                    break;
+                case MemberAccessExpressionSyntax access when access.Name == name:
+                    if (access.Expression.ToString() == move.From)
+                        file.Edits.Replace(access.Expression.SpanStart, access.Expression.Span.End, move.To);
+                    break;
+                default:
+                    if (imported.Contains(move.From) && !imported.Contains(move.To))
+                        needed.Add(move.To);
+                    break;
+            }
+        }
+        if (needed.Count == 0)
+            return;
+        var newLine = file.Text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        if (usings.LastOrDefault(u => u.GlobalKeyword.ValueText.Length == 0) is { } last)
+        {
+            var lineStart = file.Text.LastIndexOf('\n', Math.Max(0, last.SpanStart - 1)) + 1;
+            var indent = file.Text[lineStart..last.SpanStart];
+            if (!string.IsNullOrWhiteSpace(indent))
+                indent = "";
+            file.Edits.Insert(last.Span.End, string.Concat(needed.Select(n => $"{newLine}{indent}using {n};")));
+        }
+        else
+        {
+            file.Edits.Insert(file.Root.GetFirstToken().SpanStart, string.Concat(needed.Select(n => $"using {n};{newLine}")));
+        }
+        context.Report.Add(Core, FindingKind.Moved, context.Sources.Where(file, file.Root), $"using {string.Join(", ", needed)} is added, where version 11 moved a type this file names");
+    }
+
+    private static bool ImportsAutoMapper(SimpleNameSyntax name)
+        => name.SyntaxTree.GetRoot().DescendantNodes().OfType<UsingDirectiveSyntax>().Any(u => u.Name?.ToString().StartsWith(Core, StringComparison.Ordinal) == true);
+
+    private static HashSet<string> GlobalUsings(MoveContext context, Project project)
+        => context.Sources.Mentioning([project], "global using")
+            .SelectMany(f => f.Root.DescendantNodes().OfType<UsingDirectiveSyntax>().Where(u => u.GlobalKeyword.ValueText.Length > 0).SelectMany(Imported))
+            .Concat(project.Files.SelectMany(f => f.Elements("Using")).Select(e => e.Attribute("Include")?.Value).OfType<string>())
+            .ToHashSet();
+
+    private static IEnumerable<string> Imported(UsingDirectiveSyntax directive)
+        => directive.Alias is null && directive.StaticKeyword.ValueText.Length == 0 && directive.Name is { } name ? [name.ToString()] : [];
+}

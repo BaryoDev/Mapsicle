@@ -30,6 +30,11 @@ internal static class PackageUse
             .ToList();
     }
 
+    public static bool IsCentrallyManaged(Project project)
+        => project.Files.SelectMany(f => f.Elements("ManagePackageVersionsCentrally").Select(e => e.InnerText(f.Text)))
+            .Any(v => v.Equals("true", StringComparison.OrdinalIgnoreCase))
+            || project.PackageItems().Any(i => i.Kind == PackageItemKind.CentralVersion);
+
     /// <summary>Why a project's reference is in a form this tool does not rewrite, or null.</summary>
     public static string? LegacyReference(Project project, IReadOnlySet<string> ids)
     {

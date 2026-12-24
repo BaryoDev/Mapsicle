@@ -12,6 +12,7 @@ REPO = "/work/repo"
 PROJECT_FILE = re.compile(r".*\.(cs|fs|vb)proj$", re.I)
 TARGET = re.compile(r"(?:net|netcoreapp)(\d+)\.(\d+)(-windows[\d.]*)?")
 NEWEST_RUNTIME = 10
+DROP_IN = "mapsicle.compat"
 
 RESTORE = Limits(seconds=900, disk=12 * GB)
 BUILD = Limits(seconds=900, disk=12 * GB)
@@ -221,7 +222,7 @@ class Project:
                 reason = Unusable("restore", "restore: no test framework that runs on Linux", ", ".join(found["frameworks"]))
                 continue
             ready.append({"project": path, "framework": framework, "several": len(found["frameworks"]) > 1,
-                          "autoMapper": found["autoMapper"]})
+                          "autoMapper": found["autoMapper"], "dropIn": found["dropIn"]})
         if not ready:
             if reason and not result.killed:
                 raise reason
@@ -240,13 +241,18 @@ class Project:
                 found[relative] = {
                     "frameworks": project.get("originalTargetFrameworks") or list(project.get("frameworks", {})),
                     "errors": [e.get("message", "") for e in data.get("logs", []) if e.get("level") == "Error"],
-                    "autoMapper": next((k.split("/")[1] for k in libraries if k.lower().startswith("automapper/")), None),
+                    "autoMapper": self._version(libraries, "automapper"),
+                    "dropIn": self._version(libraries, DROP_IN),
                     "libraries": list(libraries),
                 }
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 continue
         self.libraries = sorted({library.lower() for a in found.values() for library in a["libraries"]})
         return found
+
+    @staticmethod
+    def _version(libraries, package):
+        return next((k.split("/")[1] for k in libraries if k.lower().split("/")[0] == package), None)
 
     @staticmethod
     def _framework(names):

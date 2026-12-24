@@ -33,14 +33,14 @@ internal static class ReportWriter
         text.Append($"- Target: `{report.Target}`\n- Tool: mapsicle-migrate {report.ToolVersion}\n- Exit code: {report.ExitCode}\n");
 
         Section("Refused", FindingKind.Refused, "These were not moved. Each line says why.");
-        Section("Moved", FindingKind.Moved, null);
+        Section(report.Applied ? "Moved" : "Would move", FindingKind.Moved, report.Applied ? null : "None of this is in the files now.");
         Section("Left alone", FindingKind.LeftAlone, null);
         Section("Worth a look", FindingKind.Note, null);
 
         text.Append("\n## Tests\n\n");
         if (report.Verification is not { } tests)
         {
-            text.Append("Not run by this command, so nothing here says that behaviour is unchanged.\n");
+            text.Append("Not compared by this command, so nothing here says that behaviour is unchanged.\n");
             return text.ToString();
         }
         if (tests.Problem is not null)

@@ -45,8 +45,9 @@ public sealed class AutoMapperRefusalTests : IDisposable
     }
 
     [Fact]
-    public async Task AVersionThatIsNowhere()
+    public async Task ACentralVersionThatIsNowhere()
     {
+        _code.Add("Lost/Directory.Packages.props", "<Project><PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally></PropertyGroup></Project>");
         _code.AddProject("Lost/Lost.csproj", "<PackageReference Include=\"AutoMapper\" />");
 
         Assert.Contains("version of AutoMapper was not found", (await MoveAndExpectOneRefusal("Lost/Lost.csproj")).What);

@@ -2,13 +2,15 @@ using Mapsicle.Migrate.Moves;
 using Mapsicle.Migrate.Projects;
 using Mapsicle.Migrate.Reporting;
 using Mapsicle.Migrate.Text;
+using Mapsicle.Migrate.Verification;
 
 namespace Mapsicle.Migrate;
 
 /// <summary>One run of the command, from reading the files to the exit code.</summary>
 internal sealed class Migration(Options options, TextWriter output, string? packagesFolder = null)
 {
-    private static readonly ILibraryMove[] Moves = [new AutoMapperMove()];
+    // Made for each run, since a move keeps what it learned about the codebase it is working on.
+    private readonly ILibraryMove[] _moves = [new AutoMapperMove(), new MediatRMove(), new MassTransitMove(), new FluentAssertionsMove(), new EpplusMove()];
 
     public async Task<int> RunAsync()
     {
@@ -26,10 +28,12 @@ internal sealed class Migration(Options options, TextWriter output, string? pack
             return Finish(report, ExitCodes.DirtyTree);
         }
 
-        using var packages = new PackageGraph(options.Offline, packagesFolder, localFeed: options.Source);
+        using var packages = new PackageGraph(options.Offline, packagesFolder, options.Source, workspace.Projects.SelectMany(PackageGraph.PackageFolders).Distinct());
         var context = new MoveContext(workspace, packages, report, options);
-        foreach (var move in Moves.Where(m => options.Only.Contains(m.Name)))
+        foreach (var move in _moves.Where(m => options.Only.Contains(m.Name)))
             await move.PlanAsync(context);
+        if (await packages.FeedProblemAsync() is { } feedProblem)
+            report.Add("packages", FindingKind.Note, "--source", $"{feedProblem}, so package dependencies were read from nuget.org only");
 
         var changed = new List<TextFile>();
         foreach (var file in workspace.Files.Where(f => !f.Edits.IsEmpty))
@@ -47,9 +51,14 @@ internal sealed class Migration(Options options, TextWriter output, string? pack
             return Finish(report, report.Refused ? ExitCodes.Refused : ExitCodes.Done);
         }
 
-        Save(changed);
-        report.Outcome = Summary(report, changed.Count);
-        return Finish(report, report.Refused ? ExitCodes.Refused : ExitCodes.Done);
+        if (options.NoVerify || changed.Count == 0)
+        {
+            Save(changed);
+            report.Applied = true;
+            report.Outcome = Summary(report, changed.Count);
+            return Finish(report, report.Refused ? ExitCodes.Refused : ExitCodes.Done);
+        }
+        return await MoveAndVerifyAsync(workspace, context, changed, report);
 
         void Take(TextFile file, EditList edits)
         {
@@ -58,6 +67,65 @@ internal sealed class Migration(Options options, TextWriter output, string? pack
                 changed.Add(file);
         }
     }
+
+    private async Task<int> MoveAndVerifyAsync(Workspace workspace, MoveContext context, List<TextFile> changed, MigrationReport report)
+    {
+        var files = changed.Select(f => f.Path).ToHashSet(Workspace.PathComparer);
+        var affected = workspace.Projects
+            .Where(p => p.Files.Any(f => files.Contains(f.Path)) || context.Sources.PathsOf(p).Any(files.Contains))
+            .ToHashSet();
+        var verifier = new Verifier(workspace, affected, options.Source, output);
+        if (!verifier.HasTests)
+        {
+            report.Outcome = "Nothing was changed: no test project reaches the code that would move, so nothing could show that it still behaves the same. Pass --no-verify to move it without that check.";
+            return Finish(report, ExitCodes.NoBaseline);
+        }
+
+        output.WriteLine("Running the tests before the move");
+        var before = await verifier.RunAsync(afterMove: false);
+        if (before.Tests.Passed == 0)
+        {
+            report.Outcome = $"Nothing was changed: no test passed before the move, so there is nothing to compare with. {Failures(before)}";
+            return Finish(report, ExitCodes.NoBaseline);
+        }
+        foreach (var (project, reason) in before.Failures)
+            report.Add("tests", FindingKind.Note, project, $"did not build or finish before the move, so the move is not checked there: {reason}");
+        foreach (var project in before.WithoutNames)
+            report.Add("tests", FindingKind.Note, project, "its test runner writes no trx file, so its tests are compared as one result and not by name");
+
+        var lockFiles = workspace.OtherFiles.Where(f => Path.GetFileName(f) == "packages.lock.json").Select(TextFile.Load).ToList();
+        Save(changed);
+        report.Applied = true;
+        output.WriteLine("Running the tests after the move");
+        var after = await verifier.RunAsync(afterMove: true);
+        var newFailures = after.Failures.Where(f => !before.Failures.ContainsKey(f.Key)).Select(f => $"{f.Key} does not build or finish after the move: {f.Value}.").ToList();
+        var tests = report.Verification = TestComparison.Compare(before.Tests, after.Tests, newFailures.Count == 0 ? null : string.Join("\n\n", newFailures));
+        if (tests.Unchanged)
+        {
+            report.Outcome = $"{Summary(report, changed.Count)} Every test that passed before the move passes after it ({tests.PassedBefore} of {tests.PassedBefore}).";
+            return Finish(report, report.Refused ? ExitCodes.Refused : ExitCodes.Done);
+        }
+
+        var what = tests.Broken.Count > 0
+            ? $"{tests.Broken.Count} test{Plural(tests.Broken.Count)} that passed before the move {(tests.Broken.Count == 1 ? "does" : "do")} not pass after it"
+            : "the code does not build after the move";
+        if (options.RollbackOnFailure)
+        {
+            foreach (var file in changed.Concat(lockFiles))
+                file.Restore();
+            tests.RolledBack = true;
+            report.Applied = false;
+            report.Outcome = $"Put back: {what}. Every file is as it was.";
+        }
+        else
+        {
+            report.Outcome = $"Behaviour changed: {what}. The changes are still in place. Undo them with git, or run again with --rollback-on-failure.";
+        }
+        return Finish(report, ExitCodes.BehaviourChanged);
+    }
+
+    private static string Failures(VerifierRun run)
+        => string.Join(" ", run.Failures.Select(f => $"{f.Key}: {f.Value}."));
 
     private static void Save(List<TextFile> files)
     {

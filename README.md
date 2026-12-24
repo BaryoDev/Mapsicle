@@ -34,12 +34,14 @@
 | **Mapsicle.Dapper**          | Dapper query-and-map helpers      | Mapsicle.Fluent   |
 | **Mapsicle.Serilog**         | Mapping diagnostics via Serilog   | Mapsicle          |
 | **Mapsicle.DependencyInjection** | `AddMapsicle()`, no configuration | Mapsicle      |
+| **Mapsicle.Compat**         | Code written for AutoMapper 9 to 14 keeps compiling, on Mapsicle's stack guard. Independent, not affiliated with AutoMapper | Mapsicle |
+| **Mapsicle.Migrate**         | `mapsicle-migrate`, a command that moves a codebase off AutoMapper and four other libraries | A tool, not a reference |
 
 > The core `Mapsicle` package has zero dependencies. Extension packages introduce their respective third-party dependencies (listed in the table above).
 
 Zero configuration by default. Configure only where a mapping is genuinely not conventional.
 
-Coming from AutoMapper? [docs/migrating-from-automapper.md](docs/migrating-from-automapper.md) covers what changes, what you can delete, and where Mapsicle is the wrong answer.
+Coming from AutoMapper? [docs/migrating-from-automapper.md](docs/migrating-from-automapper.md) covers what changes, what you can delete, and where Mapsicle is the wrong answer. It starts with [one command](docs/migrating-from-automapper.md#the-one-command) that swaps the package, leaves your code as it is, and compares your own tests before and after.
 
 ---
 
@@ -919,6 +921,12 @@ dotnet add package Mapsicle.DependencyInjection
 
 # Compile-time mappers for pairs you declare (optional, analyzer only)
 dotnet add package Mapsicle.SourceGen
+
+# Keep code written for AutoMapper 9 to 14, change only the package (optional)
+dotnet add package Mapsicle.Compat
+
+# The command that moves a codebase off AutoMapper (a tool, nothing references it)
+dotnet tool install --global Mapsicle.Migrate
 ```
 
 ---

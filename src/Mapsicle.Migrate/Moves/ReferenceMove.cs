@@ -32,7 +32,8 @@ internal sealed class ReferenceMove(Workspace workspace, PackageMap map, Migrati
             .SelectMany(f => f.PackageItems())
             .Where(i => i.Kind != PackageItemKind.CentralVersion && i.Operation == "include" && i.Condition.Length == 0)
             .SelectMany(i => i.Ids)
-            .Select(id => map.Ids.Contains(id) ? map[id].Id : id)
+            .Select(id => map.Ids.Contains(id) ? map[id]?.Id : id)
+            .OfType<string>()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
@@ -44,7 +45,7 @@ internal sealed class ReferenceMove(Workspace workspace, PackageMap map, Migrati
 
     private void MoveItems(MsBuildFile file, List<PackageItem> items, HashSet<string> inherited)
     {
-        var affected = items.Where(i => i.Names(map.Ids)).ToList();
+        var affected = items.Where(Replaced).ToList();
         // What is already in the file counts first, so a second run and a half-moved file both end
         // with one reference.
         var present = items.Where(i => !affected.Contains(i))
@@ -61,14 +62,16 @@ internal sealed class ReferenceMove(Workspace workspace, PackageMap map, Migrati
                     kept.Add(id);
                     continue;
                 }
-                var target = map[id].Id.ToLowerInvariant();
+                if (map[id] is not { } replacement)
+                    continue;
+                var target = replacement.Id.ToLowerInvariant();
                 var covered = present.Contains((target, item.Operation, item.Condition))
                     || present.Contains((target, item.Operation, ""))
                     || (item.Operation == "include" && inherited.Contains(target));
                 if (!covered)
                 {
                     present.Add((target, item.Operation, item.Condition));
-                    kept.Add(map[id].Id);
+                    kept.Add(replacement.Id);
                 }
             }
             if (kept.Count == 0)
@@ -78,11 +81,26 @@ internal sealed class ReferenceMove(Workspace workspace, PackageMap map, Migrati
         }
     }
 
+    /// <summary>
+    /// Whether this item names an old package on a version that moves. One file can hold a free
+    /// version and a charged one under two conditions, and only the second is rewritten.
+    /// </summary>
+    private bool Replaced(PackageItem item)
+    {
+        if (!item.Names(map.Ids))
+            return false;
+        if ((item.RawVersionOverride ?? item.RawVersion) is not { } raw)
+            return true;
+        var versions = workspace.Properties.Expand(raw).Select(PackageVersionNumber.Lowest).ToList();
+        return versions.Count == 0 || versions.Any(map.Applies);
+    }
+
     private void Remove(PackageItem item)
     {
         FreeProperties(item);
         item.File.Edits.RemoveLines(item.File.Text, item.Element.Start, item.Element.End);
-        Moved(item, $"{Describe(item)} removed, already covered by {Targets(item)}");
+        var targets = string.Join(" and ", item.Ids.Where(map.Ids.Contains).Select(id => map[id]?.Id).OfType<string>().Distinct());
+        Moved(item, targets.Length == 0 ? $"{Describe(item)} is removed, nothing uses it" : $"{Describe(item)} is removed, already covered by {targets}");
     }
 
     private void Rewrite(PackageItem item, List<string> ids)
@@ -93,13 +111,28 @@ internal sealed class ReferenceMove(Workspace workspace, PackageMap map, Migrati
         if (id.Value != value)
             item.File.Edits.Replace(id.ValueStart, id.ValueEnd, value);
 
-        var version = map[item.Ids.First(map.Ids.Contains)].Version;
+        var version = map[item.Ids.First(map.Ids.Contains)]!.Version;
+        var bare = item.RawVersion is null && item.RawVersionOverride is null;
+        if (id.Value == value && bare)
+            return;
         FreeProperties(item);
         SetMetadata(item, "Version", version);
         SetMetadata(item, "VersionOverride", version);
-        var shown = item.RawVersion is null && item.RawVersionOverride is null ? value : $"{value} {version}";
-        Moved(item, $"{from} is now {shown}");
+        var addVersion = bare && NeedsVersion(item);
+        if (addVersion)
+            item.File.Edits.Insert(id.End, $" Version=\"{version}\"");
+        var shown = bare && !addVersion ? value : $"{value} {version}";
+        Moved(item, $"{from} becomes {shown}");
     }
+
+    /// <summary>
+    /// A reference without a version, in a codebase without central versions, took the version another
+    /// project asked for. The new package needs one written down.
+    /// </summary>
+    private bool NeedsVersion(PackageItem item)
+        => item.Kind == PackageItemKind.Reference && item.Operation == "include"
+            && workspace.Projects.Where(p => p.Files.Contains(item.File)).ToList() is { Count: > 0 } readers
+            && readers.All(p => !PackageUse.IsCentrallyManaged(p) && item.Ids.Where(map.Ids.Contains).All(id => PackageUse.Versions(workspace, p, item, id).Count == 0));
 
     private static void SetMetadata(PackageItem item, string name, string value)
     {
@@ -117,7 +150,7 @@ internal sealed class ReferenceMove(Workspace workspace, PackageMap map, Migrati
     private void MoveCentralVersions(MsBuildFile file, IReadOnlySet<Project> moving, IReadOnlySet<Project> staying)
     {
         var items = file.PackageItems().Where(i => i.Kind == PackageItemKind.CentralVersion).ToList();
-        var affected = items.Where(i => i.Names(map.Ids)).ToList();
+        var affected = items.Where(Replaced).ToList();
         if (affected.Count == 0)
             return;
         if (!moving.Any(p => p.Files.Contains(file)))
@@ -126,7 +159,8 @@ internal sealed class ReferenceMove(Workspace workspace, PackageMap map, Migrati
                 report.Add(map.Library, FindingKind.LeftAlone, Where(item), $"{Describe(item)} is a central version no moved project uses");
             return;
         }
-        if (!staying.Any(p => p.Files.Contains(file)))
+        // With the same id on both sides there is no second entry to add, one version serves everyone.
+        if (map.KeepsIds || !staying.Any(p => p.Files.Contains(file)))
         {
             MoveItems(file, items, []);
             return;
@@ -135,7 +169,7 @@ internal sealed class ReferenceMove(Workspace workspace, PackageMap map, Migrati
         // A project that could not move still needs the old version, so the new one goes beside it.
         foreach (var group in affected.GroupBy(i => (Target: map[i.Ids.First(map.Ids.Contains)], i.Condition)))
         {
-            if (group.Key.Target is var target && items.Any(i => i.Ids.Contains(target.Id, StringComparer.OrdinalIgnoreCase)))
+            if (group.Key.Target is not { } target || items.Any(i => i.Ids.Contains(target.Id, StringComparer.OrdinalIgnoreCase)))
                 continue;
             var item = group.Last();
             var text = file.Text;
@@ -143,7 +177,7 @@ internal sealed class ReferenceMove(Workspace workspace, PackageMap map, Migrati
             var indent = text[lineStart..item.Element.Start];
             var separator = indent.Trim().Length == 0 ? file.File.NewLine + indent : "";
             file.Edits.Insert(item.Element.End, $"{separator}<{item.Element.Name} Include=\"{target.Id}\" Version=\"{target.Version}\" />");
-            Moved(item, $"{target.Id} {target.Version} added beside {Describe(item)}, which a project that was not moved still uses");
+            Moved(item, $"{target.Id} {target.Version} is added beside {Describe(item)}, which a project that was not moved still uses");
         }
     }
 
@@ -167,15 +201,12 @@ internal sealed class ReferenceMove(Workspace workspace, PackageMap map, Migrati
                 var file = definition.File;
                 file.Edits.RemoveLines(file.Text, definition.Element.Start, definition.Element.End);
                 report.Add(map.Library, FindingKind.Moved, $"{workspace.Relative(file.Path)}:{Line(file, definition.Element)}",
-                    $"property {definition.Element.Name} removed, nothing reads it any more");
+                    $"property {definition.Element.Name} is removed, nothing reads it any more");
             }
         }
     }
 
     private void Moved(PackageItem item, string what) => report.Add(map.Library, FindingKind.Moved, Where(item), what);
-
-    private string Targets(PackageItem item)
-        => string.Join(" and ", item.Ids.Where(map.Ids.Contains).Select(id => map[id].Id).Distinct());
 
     public string Where(PackageItem item) => $"{workspace.Relative(item.File.Path)}:{Line(item.File, item.Element)}";
 

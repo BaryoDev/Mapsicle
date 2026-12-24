@@ -2,6 +2,7 @@
 """Runs public projects' own tests before and after the move. See README.md."""
 import argparse
 import datetime
+import fcntl
 import hashlib
 import json
 import os
@@ -23,7 +24,7 @@ from lablib import mirror, paths, sandbox, source, toolchain, verdict  # noqa: E
 from lablib.project import Project, Unusable  # noqa: E402
 
 GREEN, PARTLY, NOT_USABLE = "green", "partly green", "not usable"
-SHARED_LIMIT = 18 * 1024 ** 3
+SHARED_LIMIT = 8 * 1024 ** 3
 START_FLOOR = 10 * 1024 ** 3
 
 
@@ -40,20 +41,39 @@ class Shared:
         self.server = mirror.start(self.socket, self.store)
         self.gate = threading.Condition()
         self.running, self.finished = 0, 0
+        self.in_use = open(paths.scratch("mirror", "in-use"), "w")
 
     def enter(self):
         with self.gate:
             while shutil.disk_usage(paths.SCRATCH).free < START_FLOOR and self.running:
                 self.gate.wait(30)
+            if not self.running:
+                self._trim_when_large()
+                fcntl.flock(self.in_use, fcntl.LOCK_SH)
             self.running += 1
 
     def leave(self):
         with self.gate:
             self.running -= 1
             self.finished += 1
-            if self.finished % 10 == 0:
-                self.store.drop_downloads()
+            if not self.running:
+                fcntl.flock(self.in_use, fcntl.LOCK_UN)
             self.gate.notify_all()
+
+    def pause_to_trim(self):
+        """With several workers there is always one running, so now and then they wait for each other."""
+        return self.finished % 10 == 0 and sandbox.folder_size(self.store.root) > SHARED_LIMIT
+
+    def _trim_when_large(self):
+        if self.finished % 5 or sandbox.folder_size(self.store.root) < SHARED_LIMIT:
+            return
+        try:
+            fcntl.flock(self.in_use, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return  # another run is using the packages
+        self.store.drop_downloads(older_than=0)
+        self.trim()
+        fcntl.flock(self.in_use, fcntl.LOCK_UN)
 
     def used(self, libraries):
         for library in libraries:
@@ -79,6 +99,7 @@ class Shared:
     def close(self):
         self.server.shutdown()
         self.server.server_close()
+        self.in_use.close()
         os.unlink(self.socket)
 
 
@@ -95,6 +116,10 @@ class Results:
             return []
         with open(self.path) as lines:
             return [json.loads(line) for line in lines if line.strip()]
+
+    def latest(self):
+        """The newest answer for each project. A moves file also keeps the older ones, one per version tried."""
+        return {(r["repo"], r["sha"]): r for r in self.load()}
 
     def add(self, record):
         with self.lock, open(self.path, "a") as sink:
@@ -203,7 +228,7 @@ def baseline_one(shared, record, results):
             result["notBuiltError"] = verdict.classify("build", output)[1]
         first, runs = project.test(built, "1")
         built = keep_finished(result, built, first, runs)
-        result["testProjects"] = [{**t, **{k: runs[t["project"]][k] for k in ("passed", "failed", "skipped")}} for t in built]
+        result["testProjects"] = [{**{k: v for k, v in t.items() if k != "dropIn"}, **{k: runs[t["project"]][k] for k in ("passed", "failed", "skipped")}} for t in built]
         second, runs = project.test(built, "2")
         built = keep_finished(result, built, second, runs)
         if len(built) < len(result["testProjects"]):
@@ -308,7 +333,7 @@ class Mover:
                 os.system("chmod -R a+rX '%s'" % self.folder)
         self.name = "%s sha256:%s" % (os.path.basename(arguments.tool), digest)
         self.command = ["dotnet", "/mover/%s/%s" % (os.path.dirname(settings), entry), "{path}", "--no-verify",
-                        "--allow-dirty", "--offline", "--package-version", "{version}", "--report", "{report}"]
+                        "--allow-dirty", "--source", mirror.BASE + "/v3/index.json", "--package-version", "{version}", "--report", "{report}"]
 
     def fill(self):
         values = {"{path}": "/work/repo", "{version}": self.version, "{report}": "/results/report.json"}
@@ -342,7 +367,8 @@ def move_steps(shared, record, before, names, mover, control, project, result):
     overrides, project.mounts.extra = project.mounts.extra, []
     if mover.folder:
         project.mounts.extra = [(mover.folder, "/mover")]
-    moved, output = project._step("move", mover.fill(), sandbox.Limits(seconds=600))
+    # It looks up what packages depend on, and here the mirror is nuget.org.
+    moved, output = project._step("move", mover.fill(), sandbox.Limits(seconds=600), network="mirror")
     result["exit"] = moved.exit
     try:
         report = json.loads(sandbox.read_untrusted(project.host["results"], "report.json", 20_000_000))
@@ -361,6 +387,7 @@ def move_steps(shared, record, before, names, mover, control, project, result):
     project.mounts.extra = overrides
     project.prepare(tests, before["sdk"])
     ready = project.restore(tests)
+    result["dropIn"] = sorted({t["dropIn"] for t in ready if t["dropIn"]})
     missing = [t for t in tests if t not in {r["project"] for r in ready}]
     if missing:
         with_error = open(os.path.join(project.host["logs"], sorted(os.listdir(project.host["logs"]))[-1]), errors="replace")
@@ -382,6 +409,8 @@ def move_steps(shared, record, before, names, mover, control, project, result):
     if remaining and not control:
         result["autoMapperStillThere"] = remaining
         raise Unusable("move", "move: AutoMapper is still a dependency", ", ".join(remaining))
+    if not control and mover.version not in result["dropIn"]:
+        raise Unusable("move", "move: the tests do not use the drop-in", ", ".join(result["dropIn"]) or "it is not a dependency")
     result["status"] = "passed"
 
 
@@ -425,12 +454,10 @@ def drive(shared, records, workers, work, finished):
                 shared.leave()
             if finished(result):
                 stop.set()
-            if shared.finished % 25 == 0 and trimming.acquire(blocking=False):
+            if shared.pause_to_trim() and trimming.acquire(blocking=False):
                 try:
-                    if sandbox.folder_size(shared.store.shared) > SHARED_LIMIT:
-                        with shared.gate:
-                            shared.gate.wait_for(lambda: shared.running == 0)
-                        shared.trim()
+                    with shared.gate:
+                        shared.gate.wait_for(lambda: shared.running == 0)
                 finally:
                     trimming.release()
 
@@ -447,10 +474,14 @@ def say(result):
         counts.get("passed", 0), counts.get("failed", 0), result["seconds"]["total"]), flush=True)
 
 
+def forget_failures(results, pattern):
+    if pattern:
+        results.drop(lambda r: r["reason"] and re.search(pattern, "%s %s" % (r["reason"], r["error"])))
+
+
 def baseline(arguments):
     results = Results(arguments.results, "baseline")
-    if arguments.retry:
-        results.drop(lambda r: r["status"] == NOT_USABLE and re.search(arguments.retry, "%s %s" % (r["reason"], r["error"])))
+    forget_failures(results, arguments.retry)
     known = results.load()
     done = {(r["repo"], r["sha"]) for r in known}
     greens = sum(r["status"] == GREEN for r in known)
@@ -472,12 +503,22 @@ def baseline(arguments):
         shared.close()
 
 
+def already_moved(results, version, resample):
+    """With a new version, what failed is tried again, and so are the passes that were checked longest ago."""
+    latest = results.latest()
+    old_passes = sorted((k for k, r in latest.items() if r["status"] == "passed" and r["packageVersion"] != version),
+                        key=lambda k: latest[k]["finished"])
+    again = {k for k, r in latest.items() if r["status"] != "passed" and r["packageVersion"] != version}
+    return set(latest) - again - set(old_passes[:resample])
+
+
 def move(arguments):
     mover = Mover(arguments)
     kind = "sabotage" if arguments.sabotage else "control" if arguments.control else "move"
     results = Results(arguments.results, kind if not arguments.label else "%s-%s" % (kind, arguments.label))
+    forget_failures(results, arguments.retry)
     before = {(r["repo"], r["sha"]): r for r in Results(arguments.results, "baseline").load()}
-    done = {(r["repo"], r["sha"]) for r in results.load()}
+    done = already_moved(results, mover.version, arguments.resample)
     wanted = (GREEN,) if arguments.green_only else (GREEN, PARTLY)
     records = [r for r in slice_of(load_list(arguments.list), arguments) if (r["repo"], r["sha"]) not in done
                and before.get((r["repo"], r["sha"]), {}).get("status") in wanted]
@@ -509,15 +550,19 @@ def merge(arguments):
     names = sorted({n for folder in arguments.folders for n in os.listdir(folder) if n.endswith(".jsonl")})
     for name in names:
         target = Results(arguments.results, name[:-len(".jsonl")])
-        joined = {(r["repo"], r["sha"]): (r, arguments.results) for r in target.load()}
+
+        def key(r):
+            return r["repo"], r["sha"], r.get("packageVersion"), r.get("commit")
+
+        joined = {key(r): (r, arguments.results) for r in target.load()}
         for folder in arguments.folders:
             for record in Results(folder, target.name).load():
-                known = joined.setdefault((record["repo"], record["sha"]), (record, folder))[0]
+                known = joined.setdefault(key(record), (record, folder))[0]
                 if known["status"] != record["status"]:
                     conflicts += 1
                     print("%s: %s is %s here and %s in %s, kept the first" % (
                         name, record["repo"], known["status"], record["status"], folder))
-        rows = sorted(joined.values(), key=lambda pair: pair[0]["index"])
+        rows = sorted(joined.values(), key=lambda pair: (pair[0]["index"], pair[0]["finished"]))
         if target.name == "baseline":
             for record, folder in rows:
                 source_file = Results(folder, "baseline").names_file(record)
@@ -532,6 +577,23 @@ def merge(arguments):
         raise SystemExit("%d projects had different answers on different machines, listed above" % conflicts)
 
 
+def headline(folder):
+    """How many passed, and of those, how many have tests that would have noticed a broken map.
+
+    A project whose tests never call a map passes whatever the drop-in does, so the two belong together.
+    """
+    moves, broken = Results(folder, "move").latest(), Results(folder, "sabotage").latest()
+    counts = {}
+    for status in (GREEN, PARTLY):
+        group = {k: r for k, r in moves.items() if r["before"] == status}
+        passed = [k for k, r in group.items() if r["status"] == "passed"]
+        ran = [broken[k] for k in passed if k in broken and "testsNowFailing" in broken[k]]
+        noticed = sum(bool(r["testsNowFailing"] or r["testsGone"]) for r in ran)
+        counts[status] = {"moved": len(group), "passed": len(passed), "passedAndNoticeWhenEveryMapThrows": noticed,
+                          "passedAndDoNotNotice": len(ran) - noticed, "passedAndNotCheckedYet": len(passed) - len(ran)}
+    return counts
+
+
 def summary(arguments):
     before = Results(arguments.results, "baseline").load()
     tried = {r["index"] for r in before}
@@ -541,11 +603,13 @@ def summary(arguments):
     if not arguments.totals_only:
         text["notUsableReasons"] = dict(Counter(r["reason"] for r in before if r["status"] == NOT_USABLE).most_common())
     text["testsPassingBefore"] = {s: sum(r.get("passedInBoth", 0) for r in before if r["status"] == s) for s in (GREEN, PARTLY)}
+    text["headline"] = headline(arguments.results)
     for name in sorted(os.listdir(arguments.results)):
         match = re.fullmatch(r"((move|control|sabotage)(-.*)?)\.jsonl", name)
         if not match:
             continue
-        rows = Results(arguments.results, match.group(1)).load()
+        history = Results(arguments.results, match.group(1))
+        rows = list(history.latest().values())
         section = {}
         for status in (GREEN, PARTLY):
             group = [r for r in rows if r["before"] == status]
@@ -554,6 +618,9 @@ def summary(arguments):
             if match.group(2) == "sabotage":
                 section[status]["testsNoticed"] = sum(bool(r.get("testsNowFailing") or r.get("testsGone")) for r in group)
         section["mover"] = sorted({"%s, package %s" % (r["mover"], r["packageVersion"]) for r in rows})
+        passed_once = {(r["repo"], r["sha"]) for r in history.load() if r["status"] == "passed"}
+        worse = [r["repo"] for r in rows if r["status"] != "passed" and (r["repo"], r["sha"]) in passed_once]
+        section["passedWithAnOlderVersionAndFailNow"] = len(worse) if arguments.totals_only else worse
         if not arguments.totals_only:
             section["failureReasons"] = dict(Counter(r["reason"] for r in rows if r["status"] != "passed").most_common())
             section["failures"] = [{k: r[k] for k in ("repo", "before", "reason", "error")} for r in rows if r["status"] != "passed"]
@@ -585,9 +652,9 @@ def main():
         command.add_argument("--limit", type=int, default=0, help="stop after this many projects")
         command.add_argument("--start", type=int, default=0, help="first position in the list, from 0")
         command.add_argument("--count", type=int, default=0, help="how many positions from there, 0 for the rest")
+        command.add_argument("--retry", help="forget projects that failed for a reason matching this, and try them again")
         if name == "baseline":
             command.add_argument("--stop-at-green", type=int, default=0)
-            command.add_argument("--retry", help="forget unusable projects whose reason matches, and try them again")
             continue
         command.add_argument("--tool", help="the migration command's package, a .nupkg file")
         command.add_argument("--feed", help="folder with our own unpublished packages")
@@ -596,6 +663,8 @@ def main():
         command.add_argument("--mover-dir", help="folder that command needs, mounted at /mover")
         command.add_argument("--control", action="store_true", help="the mover changes nothing, so AutoMapper may stay")
         command.add_argument("--sabotage", action="store_true", help="use the <version>-sabotage packages, whose maps throw")
+        command.add_argument("--resample", type=int, default=0,
+                             help="also repeat this many projects that passed with an older version")
         command.add_argument("--green-only", action="store_true")
         command.add_argument("--label", default="", help="keeps this run's results apart")
     add("merge", merge).add_argument("folders", nargs="+", help="result folders from other machines")

@@ -20,7 +20,10 @@ sys.path.insert(0, os.path.dirname(HERE))
 
 from lablib import mirror, paths, sandbox, toolchain  # noqa: E402
 
-PROXY_PORT = int(re.search(r":(\d+)", os.environ.get("HTTPS_PROXY", ":0").split("//")[-1]).group(1))
+PROXY = re.search(r":(\d+)/?$", os.environ.get("HTTPS_PROXY", ""))
+PROXY_PORT = int(PROXY.group(1)) if PROXY else None
+NO_PROXY = """HTTPS_PROXY is not set, so there is no proxy to try to reach and the proof would say nothing about it.
+Run this as root without sudo, which clears the variable, or with sudo --preserve-env=HTTPS_PROXY."""
 
 
 def read(path):
@@ -31,6 +34,8 @@ def read(path):
 class SandboxTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if PROXY_PORT is None:
+            raise RuntimeError(NO_PROXY)
         paths.prepare()
         cls.store = mirror.Store(paths.scratch("mirror"))
         cls.dotnet = toolchain.build(paths.scratch("dotnet"), cls.store)
@@ -253,4 +258,6 @@ print(made)
 
 
 if __name__ == "__main__":
+    if PROXY_PORT is None:
+        sys.exit(NO_PROXY)
     unittest.main(verbosity=2)

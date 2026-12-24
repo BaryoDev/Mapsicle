@@ -16,6 +16,9 @@ internal sealed class Project(MsBuildFile file, string name)
     public List<Project> References { get; } = [];
     public bool HasPackagesConfig { get; set; }
 
+    /// <summary>What the last restore wrote for this project, or null when it was never restored.</summary>
+    public string? AssetsFile { get; set; }
+
     public IEnumerable<PackageItem> PackageItems() => Files.SelectMany(f => f.PackageItems());
 
     /// <summary>The project and every project it references, directly or not.</summary>

@@ -26,24 +26,36 @@ internal sealed class PackageGraph : IDisposable
 
     private readonly ConcurrentDictionary<string, Task<IReadOnlyList<(string Id, string Version)>?>> _dependencies = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _slots = new(8);
-    private readonly HttpClient? _http;
-    private readonly string _packages;
+    private readonly List<string> _packages;
     private readonly string? _localFeed;
+    private readonly PackageFeeds? _feeds;
 
-    public PackageGraph(bool offline, string? packagesFolder = null, string? localFeed = null)
+    /// <param name="offline">Whether only what is on this machine may be read.</param>
+    /// <param name="packagesFolder">The package folder to read in place of the machine's own.</param>
+    /// <param name="source">An extra feed, as a folder or as the URL of a v3 service index.</param>
+    /// <param name="fallbackFolders">Further package folders a restore on this machine used.</param>
+    public PackageGraph(bool offline, string? packagesFolder = null, string? source = null, IEnumerable<string>? fallbackFolders = null)
     {
-        _packages = packagesFolder
-            ?? Environment.GetEnvironmentVariable("NUGET_PACKAGES")
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
-        _localFeed = localFeed is not null && Directory.Exists(localFeed) ? localFeed : null;
-        _http = offline ? null : new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        _packages =
+        [
+            packagesFolder
+                ?? Environment.GetEnvironmentVariable("NUGET_PACKAGES")
+                ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages"),
+            .. (Environment.GetEnvironmentVariable("NUGET_FALLBACK_PACKAGES") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries),
+            .. fallbackFolders ?? [],
+        ];
+        _localFeed = source is not null && Directory.Exists(source) ? source : null;
+        _feeds = offline ? null : new PackageFeeds(_localFeed is null ? source : null);
     }
+
+    /// <summary>Why the extra feed cannot be used, or null when it can or there is none.</summary>
+    public async Task<string?> FeedProblemAsync() => _feeds is null ? null : await _feeds.ProblemAsync();
 
     /// <summary>
     /// The path from a package to one of <paramref name="targets"/>, or null when it does not reach
     /// any. Unknown when a nuspec on the way could not be read.
     /// </summary>
-    public async Task<DependenceAnswer> DependsOnAsync(string id, string? version, IReadOnlySet<string> targets)
+    public async Task<DependenceAnswer> DependsOnAsync(string id, string? version, IReadOnlySet<string> targets, Func<string, Version?, bool> counts)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var level = new List<(string Id, string Version, string Path)> { (id, PackageVersionText(version), id) };
@@ -63,7 +75,7 @@ internal sealed class PackageGraph : IDisposable
                 foreach (var dependency in dependencies)
                 {
                     var path = $"{asked[i].Path} -> {dependency.Id}";
-                    if (targets.Contains(dependency.Id))
+                    if (targets.Contains(dependency.Id) && counts(dependency.Id, PackageVersionNumber.Lowest(dependency.Version)))
                         return new DependenceAnswer(Dependence.Yes, path);
                     if (!Skipped(dependency.Id))
                         level.Add((dependency.Id, dependency.Version, path));
@@ -73,16 +85,23 @@ internal sealed class PackageGraph : IDisposable
         return new DependenceAnswer(unknown ? Dependence.Unknown : Dependence.No, null);
     }
 
+    /// <summary>The newest release of a package when it no longer brings the targets, so that upgrading it is a way out.</summary>
+    public async Task<string?> NewestWithoutAsync(string id, IReadOnlySet<string> targets, Func<string, Version?, bool> counts)
+    {
+        if (_feeds is null || await _feeds.NewestAsync(id.ToLowerInvariant()) is not { } newest)
+            return null;
+        return (await DependsOnAsync(id, newest, targets, counts)).Result == Dependence.No ? newest : null;
+    }
+
     public static bool Skipped(string id) => SkippedPrefixes.Any(p => id.StartsWith(p, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// The packages the last restore resolved that depend on one of <paramref name="targets"/>, from
     /// obj/project.assets.json. Null when the project was never restored.
     /// </summary>
-    public static IReadOnlyList<(string Id, string DependsOn)>? FromAssets(Project project, IReadOnlySet<string> targets)
+    public static IReadOnlyList<(string Id, string DependsOn)>? FromAssets(Project project, IReadOnlySet<string> targets, Func<string, Version?, bool> counts)
     {
-        var path = System.IO.Path.Combine(project.File.Directory, "obj", "project.assets.json");
-        if (!File.Exists(path))
+        if (project.AssetsFile is not { } path)
             return null;
         try
         {
@@ -99,7 +118,9 @@ internal sealed class PackageGraph : IDisposable
                     var libraryId = library.Name.Split('/')[0];
                     foreach (var dependency in dependencies.EnumerateObject())
                     {
-                        if (targets.Contains(dependency.Name) && !targets.Contains(libraryId) && !found.Contains((libraryId, dependency.Name)))
+                        if (targets.Contains(dependency.Name) && !targets.Contains(libraryId)
+                            && counts(dependency.Name, PackageVersionNumber.Lowest(dependency.Value.GetString()))
+                            && !found.Contains((libraryId, dependency.Name)))
                             found.Add((libraryId, dependency.Name));
                     }
                 }
@@ -109,6 +130,24 @@ internal sealed class PackageGraph : IDisposable
         catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException)
         {
             return null;
+        }
+    }
+
+    /// <summary>The package folders a restore wrote down, the fallback ones included.</summary>
+    public static IEnumerable<string> PackageFolders(Project project)
+    {
+        if (project.AssetsFile is not { } path)
+            return [];
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllBytes(path));
+            return document.RootElement.TryGetProperty("packageFolders", out var folders)
+                ? folders.EnumerateObject().Select(f => f.Name).ToList()
+                : [];
+        }
+        catch (Exception error) when (error is JsonException or InvalidOperationException)
+        {
+            return [];
         }
     }
 
@@ -128,7 +167,7 @@ internal sealed class PackageGraph : IDisposable
         await _slots.WaitAsync();
         try
         {
-            return ReadLocal(id, version) ?? await ReadFeedAsync(id, version);
+            return ReadLocal(id, version) ?? (_feeds is null ? null : await _feeds.NuspecAsync(id, version) is { } nuspec ? Parse(nuspec) : null);
         }
         finally
         {
@@ -138,13 +177,9 @@ internal sealed class PackageGraph : IDisposable
 
     private List<(string, string)>? ReadLocal(string id, string version)
     {
-        var folder = System.IO.Path.Combine(_packages, id);
-        if (Directory.Exists(folder))
-        {
-            var exact = System.IO.Path.Combine(folder, version, id + ".nuspec");
-            if (version.Length > 0 && File.Exists(exact))
-                return ParseNuspec(File.ReadAllText(exact));
-        }
+        var exact = version.Length == 0 ? null : _packages.Select(f => System.IO.Path.Combine(f, id, version, id + ".nuspec")).FirstOrDefault(File.Exists);
+        if (exact is not null)
+            return ParseNuspec(File.ReadAllText(exact));
         if (_localFeed is null)
             return null;
         var package = Directory.EnumerateFiles(_localFeed, "*.nupkg")
@@ -159,33 +194,16 @@ internal sealed class PackageGraph : IDisposable
         return ParseNuspec(reader.ReadToEnd());
     }
 
-    private async Task<IReadOnlyList<(string, string)>?> ReadFeedAsync(string id, string version)
+    private static List<(string, string)>? Parse(string nuspec)
     {
-        if (_http is null)
-            return null;
         try
         {
-            var resolved = await ResolveAsync(id, version);
-            if (resolved is null)
-                return null;
-            var nuspec = await _http.GetStringAsync($"https://api.nuget.org/v3-flatcontainer/{id}/{resolved}/{id}.nuspec");
             return ParseNuspec(nuspec);
         }
-        catch (Exception error) when (error is HttpRequestException or TaskCanceledException or XmlSyntaxException or JsonException)
+        catch (XmlSyntaxException)
         {
             return null;
         }
-    }
-
-    private async Task<string?> ResolveAsync(string id, string version)
-    {
-        if (version.Length > 0 && !version.Contains('*') && version.Count(c => c == '.') >= 2)
-            return version;
-        var index = await _http!.GetStringAsync($"https://api.nuget.org/v3-flatcontainer/{id}/index.json");
-        using var document = JsonDocument.Parse(index);
-        var versions = document.RootElement.GetProperty("versions").EnumerateArray().Select(v => v.GetString()!).ToList();
-        var prefix = version.TrimEnd('*').TrimEnd('.');
-        return versions.LastOrDefault(v => !v.Contains('-') && (prefix.Length == 0 || v == prefix || v.StartsWith(prefix + ".", StringComparison.Ordinal)));
     }
 
     internal static List<(string, string)> ParseNuspec(string text)
@@ -197,7 +215,7 @@ internal sealed class PackageGraph : IDisposable
 
     public void Dispose()
     {
-        _http?.Dispose();
+        _feeds?.Dispose();
         _slots.Dispose();
     }
 }

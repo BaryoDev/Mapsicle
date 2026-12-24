@@ -9,8 +9,12 @@ Ubuntu 24.04, x86-64, root. Everything else is installed by the script, which en
 sandbox holds on this machine. Do not run projects on a machine where it fails.
 
 ```bash
-sudo compat-lab/setup.sh
+compat-lab/setup.sh                                      # when you are root already
+sudo --preserve-env=HTTPS_PROXY compat-lab/setup.sh      # otherwise
 ```
+
+Plain `sudo` clears `HTTPS_PROXY`. The proof needs it to know which port a project must not reach, and stops
+with a message when it is missing.
 
 ## Run
 
@@ -18,12 +22,12 @@ sudo compat-lab/setup.sh
 # 1. Before the move. Carries on where it stopped. Two workers suit 4 cores.
 python3 compat-lab/run.py baseline --list compat-lab/open/candidates.json --workers 2 --stop-at-green 350
 
-# 2. Pack the command and the drop-in into one folder.
-dotnet pack src/Mapsicle.Migrate -c Release -o /tmp/feed
-dotnet pack src/<drop-in> -c Release -o /tmp/feed
+# 2. Pack the drop-in, the core and the command into a folder, under a version that was never published.
+compat-lab/pack.sh /tmp/feed 3.0.0-lab.1
 
 # 3. After the move.
-python3 compat-lab/run.py move --tool /tmp/feed/Mapsicle.Migrate.<v>.nupkg --feed /tmp/feed --package-version <v>
+python3 compat-lab/run.py move --tool /tmp/feed/Mapsicle.Migrate.3.0.0-lab.1.nupkg --feed /tmp/feed \
+    --package-version 3.0.0-lab.1
 
 # 4. Counts and every failure, in results/open/summary.json.
 python3 compat-lab/run.py summary
@@ -32,10 +36,18 @@ python3 compat-lab/run.py summary
 `--results <folder>` puts results elsewhere, which is how the sealed list is run: give `--list` and
 `--results` folders outside the repository, and `summary --totals-only` prints counts that name no project
 and no error. `--label <name>` keeps the results of one version of the command apart from another's.
-`baseline --retry <regex>` forgets unusable projects whose reason matches and tries them again.
+`--retry <regex>` forgets projects that failed for a matching reason and tries them again.
+
+Several machines can share the list. Each takes `--start <position> --count <n>`, and
+`run.py merge <folder> ...` joins their result folders. It says so when two machines disagree about a project.
+
+With a new version of the drop-in or the command, `move` tries again what failed, and `--resample <n>` also
+repeats the passes that were checked longest ago. `move.jsonl` keeps the answer for every version tried, with
+the commits it was built from. The summary counts the newest one and names any project that used to pass.
 
 Raw logs, clones and packages are kept in `/var/tmp/compat-lab` (`COMPAT_LAB_SCRATCH` changes that). The
-sandbox account must be able to walk to it, so it cannot be under a private folder such as `/root`.
+sandbox account must be able to walk to it, so it cannot be under a private folder such as `/root`. The same
+goes for a folder given as `--mover-dir`. The checkout of this repository can be anywhere.
 
 ## Results
 
@@ -101,6 +113,6 @@ python3 compat-lab/run.py move --control --label noop --mover-dir compat-lab/tes
 ```
 
 A passing project says little if its tests never map anything. `--sabotage` moves projects to a drop-in
-whose maps always throw and counts how many projects notice. It asks for the package version with
-`-sabotage` appended, so the feed needs those packages too, and it stops with a message when they are
-missing. Results go to `sabotage.jsonl` and `testsNoticed` in the summary.
+whose maps always throw and counts how many projects notice. `pack.sh` makes that drop-in next to the real
+one, with `-sabotage` after the version, by editing a copy of the source. It stops when it cannot find what
+to edit. Results go to `sabotage.jsonl` and `testsNoticed` in the summary.

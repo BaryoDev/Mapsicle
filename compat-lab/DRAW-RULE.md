@@ -77,3 +77,12 @@ under it.
   sample of the eligible projects GitHub's search can see, not all of them.
 - The queries and counts are published with the final result rather than before it, because the
   queries plus the open list would let someone work out most of the sealed list.
+- 24 December 2026, three clarifications, made after seeing the first 50 open baselines and before
+  any sealed one. None changes the draw or what passing means.
+  1. A project whose tests pass, but where no test project that ran has AutoMapper in its
+     dependency closure, is **not usable**. The rule said what green needs and did not say where
+     such a project goes.
+  2. When one of several test projects hangs or crashes, it is set aside and named in the results,
+     and the project is **partly green** at best. When it is the only one, the project is not usable.
+  3. A project that restores more packages while it builds, as Azure Functions projects do, is
+     **not usable**. The build has no network, and the read-only package mirror stays off for it.

@@ -1,0 +1,105 @@
+{
+  "candidatesTried": 90,
+  "triedFromTheTopWithoutAGap": 89,
+  "baseline": {
+    "not usable": 41,
+    "green": 28,
+    "partly green": 21
+  },
+  "notUsableReasons": {
+    "test: AutoMapper is not in any test project that ran": 14,
+    "build: code does not compile": 10,
+    "test: no test ran": 9,
+    "test: no test passes": 4,
+    "test: windows only": 2,
+    "restore: package needs a private or missing feed": 1,
+    "build: package needs a private or missing feed": 1
+  },
+  "testsPassingBefore": {
+    "green": 1054,
+    "partly green": 1680
+  },
+  "headline": {
+    "green": {
+      "moved": 28,
+      "passed": 28,
+      "passedAndNoticeWhenEveryMapThrows": 1,
+      "passedAndDoNotNotice": 1,
+      "passedAndNotCheckedYet": 26
+    },
+    "partly green": {
+      "moved": 6,
+      "passed": 5,
+      "passedAndNoticeWhenEveryMapThrows": 0,
+      "passedAndDoNotNotice": 2,
+      "passedAndNotCheckedYet": 3
+    }
+  },
+  "move": {
+    "green": {
+      "moved": 28,
+      "passed": 28,
+      "notTriedYet": 0
+    },
+    "partly green": {
+      "moved": 6,
+      "passed": 5,
+      "failed": 1,
+      "notTriedYet": 15
+    },
+    "mover": [
+      "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1",
+      "Mapsicle.Migrate.2.7.0-lab.2.nupkg sha256:52d5cb82a56f, package 2.7.0-lab.2"
+    ],
+    "passedWithAnOlderVersionAndFailNow": [],
+    "failureReasons": {
+      "build: code does not compile": 1
+    },
+    "failures": [
+      {
+        "repo": "vimalshan/erpService",
+        "before": "partly green",
+        "reason": "build: code does not compile",
+        "error": "src/Services/adminServices/stationeryServices/src/Stationery.Application/Common/Behaviors/LoggingBehavior.cs(2,28): error CS0234: The type or namespace name 'Logging' does not exist in the namespace 'Microsoft.Extensions' (are you missing an assembly reference?)"
+      }
+    ]
+  },
+  "sabotage": {
+    "green": {
+      "moved": 2,
+      "failed": 1,
+      "passed": 1,
+      "notTriedYet": 26,
+      "testsNoticed": 1
+    },
+    "partly green": {
+      "moved": 3,
+      "passed": 2,
+      "failed": 1,
+      "notTriedYet": 18,
+      "testsNoticed": 0
+    },
+    "mover": [
+      "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1-sabotage"
+    ],
+    "passedWithAnOlderVersionAndFailNow": [],
+    "failureReasons": {
+      "test: tests that passed now fail": 1,
+      "move: refused part of it": 1
+    },
+    "failures": [
+      {
+        "repo": "sminerport/eCommerceSolution.UsersService",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "UsersUnitTests/UsersUnitTests.csproj::UsersUnitTests.UsersServiceTests.GetUserByUserID_ReturnsDto"
+      },
+      {
+        "repo": "vimalshan/erpService",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "src/Services/aimsServices/aimsTransactionServices/src/AimsTransactionService.Domain/AimsTransactionService.Domain.csproj: MediatR.Contracts looks like an extension of it and its dependencies could not be read, so whether it brings the old package back is not known. Restore the project or allow api.n"
+      }
+    ]
+  }
+}

@@ -11,6 +11,67 @@ The AutoMapper snippets are not compiled. They are there to show what you are mo
 the project deliberately does not reference AutoMapper outside `tests/Mapsicle.Parity.Tests` and the
 benchmarks. Treat those blocks as illustrative and the Mapsicle ones as verified.
 
+## The one command
+
+If you want AutoMapper gone and your code left as it is, there is a command for that. It replaces the
+package with a drop-in that keeps the AutoMapper namespaces and type names, so your profiles,
+`IMapper` and `ProjectTo` calls stay where they are.
+
+```bash
+dotnet tool install --global Mapsicle.Migrate
+mapsicle-migrate path/to/your/repository
+```
+
+What it does, in order:
+
+1. Reads your projects and works out the changes. It does not evaluate MSBuild to do that.
+2. Stops if you have uncommitted changes, so that git can always show and undo what it did.
+3. Runs your own tests.
+4. Makes the changes. Only the lines that name the package change. Formatting, line endings and
+   encoding are kept.
+5. Runs your tests again and compares them by name. If a test that passed before does not pass now,
+   it names the test and exits with 1. With `--rollback-on-failure` it also puts every file back.
+
+`--dry-run` prints the changes and writes nothing. `--no-verify` only edits. `--report result.md`
+writes down what happened. `--source` names your own feed, as a folder or as
+the address of its `index.json`. `--only automapper` skips the other libraries it knows, which are described
+in [moving-off-paid-libraries.md](moving-off-paid-libraries.md).
+
+Your tests are the proof, so it is as good as they are. If no test project reaches the code that would
+move, the command changes nothing unless you pass `--no-verify`.
+
+| Exit code | Meaning |
+| --: | :-- |
+| 0 | Done, or nothing to move |
+| 1 | The code does not build after the move, or a test that passed before does not pass |
+| 2 | The command line is wrong |
+| 3 | Uncommitted changes. Nothing was changed |
+| 4 | Something was refused, and the report lists it. What could move without it has moved |
+| 5 | The code did not build before the move, or no test ran. Nothing was changed |
+| 70 | The tool failed |
+
+### What it refuses
+
+It would rather leave a project alone than move half of it. Each refusal is in the report with its
+reason, and so is every project that has to stay because it shares AutoMapper types with a refused one.
+
+- **Another package that needs AutoMapper**, such as `AutoMapper.Collection`,
+  `AutoMapper.Extensions.ExpressionMapping`, `Volo.Abp.AutoMapper` or `KubernetesClient` in some
+  versions. The old package would come back next to the drop-in, and every type would exist twice.
+  When a newer release of that package no longer needs AutoMapper, the report names it.
+- **`packages.config`** and references to `AutoMapper.dll` as a file. Convert them to
+  `PackageReference` first.
+- **The static API** from before version 9, such as `Mapper.Initialize`. The report lists the calls.
+  Those versions also made maps nobody asked for, and version 9 stopped, so this is a change to look
+  at by hand.
+- **A few members of 9 and 10** that later versions took out, such as `Advanced.BeforeSeal`, and your
+  own `IObjectMapper` classes from that time. The report lists the places.
+
+Code for 9 and 10 that only names a type which moved, such as `TypePair`, gets the `using` it needs.
+
+The rest of this page is the other road: moving to Mapsicle's own API. It is more work, and it is what
+lets you delete the profiles. You can take the command first and that road later, one area at a time.
+
 ## The short version
 
 | You have | You get |

@@ -36,7 +36,8 @@ jobs:
             10.0.x
       - run: dotnet restore Mapsicle.sln
       - run: dotnet build Mapsicle.sln --configuration Release --no-restore
-      - run: dotnet test Mapsicle.sln --configuration Release --no-build --verbosity normal --logger "trx;LogFileName=test-results.trx"
+      # The tests of the migration command that restore and build whole samples have their own job.
+      - run: dotnet test Mapsicle.sln --configuration Release --no-build --verbosity normal --filter "Category!=EndToEnd" --logger "trx;LogFileName=test-results.trx"
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@v4
@@ -44,6 +45,23 @@ jobs:
           name: test-results-${{ matrix.os }}
           path: '**/TestResults/*.trx'
           retention-days: 7
+
+  migrate-end-to-end:
+    name: migration command, end to end
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      # Each test restores a sample from nuget.org, moves it with the command and runs its tests on
+      # both sides of the move.
+      - run: dotnet test tests/Mapsicle.Migrate.Tests --configuration Release --filter "Category=EndToEnd" --logger "console;verbosity=normal"
 
   format:
     name: formatting
@@ -297,7 +315,7 @@ jobs:
             8.0.x
             10.0.x
       - name: Collect coverage
-        run: dotnet test Mapsicle.sln --configuration Release -f net8.0 --collect:"XPlat Code Coverage" --results-directory ./coverage
+        run: dotnet test Mapsicle.sln --configuration Release -f net8.0 --filter "Category!=EndToEnd" --collect:"XPlat Code Coverage" --results-directory ./coverage
       - name: Fail if coverage dropped below the floor
         working-directory: ./coverage
         run: python3 ../.github/scripts/coverage-gate.py 70.0

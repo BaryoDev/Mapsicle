@@ -118,7 +118,22 @@ namespace Mapsicle.Docs.Tests
                     missing.Add($"{package} is not in the package table");
                 }
 
-                if (!Regex.IsMatch(readme, @"^dotnet add package " + Regex.Escape(package) + @"\s*$", RegexOptions.Multiline))
+                var addLine = Regex.IsMatch(readme, @"^dotnet add package " + Regex.Escape(package) + @"\s*$", RegexOptions.Multiline);
+
+                // NuGet refuses to add a tool as a reference, so that line would be a wrong instruction.
+                if (Regex.IsMatch(text, @"<PackAsTool>\s*true\s*</PackAsTool>", RegexOptions.IgnoreCase))
+                {
+                    if (addLine)
+                    {
+                        missing.Add($"{package} is a tool and the readme says to add it as a package");
+                    }
+
+                    if (!Regex.IsMatch(readme, @"^dotnet tool install --global " + Regex.Escape(package) + @"\s*$", RegexOptions.Multiline))
+                    {
+                        missing.Add($"{package} is a tool and has no tool install line");
+                    }
+                }
+                else if (!addLine)
                 {
                     missing.Add($"{package} has no install line");
                 }

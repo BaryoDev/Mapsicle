@@ -45,6 +45,9 @@ internal sealed class MigrationReport
     public required bool DryRun { get; init; }
     public string Outcome { get; set; } = "";
     public int ExitCode { get; set; }
+
+    /// <summary>Whether the changes are in the files now. False for a dry run, a stop before the move and a rollback.</summary>
+    public bool Applied { get; set; }
     public List<Finding> Findings { get; } = [];
     public List<string> ChangedFiles { get; } = [];
 

@@ -31,7 +31,7 @@ internal static partial class AssemblyNameStrings
                 void Replace(string text)
                 {
                     file.Edits.Replace(literal.SpanStart, literal.Span.End, SymbolDisplay.FormatLiteral(text, quote: true));
-                    context.Report.Add("AutoMapper", FindingKind.Moved, where, $"\"{value}\" is now \"{text}\"");
+                    context.Report.Add("AutoMapper", FindingKind.Moved, where, $"\"{value}\" becomes \"{text}\"");
                 }
             }
         }

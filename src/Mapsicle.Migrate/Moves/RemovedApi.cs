@@ -16,6 +16,9 @@ internal static class RemovedApi
     private static readonly HashSet<string> StaticOrInstance =
         ["Map", "AssertConfigurationIsValid", "Configuration", "Instance", "CreateMap"];
 
+    /// <summary>Version 8 made a map for a pair nobody configured unless these said no. Version 9 stopped, and took them out.</summary>
+    private static readonly HashSet<string> Settings = ["CreateMissingTypeMaps", "ValidateInlineMaps"];
+
     private static readonly HashSet<string> Methods = ["ResolveUsing", "ProjectUsing"];
 
     public static IEnumerable<string> Before9(MoveContext context, Project project)
@@ -33,8 +36,9 @@ internal static class RemovedApi
                     sites.Add($"{access.Expression.ToString().Split('\n')[0].Trim()}.{name} at {context.Sources.Where(file, access)}");
             }
         }
+        sites.AddRange(NewMembers.Find(context, project, Settings, _ => true));
         if (sites.Count > 0)
-            yield return $"it uses calls AutoMapper removed by version 9, which the drop-in does not have: {string.Join("; ", sites.Take(20))}{(sites.Count > 20 ? $"; and {sites.Count - 20} more" : "")}";
+            yield return $"it uses calls AutoMapper removed by version 9, which the drop-in does not have: {string.Join("; ", sites.Take(200))}{(sites.Count > 200 ? $"; and {sites.Count - 200} more" : "")}";
     }
 
     private static bool DeclaresMapperMember(SourceFile file)
