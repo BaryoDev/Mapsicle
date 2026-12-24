@@ -1,6 +1,6 @@
-using AutoMapper.Internal;
 using System;
 using System.Linq;
+using AutoMapper.Internal;
 
 namespace AutoMapper.Extensions.ExpressionMapping
 {

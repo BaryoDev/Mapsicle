@@ -8,8 +8,8 @@ using AutoMapper.QueryableExtensions;
 
 namespace AutoMapper.Extensions.ExpressionMapping.Impl
 {
-    using MemberPaths = IEnumerable<IEnumerable<MemberInfo>>;
     using IObjectDictionary = IDictionary<string, object>;
+    using MemberPaths = IEnumerable<IEnumerable<MemberInfo>>;
 
     public interface IQueryDataSourceInjection<TSource>
     {
