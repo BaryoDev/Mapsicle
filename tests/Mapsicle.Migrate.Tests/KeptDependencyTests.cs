@@ -159,6 +159,26 @@ public sealed class KeptDependencyTests : IDisposable
         Assert.Contains($"<PackageReference Include=\"{Logging}\" />", _code.Read("B/B.csproj"));
     }
 
+    [Fact]
+    public async Task TheOlderCentralSdkGetsTheVersionInItsOwnForm()
+    {
+        _code.Add("Directory.Build.targets", "<Project><Sdk Name=\"Microsoft.Build.CentralPackageVersions\" Version=\"2.1.3\" /></Project>");
+        _code.Add("Packages.props", """
+            <Project>
+              <ItemGroup>
+                <PackageReference Update="AutoMapper" Version="15.0.1" />
+              </ItemGroup>
+            </Project>
+            """);
+        _code.AddProject("A/A.csproj", "<PackageReference Include=\"AutoMapper\" />");
+        _code.Add("A/A.cs", LogsAMessage);
+
+        await _code.MoveAsync();
+
+        Assert.Contains($"\n    <PackageReference Update=\"{Logging}\" Version=\"8.0.0\" />\n  </ItemGroup>", _code.Read("Packages.props"));
+        Assert.Contains($"<PackageReference Include=\"{Logging}\" />", _code.Read("A/A.csproj"));
+    }
+
     [Theory]
     [InlineData("services.AddKeyedSingleton<A>(1);", 1)]
     [InlineData("services.AddSingleton<A>();", 0)]

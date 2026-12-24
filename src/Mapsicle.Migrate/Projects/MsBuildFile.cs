@@ -20,6 +20,9 @@ internal sealed class MsBuildFile
     public string Text => File.OriginalText;
     public string Directory => System.IO.Path.GetDirectoryName(Path)!;
 
+    /// <summary>Whether the older central versions SDK reads its versions here, as Update items.</summary>
+    public bool HoldsOlderCentralVersions { get; set; }
+
     public bool IsProject => Path.EndsWith("proj", StringComparison.OrdinalIgnoreCase);
 
     public static MsBuildFile Load(string path)
@@ -46,8 +49,12 @@ internal sealed class MsBuildFile
             yield break;
         foreach (var element in Root.DescendantsAndSelf())
         {
-            if (PackageItem.KindOf(element.Name) is { } kind)
-                yield return new PackageItem(this, element, kind);
+            if (PackageItem.KindOf(element.Name) is not { } kind)
+                continue;
+            var item = new PackageItem(this, element, kind);
+            yield return HoldsOlderCentralVersions && kind == PackageItemKind.Reference && item.Operation == "update"
+                ? item with { Kind = PackageItemKind.CentralVersion }
+                : item;
         }
     }
 }

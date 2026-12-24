@@ -176,7 +176,7 @@ internal sealed class ReferenceMove(Workspace workspace, PackageMap map, Migrati
             var lineStart = text.LastIndexOf('\n', Math.Max(item.Element.Start - 1, 0)) + 1;
             var indent = text[lineStart..item.Element.Start];
             var separator = indent.Trim().Length == 0 ? file.File.NewLine + indent : "";
-            file.Edits.Insert(item.Element.End, $"{separator}<{item.Element.Name} Include=\"{target.Id}\" Version=\"{target.Version}\" />");
+            file.Edits.Insert(item.Element.End, $"{separator}<{item.Element.Name} {item.IdAttribute!.Name}=\"{target.Id}\" Version=\"{target.Version}\" />");
             Moved(item, $"{target.Id} {target.Version} is added beside {Describe(item)}, which a project that was not moved still uses");
         }
     }

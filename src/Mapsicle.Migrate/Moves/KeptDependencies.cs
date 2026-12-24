@@ -45,7 +45,10 @@ internal sealed class KeptDependencies
         foreach (var project in context.Workspace.Projects.OrderBy(p => p.Closure().Count))
             await kept.AddAsync(project);
         foreach (var ((file, id), version) in kept._central)
-            Insert(file, "PackageVersion", $"<PackageVersion Include=\"{id}\" Version=\"{version}\" />");
+        {
+            var (kind, operation) = file.HoldsOlderCentralVersions ? ("PackageReference", "Update") : ("PackageVersion", "Include");
+            Insert(file, kind, $"<{kind} {operation}=\"{id}\" Version=\"{version}\" />");
+        }
     }
 
     private async Task AddAsync(Project project)

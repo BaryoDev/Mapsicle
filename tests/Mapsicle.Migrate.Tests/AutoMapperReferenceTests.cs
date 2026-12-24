@@ -161,6 +161,86 @@ public sealed class AutoMapperReferenceTests : IDisposable
             """, _code.Read("Directory.Packages.props"));
     }
 
+    /// <summary>
+    /// The SDK that managed versions centrally before NuGet did reads Packages.props, which the files of a
+    /// project do not name. The version went into the project instead, and the restore then refused it.
+    /// </summary>
+    [Theory]
+    [InlineData("Directory.Build.targets", "<Project><Sdk Name=\"Microsoft.Build.CentralPackageVersions\" Version=\"2.1.3\" /></Project>", "Packages.props")]
+    [InlineData("Directory.Build.targets", "<Project><Import Project=\"Sdk.props\" Sdk=\"Microsoft.Build.CentralPackageVersions\" /></Project>", "Packages.props")]
+    [InlineData("Directory.Build.targets", "<Project><Import Project=\"Sdk.props\" Sdk=\"Microsoft.Build.CentralPackageVersions/2.1.3\" /></Project>", "Packages.props")]
+    [InlineData("Directory.Build.props", "<Project><PropertyGroup><CentralPackagesFile>$(MSBuildThisFileDirectory)eng/Versions.props</CentralPackagesFile></PropertyGroup><Sdk Name=\"Microsoft.Build.CentralPackageVersions\" Version=\"2.1.3\" /></Project>", "eng/Versions.props")]
+    public async Task VersionsTheOlderCentralSdkReadsMoveInItsFile(string shared, string content, string versions)
+    {
+        _code.Add(shared, content);
+        _code.Add(versions, """
+            <Project>
+              <ItemGroup>
+                <PackageReference Update="AutoMapper" Version="12.0.1" />
+                <PackageReference Update="Serilog" Version="3.1.1" />
+              </ItemGroup>
+            </Project>
+            """);
+        _code.AddProject("Core/Core.csproj", "<PackageReference Include=\"AutoMapper\" />");
+
+        var result = await _code.MoveAsync();
+
+        Assert.Equal(ExitCodes.Done, result.ExitCode);
+        Assert.Contains($"<PackageReference Include=\"{New}\" />", _code.Read("Core/Core.csproj"));
+        Assert.Equal($"""
+            <Project>
+              <ItemGroup>
+                <PackageReference Update="{New}" Version="{V}" />
+                <PackageReference Update="Serilog" Version="3.1.1" />
+              </ItemGroup>
+            </Project>
+            """, _code.Read(versions));
+    }
+
+    /// <summary>One project that has to stay does not hold back the others, as with the newer central versions.</summary>
+    [Fact]
+    public async Task TheOlderCentralSdkKeepsTheOldVersionForAProjectThatStays()
+    {
+        _code.Add("Directory.Build.targets", "<Project><Sdk Name=\"Microsoft.Build.CentralPackageVersions\" Version=\"2.1.3\" /></Project>");
+        _code.Add("Packages.props", """
+            <Project>
+              <ItemGroup>
+                <PackageReference Update="AutoMapper" Version="12.0.1" />
+              </ItemGroup>
+            </Project>
+            """);
+        _code.AddProject("Core/Core.csproj", "<PackageReference Include=\"AutoMapper\" />");
+        _code.AddProject("Old/Old.csproj", "<PackageReference Include=\"AutoMapper\" /><Reference Include=\"AutoMapper\" />");
+
+        var result = await _code.MoveAsync();
+
+        Assert.Equal(ExitCodes.Refused, result.ExitCode);
+        Assert.Equal("Old/Old.csproj", Assert.Single(result.Refusals).Where);
+        Assert.Contains($"<PackageReference Include=\"{New}\" />", _code.Read("Core/Core.csproj"));
+        Assert.Equal($"""
+            <Project>
+              <ItemGroup>
+                <PackageReference Update="AutoMapper" Version="12.0.1" />
+                <PackageReference Update="{New}" Version="{V}" />
+              </ItemGroup>
+            </Project>
+            """, _code.Read("Packages.props"));
+    }
+
+    /// <summary>Without that SDK nothing reads a file by this name.</summary>
+    [Fact]
+    public async Task AFileNamedPackagesPropsThatNothingReadsIsLeftAlone()
+    {
+        const string Unread = "<Project><ItemGroup><PackageReference Update=\"AutoMapper\" Version=\"11.0.0\" /></ItemGroup></Project>";
+        _code.Add("Packages.props", Unread);
+        _code.AddProject("App/App.csproj", "<PackageReference Include=\"AutoMapper\" Version=\"12.0.1\" />");
+
+        await _code.MoveAsync();
+
+        Assert.Equal(Unread, _code.Read("Packages.props"));
+        Assert.Contains($"<PackageReference Include=\"{New}\" Version=\"{V}\" />", _code.Read("App/App.csproj"));
+    }
+
     [Theory]
     [InlineData("Directory.Build.props")]
     [InlineData("Directory.Build.targets")]

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Mapsicle.Migrate.Text;
 
 namespace Mapsicle.Migrate.Projects;
 
@@ -9,6 +10,8 @@ internal sealed partial class Workspace
     {
         ".git", ".vs", ".idea", "bin", "obj", "node_modules", "TestResults",
     };
+
+    private const string OlderCentralSdk = "Microsoft.Build.CentralPackageVersions";
 
     private readonly Dictionary<string, MsBuildFile> _files = new(PathComparer);
 
@@ -134,6 +137,14 @@ internal sealed partial class Workspace
             if (FileAbove(name, project.Directory) is { } file)
                 Visit(file);
         }
+        if (found.Any(NamesOlderCentralSdk))
+        {
+            foreach (var file in OlderCentralFiles(found, project).ToList())
+            {
+                file.HoldsOlderCentralVersions = true;
+                Visit(file);
+            }
+        }
         return found;
 
         void Visit(MsBuildFile file)
@@ -152,6 +163,21 @@ internal sealed partial class Workspace
                 }
             }
         }
+    }
+
+    /// <summary>An SDK is named in an element of its own, in an import, or beside others in the project's Sdk attribute.</summary>
+    private static bool NamesOlderCentralSdk(MsBuildFile file)
+        => file.Elements("Sdk").Select(e => e.Attribute("Name")).Concat(file.Elements("Import").Select(e => e.Attribute("Sdk"))).Append(file.Root?.Attribute("Sdk"))
+            .OfType<XmlAttributeSpan>().SelectMany(a => a.Value.Split(';', StringSplitOptions.TrimEntries))
+            .Any(sdk => sdk.Split('/')[0].Equals(OlderCentralSdk, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The file that SDK reads: the one CentralPackagesFile names, or the nearest Packages.props.</summary>
+    private IEnumerable<MsBuildFile> OlderCentralFiles(IReadOnlyList<MsBuildFile> found, MsBuildFile project)
+    {
+        var named = found.SelectMany(f => f.Elements("CentralPackagesFile").SelectMany(e => ResolvePaths(e.InnerText(f.Text), f, project))).ToList();
+        return named.Count > 0
+            ? named.Select(p => _files.GetValueOrDefault(p)).OfType<MsBuildFile>()
+            : FileAbove("Packages.props", project.Directory) is { } nearest ? [nearest] : [];
     }
 
     private MsBuildFile? FileAbove(string name, string directory)
