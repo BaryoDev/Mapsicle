@@ -48,7 +48,8 @@ public sealed class TypeMap
     public ProfileMap Profile { get; }
     public TypeDetails SourceTypeDetails { get; private set; }
     public TypeDetails DestinationTypeDetails { get; private set; }
-    public MemberInfo[] DestinationSetters => DestinationTypeDetails.WriteAccessors;
+    /// <summary>Empty for a map with a type converter, which has no members of its own to set.</summary>
+    public MemberInfo[] DestinationSetters => DestinationTypeDetails?.WriteAccessors ?? [];
     public ConstructorParameters[] DestinationConstructors => DestinationTypeDetails.Constructors;
 
     /// <summary>The expression that maps the pair. Null until the configuration is built, and for an open generic pair.</summary>
@@ -319,11 +320,6 @@ public sealed class TypeMap
                 continue;
             }
             var memberType = member.GetMemberType();
-            if (member.Has<IgnoreMapAttribute>())
-            {
-                Add(new(member, memberType, this) { Ignored = true });
-                continue;
-            }
             sourceMembers.Clear();
             if (Profile.MapDestinationPropertyToSource(SourceTypeDetails, DestinationType, memberType, member.Name, sourceMembers, isReverseMap))
             {

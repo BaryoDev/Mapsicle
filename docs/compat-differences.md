@@ -16,7 +16,7 @@ is listed in `THIRD-PARTY-NOTICES.md`.
 | `RecursiveQueriesMaxDepth` too high for the stack in ProjectTo | The process ends. | The same exception. |
 | An error a long way down | Wrapped once for every level. | The innermost 32 levels are wrapped and the rest pass it on, because wrapping at every level can itself exhaust the stack. |
 | The printed stack of an error in a deep graph | Every frame. | The first and last 20 when there are more than 200. |
-| `[IgnoreMap]` | Does not exist. | Ignores the member, as versions 9 and 10 did. |
+| `[IgnoreMap]` | Does not exist. | Ignores the member, as version 10 did: it wins over `ForMember`, and guards the member of that name in the `ReverseMap` too. |
 | `[MapTo]` | Does not exist. | Names the destination member, as versions 9 and 10 did. |
 | `System.ComponentModel.TypeConverter` | Not used. | Used last, where 14 would report a missing map. Such a pair no longer fails validation. Blank text for a value type, such as `DateOnly`, throws a `FormatException` inside the mapping exception, as it does for a `DateTime` in 14. The converters of .NET would give 0001-01-01. |
 | Members removed between 9 and 14 | Do not compile. | The common ones are there. See below. |

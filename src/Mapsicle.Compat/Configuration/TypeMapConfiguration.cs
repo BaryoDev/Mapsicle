@@ -36,6 +36,7 @@ public abstract class TypeMapConfiguration(MemberList memberList, TypePair types
         TypeMap = typeMap;
         typeMap.Projection = Projection;
         typeMap.ConfiguredMemberList = _memberList;
+        var configured = MemberConfigurations.Count;
         foreach (var action in TypeMapActions)
         {
             action(typeMap);
@@ -44,7 +45,18 @@ public abstract class TypeMapConfiguration(MemberList memberList, TypePair types
         {
             typeMap.ConstructorMap = MatchConstructor(typeMap);
         }
-        foreach (var member in MemberConfigurations)
+        foreach (var member in MemberConfigurations.Take(configured))
+        {
+            member.Configure(typeMap);
+        }
+        // After the members configured one by one, or MapFrom would write a member marked as never mapped.
+        // Before those ForAllMembers adds, which win over the attribute in versions 9 and 10 too.
+        foreach (var member in typeMap.DestinationSetters.Where(IsGuarded))
+        {
+            typeMap.FindOrCreatePropertyMapFor(member, member.GetMemberType()).Ignored = true;
+            typeMap.IgnorePaths(member);
+        }
+        foreach (var member in MemberConfigurations.Skip(configured))
         {
             member.Configure(typeMap);
         }
@@ -80,7 +92,12 @@ public abstract class TypeMapConfiguration(MemberList memberList, TypePair types
     // By name, because the lambda in ForMember names the member where it was first declared. The one a
     // class overrides it with looked like another member, and ForAllOtherMembers ignored it.
     private protected MemberInfo[] NotConfigured(IEnumerable<MemberInfo> members) =>
-        members.Where(member => !MemberConfigurations.Exists(configuration => configuration.DestinationMember?.Name == member.Name)).ToArray();
+        members.Where(member => !IsGuarded(member) && !MemberConfigurations.Exists(configuration => configuration.DestinationMember?.Name == member.Name)).ToArray();
+
+    /// <summary>Whether [IgnoreMap] keeps this destination member as it is.</summary>
+    /// <remarks>In a reversed map the attribute guards the member that the marked one would be read into.</remarks>
+    private bool IsGuarded(MemberInfo member) => member.Has<IgnoreMapAttribute>()
+        || (IsReverseMap && Array.Exists(TypeMap.SourceTypeDetails.WriteAccessors, source => source.Name == member.Name && source.Has<IgnoreMapAttribute>()));
 
     protected abstract void IgnoreDestinationMember(MemberInfo property, bool ignorePaths = true);
 

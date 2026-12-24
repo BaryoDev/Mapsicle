@@ -147,6 +147,144 @@ public class EarlierVersionTests
         configuration.AssertConfigurationIsValid();
     }
 
+    public class Guarded
+    {
+        public int Id { get; set; }
+
+        [AutoMapper.IgnoreMap]
+        public string? Name { get; set; } = "untouched";
+    }
+
+    /// <summary>
+    /// The attribute says that a member is never mapped, and versions 9 and 10 held to that over the
+    /// configuration. Here MapFrom won, so a guarded member was written and nothing said so.
+    /// </summary>
+    [Fact]
+    public void IgnoreMapWinsOverTheConfiguration()
+    {
+        Assert.Equal("untouched", With<Guarded>(map => map.ForMember(d => d.Name, o => o.MapFrom(s => s.Name))).Name);
+        Assert.Equal("untouched", With<Guarded>(map => map.ForMember(d => d.Name, o => o.MapFrom((s, d) => s.Name))).Name);
+        Assert.Equal("untouched", With<GuardedOverride>(map => map.ForMember(d => d.Name, o => o.MapFrom(s => s.Name))).Name);
+        Assert.Null(With<GuardedChild>(map => map.ForPath(d => d.Child!.Name, o => o.MapFrom(s => s.Name))).Child);
+
+        static T With<T>(Action<IMappingExpression<Source, T>> configure) where T : class
+        {
+            var mapped = new MapperConfiguration(cfg => configure(cfg.CreateMap<Source, T>())).CreateMapper().Map<T>(new Source { Id = 4 });
+            Assert.Equal(4, typeof(T).GetProperty("Id")!.GetValue(mapped));
+            return mapped;
+        }
+    }
+
+    [Fact]
+    public void ForAllMembersWinsOverIgnoreMapAndForAllOtherMembersDoesNot()
+    {
+        var all = new MapperConfiguration(cfg => cfg.CreateMap<Source, Guarded>().ForAllMembers(o => o.MapFrom(s => "7"))).CreateMapper();
+        var others = new MapperConfiguration(cfg => cfg.CreateMap<Source, Guarded>().ForAllOtherMembers(o => o.MapFrom(s => "7"))).CreateMapper();
+
+        Assert.Equal((7, "7"), (all.Map<Guarded>(new Source()).Id, all.Map<Guarded>(new Source()).Name));
+        Assert.Equal((7, "untouched"), (others.Map<Guarded>(new Source()).Id, others.Map<Guarded>(new Source()).Name));
+    }
+
+    [Fact]
+    public void IgnoreMapGuardsTheReversedMapToo()
+    {
+        var mapper = new MapperConfiguration(cfg => cfg.CreateMap<Source, Guarded>().ReverseMap()).CreateMapper();
+        var configured = new MapperConfiguration(cfg => cfg.CreateMap<Source, Guarded>().ReverseMap().ForMember(d => d.Name, o => o.MapFrom(s => s.Name))).CreateMapper();
+        var separate = new MapperConfiguration(cfg => cfg.CreateMap<Guarded, Source>()).CreateMapper();
+        var posted = new Guarded { Id = 4, Name = "posted" };
+
+        var existing = mapper.Map(posted, new Source { Name = "mine" });
+        Assert.Equal((4, "mine"), (existing.Id, existing.Name));
+        Assert.Equal((4, "name"), (configured.Map<Source>(posted).Id, configured.Map<Source>(posted).Name));
+        Assert.Equal("posted", separate.Map<Source>(posted).Name);
+    }
+
+    [Fact]
+    public void IgnoreMapGuardsAnOpenGenericMap()
+    {
+        var mapper = new MapperConfiguration(cfg => cfg.CreateMap(typeof(Envelope<>), typeof(GuardedEnvelope<>))
+            .ForMember("Content", o => o.MapFrom("Content")).ReverseMap()).CreateMapper();
+
+        foreach (var _ in new[] { 1, 2 })
+        {
+            Assert.Null(mapper.Map<GuardedEnvelope<string>>(new Envelope<string> { Content = "a" }).Content);
+            Assert.Equal(0, mapper.Map<GuardedEnvelope<int>>(new Envelope<int> { Content = 3 }).Content);
+            Assert.Null(mapper.Map<Envelope<string>>(new GuardedEnvelope<string> { Content = "a" }).Content);
+        }
+    }
+
+    /// <summary>The path back is written, as it was, because the source has no member of that name.</summary>
+    [Fact]
+    public void AGuardedFlattenedMemberIsStillReadByTheReversedMap()
+    {
+        var mapper = new MapperConfiguration(cfg => cfg.CreateMap<Parent, GuardedFlat>().ReverseMap()).CreateMapper();
+
+        Assert.Null(mapper.Map<GuardedFlat>(new Parent { Child = new() { Name = "a" } }).ChildName);
+        Assert.Equal("a", mapper.Map<Parent>(new GuardedFlat { ChildName = "a" }).Child!.Name);
+    }
+
+    [Fact]
+    public void ForAllOtherMembersOfAnOpenGenericMapServesEveryPairOfTypes()
+    {
+        var mapper = new MapperConfiguration(cfg => cfg.CreateMap(typeof(Envelope<>), typeof(Stamped<>))
+            .ForMember("Content", o => o.MapFrom("Content"))
+            .ForAllOtherMembers(o => o.MapFrom((source, destination) => "stamp"))).CreateMapper();
+
+        var text = mapper.Map<Stamped<string>>(new Envelope<string> { Content = "a" });
+        var number = mapper.Map<Stamped<int>>(new Envelope<int> { Content = 3 });
+
+        Assert.Equal(("a", "stamp"), (text.Content, text.Stamp));
+        Assert.Equal((3, "stamp"), (number.Content, number.Stamp));
+    }
+
+    [Fact]
+    public void SettingEveryMemberOfAMapWithAConverterDoesNothing()
+    {
+        var mapper = new MapperConfiguration(cfg =>
+        {
+            var map = cfg.CreateMap<Source, Guarded>();
+            map.ForAllOtherMembers(o => o.Ignore());
+            map.ForAllMembers(o => o.Ignore());
+            map.ConvertUsing(s => new Guarded { Name = "converted" });
+        }).CreateMapper();
+
+        Assert.Equal("converted", mapper.Map<Guarded>(new Source()).Name);
+    }
+
+    public class GuardedOverride : Named
+    {
+        public int Id { get; set; }
+
+        [AutoMapper.IgnoreMap]
+        public override string? Name { get; set; } = "untouched";
+    }
+
+    public class GuardedChild
+    {
+        public int Id { get; set; }
+
+        [AutoMapper.IgnoreMap]
+        public Named? Child { get; set; }
+    }
+
+    public class Parent { public Named? Child { get; set; } }
+
+    public class GuardedFlat
+    {
+        [AutoMapper.IgnoreMap]
+        public string? ChildName { get; set; }
+    }
+
+    public class Envelope<T> { public T? Content { get; set; } }
+
+    public class GuardedEnvelope<T>
+    {
+        [AutoMapper.IgnoreMap]
+        public T? Content { get; set; }
+    }
+
+    public class Stamped<T> { public T? Content { get; set; } public string? Stamp { get; set; } }
+
     [Fact]
     public void MapToNamesTheDestination()
     {
