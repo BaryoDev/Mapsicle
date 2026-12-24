@@ -12,9 +12,10 @@ anyone, person or agent, changing code here.
 **MIT, and switching to it is a deletion rather than a rewrite.** Everything else is downstream of
 that, including the speed.
 
-The licence was MPL-2.0 and is now MIT, which is the same licence Mapperly and Mapster carry. That
-change is deliberately a demotion of the argument, not a promotion. Measured against the libraries
-people actually migrate to, a permissive licence is table stakes: both destinations are already MIT,
+The licence was MPL-2.0 and is now MIT, the same licence Mapster carries and as permissive as
+Mapperly's Apache-2.0. That change is deliberately a demotion of the argument, not a promotion.
+Measured against the libraries people actually migrate to, a permissive licence is table stakes:
+Mapster is already MIT and Mapperly is already Apache-2.0,
 and AutoMapper has a free Community License for organisations under five million dollars of annual
 revenue that have never taken more than ten million in outside capital, with government,
 quasi-government and higher education excluded. So the licence answers an objection
