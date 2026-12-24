@@ -121,6 +121,30 @@ public class VersionChangeTests
         Assert.IsType<NullReferenceException>(error.InnerException);
     }
 
+    [Fact]
+    public void AConstructorWithOneParameterOfTheSourceTypeBuildsTheMember()
+    {
+        var configuration = new MapperConfiguration(cfg => cfg.CreateMap<Person, PersonDto>());
+        configuration.AssertConfigurationIsValid();
+        var mapper = configuration.CreateMapper();
+        Assert.Equal("a@b", mapper.Map<PersonDto>(new Person { Email = "a@b" }).Email!.Value);
+        Assert.Null(mapper.Map<PersonDto>(new Person()).Email);
+    }
+
+    [Fact]
+    public void ValidationWithTwoKindsOfErrorThrowsThemTogether()
+    {
+        var both = new MapperConfiguration(cfg => { cfg.CreateMap<Person, HolderDto>(); cfg.CreateMap<Person, PersonWithLists>(); });
+        var errors = Assert.Throws<AggregateException>(both.AssertConfigurationIsValid).InnerExceptions;
+        Assert.Equal(2, errors.Count);
+        Assert.All(errors, error => Assert.IsType<AutoMapperConfigurationException>(error));
+        Assert.Throws<AutoMapperConfigurationException>(new MapperConfiguration(cfg => cfg.CreateMap<Person, HolderDto>()).AssertConfigurationIsValid);
+    }
+
+    public class Person { public string? Email { get; set; } }
+    public class PersonDto { public Address? Email { get; set; } }
+    public class PersonWithLists { public List<int>? Email { get; set; } }
+    public class Address(string value) { public string Value { get; } = value; }
     public class Batch { public List<Inner?>? Rows { get; set; } }
     public class BatchDto { public int Most { get; set; } = 9; }
     public class Shelf { public Dictionary<string, List<Inner>> ByName { get; set; } = []; public List<List<Inner>> Rows { get; set; } = []; }

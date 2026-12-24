@@ -84,6 +84,7 @@ way, from its own upgrade guides and from running the same code on 9.0.0, 10.1.1
 | 10 | Source validation counts only simple members in `MapFrom`. |
 | 11 | When `MapFrom` is one chain of members and calls, a null met inside a call throws, such as a null line in `MapFrom(s => s.Lines.Max(l => l.Price))`. It used to give the default value. A null before a dot, such as `s.Lines` here, still does. |
 | 11 | A read only collection already on the destination, such as `IEnumerable<T>`, is replaced through its setter. It used to be filled. |
+| 11 | A member whose type has a constructor with one parameter of the source type, such as `new Email(string)`, is built with it, without a map. It used to throw, and `AssertConfigurationIsValid()` reported it. |
 | 11 | An interface destination needs `AsProxy()`. |
 | 11 | A dictionary whose key and value types stay the same, such as `Dictionary<string, List<Line>>`, is a new dictionary with the values of the source in it. Before, a value that is a list was copied, and one with a map of its own was mapped. A change to such a value now shows on both sides. |
 | 11 | Prefixes and postfixes set globally apply in every profile. |
@@ -97,6 +98,7 @@ way, from its own upgrade guides and from running the same code on 9.0.0, 10.1.1
 | 12.0.1 | A null nested object clears the one on an existing destination, as before 12. Only 12.0.0 kept it. |
 | 13 | `ProjectTo` uses the map of a derived type when the base map includes one, as `Map` always did. It used the base map for every item, so members only the derived map fills were left out. A provider now gets a type test in the query. |
 | 13 | Source objects are compared by reference, not with `Equals`, when references are preserved. |
+| 14 | When `AssertConfigurationIsValid()` finds both unmapped members and types it cannot map, it throws an `AggregateException` that holds each `AutoMapperConfigurationException`. It used to throw only the one about the unmapped members. |
 
 Members of earlier versions that work without a source change: `ForAllMaps`, `ForAllPropertyMaps`,
 `Advanced` and `Mappers` without `Internal()`, `ForAllOtherMembers`, `AllowAdditiveTypeMapCreation`,
