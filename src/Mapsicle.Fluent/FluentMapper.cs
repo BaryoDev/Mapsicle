@@ -1270,6 +1270,7 @@ namespace Mapsicle.Fluent
 
             if (plan.Routed != null)
             {
+                if (Mapper.EndsStretch()) return MapRoutedStretch<TDest>(source, plan);
                 return MapRouted<TDest>(source, plan);
             }
 
@@ -2350,6 +2351,23 @@ namespace Mapsicle.Fluent
             }
         }
 
+        /// <summary>One level that throws a limit afresh. See <see cref="Mapper.RunStretch"/>.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private TDest? MapRoutedStretch<TDest>(object source, OverridePlan plan)
+        {
+            CallStoppedException stopped;
+            try
+            {
+                return MapRouted<TDest>(source, plan);
+            }
+            catch (CallStoppedException hit)
+            {
+                stopped = hit;
+            }
+
+            throw stopped;
+        }
+
         private TDest? MapRouted<TDest>(object source, OverridePlan plan)
         {
             var typeMap = plan.TypeMap;
@@ -3151,6 +3169,7 @@ namespace Mapsicle.Fluent
                     : _mapper.MapInternal<TDest>(source, sourceType, plan);
             }
 
+            [System.Runtime.CompilerServices.MethodImpl(Mapper.OptimizedFromTheFirstCall)]
             public TDest? Map(object? source)
             {
                 if (source is null) return default;
@@ -3161,6 +3180,11 @@ namespace Mapsicle.Fluent
                 if (_unconfigured == Unconfigured.Shared && plan.Converter is null && plan.TypeMap is null)
                 {
                     return (TDest)source;
+                }
+
+                if (Mapper.EndsStretch() && plan.Routed != null && !typeof(TDest).IsValueType)
+                {
+                    return _mapper.MapRoutedStretch<TDest>(source, plan);
                 }
 
                 // Straight to where the entry point would end up for such a plan. Each level of a

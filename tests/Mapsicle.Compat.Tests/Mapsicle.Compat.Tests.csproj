@@ -34,4 +34,8 @@
     <ProjectReference Include="..\..\src\Mapsicle.Compat\Mapsicle.Compat.csproj" SetTargetFramework="TargetFramework=$(CompatAsset)" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Shared/ThrowLength.cs" />
+  </ItemGroup>
+
 </Project>

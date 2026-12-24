@@ -134,6 +134,22 @@ namespace Mapsicle.Fluent.Tests
             Assert.Equal(200, after);
         }
 
+        // One throw went past every level, which took three seconds on .NET 8 for a chain on an 8 MB stack.
+        [Theory]
+        [MemberData(nameof(DoorNames))]
+        public void TheErrorComesOutOfADeepGraphInShortStretches(string door)
+        {
+            Assert.Null(On(2 * Usual, () =>
+            {
+                // Deep enough for 8 MB: a thread can be given a finished one's larger stack.
+                var (error, all, longest) = ThrowLength.Of(() => Doors[door](4 * Deep));
+
+                AssertTooDeep(error);
+                Assert.True(all > 2_000, $"only {all:N0} frames deep");
+                Assert.True(longest * 3 < all, $"one throw went past {longest:N0} of {all:N0} frames");
+            }));
+        }
+
         [Theory]
         [MemberData(nameof(DoorNames))]
         public void AStackThatHoldsTheGraphMapsAllOfIt(string door)

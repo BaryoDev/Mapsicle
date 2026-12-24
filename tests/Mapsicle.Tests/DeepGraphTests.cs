@@ -253,6 +253,87 @@ namespace Mapsicle.Tests
             Assert.Equal(40, after);
         }
 
+        // One throw went past every level, which took 17 seconds on .NET 8 for a chain on an 8 MB stack.
+        [Theory]
+        [MemberData(nameof(DoorNames))]
+        public void TheErrorComesOutOfADeepGraphInShortStretches(string door)
+        {
+            Mapper.ClearCache();
+
+            Assert.Null(On(2 * Usual, () =>
+            {
+                // Deep enough for 8 MB: a thread can be given a finished one's larger stack.
+                var (error, all, longest) = ThrowLength.Of(() => Doors[door](4 * Deep));
+
+                AssertTooDeep(error);
+                AssertThreadStateIsClean();
+                Assert.True(all > 2_000, $"only {all:N0} frames deep");
+                Assert.True(longest * 3 < all, $"one throw went past {longest:N0} of {all:N0} frames");
+            }));
+        }
+
+        public class DgGetter { public DgGetter? Below { get; set; } public DgGetterDto? Next => Below.MapTo<DgGetterDto>(); }
+        public class DgGetterDto { public DgGetterDto? Next { get; set; } }
+
+        [Fact]
+        public void TheErrorComesOutInShortStretchesThroughAGetterThatMaps()
+        {
+            Mapper.ClearCache();
+            var head = new DgGetter();
+            for (var i = 1; i < 4 * Deep; i++) head = new DgGetter { Below = head };
+
+            Assert.Null(On(2 * Usual, () =>
+            {
+                var (error, all, longest) = ThrowLength.Of(() => head.MapTo<DgGetterDto>());
+
+                AssertTooDeep(error);
+                Assert.True(all > 2_000, $"only {all:N0} frames deep");
+                Assert.True(longest * 3 < all, $"one throw went past {longest:N0} of {all:N0} frames");
+            }));
+        }
+
+        public class DgMarked { public int Value { get; set; } public DgMarked? Next { get; set; } public int Last => Next is null ? throw new FormatException("the last one") : 0; }
+        public class DgMarkedDto { public int Value { get; set; } public DgMarkedDto? Next { get; set; } public int Last { get; set; } }
+
+        [Fact]
+        public void AnErrorFromTheCallersOwnCodeIsThrownOnceAndKeepsItsWholeStack()
+        {
+            Mapper.ClearCache();
+            var head = new DgMarked();
+            for (var i = 1; i < 1_000; i++) head = new DgMarked { Value = i, Next = head };
+
+            Assert.Null(On(Usual, () =>
+            {
+                var (error, all, longest) = ThrowLength.Of(() => head.MapTo<DgMarkedDto>());
+
+                Assert.Equal("the last one", Assert.IsType<FormatException>(error).Message);
+                Assert.Equal(all, longest);
+                Assert.True(new System.Diagnostics.StackTrace(error!).FrameCount >= 1_000);
+            }));
+        }
+
+        [Fact]
+        public void TheObjectLimitComesOutOfADeepGraphInShortStretches()
+        {
+            Mapper.ClearCache();
+            var limit = Mapper.MaxObjectsPerCall;
+            Mapper.MaxObjectsPerCall = 2_500;
+            try
+            {
+                Assert.Null(On(2 * Usual, () =>
+                {
+                    var (error, all, longest) = ThrowLength.Of(() => Chain(Deep).MapTo<DgNodeDto>());
+
+                    Assert.Contains("MaxObjectsPerCall limit of 2,500", Assert.IsAssignableFrom<InvalidOperationException>(error).Message);
+                    Assert.True(longest * 3 < all, $"one throw went past {longest:N0} of {all:N0} frames");
+                }));
+            }
+            finally
+            {
+                Mapper.MaxObjectsPerCall = limit;
+            }
+        }
+
         /// <summary>Maps 65 levels on a small stack, for <see cref="ColdProcess"/>.</summary>
         internal static string MapOnASmallStack(string door)
         {

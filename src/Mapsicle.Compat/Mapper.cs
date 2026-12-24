@@ -71,17 +71,45 @@ public sealed class Mapper : IMapper, IInternalRuntimeMapper
         return destination;
     }
 
+    private TDestination MapCore<TSource, TDestination>(TSource source, TDestination destination, ResolutionContext context,
+        Type sourceType = null, Type destinationType = null, MemberMap memberMap = null)
+    {
+        var plan = PlanFor(source, destination, sourceType, destinationType, memberMap);
+        if (StackRoom.EnterLevel()) destination = MapStretch(plan, source, destination, context);
+        else destination = ((Func<TSource, TDestination, ResolutionContext, TDestination>)plan)(source, destination, context);
+        StackRoom.LeaveLevel();
+        return destination;
+    }
+
     /// <summary>
     /// Every map that can recurse without a limit comes through here once per level, which is why
     /// this is where the stack is checked.
     /// </summary>
-    private TDestination MapCore<TSource, TDestination>(TSource source, TDestination destination, ResolutionContext context,
-        Type sourceType = null, Type destinationType = null, MemberMap memberMap = null)
+    private Delegate PlanFor<TSource, TDestination>(TSource source, TDestination destination, Type sourceType, Type destinationType, MemberMap memberMap)
     {
         var requested = new TypePair(typeof(TSource), typeof(TDestination));
         var runtime = new TypePair(source?.GetType() ?? sourceType ?? typeof(TSource), destination?.GetType() ?? destinationType ?? typeof(TDestination));
         StackRoom.Ensure(runtime.SourceType, runtime.DestinationType);
-        var plan = _configuration.GetExecutionPlan(new(requested, runtime, memberMap));
-        return ((Func<TSource, TDestination, ResolutionContext, TDestination>)plan)(source, destination, context);
+        return _configuration.GetExecutionPlan(new(requested, runtime, memberMap));
+    }
+
+    /// <summary>One level that throws a too deep error afresh. See <see cref="StackRoom.EnterLevel"/>.</summary>
+    /// <remarks>
+    /// Thrown after the catch and not in it, where the stack below is given back. Any other error
+    /// goes past untouched, with its whole stack trace.
+    /// </remarks>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static TDestination MapStretch<TSource, TDestination>(Delegate plan, TSource source, TDestination destination, ResolutionContext context)
+    {
+        Exception stopped;
+        try
+        {
+            return ((Func<TSource, TDestination, ResolutionContext, TDestination>)plan)(source, destination, context);
+        }
+        catch (Exception error) when (MappingFailures.IsTooDeep(error))
+        {
+            stopped = error;
+        }
+        throw stopped;
     }
 }

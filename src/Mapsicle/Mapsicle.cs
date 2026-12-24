@@ -869,7 +869,7 @@ namespace Mapsicle
             if (!IncrementDepth(source, destination, true)) return default;
             try
             {
-                return Kept(source, destination, map(source));
+                return Kept(source, destination, EndsStretch() ? RunStretch(map, source) : map(source));
             }
             finally
             {
@@ -1572,6 +1572,45 @@ namespace Mapsicle
             else steps.Remove(step);
         }
 
+        /// <summary>
+        /// Every how many levels a limit exception on its way out is caught and thrown afresh.
+        /// </summary>
+        /// <remarks>
+        /// On .NET 6 and 8 the time a throw takes grows with the square of the compiled maps it
+        /// goes past. In one throw, a graph too deep for an 8 MB stack took 17 seconds to say so.
+        /// A prime, because a shape can take two or three levels to get back to the same method,
+        /// and every method on such a loop has to come by a level that ends a stretch.
+        /// </remarks>
+        internal const uint LevelsPerThrow = 251;
+
+        /// <summary>Whether a limit exception is thrown afresh from the level this thread is on.</summary>
+        internal static bool EndsStretch() => (uint)_mappingDepth % LevelsPerThrow == LevelsPerThrow - 1;
+
+        /// <summary>
+        /// Runs a map, and throws a limit exception that comes out of it afresh.
+        /// </summary>
+        /// <remarks>
+        /// Thrown after the catch and not in it: there the stack below is given back, so a deep
+        /// graph needs no more of it. Not through ExceptionDispatchInfo, which keeps the stack
+        /// trace so far, and copying that is what takes the time. Any other exception goes past
+        /// untouched, with its whole stack trace.
+        /// </remarks>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static TResult RunStretch<TSource, TResult>(Func<TSource, TResult> map, TSource source)
+        {
+            CallStoppedException stopped;
+            try
+            {
+                return map(source);
+            }
+            catch (CallStoppedException hit)
+            {
+                stopped = hit;
+            }
+
+            throw stopped;
+        }
+
         internal static bool HasStackHeadroom()
         {
 #if NETSTANDARD2_0
@@ -1997,6 +2036,7 @@ namespace Mapsicle
                     if (!IncrementDepth(source, typeof(TDest), entry.ChecksInstances)) return default;
                     try
                     {
+                        if (EndsStretch()) return RunStretch(entry.CompiledMapper, source);
                         return entry.CompiledMapper(source);
                     }
                     finally
@@ -2020,7 +2060,7 @@ namespace Mapsicle
             if (!IncrementDepth(source!, typeof(TDest), entry.ChecksInstances)) return default;
             try
             {
-                return Kept(source!, typeof(TDest), entry.CompiledMapper(source), typeof(TSource));
+                return Kept(source!, typeof(TDest), EndsStretch() ? RunStretch(entry.CompiledMapper, source) : entry.CompiledMapper(source), typeof(TSource));
             }
             finally
             {
@@ -2779,6 +2819,7 @@ namespace Mapsicle
                 {
                     return ((Func<object, T>)cached)(source);
                 }
+                if (EndsStretch()) return MapToStretch<T>(source);
                 if (!IncrementDepth(source, destType, tracking == ChecksInstances)) return default;
                 try
                 {
@@ -2793,8 +2834,25 @@ namespace Mapsicle
             return MapToNested<T>(source);
         }
 
+        /// <summary>One level that throws a limit afresh. See <see cref="RunStretch"/>.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static T? MapToStretch<T>(object source)
+        {
+            CallStoppedException stopped;
+            try
+            {
+                return MapToNested<T>(source);
+            }
+            catch (CallStoppedException hit)
+            {
+                stopped = hit;
+            }
+
+            throw stopped;
+        }
+
         /// <summary>
-        /// Maps an item of a list. Past the first levels it skips the door, whose frame is large
+        /// Maps an item of a list or a dictionary. Past the first levels it skips the door, whose frame is large
         /// until the runtime has optimized it.
         /// </summary>
         private static T? MapToHere<T>(object item) =>
@@ -2821,6 +2879,7 @@ namespace Mapsicle
                 // Build the delegate
                 var mapFunction = GetOrAddMapToDelegate<T>(key, CompileMapTo<T>);
 
+                if (EndsStretch()) return RunStretch(mapFunction, source);
                 return mapFunction(source);
             }
             finally
@@ -3005,7 +3064,7 @@ namespace Mapsicle
                 if (!IncrementDepth(source, destType, tracking == ChecksInstances)) return default;
                 try
                 {
-                    return Kept(source, destType, ((Func<object, T>)cached)(source));
+                    return Kept(source, destType, EndsStretch() ? RunStretch((Func<object, T>)cached, source) : ((Func<object, T>)cached)(source));
                 }
                 finally
                 {
@@ -3019,7 +3078,8 @@ namespace Mapsicle
             if (!IncrementDepth(source, destType, checksInstances, NeedsDepthTracking(sourceType))) return default;
             try
             {
-                return Kept(source, destType, GetOrAddMapToDelegate<T>(key, CompileMapTo<T>)(source));
+                var map = GetOrAddMapToDelegate<T>(key, CompileMapTo<T>);
+                return Kept(source, destType, EndsStretch() ? RunStretch(map, source) : map(source));
             }
             finally
             {
@@ -4247,7 +4307,7 @@ namespace Mapsicle
             {
                 var mark = _objectsInCall;
                 var key = entry.Key.MapTo<TKey>();
-                if (key is not null) result[key] = entry.Value is null ? default! : entry.Value.MapTo<TValue>()!;
+                if (key is not null) result[key] = entry.Value is null ? default! : MapToHere<TValue>(entry.Value)!;
                 ChargeUnbuilt(mark);
             }
 
@@ -4645,6 +4705,7 @@ namespace Mapsicle
                 if (!IncrementDepth(source, typeof(TDest), resolved.ChecksInstances)) return default;
                 try
                 {
+                    if (EndsStretch()) return RunStretch(resolved.Map, source);
                     return resolved.Map(source);
                 }
                 finally
@@ -4665,7 +4726,7 @@ namespace Mapsicle
                 if (!IncrementDepth(source, typeof(TDest), resolved.ChecksInstances)) return default;
                 try
                 {
-                    return Kept(source, typeof(TDest), resolved.Map(source));
+                    return Kept(source, typeof(TDest), EndsStretch() ? RunStretch(resolved.Map, source) : resolved.Map(source));
                 }
                 finally
                 {

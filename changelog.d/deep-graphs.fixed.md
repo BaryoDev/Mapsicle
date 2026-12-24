@@ -21,3 +21,10 @@
   of lists takes about a tenth longer on .NET 8, and no longer on .NET 10.
 - The message for a graph too deep for the stack also names the other cause: a converter or resolver
   that asks for the map it is part of. It never ends, and the advice to use a larger stack is no help there.
+- The error for a graph too deep for the stack, and the one for `MaxObjectsPerCall` reached far down,
+  come out quickly on .NET 6 and 8. The time grew with the square of the depth, because the runtime
+  records every compiled map one throw goes past: on .NET 8 a chain too deep for an 8 MB stack took 17
+  seconds to throw through `MapTo`, 11 through `MapperFactory` and 3 through `Mapsicle.Fluent`, and now
+  takes under half a second through each. It is the same exception object with the same message, thrown
+  afresh every 251 levels on its way out, so its stack trace starts at the last of those throws and a
+  debugger or a first-chance handler sees it several times. An exception from your own code is untouched.

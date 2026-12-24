@@ -23,4 +23,8 @@
     <ProjectReference Include="..\..\src\Mapsicle.Fluent\Mapsicle.Fluent.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Shared/ThrowLength.cs" />
+  </ItemGroup>
+
 </Project>

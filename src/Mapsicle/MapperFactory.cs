@@ -1528,8 +1528,44 @@ namespace Mapsicle
         private Expression BuildNestedMapCall(Expression propExp, Type targetType)
         {
             var mapMethod = MapToObjectOverload.MakeGenericMethod(targetType);
-            return Expression.Call(Expression.Constant(this), mapMethod, Expression.Convert(propExp, typeof(object)));
+            var source = Expression.Convert(propExp, typeof(object));
+
+            // Asked here and not in MapTo, where it cost each level stack until the runtime had
+            // optimized it. Compiled code is optimized from the start.
+            return Expression.Condition(
+                Expression.Call(EndsStretchMethod),
+                Expression.Call(Expression.Constant(this), MapStretchMethod.MakeGenericMethod(targetType), source),
+                Expression.Call(Expression.Constant(this), mapMethod, source));
         }
+
+        /// <summary>
+        /// Whether a limit exception is thrown afresh from this thread's current level. See
+        /// <see cref="Mapper.LevelsPerThrow"/>.
+        /// </summary>
+        private static bool EndsStretch() =>
+            _cache is { } cache && (uint)cache.OpenMaps % Mapper.LevelsPerThrow == Mapper.LevelsPerThrow - 1;
+
+        /// <summary>One level that throws a limit afresh. See <see cref="Mapper.RunStretch"/>.</summary>
+        private T? MapStretch<T>(object? source)
+        {
+            CallStoppedException stopped;
+            try
+            {
+                return MapTo<T>(source);
+            }
+            catch (CallStoppedException hit)
+            {
+                stopped = hit;
+            }
+
+            throw stopped;
+        }
+
+        private static readonly MethodInfo EndsStretchMethod =
+            typeof(MapperInstance).GetMethod(nameof(EndsStretch), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        private static readonly MethodInfo MapStretchMethod =
+            typeof(MapperInstance).GetMethod(nameof(MapStretch), BindingFlags.NonPublic | BindingFlags.Instance)!;
 
         private static readonly MethodInfo MapToObjectOverload =
             typeof(MapperInstance).GetMethod(nameof(MapTo), new[] { typeof(object) })

@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Mapsicle;
 
 namespace AutoMapper.Execution;
 
@@ -28,7 +29,13 @@ internal static class MappingFailures
     /// <param name="error">The error passing through.</param>
     /// <param name="step">Which member was being mapped, or zero outside any member.</param>
     internal static bool ShouldLabel(Exception error, int step) =>
-        step > 0 && error is not MappingTooDeepException && Labels(error) < MaxLabels && StackRoom.Exists();
+        step > 0 && !IsTooDeep(error) && Labels(error) < MaxLabels && StackRoom.Exists();
+
+    /// <summary>
+    /// A graph too deep for the stack, which is never labelled. The second is the core's, from a
+    /// Mapsicle call inside a resolver or a converter.
+    /// </summary>
+    internal static bool IsTooDeep(Exception error) => error is MappingTooDeepException or GraphTooDeepException;
 
     internal static AutoMapperMappingException LabelMember(Exception error, MemberMap[] members, int step) =>
         new("Error mapping types.", error, members[step - 1]) { Labels = Labels(error) + 1 };
@@ -56,4 +63,22 @@ internal static class StackRoom
             throw new MappingTooDeepException(source, destination);
         }
     }
+
+    // Not put back when a map throws, which would take a try block in every level. A count left
+    // too high only moves the levels that end a stretch.
+    [ThreadStatic]
+    private static uint _level;
+
+    /// <summary>
+    /// Counts one more level, and says whether the too deep error is to be thrown afresh from it.
+    /// </summary>
+    /// <remarks>
+    /// On .NET 6 and 8 the time a throw takes grows with the square of the compiled plans it goes
+    /// past: a second for a graph too deep for an 8 MB stack, in one throw.
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool EnterLevel() => unchecked(++_level) % Mapsicle.Mapper.LevelsPerThrow == 0;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static void LeaveLevel() => _level = unchecked(_level - 1);
 }

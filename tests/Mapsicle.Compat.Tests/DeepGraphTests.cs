@@ -208,6 +208,36 @@ public class DeepGraphTests
         Assert.Contains("larger stack", error.Message);
     }
 
+    // One throw went past every level, which took a second on .NET 8 for a chain on an 8 MB stack.
+    [Theory]
+    [MemberData(nameof(PathNames))]
+    public void TheErrorComesOutOfADeepGraphInShortStretches(string path)
+    {
+        var mapper = new MapperConfiguration(Paths[path].Configure).CreateMapper();
+
+        // Deep enough for 8 MB: a thread can be given a finished one's larger stack.
+        var (error, all, longest) = OnStack.Run(2 * 1024 * 1024, () => ThrowLength.Of(() => Paths[path].LevelsMapped(mapper, 4 * Depth)));
+
+        Assert.IsType<MappingTooDeepException>(error);
+        Assert.True(all > 2_000, $"only {all:N0} frames deep");
+        Assert.True(longest * 3 < all, $"one throw went past {longest:N0} of {all:N0} frames");
+    }
+
+    // A resolver holding the mapper itself starts each level at the top instead of inside the map above.
+    [Fact]
+    public void TheErrorComesOutInShortStretchesThroughAResolverThatHoldsTheMapper()
+    {
+        IMapper mapper = null!;
+        mapper = new MapperConfiguration(cfg => cfg.CreateMap<Node, NodeDto>()
+            .ForMember(d => d.Next, o => o.MapFrom((s, _) => mapper.Map<NodeDto>(s.Next)))).CreateMapper();
+
+        var (error, all, longest) = OnStack.Run(2 * 1024 * 1024, () => ThrowLength.Of(() => mapper.Map<NodeDto>(Nodes(4 * Depth))));
+
+        Assert.IsType<MappingTooDeepException>(error);
+        Assert.True(all > 2_000, $"only {all:N0} frames deep");
+        Assert.True(longest * 3 < all, $"one throw went past {longest:N0} of {all:N0} frames");
+    }
+
     /// <summary>The message blamed the graph and advised a larger stack, for a source with one level.</summary>
     [Fact]
     public void AConverterThatAsksForItsOwnMapIsNamedAsAPossibleCause()
