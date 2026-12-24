@@ -1,4 +1,5 @@
 using AutoMapper;
+using AutoMapper.QueryableExtensions;
 using Xunit;
 
 namespace Mapsicle.Compat.Tests;
@@ -43,6 +44,22 @@ public class VersionChangeTests
         Assert.Equal(3, mapper.Map(new Holder { Nested = new Inner { X = 3 } }, new HolderDto { Nested = new InnerDto() }).Nested!.X);
     }
 
+    [Fact]
+    public void ProjectToUsesTheMapOfADerivedType()
+    {
+        var configuration = new MapperConfiguration(cfg =>
+        {
+            cfg.CreateMap<Row, Shape>().ReverseMap();
+            cfg.CreateMap<Row, Circle>().IncludeBase<Row, Shape>().ForMember(d => d.Radius, o => o.MapFrom(s => s.Size)).ReverseMap();
+        });
+        var rows = new Shape[] { new Circle { Name = "c", Radius = 5 }, new Square { Name = "s" } }.AsQueryable().ProjectTo<Row>(configuration).ToList();
+        Assert.Equal(new[] { ("c", 5), ("s", 0) }, rows.Select(row => (row.Name!, row.Size)));
+    }
+
+    public abstract class Shape { public string? Name { get; set; } }
+    public class Circle : Shape { public int Radius { get; set; } }
+    public class Square : Shape { }
+    public class Row { public string? Name { get; set; } public int Size { get; set; } }
     public class Holder { public int Id { get; set; } public Inner? Nested { get; set; } }
     public class HolderDto { public int Id { get; set; } public InnerDto? Nested { get; set; } }
     public class Inner { public int X { get; set; } }
