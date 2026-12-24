@@ -11,7 +11,7 @@ public sealed class PackageFeedTests : IDisposable
     private const string OnAutoMapper = "<dependency id=\"AutoMapper\" version=\"10.1.1\" />";
 
     private readonly Codebase _code = new();
-    private readonly HttpListener _feed = new();
+    private readonly HttpListener _feed;
     private readonly Dictionary<string, string> _pages = [];
     private readonly List<string> _asked = [];
     private readonly Dictionary<string, int> _failures = [];
@@ -19,15 +19,31 @@ public sealed class PackageFeedTests : IDisposable
 
     public PackageFeedTests()
     {
-        var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
-        probe.Stop();
-        _address = $"http://127.0.0.1:{port}/";
-        _feed.Prefixes.Add(_address);
-        _feed.Start();
+        (_feed, _address) = Listen();
         _pages["/v3/index.json"] = $$"""{"version":"3.0.0","resources":[{"@id":"{{_address}}search","@type":"SearchQueryService"},{"@id":"{{_address}}flat","@type":"PackageBaseAddress/3.0.0"}]}""";
         _ = ServeAsync();
+    }
+
+    private static (HttpListener, string) Listen()
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var probe = new TcpListener(IPAddress.Loopback, 0);
+            probe.Start();
+            var address = $"http://127.0.0.1:{((IPEndPoint)probe.LocalEndpoint).Port}/";
+            probe.Stop();
+            var feed = new HttpListener();
+            feed.Prefixes.Add(address);
+            try
+            {
+                feed.Start();
+                return (feed, address);
+            }
+            // Another test run can take the port between the two lines above.
+            catch (HttpListenerException) when (attempt < 5)
+            {
+            }
+        }
     }
 
     public void Dispose()
