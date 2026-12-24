@@ -1456,25 +1456,24 @@ namespace Mapsicle
             {
                 var built = Expression.Convert(Expression.New(fromEnumerable, call), destType);
                 var build = Expression.Lambda<Func<object, T>>(built, sourceParam).Compile();
-                return new Func<object, T>(source => BuiltCollection(source, build));
+                // Written out here, not in a helper, which would put one more frame in every level.
+                return new Func<object, T>([System.Runtime.CompilerServices.MethodImpl(Mapper.OptimizedFromTheFirstCall)] (source) =>
+                {
+                    try
+                    {
+                        return build(source);
+                    }
+                    catch (Exception ex) when (!StopsCall(ex))
+                    {
+                        _options.Logger?.Invoke(
+                            $"[Mapsicle] Could not build {typeof(T).Name} from the mapped items: {ex.Message}. " +
+                            "The destination was left at its default.");
+                        return default!;
+                    }
+                });
             }
 
             return Expression.Lambda<Func<object, T>>(Expression.Default(destType), sourceParam).Compile();
-        }
-
-        private TCollection BuiltCollection<TCollection>(object source, Func<object, TCollection> build)
-        {
-            try
-            {
-                return build(source);
-            }
-            catch (Exception ex) when (!StopsCall(ex))
-            {
-                _options.Logger?.Invoke(
-                    $"[Mapsicle] Could not build {typeof(TCollection).Name} from the mapped items: {ex.Message}. " +
-                    "The destination was left at its default.");
-                return default!;
-            }
         }
 
         private Dictionary<TKey, TValue> BuildMappedDictionary<TKey, TValue>(object? source)

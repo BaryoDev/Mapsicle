@@ -253,6 +253,26 @@ namespace Mapsicle.Tests
             Assert.Equal(40, after);
         }
 
+        /// <summary>Maps 65 levels on a small stack, for <see cref="ColdProcess"/>.</summary>
+        internal static string MapOnASmallStack(string door)
+        {
+            var length = 0;
+            var thrown = On(Small, () => length = Doors[door](65));
+            return thrown?.Message ?? length.ToString();
+        }
+
+        // The runtime starts a method on code whose frames are about three times the size. These
+        // reached 61, 53 and 42 levels in a new process on .NET 8, and fewer on .NET 10, and any
+        // test that ran earlier hid it.
+        [Theory]
+        [InlineData("tree of lists")]
+        [InlineData("tree of sets")]
+        [InlineData("preserving tree of lists")]
+        public void TheFirstMapOfAProcessGoesAsDeepAsALaterOne(string door)
+        {
+            Assert.Equal("65", ColdProcess.Run(door));
+        }
+
         [Theory]
         [MemberData(nameof(DoorNames))]
         public void AStackThatHoldsTheGraphMapsAllOfIt(string door)

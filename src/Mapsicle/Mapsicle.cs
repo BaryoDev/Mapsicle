@@ -661,6 +661,19 @@ namespace Mapsicle
         }
 
         /// <summary>
+        /// Skips the unoptimized code a method starts with, for the methods every level of a graph
+        /// goes through.
+        /// </summary>
+        /// <remarks>
+        /// That code has frames about three times the size, and a process runs it until a method
+        /// has been called often enough and a delay has passed. A graph that mapped in a warm
+        /// process threw on the first request after a start. The value is
+        /// MethodImplOptions.AggressiveOptimization, which netstandard2.0 has no name for.
+        /// </remarks>
+        internal const System.Runtime.CompilerServices.MethodImplOptions OptimizedFromTheFirstCall =
+            (System.Runtime.CompilerServices.MethodImplOptions)512;
+
+        /// <summary>
         /// Throws when the thread's stack is nearly used up, instead of going on into an overflow
         /// or leaving out what is below.
         /// </summary>
@@ -849,6 +862,7 @@ namespace Mapsicle
         /// of its own: one destination collection per source collection and destination type in
         /// the call, a list registered before it is filled, anything else once it is complete.
         /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(OptimizedFromTheFirstCall)]
         internal static T? MapShared<T>(object source, Type destination, Func<object, T> map)
         {
             if (Reused(source, destination) is { } copy) return (T)copy;
@@ -2755,7 +2769,25 @@ namespace Mapsicle
                 }
             }
 
-            // Cold path with depth tracking
+            return MapToNested<T>(source);
+        }
+
+        /// <summary>
+        /// Maps an item of a list. Past the first levels it skips the door, whose frame is large
+        /// until the runtime has optimized it.
+        /// </summary>
+        private static T? MapToHere<T>(object item) =>
+            _mappingDepth >= _levelsWithoutStackCheck && _callHeld ? MapToNested<T>(item) : item.MapTo<T>();
+
+        [System.Runtime.CompilerServices.MethodImpl(OptimizedFromTheFirstCall)]
+        private static T? MapToNested<T>(object source)
+        {
+            if (_preserving) return MapToPreserving<T>(source);
+
+            var sourceType = source.GetType();
+            var destType = typeof(T);
+            var key = (sourceType, destType);
+
             var depthTracking = DepthTracking(sourceType);
             bool checksInstances = depthTracking == ChecksInstances;
             if (!IncrementDepth(source, destType, checksInstances, depthTracking != NoDepth))
@@ -2886,7 +2918,21 @@ namespace Mapsicle
                     // to the destination default and says so through the logger.
                     var built = Expression.Convert(Expression.New(fromEnumerable, call), destType);
                     var build = Expression.Lambda<Func<object, T>>(built, sourceParam).Compile();
-                    return new Func<object, T>(source => BuiltCollection(source, build));
+                    // Written out here, not in a helper, which would put one more frame in every level.
+                    return new Func<object, T>([System.Runtime.CompilerServices.MethodImpl(OptimizedFromTheFirstCall)] (source) =>
+                    {
+                        try
+                        {
+                            return build(source);
+                        }
+                        catch (Exception ex) when (!StopsCall(ex))
+                        {
+                            Logger?.Invoke(
+                                $"[Mapsicle] Could not build {typeof(T).Name} from the mapped items: {ex.Message}. " +
+                                "The destination was left at its default.");
+                            return default!;
+                        }
+                    });
                 }
             }
 
@@ -2918,7 +2964,7 @@ namespace Mapsicle
         /// is on the stack once for every level of a graph mapped for the first time, is the same
         /// as without the setting.
         /// </summary>
-        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining | OptimizedFromTheFirstCall)]
         private static T? MapToPreserving<T>(object source)
         {
             var sourceType = source.GetType();
@@ -3395,6 +3441,7 @@ namespace Mapsicle
         /// <summary>
         /// Maps a collection of objects to a List of type T.
         /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(OptimizedFromTheFirstCall)]
         public static List<T> MapTo<T>(this System.Collections.IEnumerable? source)
         {
             if (source is null) return new List<T>();
@@ -3411,6 +3458,7 @@ namespace Mapsicle
             }
         }
 
+        [System.Runtime.CompilerServices.MethodImpl(OptimizedFromTheFirstCall)]
         private static List<T> MapUntypedList<T>(System.Collections.IEnumerable source, bool nested)
         {
             // Reference arrays and List<T> are the overwhelmingly common shapes, and enumerating
@@ -3798,7 +3846,7 @@ namespace Mapsicle
                     {
                         // Fall back to single-item MapTo which will cache the delegate. This
                         // adds the item, so it must not be mapped again by the loop body below.
-                        result.Add(item.MapTo<T>()!);
+                        result.Add(MapToHere<T>(item)!);
                         alreadyMapped = true;
                         ChargeUnbuilt(mark);
 
@@ -3845,7 +3893,7 @@ namespace Mapsicle
 
                     if (!alreadyMapped)
                     {
-                        result.Add(perItem ? item.MapTo<T>()! : cachedMapper(item)!);
+                        result.Add(perItem ? MapToHere<T>(item)! : cachedMapper(item)!);
                         ChargeUnbuilt(mark);
                     }
                     break;
@@ -3874,7 +3922,7 @@ namespace Mapsicle
                     // path for the odd item out; the homogeneous case, which is nearly all of them,
                     // still pays only one reference comparison.
                     var mark = _objectsInCall;
-                    result.Add(perItem || item.GetType() != itemType ? item.MapTo<T>()! : cachedMapper(item)!);
+                    result.Add(perItem || item.GetType() != itemType ? MapToHere<T>(item)! : cachedMapper(item)!);
                     ChargeUnbuilt(mark);
                 }
 
@@ -4137,25 +4185,6 @@ namespace Mapsicle
             return false;
         }
 
-
-        /// <summary>
-        /// The collection <paramref name="build"/> makes, or the default, reported, where the
-        /// collection's constructor refuses the mapped items.
-        /// </summary>
-        private static TCollection BuiltCollection<TCollection>(object source, Func<object, TCollection> build)
-        {
-            try
-            {
-                return build(source);
-            }
-            catch (Exception ex) when (!StopsCall(ex))
-            {
-                Logger?.Invoke(
-                    $"[Mapsicle] Could not build {typeof(TCollection).Name} from the mapped items: {ex.Message}. " +
-                    "The destination was left at its default.");
-                return default!;
-            }
-        }
 
         /// <summary>
         /// Builds a dictionary destination by mapping each key and value separately.
@@ -4557,6 +4586,7 @@ namespace Mapsicle
             // winner costs nothing.
             private volatile Resolved? _resolved;
 
+            [System.Runtime.CompilerServices.MethodImpl(OptimizedFromTheFirstCall)]
             public TDest? Map(object? source)
             {
                 if (source is null) return default;
@@ -4590,7 +4620,7 @@ namespace Mapsicle
                 }
             }
 
-            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining | OptimizedFromTheFirstCall)]
             private static TDest? Preserving(object source, Resolved resolved)
             {
                 if (!resolved.NeedsDepth)
@@ -4610,11 +4640,12 @@ namespace Mapsicle
                 }
             }
 
+            [System.Runtime.CompilerServices.MethodImpl(OptimizedFromTheFirstCall)]
             private TDest? ResolveAndMap(object source, Type sourceType)
             {
                 // The public path compiles and caches the delegate, and tracks depth while doing
                 // it, so the first call through a holder is exactly what it always was.
-                var result = source.MapTo<TDest>();
+                var result = _callHeld ? MapToNested<TDest>(source) : source.MapTo<TDest>();
 
                 if (!_useLruCache && _mapToCache.TryGetValue((sourceType, typeof(TDest)), out var cached))
                 {
