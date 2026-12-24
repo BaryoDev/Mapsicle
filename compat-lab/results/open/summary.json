@@ -38,78 +38,83 @@
     "green": {
       "projects": 350,
       "moved": 350,
-      "passed": 336,
-      "passedAndNoticeWhenEveryMapThrows": 155,
-      "passedAndDoNotNotice": 180,
-      "passedAndNotCheckedYet": 1
+      "passed": 338,
+      "passedAndNoticeWhenEveryMapThrows": 157,
+      "passedAndDoNotNotice": 181,
+      "passedAndNotCheckedYet": 0
     },
     "partly green": {
       "projects": 220,
       "moved": 220,
-      "passed": 189,
-      "passedAndNoticeWhenEveryMapThrows": 77,
-      "passedAndDoNotNotice": 112,
-      "passedAndNotCheckedYet": 0
+      "passed": 185,
+      "passedAndNoticeWhenEveryMapThrows": 74,
+      "passedAndDoNotNotice": 110,
+      "passedAndNotCheckedYet": 1
     },
     "extra green": {
       "projects": 184,
       "moved": 184,
       "passed": 173,
-      "passedAndNoticeWhenEveryMapThrows": 66,
-      "passedAndDoNotNotice": 107,
+      "passedAndNoticeWhenEveryMapThrows": 65,
+      "passedAndDoNotNotice": 108,
       "passedAndNotCheckedYet": 0
     },
     "extra partly green": {
       "projects": 121,
       "moved": 121,
-      "passed": 104,
+      "passed": 107,
       "passedAndNoticeWhenEveryMapThrows": 46,
       "passedAndDoNotNotice": 57,
-      "passedAndNotCheckedYet": 1
+      "passedAndNotCheckedYet": 4
     }
   },
   "move": {
     "green": {
       "moved": 534,
-      "passed": 509,
-      "failed": 25,
+      "passed": 511,
+      "failed": 23,
       "notTriedYet": 0
     },
     "partly green": {
       "moved": 341,
-      "passed": 293,
-      "failed": 48,
+      "passed": 292,
+      "failed": 49,
       "notTriedYet": 0
     },
     "mover": [
-      "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1",
-      "Mapsicle.Migrate.2.7.0-lab.2.nupkg sha256:52d5cb82a56f, package 2.7.0-lab.2",
-      "Mapsicle.Migrate.3.0.0-lab.10.nupkg sha256:7434cabe1c6f, package 3.0.0-lab.10",
-      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:06e654d2154a, package 3.0.0-lab.12",
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0e5a67383f96, package 3.0.0-lab.12",
-      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0f14f3062ced, package 3.0.0-lab.12",
-      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:6c4398182e34, package 3.0.0-lab.12",
-      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:c136eb81ec63, package 3.0.0-lab.12",
-      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:cf5b5e6c91ac, package 3.0.0-lab.12",
-      "Mapsicle.Migrate.3.0.0-lab.13.nupkg sha256:573a5fe91f11, package 3.0.0-lab.13",
-      "Mapsicle.Migrate.3.0.0-lab.13.nupkg sha256:6f5421ed197e, package 3.0.0-lab.13"
+      "Mapsicle.Migrate.3.0.0-lab.13.nupkg sha256:528c0e49e3c9, package 3.0.0-lab.13",
+      "Mapsicle.Migrate.3.0.0-lab.15.nupkg sha256:f0fb342303e7, package 3.0.0-lab.15",
+      "Mapsicle.Migrate.3.0.0-lab.17.nupkg sha256:3224c0defd9d, package 3.0.0-lab.17",
+      "Mapsicle.Migrate.3.0.0-lab.30.nupkg sha256:07d0a4990612, package 3.0.0-lab.30",
+      "Mapsicle.Migrate.3.0.0-lab.30.nupkg sha256:60e39ff2a618, package 3.0.0-lab.30",
+      "Mapsicle.Migrate.3.0.0-lab.30.nupkg sha256:750f904ec03b, package 3.0.0-lab.30",
+      "Mapsicle.Migrate.3.0.0-lab.30.nupkg sha256:7fdefe104b9b, package 3.0.0-lab.30",
+      "Mapsicle.Migrate.3.0.0-lab.30.nupkg sha256:c3db19f1a69c, package 3.0.0-lab.30"
     ],
     "passedWithAnOlderVersionAndFailNow": [
       "developerjayuk/playground-.net",
-      "mts-the-encoder/Health-Med_Hackathon_FIAP"
+      "gmsanval786/DjTwister",
+      "swimm86/template-framework",
+      "Hepsiburada-Backend-Bootcamp/Homework3-Sarp-Arslan",
+      "patricioor/AppGestaoDeClinicas",
+      "mts-the-encoder/Health-Med_Hackathon_FIAP",
+      "afatouh7/nopCommercetask",
+      "nikasn-portfolio/portfolio",
+      "Wencsong/nopCommerce-develop",
+      "mecxvare-corporation/Hermes"
     ],
     "failureReasons": {
-      "move: refused part of it": 66,
-      "test: tests that passed now fail": 4,
-      "move: AutoMapper is still a dependency": 2,
-      "build: code does not compile": 1
+      "move: refused part of it": 62,
+      "test: tests that passed now fail": 9,
+      "test: tests disappeared": 1
     },
     "failures": [
       {
         "repo": "vsantele/AzureFunctions-CleanArchitecture",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "src/Infrastructure/Infrastructure.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no longer needs it, so upgra"
+        "error": "src/Infrastructure/Infrastructure.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so this project would still get the old package. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no longer needs it, so upgrade Due"
       },
       {
         "repo": "mbRostik/TryIt",
@@ -121,13 +126,13 @@
         "repo": "mihamacovei/CleanArchitectureJT",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "src/Infrastructure/Infrastructure.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no longer needs it, so upgra"
+        "error": "src/Infrastructure/Infrastructure.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so this project would still get the old package. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no longer needs it, so upgrade Due"
       },
       {
         "repo": "AbuDawood/RepositoryBasedCleanArchitecture",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "src/Infrastructure/Infrastructure.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no longer needs it, so upgra"
+        "error": "src/Infrastructure/Infrastructure.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so this project would still get the old package. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no longer needs it, so upgrade Due"
       },
       {
         "repo": "laball/demo",
@@ -139,7 +144,7 @@
         "repo": "luke-h1/ees-pnpm-infra",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "src/GovUk.Education.ExploreEducationStatistics.Admin/GovUk.Education.ExploreEducationStatistics.Admin.csproj: IdentityServer4.EntityFramework.Storage depends on it (IdentityServer4.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Replace or remove Identi"
+        "error": "src/GovUk.Education.ExploreEducationStatistics.Admin/GovUk.Education.ExploreEducationStatistics.Admin.csproj: IdentityServer4.EntityFramework.Storage depends on it (IdentityServer4.EntityFramework.Storage -> AutoMapper), so this project would still get the old package. Replace or remove IdentityServ"
       },
       {
         "repo": "AyoubDammaq/SaaS-Clinic",
@@ -151,7 +156,7 @@
         "repo": "replaysMike/Binner",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "Binner/Binner.Web/Binner.Web.csproj: Binner.LicensedProvider depends on it (Binner.LicensedProvider -> AutoMapper), so the old package would come back beside the new one. Replace or remove Binner.LicensedProvider first."
+        "error": "Binner/Binner.Web/Binner.Web.csproj: Binner.LicensedProvider depends on it (Binner.LicensedProvider -> AutoMapper), so this project would still get the old package. Replace or remove Binner.LicensedProvider first."
       },
       {
         "repo": "datngo68/vibe-coding",
@@ -163,19 +168,19 @@
         "repo": "developerjayuk/playground-.net",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "WebAPI/MonitoringAPI/MonitoringAPI/MonitoringAPI.csproj: still gets AutoMapper after the move. AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so the old package would come back beside the new one. AspNetCore.HealthChecks.UI 9.0.0 no longer ne"
+        "error": "WebAPI/MonitoringAPI/MonitoringAPI/MonitoringAPI.csproj: still gets AutoMapper after the move. AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so this project would still get the old package. AspNetCore.HealthChecks.UI 9.0.0 no longer needs it"
       },
       {
         "repo": "luke-h1/ees-ckeditor-38",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "src/GovUk.Education.ExploreEducationStatistics.Admin/GovUk.Education.ExploreEducationStatistics.Admin.csproj: IdentityServer4.EntityFramework.Storage depends on it (IdentityServer4.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Replace or remove Identi"
+        "error": "src/GovUk.Education.ExploreEducationStatistics.Admin/GovUk.Education.ExploreEducationStatistics.Admin.csproj: IdentityServer4.EntityFramework.Storage depends on it (IdentityServer4.EntityFramework.Storage -> AutoMapper), so this project would still get the old package. Replace or remove IdentityServ"
       },
       {
         "repo": "all2v/pushcore-backend",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "src/Infrastructure/Astrum.Infrastructure/Astrum.Infrastructure.csproj: AutoMapper.Extensions.ExpressionMapping depends on it (AutoMapper.Extensions.ExpressionMapping -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Extensions.ExpressionMapping first"
+        "error": "src/Modules/Account/Application/Astrum.Account.Application.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so this project would still get the old package. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no longer"
       },
       {
         "repo": "tuyen583/HeThongQuanLiPhongKhamHOLASMILE",
@@ -184,50 +189,82 @@
         "error": "backend/HolaSmileDMS/Application/Application.csproj: EPPlus 6.0.4 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 90 lines to change: backend/HolaSmileDMS/Application/Usecases/Assistants/ExcelSupply/Dow"
       },
       {
+        "repo": "gmsanval786/DjTwister",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "Tests/Nop.Tests/Nop.Tests.csproj::Nop.Tests.Nop.Services.Tests.Security.PermissionServiceTests.CanInstalUninstallPermissions",
+        "recheck": "also fails without the move",
+        "recheckedTests": [
+          "Tests/Nop.Tests/Nop.Tests.csproj::Nop.Tests.Nop.Services.Tests.Security.PermissionServiceTests.CanInstalUninstallPermissions failed in 1 of 10 runs before the move and 0 of 10 after"
+        ]
+      },
+      {
         "repo": "BlaiseD/Contoso.XPlatform",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "Contoso.Repositories/Contoso.Repositories.csproj: AutoMapper.Extensions.ExpressionMapping depends on it (AutoMapper.Extensions.ExpressionMapping -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Extensions.ExpressionMapping first."
+        "error": "Contoso.Repositories/Contoso.Repositories.csproj: LogicBuilder.EntityFrameworkCore.SqlServer depends on it (LogicBuilder.EntityFrameworkCore.SqlServer -> AutoMapper.Extensions.ExpressionMapping), so this project would still get the old package. Replace or remove LogicBuilder.EntityFrameworkCore.SqlS"
+      },
+      {
+        "repo": "swimm86/template-framework",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "src/Tests/Shared/Core/Shared.Application.Core.Tests/Shared.Application.Core.Tests.csproj::Shared.Application.Core.Tests.Job.RetryMiddlewareTests.InvokeAsync_RespectsConfiguredDelayBetweenAttempts",
+        "recheck": "also fails without the move",
+        "recheckedTests": [
+          "src/Tests/Shared/Core/Shared.Application.Core.Tests/Shared.Application.Core.Tests.csproj::Shared.Application.Core.Tests.Job.RetryMiddlewareTests.InvokeAsync_RespectsConfiguredDelayBetweenAttempts failed in 1 of 10 runs before the move and 2 of 10 after"
+        ]
       },
       {
         "repo": "vikmihh/Projects",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "server/CoWork/WebApp/WebApp.csproj: AutoMapper.EF6 depends on it (AutoMapper.EF6 -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.EF6 first."
+        "error": "server/CoWork/WebApp/WebApp.csproj: AutoMapper.EF6 depends on it (AutoMapper.EF6 -> AutoMapper), so this project would still get the old package. Replace or remove AutoMapper.EF6 first."
+      },
+      {
+        "repo": "Hepsiburada-Backend-Bootcamp/Homework3-Sarp-Arslan",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "RecipeBook.Test/RecipeBook.Test.csproj::RecipeBook.Test.IntegrationTests.AuthorIntegrationTest.Delete_Return_NotFound_When_AuthorIsNotFound",
+        "recheck": "also fails without the move",
+        "recheckedTests": [
+          "RecipeBook.Test/RecipeBook.Test.csproj::RecipeBook.Test.IntegrationTests.AuthorIntegrationTest.Delete_Return_NotFound_When_AuthorIsNotFound failed in 6 of 10 runs before the move and 3 of 10 after",
+          "RecipeBook.Test/RecipeBook.Test.csproj::RecipeBook.Test.IntegrationTests.AuthorIntegrationTest.GetById_Should_ReturnBad_Request_If_Id_Not_Found failed in 6 of 10 runs before the move and 3 of 10 after",
+          "RecipeBook.Test/RecipeBook.Test.csproj::RecipeBook.Test.IntegrationTests.AuthorIntegrationTest.Post_To_Create_Should_Return_Ok failed in 6 of 10 runs before the move and 3 of 10 after"
+        ]
       },
       {
         "repo": "esteban-coder/MusicStoreAPI",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "MusicStore.HealthCheckApi/MusicStore.HealthCheckApi.csproj: AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so the old package would come back beside the new one. AspNetCore.HealthChecks.UI 9.0.0 no longer needs it, so upgrade AspNetCore.Healt"
+        "error": "MusicStore.HealthCheckApi/MusicStore.HealthCheckApi.csproj: AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so this project would still get the old package. AspNetCore.HealthChecks.UI 9.0.0 no longer needs it, so upgrade AspNetCore.HealthCheck"
+      },
+      {
+        "repo": "patricioor/AppGestaoDeClinicas",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "GeCli.Repository.Tests/GeCli.Repository.Tests.csproj::GeCli.Repository.Tests.CustomerRepositoryTest.DeleteCustomer_Ok",
+        "recheck": "also fails without the move",
+        "recheckedTests": [
+          "GeCli.Repository.Tests/GeCli.Repository.Tests.csproj::GeCli.Repository.Tests.CustomerRepositoryTest.DeleteCustomer_Ok failed in 1 of 10 runs before the move and 0 of 10 after"
+        ]
       },
       {
         "repo": "CesaragsUC/master-project",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "src/Billing.Domain/Billing.Domain.csproj: HybridRepoNet depends on it (HybridRepoNet -> AutoMapper), so the old package would come back beside the new one. HybridRepoNet 5.0.0 no longer needs it, so upgrade HybridRepoNet first."
+        "error": "src/Billing.Domain/Billing.Domain.csproj: HybridRepoNet depends on it (HybridRepoNet -> AutoMapper), so this project would still get the old package. HybridRepoNet 5.0.0 no longer needs it, so upgrade HybridRepoNet first."
       },
       {
         "repo": "AshedFox/SPP_3",
         "before": "green",
-        "reason": "test: tests that passed now fail",
-        "error": "AssemblyBrowserLib.Tests/AssemblyBrowserLib.Tests.csproj::AssemblyBrowserLib.Tests.AssemblyParserTests.Parse_ParsingAssembly_AssemblyParsedWithoutExceptions(path: \"./AutoMapper.dll\")",
-        "recheck": "only fails after the move",
-        "recheckedTests": [
-          "AssemblyBrowserLib.Tests/AssemblyBrowserLib.Tests.csproj::AssemblyBrowserLib.Tests.AssemblyParserTests.Parse_ParsingAssembly_AssemblyParsedWithoutExceptions(path: \"./AutoMapper.dll\") failed in 0 of 10 runs before the move and 10 of 10 after"
-        ]
-      },
-      {
-        "repo": "Ombi-app/Ombi",
-        "before": "green",
-        "reason": "move: refused part of it",
-        "error": "src/Ombi.Mapping/Ombi.Mapping.csproj: AutoMapper.Collection depends on it (AutoMapper.Collection -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Collection first."
+        "reason": "test: tests disappeared",
+        "error": "AssemblyBrowserLib.Tests/AssemblyBrowserLib.Tests.csproj::AssemblyBrowserLib.Tests.AssemblyParserTests.Parse_ParsingAssembly_AssemblyParsedWithoutExceptions(path: \"./AutoMapper.dll\")"
       },
       {
         "repo": "zhaofenglee/xabp",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "apps/aspnet-core/src/AbpVnext.Pro.Domain/AbpVnext.Pro.Domain.csproj: still gets AutoMapper after the move. Volo.Abp.BackgroundJobs.Domain depends on it (Volo.Abp.BackgroundJobs.Domain -> Volo.Abp.AutoMapper -> AutoMapper), so the old package would come back beside the new one. Volo.Abp.BackgroundJob"
+        "error": "apps/aspnet-core/src/AbpVnext.Pro.Domain/AbpVnext.Pro.Domain.csproj: still gets AutoMapper after the move. Volo.Abp.BackgroundJobs.Domain depends on it (Volo.Abp.BackgroundJobs.Domain -> Volo.Abp.AutoMapper -> AutoMapper), so this project would still get the old package. Volo.Abp.BackgroundJobs.Doma"
       },
       {
         "repo": "TrungNQ0812/C_Sharp_Practice",
@@ -245,7 +282,7 @@
         "repo": "SkillsFundingAgency/das-payments-v2-fundingsource",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "src/SFA.DAS.Payments.FundingSource.Application/SFA.DAS.Payments.FundingSource.Application.csproj: SFA.DAS.Payments.Application depends on it (SFA.DAS.Payments.Application -> AutoMapper), so the old package would come back beside the new one. Replace or remove SFA.DAS.Payments.Application first."
+        "error": "src/SFA.DAS.Payments.FundingSource.Application/SFA.DAS.Payments.FundingSource.Application.csproj: SFA.DAS.Payments.Application depends on it (SFA.DAS.Payments.Application -> AutoMapper), so this project would still get the old package. Replace or remove SFA.DAS.Payments.Application first."
       },
       {
         "repo": "hiennt200210/employee-management",
@@ -272,12 +309,6 @@
         "error": "CryptoBot.BackTester/CryptoBot.BackTester.csproj: AutoMapper comes from packages.config. Convert the project to PackageReference first, then run this again."
       },
       {
-        "repo": "javidgahramanov/SubscriptionManagement.Backend",
-        "before": "green",
-        "reason": "move: refused part of it",
-        "error": "Hosts/SubscriptionManagement.WebApi.Host/SubscriptionManagement.WebApi.Host.csproj: AutoMapper.Extensions.ExpressionMapping depends on it (AutoMapper.Extensions.ExpressionMapping -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Extensions.Expression"
-      },
-      {
         "repo": "mt0211/PetFriends_Backend",
         "before": "partly green",
         "reason": "move: refused part of it",
@@ -293,7 +324,7 @@
         "repo": "2236721325/Learning",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "AbpLearn/AbpDDDLearn/AbpDDDLearn.Application/AbpDDDLearn.Application.csproj: still gets AutoMapper after the move. Volo.Abp.AutoMapper depends on it (Volo.Abp.AutoMapper -> AutoMapper), so the old package would come back beside the new one. Replace or remove Volo.Abp.AutoMapper first."
+        "error": "AbpLearn/AbpDDDLearn/AbpDDDLearn.Application/AbpDDDLearn.Application.csproj: still gets AutoMapper after the move. Volo.Abp.AutoMapper depends on it (Volo.Abp.AutoMapper -> AutoMapper), so this project would still get the old package. Replace or remove Volo.Abp.AutoMapper first."
       },
       {
         "repo": "MinhQuan0716/WebApi",
@@ -315,37 +346,41 @@
         "repo": "natuurlijkmondkapje/Secon",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "src/BlazorBoilerplate.Server/BlazorBoilerplate.Server.csproj: IdentityServer4.EntityFramework.Storage depends on it (IdentityServer4.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Replace or remove IdentityServer4.EntityFramework.Storage first."
+        "error": "src/BlazorBoilerplate.Server/BlazorBoilerplate.Server.csproj: IdentityServer4.EntityFramework.Storage depends on it (IdentityServer4.EntityFramework.Storage -> AutoMapper), so this project would still get the old package. Replace or remove IdentityServer4.EntityFramework.Storage first."
       },
       {
         "repo": "xuanhienkx/NETAPP",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "D-SOFT/src/DSoftCore/DSoft.Api/DSoft.Api.csproj: AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so the old package would come back beside the new one. AspNetCore.HealthChecks.UI 9.0.0 no longer needs it, so upgrade AspNetCore.HealthChecks.UI "
+        "error": "D-SOFT/src/DSoftCore/DSoft.Api/DSoft.Api.csproj: AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so this project would still get the old package. AspNetCore.HealthChecks.UI 9.0.0 no longer needs it, so upgrade AspNetCore.HealthChecks.UI first."
       },
       {
-        "repo": "AngelMarinski/MovieForum",
+        "repo": "afatouh7/nopCommercetask",
         "before": "partly green",
-        "reason": "move: refused part of it",
-        "error": "MovieForum/MovieForum/MovieForum.Web.csproj: AutoMapper.Collection depends on it (AutoMapper.Collection -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Collection first."
+        "reason": "test: tests that passed now fail",
+        "error": "src/Tests/Nop.Tests/Nop.Tests.csproj::Nop.Tests.Nop.Core.Tests.Caching.DistributedCacheManagerTests.SholdThrowsExceptionButNotCacheIt",
+        "recheck": "did not fail again",
+        "recheckedTests": [
+          "src/Tests/Nop.Tests/Nop.Tests.csproj::Nop.Tests.Nop.Core.Tests.Caching.DistributedCacheManagerTests.SholdThrowsExceptionButNotCacheIt failed in 0 of 10 runs before the move and 0 of 10 after"
+        ]
       },
       {
         "repo": "ewancoder/exadel-report-hub",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "src/ExportPro.Jobs/ExportPro.Export.Job.ServiceHost/ExportPro.Export.Job.ServiceHost.csproj: still gets AutoMapper after the move. ExportPro.StorageService.DataAccess depends on it (ExportPro.StorageService.DataAccess -> AutoMapper), so the old package would come back beside the new one. Replace or "
+        "error": "src/ExportPro.Jobs/ExportPro.Export.Job.ServiceHost/ExportPro.Export.Job.ServiceHost.csproj: still gets AutoMapper after the move. ExportPro.StorageService.DataAccess depends on it (ExportPro.StorageService.DataAccess -> AutoMapper), so this project would still get the old package. Replace or remove"
       },
       {
         "repo": "EMraan619/SharafDG",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "SharafDG/src/API/SharafDG.Api/SharafDG.Api.csproj: AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so the old package would come back beside the new one. AspNetCore.HealthChecks.UI 9.0.0 no longer needs it, so upgrade AspNetCore.HealthChecks.U"
+        "error": "SharafDG/src/API/SharafDG.Api/SharafDG.Api.csproj: AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so this project would still get the old package. AspNetCore.HealthChecks.UI 9.0.0 no longer needs it, so upgrade AspNetCore.HealthChecks.UI firs"
       },
       {
         "repo": "rifat-simoom/hexarch",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "src/Services/Account/src/Infrastructure/Infrastructure.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no long"
+        "error": "src/Services/Account/src/Infrastructure/Infrastructure.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so this project would still get the old package. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no longer nee"
       },
       {
         "repo": "fengrui358/NetLibCore",
@@ -363,7 +398,14 @@
         "repo": "nikasn-portfolio/portfolio",
         "before": "partly green",
         "reason": "test: tests that passed now fail",
-        "error": "C#/icd0021-22-23-s-main/SalonInfraClone/TestProject/TestProject.csproj::TestProject.IntegrationTests.IntegrationTestRecordController.Delete_Record"
+        "error": "C#/icd0021-22-23-s-main/SalonInfraClone/TestProject/TestProject.csproj::TestProject.IntegrationTests.IntegrationTestRecordController.Delete_Record",
+        "recheckWithAnotherVersion": "3.0.0-lab.12: also fails without the move",
+        "recheckedTests": [
+          "C#/icd0021-22-23-s-main/SalonInfraClone/TestProject/TestProject.csproj::TestProject.IntegrationTests.IntegrationTestRecordController.Delete_Record failed in 4 of 10 runs before the move and 5 of 10 after",
+          "C#/icd0021-22-23-s-main/SalonInfraClone/TestProject/TestProject.csproj::TestProject.IntegrationTests.IntegrationTestRecordController.Post_RecordWithOutServices failed in 3 of 10 runs before the move and 5 of 10 after",
+          "C#/icd0021-22-23-s-main/SalonInfraClone/TestProject/TestProject.csproj::TestProject.IntegrationTests.IntegrationTestRecordController.Post_RecordWithServices failed in 4 of 10 runs before the move and 5 of 10 after",
+          "C#/icd0021-22-23-s-main/SalonInfraClone/TestProject/TestProject.csproj::TestProject.IntegrationTests.IntegrationTestRecordController.Put_RecordWithDifferentIds failed in 3 of 10 runs before the move and 5 of 10 after"
+        ]
       },
       {
         "repo": "irrenaivanova/SoftUniExercises",
@@ -381,19 +423,29 @@
         "repo": "nicklas0110/BoxFactoryApp2.0",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "API/API.csproj: AutoMapper.Contrib.Autofac.DependencyInjection depends on it (AutoMapper.Contrib.Autofac.DependencyInjection -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Contrib.Autofac.DependencyInjection first."
+        "error": "API/API.csproj: AutoMapper.Contrib.Autofac.DependencyInjection depends on it (AutoMapper.Contrib.Autofac.DependencyInjection -> AutoMapper), so this project would still get the old package. Replace or remove AutoMapper.Contrib.Autofac.DependencyInjection first. By hand: https://github.com/BaryoDev/M"
       },
       {
         "repo": "WiluGIT/CheckflixApp",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "src/Infrastructure/Infrastructure.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no longer needs it, so upgra"
+        "error": "src/Infrastructure/Infrastructure.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so this project would still get the old package. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no longer needs it, so upgrade Due"
+      },
+      {
+        "repo": "Wencsong/nopCommerce-develop",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "src/Tests/Nop.Tests/Nop.Tests.csproj::Nop.Tests.Nop.Web.Tests.Public.Factories.ProductModelFactoryTests.CanPrepareProductReviewsModel",
+        "recheck": "also fails without the move",
+        "recheckedTests": [
+          "src/Tests/Nop.Tests/Nop.Tests.csproj::Nop.Tests.Nop.Web.Tests.Public.Factories.ProductModelFactoryTests.CanPrepareProductReviewsModel failed in 3 of 10 runs before the move and 1 of 10 after"
+        ]
       },
       {
         "repo": "PanClifton/CineMagic",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "src/CineMagic.Common.Logging/CineMagic.Common.Logging.csproj: AutoMapper.Contrib.Autofac.DependencyInjection depends on it (AutoMapper.Contrib.Autofac.DependencyInjection -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Contrib.Autofac.DependencyInj"
+        "error": "src/CineMagic.Common.Logging/CineMagic.Common.Logging.csproj: AutoMapper.Contrib.Autofac.DependencyInjection depends on it (AutoMapper.Contrib.Autofac.DependencyInjection -> AutoMapper), so this project would still get the old package. Replace or remove AutoMapper.Contrib.Autofac.DependencyInjection"
       },
       {
         "repo": "Senevirathna12/ERP-System-Microservices",
@@ -402,118 +454,104 @@
         "error": "ERP-BlazorApp/ERP-LecturersMangement/ERP-LecturersMangement.csproj: EPPlus 7.2.0 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 1 line to change: ERP-BlazorApp/ERP-LecturersMangement/LecturersComponent"
       },
       {
-        "repo": "Leeyaoi/InnoViber",
-        "before": "partly green",
-        "reason": "move: refused part of it",
-        "error": "InnoViber.BLL/InnoViber.BLL.csproj: AutoMapper.Extensions.ExpressionMapping depends on it (AutoMapper.Extensions.ExpressionMapping -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Extensions.ExpressionMapping first."
-      },
-      {
         "repo": "Neosoft-Private-Limited/rest-dot-net-core-6",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "src/API/GloboTicket.TicketManagement.Api/GloboTicket.TicketManagement.Api.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so the old package would come back beside the new one. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
+        "error": "src/API/GloboTicket.TicketManagement.Api/GloboTicket.TicketManagement.Api.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so this project would still get the old package. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
       },
       {
         "repo": "uiters/book-management",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "book-management-be/book-management-identity/book-management-identity.csproj: Duende.IdentityServer.EntityFramework depends on it (Duende.IdentityServer.EntityFramework -> Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Duende.Ident"
+        "error": "book-management-be/book-management-identity/book-management-identity.csproj: Duende.IdentityServer.EntityFramework depends on it (Duende.IdentityServer.EntityFramework -> Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so this project would still get the old package. Duende.IdentitySer"
       },
       {
         "repo": "afonsoft/EAF",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "Templates/Api/src/Eaf.ProjectName.Core/Eaf.ProjectName.Core.csproj: Eaf.Middleware.Core depends on it (Eaf.Middleware.Core -> AutoMapper), so the old package would come back beside the new one. Replace or remove Eaf.Middleware.Core first."
+        "error": "Templates/Api/src/Eaf.ProjectName.Core/Eaf.ProjectName.Core.csproj: Eaf.Middleware.Core depends on it (Eaf.Middleware.Core -> AutoMapper), so this project would still get the old package. Replace or remove Eaf.Middleware.Core first."
       },
       {
         "repo": "SOAT1-GRP13/TechChallenge-Produto",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "API/API.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so the old package would come back beside the new one. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
+        "error": "API/API.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so this project would still get the old package. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
       },
       {
         "repo": "turhany/ImMicro",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "ImMicro.Business/ImMicro.Business.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so the old package would come back beside the new one. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
-      },
-      {
-        "repo": "awancilik/mvctest",
-        "before": "partly green",
-        "reason": "move: refused part of it",
-        "error": "src/Abp.AutoMapper/Abp.AutoMapper.csproj: AutoMapper.Collection depends on it (AutoMapper.Collection -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Collection first."
+        "error": "ImMicro.Business/ImMicro.Business.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so this project would still get the old package. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
       },
       {
         "repo": "dogangsn/BrewCloud",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "Services/IdentityServer/BrewCloud.IdentityServer/BrewCloud.IdentityServer.csproj: IdentityServer4.EntityFramework depends on it (IdentityServer4.EntityFramework -> IdentityServer4.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Replace or remove Identit"
+        "error": "Services/IdentityServer/BrewCloud.IdentityServer/BrewCloud.IdentityServer.csproj: IdentityServer4.EntityFramework depends on it (IdentityServer4.EntityFramework -> IdentityServer4.EntityFramework.Storage -> AutoMapper), so this project would still get the old package. Replace or remove IdentityServe"
       },
       {
         "repo": "mkhalesi/.NET-Microservices-Sample",
         "before": "partly green",
-        "reason": "move: AutoMapper is still a dependency",
-        "error": "9.0.0"
-      },
-      {
-        "repo": "abdulbasetshahid/clean-architect-backend",
-        "before": "green",
-        "reason": "build: code does not compile",
-        "error": "old-code/RedPaperEMS.Application/Models/Authentication/AuthenticationRequest.cs(3,29): error CS0234: The type or namespace name 'DataAnnotations' does not exist in the namespace 'System.ComponentModel' (are you missing an assembly reference?)"
+        "reason": "move: refused part of it",
+        "error": "src/Services/Products/ProductService/ProductService.csproj: still gets AutoMapper after the move. AspNetCore.HealthChecks.UI brings AutoMapper 9.0.0 (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper). AspNetCore.HealthChecks.UI 9.0.0 no longer needs it, so upgrade AspNetCore.HealthChecks"
       },
       {
         "repo": "olya757/net-course",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "FitnessClub/FitnessClub.Service/FitnessClub.Service.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no longer "
+        "error": "FitnessClub/FitnessClub.Service/FitnessClub.Service.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so this project would still get the old package. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no longer needs "
       },
       {
         "repo": "DhiaMokhtar/new",
         "before": "partly green",
         "reason": "test: tests that passed now fail",
-        "error": "nopNes/src/Tests/Nop.Tests/Nop.Tests.csproj::Nop.Tests.Nop.Core.Tests.Caching.DistributedCacheManagerTests.SholdThrowsExceptionButNotCacheIt"
+        "error": "nopNes/src/Tests/Nop.Tests/Nop.Tests.csproj::Nop.Tests.Nop.Core.Tests.Caching.DistributedCacheManagerTests.SholdThrowsExceptionButNotCacheIt",
+        "recheck": "also fails without the move",
+        "recheckedTests": [
+          "nopNes/src/Tests/Nop.Tests/Nop.Tests.csproj::Nop.Tests.Nop.Core.Tests.Caching.DistributedCacheManagerTests.SholdThrowsExceptionButNotCacheIt failed in 1 of 10 runs before the move and 0 of 10 after"
+        ]
       },
       {
         "repo": "artem-gck/document-flow-server",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "MicroServices/CompanyManagementService/CompanyManagementServiceApi/CompanyManagementServiceApi.csproj: AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so the old package would come back beside the new one. AspNetCore.HealthChecks.UI 9.0.0 no l"
+        "error": "MicroServices/CompanyManagementService/CompanyManagementServiceApi/CompanyManagementServiceApi.csproj: AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so this project would still get the old package. AspNetCore.HealthChecks.UI 9.0.0 no longer "
       },
       {
         "repo": "syeager/Articlib-Api",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "Articlib/Core/Source/Articlib.Core.Api/Articlib.Core.Api.csproj: AutoMapperBuilder depends on it (AutoMapperBuilder -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapperBuilder first."
+        "error": "Articlib/Core/Source/Articlib.Core.Api/Articlib.Core.Api.csproj: AutoMapperBuilder depends on it (AutoMapperBuilder -> AutoMapper), so this project would still get the old package. Replace or remove AutoMapperBuilder first."
       },
       {
-        "repo": "yoyoboot/Yoyo.Abp",
-        "before": "partly green",
+        "repo": "mecxvare-corporation/Hermes",
+        "before": "green",
         "reason": "move: refused part of it",
-        "error": "src/Abp.AutoMapper/Abp.AutoMapper.csproj: AutoMapper.Collection depends on it (AutoMapper.Collection -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Collection first."
+        "error": "Hermes/Services/Identity/Hermes.IdentityProvider/Hermes.IdentityProvider.csproj: still gets AutoMapper after the move. Duende.IdentityServer.EntityFramework depends on it (Duende.IdentityServer.EntityFramework -> Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so this project would sti"
       },
       {
         "repo": "Ovsyannikov345/EMS",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "CatalogueService/CatalogueService.Tests/CatalogueService.Tests.csproj: AutoFixture.Community.AutoMapper depends on it (AutoFixture.Community.AutoMapper -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoFixture.Community.AutoMapper first."
+        "error": "CatalogueService/CatalogueService.Tests/CatalogueService.Tests.csproj: AutoFixture.Community.AutoMapper depends on it (AutoFixture.Community.AutoMapper -> AutoMapper), so this project would still get the old package. Replace or remove AutoFixture.Community.AutoMapper first."
       },
       {
         "repo": "absjabed/CodeCampAsthaIT",
         "before": "green",
-        "reason": "move: AutoMapper is still a dependency",
-        "error": "10.0.0"
+        "reason": "move: refused part of it",
+        "error": "CleanArchitecture/src/Common/CleanArchitecture.Infrastructure/CleanArchitecture.Infrastructure.csproj: still gets AutoMapper after the move. Microsoft.AspNetCore.ApiAuthorization.IdentityServer brings AutoMapper 10.0.0 (Microsoft.AspNetCore.ApiAuthorization.IdentityServer -> Duende.IdentityServer.En"
       },
       {
         "repo": "cmclellen/EzStocks",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "API/EzStocks.Api.Infrastructure.UnitTests/EzStocks.Api.Infrastructure.UnitTests.csproj: WireMock.Net.FluentAssertions depends on it (WireMock.Net.FluentAssertions -> FluentAssertions), so the old package would come back beside the new one. Replace or remove WireMock.Net.FluentAssertions first."
+        "error": "API/EzStocks.Api.Infrastructure.UnitTests/EzStocks.Api.Infrastructure.UnitTests.csproj: WireMock.Net.FluentAssertions depends on it (WireMock.Net.FluentAssertions -> FluentAssertions), so this project would still get the old package. Replace or remove WireMock.Net.FluentAssertions first."
       },
       {
         "repo": "rsm-hcd/AndcultureCode.DotnetReact.Boilerplate",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "dotnet/api/Presentation/Web/Web.csproj: AndcultureCode.CSharp.Web depends on it (AndcultureCode.CSharp.Web -> AutoMapper), so the old package would come back beside the new one. Replace or remove AndcultureCode.CSharp.Web first."
+        "error": "dotnet/api/Presentation/Web/Web.csproj: AndcultureCode.CSharp.Web depends on it (AndcultureCode.CSharp.Web -> AutoMapper), so this project would still get the old package. Replace or remove AndcultureCode.CSharp.Web first."
       },
       {
         "repo": "Slavchew/SoftUni",
@@ -525,19 +563,13 @@
         "repo": "MaxV-Share/Store-Management-DotNet-Angular",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "App/App.csproj: AutoMapper.Collection depends on it (AutoMapper.Collection -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Collection first."
-      },
-      {
-        "repo": "marcovandehaar/wot-we-eat",
-        "before": "green",
-        "reason": "move: refused part of it",
-        "error": "src/api/WotWeEat.Api/WotWeEat.Api.csproj: AutoMapper.Extensions.ExpressionMapping depends on it (AutoMapper.Extensions.ExpressionMapping -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Extensions.ExpressionMapping first."
+        "error": "App/App.csproj: AutoMapper.Collection.EntityFrameworkCore depends on it (AutoMapper.Collection.EntityFrameworkCore -> AutoMapper.Collection), so this project would still get the old package. Replace or remove AutoMapper.Collection.EntityFrameworkCore first. By hand: https://github.com/BaryoDev/Mapsi"
       },
       {
         "repo": "AdamJParsons/CRMSample",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "CRMSample/CRMSample.Services.Identity.API/CRMSample.Services.Identity.API.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so the old package would come back beside the new one. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
+        "error": "CRMSample/CRMSample.Services.Identity.API/CRMSample.Services.Identity.API.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so this project would still get the old package. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
       },
       {
         "repo": "MalinduDissanayaka/ERP_STAFF_PORTAL",
@@ -549,17 +581,17 @@
         "repo": "MihailMakarenko/Shop_BY",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "ProductMicroService/ProductService/ProductService.csproj: SyrianBallaS.AutoMapper.Extensions.Microsoft.DependencyInjection.Signed depends on it (SyrianBallaS.AutoMapper.Extensions.Microsoft.DependencyInjection.Signed -> AutoMapper), so the old package would come back beside the new one. Replace or r"
+        "error": "ProductMicroService/ProductService/ProductService.csproj: SyrianBallaS.AutoMapper.Extensions.Microsoft.DependencyInjection.Signed depends on it (SyrianBallaS.AutoMapper.Extensions.Microsoft.DependencyInjection.Signed -> AutoMapper), so this project would still get the old package. Replace or remove "
       }
     ]
   },
   "sabotage": {
     "green": {
       "moved": 534,
-      "failed": 246,
-      "passed": 288,
+      "failed": 243,
+      "passed": 291,
       "notTriedYet": 0,
-      "testsNoticed": 222
+      "testsNoticed": 223
     },
     "partly green": {
       "moved": 339,
@@ -577,14 +609,19 @@
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0f14f3062ced, package 3.0.0-lab.12-sabotage",
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:6c4398182e34, package 3.0.0-lab.12-sabotage",
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:cf5b5e6c91ac, package 3.0.0-lab.12-sabotage",
-      "Mapsicle.Migrate.3.0.0-lab.13.nupkg sha256:573a5fe91f11, package 3.0.0-lab.13-sabotage"
+      "Mapsicle.Migrate.3.0.0-lab.13.nupkg sha256:573a5fe91f11, package 3.0.0-lab.13-sabotage",
+      "Mapsicle.Migrate.3.0.0-lab.30.nupkg sha256:07d0a4990612, package 3.0.0-lab.30-sabotage",
+      "Mapsicle.Migrate.3.0.0-lab.30.nupkg sha256:60e39ff2a618, package 3.0.0-lab.30-sabotage",
+      "Mapsicle.Migrate.3.0.0-lab.30.nupkg sha256:750f904ec03b, package 3.0.0-lab.30-sabotage",
+      "Mapsicle.Migrate.3.0.0-lab.30.nupkg sha256:7fdefe104b9b, package 3.0.0-lab.30-sabotage",
+      "Mapsicle.Migrate.3.0.0-lab.30.nupkg sha256:c3db19f1a69c, package 3.0.0-lab.30-sabotage"
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
       "test: tests that passed now fail": 347,
       "move: refused part of it": 62,
-      "move: AutoMapper is still a dependency": 4,
-      "build: code does not compile": 2
+      "move: AutoMapper is still a dependency": 2,
+      "test: tests disappeared": 1
     },
     "failures": [
       {
@@ -1281,7 +1318,7 @@
         "repo": "vikmihh/Projects",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "server/CoWork/WebApp/WebApp.csproj: AutoMapper.EF6 depends on it (AutoMapper.EF6 -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.EF6 first."
+        "error": "server/CoWork/WebApp/WebApp.csproj: AutoMapper.EF6 depends on it (AutoMapper.EF6 -> AutoMapper), so this project would still get the old package. Replace or remove AutoMapper.EF6 first."
       },
       {
         "repo": "MrTomkaYurii/Demo-AspNet-CargoDeliveryService",
@@ -1299,7 +1336,7 @@
         "repo": "esteban-coder/MusicStoreAPI",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "MusicStore.HealthCheckApi/MusicStore.HealthCheckApi.csproj: AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so the old package would come back beside the new one. AspNetCore.HealthChecks.UI 9.0.0 no longer needs it, so upgrade AspNetCore.Healt"
+        "error": "MusicStore.HealthCheckApi/MusicStore.HealthCheckApi.csproj: AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so this project would still get the old package. AspNetCore.HealthChecks.UI 9.0.0 no longer needs it, so upgrade AspNetCore.HealthCheck"
       },
       {
         "repo": "patricioor/AppGestaoDeClinicas",
@@ -1322,8 +1359,8 @@
       {
         "repo": "Anastasiia174/GloboTicket.TicketManagement",
         "before": "green",
-        "reason": "build: code does not compile",
-        "error": "src/Core/GloboTicket.TicketManagement.Application/Models/Authentication/RegistrationRequest.cs(3,29): error CS0234: The type or namespace name 'DataAnnotations' does not exist in the namespace 'System.ComponentModel' (are you missing an assembly reference?)"
+        "reason": "test: tests that passed now fail",
+        "error": "test/GloboTicket.TicketManagement.Application.UnitTests/GloboTicket.TicketManagement.Application.UnitTests.csproj::GloboTicket.TicketManagement.Application.UnitTests.Features.Categories.Commands.CreateCategoryCommandHandlerTest.CreateCategoryAddsValidCategory"
       },
       {
         "repo": "kayamuhammet/SurveySystem",
@@ -1364,14 +1401,14 @@
       {
         "repo": "AshedFox/SPP_3",
         "before": "green",
-        "reason": "test: tests that passed now fail",
+        "reason": "test: tests disappeared",
         "error": "AssemblyBrowserLib.Tests/AssemblyBrowserLib.Tests.csproj::AssemblyBrowserLib.Tests.AssemblyParserTests.Parse_ParsingAssembly_AssemblyParsedWithoutExceptions(path: \"./AutoMapper.dll\")"
       },
       {
         "repo": "Ombi-app/Ombi",
         "before": "green",
-        "reason": "move: refused part of it",
-        "error": "src/Ombi.Mapping/Ombi.Mapping.csproj: AutoMapper.Collection depends on it (AutoMapper.Collection -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Collection first."
+        "reason": "test: tests that passed now fail",
+        "error": "src/Ombi.Core.Tests/Ombi.Core.Tests.csproj::Ombi.Core.Tests.Engine.V2.TvSearchEngineV2Tests.Popular_DoesNotDuplicateEpisodes_WhenCalledRepeatedly"
       },
       {
         "repo": "BrunoCandia/GloboTicket.TicketManagement",
@@ -1388,8 +1425,8 @@
       {
         "repo": "zhaofenglee/xabp",
         "before": "green",
-        "reason": "move: AutoMapper is still a dependency",
-        "error": "13.0.1"
+        "reason": "move: refused part of it",
+        "error": "apps/aspnet-core/src/AbpVnext.Pro.Domain/AbpVnext.Pro.Domain.csproj: still gets AutoMapper after the move. Volo.Abp.BackgroundJobs.Domain depends on it (Volo.Abp.BackgroundJobs.Domain -> Volo.Abp.AutoMapper -> AutoMapper), so this project would still get the old package. Volo.Abp.BackgroundJobs.Doma"
       },
       {
         "repo": "den4ik124/NotebookSkillBox",
@@ -1491,7 +1528,7 @@
         "repo": "SkillsFundingAgency/das-payments-v2-fundingsource",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "src/SFA.DAS.Payments.FundingSource.Application/SFA.DAS.Payments.FundingSource.Application.csproj: SFA.DAS.Payments.Application depends on it (SFA.DAS.Payments.Application -> AutoMapper), so the old package would come back beside the new one. Replace or remove SFA.DAS.Payments.Application first."
+        "error": "src/SFA.DAS.Payments.FundingSource.Application/SFA.DAS.Payments.FundingSource.Application.csproj: SFA.DAS.Payments.Application depends on it (SFA.DAS.Payments.Application -> AutoMapper), so this project would still get the old package. Replace or remove SFA.DAS.Payments.Application first."
       },
       {
         "repo": "akcy01/API-Projects",
@@ -1702,12 +1739,6 @@
         "before": "green",
         "reason": "test: tests that passed now fail",
         "error": "tests/PersonenManagement.UnitTests/PersonenManagement.UnitTests.csproj::PersonenManagement.UnitTests.Services.PersonServiceUnitTests.CreatePersonAsync_WithValidData_InvokesRepositoryAddAsyncOnce_UnitTest"
-      },
-      {
-        "repo": "javidgahramanov/SubscriptionManagement.Backend",
-        "before": "green",
-        "reason": "move: refused part of it",
-        "error": "Hosts/SubscriptionManagement.WebApi.Host/SubscriptionManagement.WebApi.Host.csproj: AutoMapper.Extensions.ExpressionMapping depends on it (AutoMapper.Extensions.ExpressionMapping -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Extensions.Expression"
       },
       {
         "repo": "LuandersonH/CashFlow",
@@ -2241,7 +2272,7 @@
         "repo": "nicklas0110/BoxFactoryApp2.0",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "API/API.csproj: AutoMapper.Contrib.Autofac.DependencyInjection depends on it (AutoMapper.Contrib.Autofac.DependencyInjection -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Contrib.Autofac.DependencyInjection first."
+        "error": "API/API.csproj: AutoMapper.Contrib.Autofac.DependencyInjection depends on it (AutoMapper.Contrib.Autofac.DependencyInjection -> AutoMapper), so this project would still get the old package. Replace or remove AutoMapper.Contrib.Autofac.DependencyInjection first. By hand: https://github.com/BaryoDev/M"
       },
       {
         "repo": "fatih-arslan/dotnet-microservices-demo",
@@ -2278,12 +2309,6 @@
         "before": "partly green",
         "reason": "move: refused part of it",
         "error": "src/Infrastructure/Infrastructure.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no longer needs it, so upgra"
-      },
-      {
-        "repo": "Wencsong/nopCommerce-develop",
-        "before": "green",
-        "reason": "test: tests that passed now fail",
-        "error": "src/Tests/Nop.Tests/Nop.Tests.csproj::Nop.Tests.Nop.Web.Tests.Public.Factories.ProductModelFactoryTests.CanPrepareProductReviewsModel"
       },
       {
         "repo": "JameelSawafta/Travel-And-Accommodation-Booking-Platform",
@@ -2469,7 +2494,7 @@
         "repo": "Neosoft-Private-Limited/rest-dot-net-core-6",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "src/API/GloboTicket.TicketManagement.Api/GloboTicket.TicketManagement.Api.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so the old package would come back beside the new one. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
+        "error": "src/API/GloboTicket.TicketManagement.Api/GloboTicket.TicketManagement.Api.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so this project would still get the old package. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
       },
       {
         "repo": "Steilor/Hotels-API",
@@ -2559,7 +2584,7 @@
         "repo": "SOAT1-GRP13/TechChallenge-Produto",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "API/API.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so the old package would come back beside the new one. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
+        "error": "API/API.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so this project would still get the old package. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
       },
       {
         "repo": "Giovani-O/OrangeBranchTaskManager",
@@ -2583,7 +2608,7 @@
         "repo": "turhany/ImMicro",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "ImMicro.Business/ImMicro.Business.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so the old package would come back beside the new one. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
+        "error": "ImMicro.Business/ImMicro.Business.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so this project would still get the old package. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
       },
       {
         "repo": "sadatnuman/News-Archive-.Net-Core-MVC-3-tier-Architecture-",
@@ -2668,12 +2693,6 @@
         "before": "partly green",
         "reason": "move: AutoMapper is still a dependency",
         "error": "9.0.0"
-      },
-      {
-        "repo": "abdulbasetshahid/clean-architect-backend",
-        "before": "green",
-        "reason": "build: code does not compile",
-        "error": "old-code/RedPaperEMS.Application/Models/Authentication/AuthenticationRequest.cs(3,29): error CS0234: The type or namespace name 'DataAnnotations' does not exist in the namespace 'System.ComponentModel' (are you missing an assembly reference?)"
       },
       {
         "repo": "brianmorais/ProjetoExemploAspNet",
@@ -2787,7 +2806,7 @@
         "repo": "syeager/Articlib-Api",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "Articlib/Core/Source/Articlib.Core.Api/Articlib.Core.Api.csproj: AutoMapperBuilder depends on it (AutoMapperBuilder -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapperBuilder first."
+        "error": "Articlib/Core/Source/Articlib.Core.Api/Articlib.Core.Api.csproj: AutoMapperBuilder depends on it (AutoMapperBuilder -> AutoMapper), so this project would still get the old package. Replace or remove AutoMapperBuilder first."
       },
       {
         "repo": "VelkoTgr6/SEDO-Regular-Exam-2024-10",
@@ -2882,14 +2901,14 @@
       {
         "repo": "mecxvare-corporation/Hermes",
         "before": "green",
-        "reason": "test: tests that passed now fail",
-        "error": "Hermes/Services/UserService/UserService.Tests.Unit/UserService.Tests.Unit.csproj::UserService.Tests.Unit.Queries.InterestQueryShould.RetrieveAllInterestsAsync"
+        "reason": "move: refused part of it",
+        "error": "Hermes/Services/Identity/Hermes.IdentityProvider/Hermes.IdentityProvider.csproj: still gets AutoMapper after the move. Duende.IdentityServer.EntityFramework depends on it (Duende.IdentityServer.EntityFramework -> Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so this project would sti"
       },
       {
         "repo": "Ovsyannikov345/EMS",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "CatalogueService/CatalogueService.Tests/CatalogueService.Tests.csproj: AutoFixture.Community.AutoMapper depends on it (AutoFixture.Community.AutoMapper -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoFixture.Community.AutoMapper first."
+        "error": "CatalogueService/CatalogueService.Tests/CatalogueService.Tests.csproj: AutoFixture.Community.AutoMapper depends on it (AutoFixture.Community.AutoMapper -> AutoMapper), so this project would still get the old package. Replace or remove AutoFixture.Community.AutoMapper first."
       },
       {
         "repo": "PunkyLama/Katas",
@@ -2906,8 +2925,8 @@
       {
         "repo": "absjabed/CodeCampAsthaIT",
         "before": "green",
-        "reason": "move: AutoMapper is still a dependency",
-        "error": "10.0.0"
+        "reason": "move: refused part of it",
+        "error": "CleanArchitecture/src/Common/CleanArchitecture.Infrastructure/CleanArchitecture.Infrastructure.csproj: still gets AutoMapper after the move. Microsoft.AspNetCore.ApiAuthorization.IdentityServer brings AutoMapper 10.0.0 (Microsoft.AspNetCore.ApiAuthorization.IdentityServer -> Duende.IdentityServer.En"
       },
       {
         "repo": "stepanusjanu19/CustomerAPI",
@@ -2978,8 +2997,8 @@
       {
         "repo": "marcovandehaar/wot-we-eat",
         "before": "green",
-        "reason": "move: refused part of it",
-        "error": "src/api/WotWeEat.Api/WotWeEat.Api.csproj: AutoMapper.Extensions.ExpressionMapping depends on it (AutoMapper.Extensions.ExpressionMapping -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Extensions.ExpressionMapping first."
+        "reason": "test: tests that passed now fail",
+        "error": "src/api/WotWeEat.DataAccess.EFCore.Test/WotWeEat.DataAccess.EFCore.Test.csproj::WotWeEat.DataAccess.EFCore.Test.AutomapperTest.Mapping_DomainToEF_MealOption_ShouldBeValid"
       },
       {
         "repo": "mnocrato/Intmed",
@@ -3003,7 +3022,7 @@
         "repo": "AdamJParsons/CRMSample",
         "before": "green",
         "reason": "move: refused part of it",
-        "error": "CRMSample/CRMSample.Services.Identity.API/CRMSample.Services.Identity.API.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so the old package would come back beside the new one. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
+        "error": "CRMSample/CRMSample.Services.Identity.API/CRMSample.Services.Identity.API.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so this project would still get the old package. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
       },
       {
         "repo": "MalinduDissanayaka/ERP_STAFF_PORTAL",
