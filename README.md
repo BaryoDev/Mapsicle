@@ -807,7 +807,7 @@ speed limit before anyone went looking for the reason.
 |  | Mapsicle | Mapperly 4.1.1 |
 | :--- | :--- | :--- |
 | enum into a different enum | matched by **name** | matched by **value**, and will return a number the destination declares no member for |
-| a reference cycle | engine stops at a depth ceiling and returns | follows it until the stack ends, aborting the process |
+| a reference cycle | engine stops where an instance repeats and returns | follows it until the stack ends, aborting the process |
 | a pair it cannot handle | maps through the engine | does not exist |
 | a source member nothing maps | silent | `RMG020` |
 
@@ -826,7 +826,7 @@ the derived pair as well, or the call throws `NotSupportedException` naming it.
 These are refused on purpose, and each is a refusal rather than a gap. A refused pair reports
 `MSG001`, keeps mapping through the engine, and the call site does not change:
 
-- **A cyclic graph.** Generated code has no depth ceiling and the engine has one, so emitting a mapper
+- **A cyclic graph.** Generated code has no cycle check and the engine has one, so emitting a mapper
   that follows a cycle would produce a lane that aborts the process where the other returns.
 - **A destination member with a non-public setter.** Reflection can write one and generated code
   cannot, so emitting the pair would silently return less than the engine does.
@@ -948,8 +948,8 @@ public class UserDto
 
 ### Stability Features (NEW!)
 ```csharp
-// Cycle Detection - no more StackOverflow
-Mapper.MaxDepth = 32;  // Default, configurable
+// A cycle ends where an instance repeats. A graph too deep for the stack throws
+Mapper.MaxDepth = 32;  // Default. Deeper graphs still map whole
 
 // Validation at startup
 Mapper.AssertMappingValid<User, UserDto>();
@@ -1170,7 +1170,7 @@ What is not covered:
 - A destination declared as a nullable struct stays null even when a pair onto the struct is
   configured: a `UserDto?` member, a `List<UserDto?>` and `Map<UserDto?>(user)`, where `UserDto`
   is a struct. Nothing is copied into it. Declare it as the struct.
-- A cycle through a pair whose destination is a struct stops at the depth limit like any other
+- A cycle through a pair whose destination is a struct stops like any other
   cycle, and the element where it stops is a struct with every member at its default, because a
   struct cannot be null.
 - A pair whose destination is a struct is built by the core mapper before its hooks run. `BeforeMap`
@@ -1193,9 +1193,6 @@ What is not covered:
 - A destination handed in as `object`, `Map<TSource, object>(source, destination)`, is kept as the
   copy under `object`. A member that points back at the source gets a second copy and not the
   destination. Name the destination type.
-- Past `Mapper.MaxDepth` levels, a member with a converter that holds the instance already being
-  mapped and goes through a pair with a `ConstructUsing` comes back null: the instance is on the
-  path and is taken for a cycle. Nearer the top it is mapped through the pair.
 
 A nested member that holds another runtime type than on the call before allocates 32 B to remember
 the plan for the new type. One that keeps holding the same type allocates nothing for it.
@@ -1992,7 +1989,8 @@ public class UserService
 - Post-mapping validation → `Mapsicle.Validation`
 
 ⚠️ **Behavioral Differences:**
-- **Circular references**: Mapsicle returns the default at `MaxDepth` with no configuration. AutoMapper needs `PreserveReferences()` or `MaxDepth(...)` to handle them. `Mapper.PreserveReferences = true` keeps the reference instead.
+- **Circular references**: Mapsicle returns the default where an instance repeats, with no configuration. AutoMapper needs `PreserveReferences()` or `MaxDepth(...)` to handle them. `Mapper.PreserveReferences = true` keeps the reference instead.
+- **Very deep graphs**: Mapsicle throws an `InvalidOperationException` you can catch where the thread's stack cannot hold the graph, instead of overflowing it or returning part of the graph
 - **Unmapped properties**: Both ignore, but Mapsicle has `GetUnmappedProperties<T, U>()` for validation
 - **Null handling**: Both return null for null source, but Mapsicle is more aggressive with null-safe navigation
 
@@ -2043,24 +2041,29 @@ public class UserService
    Console.WriteLine($"Unmapped: {string.Join(", ", unmapped)}");
    ```
 
-#### Issue: StackOverflowException
+#### Issue: `InvalidOperationException`, "The graph is too deep for this thread's stack"
 
-**Cause:** Circular references exceeding MaxDepth (default 32)
+**Cause:** The graph nests deeper than the thread's stack can hold. Mapsicle maps a graph with no cycle
+in it whole, or throws this. It does not return part of it. On a 1 MB thread that is somewhere between
+340 and 3,300 levels, measured on .NET 8 and .NET 10, x64, depending on the types and the mapper: a
+tree of sets through the static mapper is the low end and a chain through a `MapperFactory` mapper the
+high one.
+A larger `MaxDepth` does not change it.
 
 **Solutions:**
 ```csharp
-// Solution 1: Increase depth limit
-Mapper.MaxDepth = 64;
+// Solution 1: Map on a thread with a larger stack. Catch in the thread: nothing outside it can
+NodeDto? dto = null;
+var thread = new Thread(() => dto = node.MapTo<NodeDto>(), maxStackSize: 256 * 1024 * 1024);
+thread.Start();
+thread.Join();
 
-// Solution 2: Enable logging to see depth warnings
-Mapper.Logger = msg => Console.WriteLine($"[Mapsicle] {msg}");
-
-// Solution 3: Use [IgnoreMap] to break cycle
+// Solution 2: Leave out the member that nests
 public class User
 {
     public int Id { get; set; }
 
-    [IgnoreMap]  // Don't map back to parent
+    [IgnoreMap]
     public List<Order> Orders { get; set; }
 }
 ```
@@ -2388,7 +2391,10 @@ var user = dict.MapTo<User>();
 #### `Mapper.MaxDepth`
 - **Type:** `int`
 - **Default:** `32`
-- **Description:** Maximum recursion depth before returning default value (circular reference protection)
+- **Description:** The depth past which every instance on the path is checked for a repeat (circular
+  reference protection). A type that can hold its own type again is checked from the first level. It is
+  not a limit: a graph with no cycle in it maps whole however deep it is, or throws
+  `InvalidOperationException` where the thread's stack cannot hold it
 
 ```csharp
 Mapper.MaxDepth = 64;

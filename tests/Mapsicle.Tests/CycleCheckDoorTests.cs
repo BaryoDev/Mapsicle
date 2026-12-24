@@ -507,59 +507,47 @@ namespace Mapsicle.Tests
             public string? Outcome => Retry?.Invoke(this);
         }
 
-        public class MxDeepDto { public string Name { get; set; } = ""; public MxDeepDto? Next { get; set; } public string? Outcome { get; set; } }
+        // Outcome is read before Next, so the getter's map is the first one to go deep.
+        public class MxDeepDto { public string Name { get; set; } = ""; public string? Outcome { get; set; } public MxDeepDto? Next { get; set; } }
 
         [Fact]
-        public void AStepRefusedForStackAfterItWasRecordedIsTakenOutWhenTheLoggerThrows()
+        public void ANodeTheStackHadNoRoomForLeavesNoStepBehind()
         {
-            // The step for a node is recorded before the stack is asked. Here the stack runs out,
-            // the refusal is logged and the logger throws. A getter one level down catches that
-            // and maps the refused node again, from a shallow stack. Left behind, the step would
-            // refuse it as a repeat of itself.
+            // The stack runs out on the way to a node and the map throws. A getter one level down
+            // catches that and maps the same node again, from a shallow stack. A step left behind
+            // for the node would refuse it as a repeat of itself.
             var nodes = Enumerable.Range(0, 50_000).Select(i => new MxDeep { Name = "n" + i }).ToArray();
             for (var i = 0; i + 1 < nodes.Length; i++) nodes[i].Next = nodes[i + 1];
 
-            int? refusedAt = null;
-            var armed = false;
-            void Log(string message)
-            {
-                if (!armed || refusedAt != null || !message.Contains("Stack nearly exhausted")) return;
-                refusedAt = int.Parse(new string(message.Where(char.IsDigit).ToArray()));
-                throw new InvalidOperationException(message);
-            }
-
-            string? outcome = null;
+            int? stoppedAt = null;
+            MxDeepDto? again = null;
             nodes[0].Retry = self =>
             {
                 self.Retry = null;
-                armed = true;
                 try
                 {
                     Mapper.MapTo<MxDeepDto>(self.Next);
-                    return "not refused";
+                    return "not stopped";
                 }
-                catch (Exception)
+                catch (GraphTooDeepException ex)
                 {
-                    armed = false;
-                    return Mapper.MapTo<MxDeepDto>(nodes[refusedAt!.Value]) is null ? "refused as a repeat" : "mapped";
+                    stoppedAt = int.Parse(new string(ex.Message.Where(char.IsDigit).ToArray()));
+                    nodes[stoppedAt.Value].Next = null;
+                    again = Mapper.MapTo<MxDeepDto>(nodes[stoppedAt.Value]);
+                    return "caught";
                 }
             };
 
-            var saved = Mapper.Logger;
-            Mapper.Logger = Log;
-            try
-            {
-                var worker = new Thread(() => outcome = Mapper.MapTo<MxDeepDto>(nodes[0])?.Outcome, 256 * 1024);
-                worker.Start();
-                worker.Join();
-            }
-            finally
-            {
-                Mapper.Logger = saved;
-            }
+            Exception? thrown = null;
+            var worker = new Thread(() => thrown = Record.Exception(() => Mapper.MapTo<MxDeepDto>(nodes[0])), 256 * 1024);
+            worker.Start();
+            worker.Join();
 
-            Assert.NotNull(refusedAt);
-            Assert.Equal("mapped", outcome);
+            Assert.NotNull(stoppedAt);
+            Assert.Equal("n" + stoppedAt, again?.Name);
+
+            // The getter caught it, but the call it belongs to was cut short, so it throws too.
+            Assert.IsType<GraphTooDeepException>(thrown);
         }
 
         [Fact]

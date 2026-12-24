@@ -786,7 +786,7 @@ namespace Mapsicle.Fluent
             // recurse here and pays nothing.
             object? counted = plan.RoutesNested ? source : null;
             if (counted != null
-                && !(plan.Step is null || plan.CopiesOnce ? Mapper.IncrementDepth(counted) : Mapper.IncrementDepth(counted, plan.Step, true)))
+                && !(plan.Step is null || plan.CopiesOnce ? Mapper.IncrementDepth(counted, plan) : Mapper.IncrementDepth(counted, plan.Step, true)))
             {
                 return destination;
             }
@@ -844,7 +844,7 @@ namespace Mapsicle.Fluent
                 copies?.Leave();
                 if (counted != null)
                 {
-                    if (plan.Step is null || plan.CopiesOnce) Mapper.DecrementDepth(counted);
+                    if (plan.Step is null || plan.CopiesOnce) Mapper.DecrementDepth(counted, plan);
                     else Mapper.DecrementDepth(counted, plan.Step, true);
                 }
             }
@@ -1371,7 +1371,7 @@ namespace Mapsicle.Fluent
             // The core filled every member by convention, so a value whose members could not be
             // mapped again through this mapper is not returned at all.
             var counted = plan.Routed != null;
-            if (counted && !Mapper.IncrementDepth(source)) return default;
+            if (counted && !Mapper.IncrementDepth(source, plan)) return default;
 
             try
             {
@@ -1389,7 +1389,7 @@ namespace Mapsicle.Fluent
             }
             finally
             {
-                if (counted) Mapper.DecrementDepth(source);
+                if (counted) Mapper.DecrementDepth(source, plan);
             }
         }
 
@@ -1479,11 +1479,11 @@ namespace Mapsicle.Fluent
             // still being mapped onto another destination from a hook, which makes that
             // destination its copy.
             internal bool Enter(object source) =>
-                Step is null || CopiesOnce ? Mapper.IncrementDepth(source) : Mapper.IncrementDepth(source, Step, true);
+                Step is null || CopiesOnce ? Mapper.IncrementDepth(source, this) : Mapper.IncrementDepth(source, Step, true);
 
             internal void Leave(object source)
             {
-                if (Step is null || CopiesOnce) Mapper.DecrementDepth(source);
+                if (Step is null || CopiesOnce) Mapper.DecrementDepth(source, this);
                 else Mapper.DecrementDepth(source, Step, true);
             }
 
@@ -1746,7 +1746,7 @@ namespace Mapsicle.Fluent
         /// </remarks>
         private TDest? MapCounted<TDest>(object source, Type sourceType, OverridePlan plan)
         {
-            if (!Mapper.IncrementDepth(source)) return default;
+            if (!Mapper.IncrementDepth(source, plan)) return default;
 
             try
             {
@@ -1754,7 +1754,7 @@ namespace Mapsicle.Fluent
             }
             finally
             {
-                Mapper.DecrementDepth(source);
+                Mapper.DecrementDepth(source, plan);
             }
         }
 

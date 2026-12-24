@@ -150,8 +150,7 @@ change a major version exists to signal.
   class can reach its own type, the cycle is caught at its repeat: for owner, dog, owner, the
   owner is copied once more first. Where the declared type is a framework collection such as
   `List<int>`, it is not, and the cycle still stops at `MaxDepth`. A tree deeper than `MaxDepth` through lists, with no cycle in it, now maps whole
-  instead of stopping at 32 levels, as long as the stack guards allow: the mapper still stops
-  when the thread is close to running out of stack, or at 10,000 levels. On the static and fluent
+  instead of stopping at 32 levels, and one too deep for the thread's stack throws. On the static and fluent
   mappers, types that cannot reach their own type keep the depth counter and allocate nothing
   more. A `MapperFactory` keeps its path in an async local: each map, and each list item of a
   type that can reach itself, adds one frame, about 120 B. Tasks, parallel bodies and threads a

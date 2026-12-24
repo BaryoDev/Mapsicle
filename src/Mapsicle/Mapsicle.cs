@@ -201,19 +201,38 @@ namespace Mapsicle
         }
 
         /// <summary>
-        /// Maximum mapping depth for cycle detection. Default: 32.
+        /// See <see cref="MaxDepth"/>.
         /// </summary>
-        private static volatile int _maxDepth = 32;
+        private static volatile int _maxDepth = DefaultMaxDepth;
 
         /// <summary>
-        /// Maximum mapping depth for cycle detection. Default: 32. A value below 1 is refused and
-        /// the default is kept.
+        /// The depth past which the mapper checks every instance for a circular reference. Default:
+        /// 32. A value below 1 is refused and the default is kept.
         /// </summary>
+        /// <remarks>
+        /// Not a limit on how deep a graph can be: one with no cycle in it maps whole, or throws
+        /// <see cref="InvalidOperationException"/> where the thread's stack cannot hold it.
+        /// </remarks>
         public static int MaxDepth
         {
             get => _maxDepth;
-            set => _maxDepth = value > 0 ? value : 32;
+            set
+            {
+                _maxDepth = value > 0 ? value : DefaultMaxDepth;
+                _levelsWithoutStackCheck = LevelsWithoutStackCheck(_maxDepth);
+            }
         }
+
+        private const int DefaultMaxDepth = 32;
+
+        private static volatile int _levelsWithoutStackCheck = DefaultMaxDepth;
+
+        /// <summary>How many levels are entered before each one asks what the stack has left.</summary>
+        /// <remarks>
+        /// Not <see cref="MaxDepth"/> itself: raised to a million, it put the stack check a million
+        /// levels down and a 30,000 element chain killed the process.
+        /// </remarks>
+        internal static int LevelsWithoutStackCheck(int maxDepth) => Math.Min(maxDepth, DefaultMaxDepth);
 
         private static volatile int _maxObjectsPerCall = DefaultMaxObjectsPerCall;
 
@@ -542,16 +561,27 @@ namespace Mapsicle
         /// <see cref="MaxDepth"/> never touches it. That keeps the warm path allocating nothing
         /// beyond the destination, which section 5 of the working agreement treats as a correctness
         /// property rather than a preference.
+        ///
+        /// Kept with what the instance is mapped for. By instance alone, one that a getter mapped
+        /// into a second type came back null past <see cref="MaxDepth"/> and mapped above it.
         /// </remarks>
         [ThreadStatic]
-        private static HashSet<object>? _onPath;
+        private static HashSet<PathStep>? _onPath;
 
-        /// <summary>The depth at which recursion stops even when no repeat has been seen.</summary>
-        /// <remarks>
-        /// A guard against exhausting the stack, not a cycle detector. A graph this deep would
-        /// overflow hand written recursion too, so stopping is the only useful thing left.
-        /// </remarks>
-        internal const int StackGuardDepth = 10_000;
+        /// <summary>The scope of a level entered with nothing but its instance.</summary>
+        private static readonly object AnyScope = new();
+
+        /// <summary>
+        /// What a list is on the path for while its items are mapped. Never the scope of the map
+        /// that built the list, which has the same source and is one level up.
+        /// </summary>
+        private static class ItemsOf<TDest>
+        {
+            internal static readonly object Scope = new();
+        }
+
+        /// <summary>Enters one level of mapping for an instance, whatever it is mapped for.</summary>
+        internal static bool IncrementDepth(object source) => IncrementDepth(source, AnyScope);
 
         /// <summary>
         /// Enters one level of mapping, or refuses when the graph genuinely loops back on itself.
@@ -566,60 +596,90 @@ namespace Mapsicle
         /// tracked and nothing is allocated, which is the common case and the measured one. At the
         /// ceiling the source instances on the current path start being recorded, and mapping stops
         /// on a genuine repeat rather than on an arbitrary number. A cycle repeats within one loop of
-        /// itself so it still terminates promptly, and a long chain never repeats so it completes.
+        /// itself so it still terminates promptly, and a long chain never repeats so it completes,
+        /// or throws <see cref="GraphTooDeepException"/> where the thread's stack cannot hold it.
         /// </remarks>
-        internal static bool IncrementDepth(object? source = null)
+        internal static bool IncrementDepth(object source, object scope)
         {
             // OPTIMIZATION: ThreadStatic access is much faster than AsyncLocal
-            if (_mappingDepth < MaxDepth)
+            if (_mappingDepth < _levelsWithoutStackCheck)
             {
                 _mappingDepth++;
                 return true;
             }
 
-            if (!HasRoomPastTheCeiling()) return false;
+            return IncrementDepthChecked(source, scope);
+        }
 
-            // Nothing to check against, so the old behaviour stands: stop. The collection loops take
-            // one level for the whole loop rather than one per element, so they have no single
-            // instance to offer. Continuing without an instance would mean nothing could ever stop
-            // that path, and a list holding itself went from truncating to overflowing the stack.
-            if (source is null)
+        /// <summary>Enters one level for all the items of a list.</summary>
+        private static bool EnterItems<TDest>(object source)
+        {
+            // Its own test, because reaching the scope costs a generic lookup on every list.
+            if (_mappingDepth < _levelsWithoutStackCheck)
             {
-                Logger?.Invoke($"[Mapsicle] Max depth {MaxDepth} reached with no instance to check, stopping");
-                return false;
+                _mappingDepth++;
+                return true;
             }
 
-            var path = _onPath ??= new HashSet<object>(ReferenceIdentity.Instance);
+            return IncrementDepthChecked(source, ItemsOf<TDest>.Scope);
+        }
 
-            if (!path.Add(source))
+        private static void LeaveItems<TDest>(object source)
+        {
+            if (_mappingDepth > MaxDepth) DecrementDepth(source, ItemsOf<TDest>.Scope);
+            else LeaveLevel();
+        }
+
+        // Out of line, so its locals are not in the frame of every level of a deep graph.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool IncrementDepthChecked(object source, object scope)
+        {
+            if (_mappingDepth >= MaxDepth)
             {
-                Logger?.Invoke("[Mapsicle] Circular reference reached, the same instance is already being mapped");
-                return false;
+                var path = _onPath ??= new HashSet<PathStep>(PathStepIdentity.Instance);
+                var step = new PathStep(source, scope);
+
+                if (!path.Add(step))
+                {
+                    Logger?.Invoke("[Mapsicle] Circular reference reached, the same instance is already being mapped");
+                    return false;
+                }
+
+                if (!HasStackHeadroom())
+                {
+                    path.Remove(step);
+                    throw TooDeep();
+                }
+            }
+            else
+            {
+                RequireStack();
             }
 
             _mappingDepth++;
             return true;
         }
 
-        private static bool HasRoomPastTheCeiling()
+        /// <summary>
+        /// Throws when the thread's stack is nearly used up, instead of going on into an overflow
+        /// or leaving out what is below.
+        /// </summary>
+        /// <remarks>
+        /// A StackOverflowException cannot be caught, so one linked request body killed the
+        /// process. What the thread has left is the only real limit. A fixed one of 10,000 levels
+        /// stood beside it and cut a chain short on a thread with room for all of it.
+        /// </remarks>
+        internal static void RequireStack()
         {
-            if (_mappingDepth >= StackGuardDepth)
-            {
-                Logger?.Invoke($"[Mapsicle] Depth {StackGuardDepth} reached, stopping to protect the stack");
-                return false;
-            }
+            if (!HasStackHeadroom()) throw TooDeep();
+        }
 
-            // The fixed ceiling alone did not protect anything: an acyclic chain about 2,200 deep
-            // overflowed a default 1.5 MB thread stack long before 10,000, and a StackOverflowException
-            // cannot be caught, so one linked request body killed the process. What the thread has
-            // left is the real limit, and it is only asked once past MaxDepth.
-            if (!HasStackHeadroom())
-            {
-                Logger?.Invoke($"[Mapsicle] Stack nearly exhausted at depth {_mappingDepth}, stopping to protect the process");
-                return false;
-            }
-
-            return true;
+        /// <summary>Records that the graph is too deep for this thread's call, for the caller to throw.</summary>
+        private static Exception TooDeep()
+        {
+            var hit = new GraphTooDeepException(_mappingDepth);
+            if (_callHeld) _limitHit = hit;
+            return hit;
         }
 
         /// <summary>A source instance and what it is being mapped for.</summary>
@@ -685,7 +745,7 @@ namespace Mapsicle
         /// </summary>
         internal static bool IncrementDepth(object source, object scope, bool checksInstances, bool counts)
         {
-            if (!checksInstances) return IncrementDepth(source);
+            if (!checksInstances) return IncrementDepth(source, scope);
 
             var steps = _stepsOnPath ??= new Dictionary<PathStep, long>(PathStepIdentity.Instance);
             var step = new PathStep(source, scope);
@@ -704,17 +764,11 @@ namespace Mapsicle
             // path yet, so a call stopped here leaves it as it was.
             if (_objectsInCall >= MaxObjectsPerCall) throw Trip();
 
-            // The step is this instance's cycle check, so only the stack is asked here. The
-            // source-only set past the ceiling refused the same source into a second type, which
-            // is not a cycle.
-            var entered = _mappingDepth < MaxDepth || HasRoomPastTheCeiling();
-            if (entered)
-            {
-                steps.Add(step, ++_tick);
-                _mappingDepth++;
-            }
-
-            return entered;
+            // The step is this instance's cycle check, so only the stack is asked here.
+            if (_mappingDepth >= _levelsWithoutStackCheck) RequireStack();
+            steps.Add(step, ++_tick);
+            _mappingDepth++;
+            return true;
         }
 
         // Objects built by this thread's outermost call so far. Back to zero when that call
@@ -731,7 +785,7 @@ namespace Mapsicle
         // a catch that would turn a failure into a default rethrows it instead, whatever wraps it,
         // and the outermost call throws it on the way out even if something swallowed it.
         [ThreadStatic]
-        private static MaxObjectsPerCallException? _limitHit;
+        private static CallStoppedException? _limitHit;
 
         // One destination object per source instance and destination type in this thread's
         // outermost call, for types whose copies are reused. Registered as soon as it is
@@ -1138,10 +1192,10 @@ namespace Mapsicle
         // call or the static call's under a factory call, so the outer one throws it on its way
         // out even when a getter between them swallowed it.
         [ThreadStatic]
-        private static MaxObjectsPerCallException? _tripForCall;
+        private static CallStoppedException? _tripForCall;
 
         [ThreadStatic]
-        private static MaxObjectsPerCallException? _tripForFactory;
+        private static CallStoppedException? _tripForFactory;
 
         [ThreadStatic]
         private static int _factoryCallsOpen;
@@ -1153,7 +1207,7 @@ namespace Mapsicle
         /// A factory call opened on this thread closed: the limit a static call under it reached,
         /// if one did, for the factory to throw.
         /// </summary>
-        internal static MaxObjectsPerCallException? FactoryCallClosed()
+        internal static CallStoppedException? FactoryCallClosed()
         {
             if (--_factoryCallsOpen < 0) _factoryCallsOpen = 0;
             var trip = _tripForFactory;
@@ -1162,7 +1216,7 @@ namespace Mapsicle
         }
 
         /// <summary>A factory call reached its limit: a static call open on this thread throws it too.</summary>
-        internal static void FactoryTripped(MaxObjectsPerCallException hit)
+        internal static void FactoryTripped(CallStoppedException hit)
         {
             if (_callHeld) _tripForCall ??= hit;
         }
@@ -1188,6 +1242,10 @@ namespace Mapsicle
         {
             preserving = _preserving;
             var held = HoldCall();
+
+            // A converter or a ConstructUsing that maps comes back in through a door and is counted
+            // nowhere else, so a long chain through one ran until the stack was gone.
+            if (!held) RequireStack();
             _preserving = false;
 
             // A fluent map builds its own root, so all of it is counted: it marks nothing free.
@@ -1228,12 +1286,23 @@ namespace Mapsicle
             if ((_limitHit ?? _tripForCall ?? FindLimit(caught, 0)) is { } hit) ExceptionDispatchInfo.Capture(hit).Throw();
         }
 
+        /// <summary>
+        /// Whether this thread's call has been stopped, by the exception caught or before it. For
+        /// the filter of a catch that turns a failure into a default.
+        /// </summary>
+        /// <remarks>
+        /// A filter, not a rethrow from the catch, which starts the search over at every level. A
+        /// tree of sets has one such catch a level, and one 3,500 levels deep took more than a
+        /// minute to throw where the filter takes under two seconds.
+        /// </remarks>
+        internal static bool StopsCall(Exception caught) => (_limitHit ?? _tripForCall ?? FindLimit(caught, 0)) != null;
+
         /// <summary>The limit exception in an exception or its inner ones, if it is there.</summary>
-        internal static MaxObjectsPerCallException? FindLimit(Exception? exception, int depth)
+        internal static CallStoppedException? FindLimit(Exception? exception, int depth)
         {
             // Bounded: an exception chain is data a caller can build, and a cycle in it is possible.
             if (exception is null || depth > 16) return null;
-            if (exception is MaxObjectsPerCallException limit) return limit;
+            if (exception is CallStoppedException limit) return limit;
             if (exception is AggregateException aggregate)
             {
                 foreach (var inner in aggregate.InnerExceptions)
@@ -1437,29 +1506,21 @@ namespace Mapsicle
         /// <summary>Records the limit for this thread's call, then throws it.</summary>
         private static Exception Trip()
         {
-            return _limitHit = TooManyObjects(MaxObjectsPerCall, _preserving);
+            var hit = TooManyObjects(MaxObjectsPerCall, _preserving);
+            _limitHit = hit;
+            return hit;
         }
-
-        /// <summary>
-        /// The body of a catch that turns a failure into a default: first rethrows the limit if
-        /// the call has reached it, whatever exception was caught, so it never fails open into a
-        /// null or an empty collection.
-        /// </summary>
-        internal static Expression UnlessObjectLimit(ParameterExpression caught, Expression fallback) =>
-            Expression.Block(
-                Expression.Call(typeof(Mapper).GetMethod(nameof(ThrowIfLimitHit), BindingFlags.NonPublic | BindingFlags.Static)!, caught),
-                fallback);
 
         internal static void DecrementDepth(object source, object scope, bool checksInstances)
         {
             if (!checksInstances)
             {
-                DecrementDepth(source);
+                DecrementDepth(source, scope);
                 return;
             }
 
-            // Entered without the source-only set, so nothing to take out of it.
-            DecrementDepth();
+            // Entered without the set past the ceiling, so nothing to take out of it.
+            LeaveLevel();
 
             var steps = _stepsOnPath;
             if (steps is null) return;
@@ -1493,14 +1554,17 @@ namespace Mapsicle
 #endif
         }
 
-        internal static void DecrementDepth(object? source = null)
+        internal static void DecrementDepth(object source) => DecrementDepth(source, AnyScope);
+
+        internal static void DecrementDepth(object source, object scope)
+        {
+            if (_mappingDepth > MaxDepth) _onPath?.Remove(new PathStep(source, scope));
+            LeaveLevel();
+        }
+
+        private static void LeaveLevel()
         {
             if (_mappingDepth > 0) _mappingDepth--;
-
-            if (source is not null && _mappingDepth >= MaxDepth)
-            {
-                _onPath?.Remove(source);
-            }
 
             // Back at the top, so nothing is on the path. Cleared rather than freed, because the next
             // deep map on this thread would otherwise allocate it again.
@@ -1515,22 +1579,6 @@ namespace Mapsicle
                     _preserving = false;
                 }
             }
-        }
-
-        /// <summary>Compares by instance, not by whatever Equals the type happens to define.</summary>
-        /// <remarks>
-        /// Supplied rather than taken from the framework because netstandard2.0 is a target and
-        /// <c>ReferenceEqualityComparer</c> arrived in .NET 5. A record, or anything else overriding
-        /// Equals, would otherwise make two distinct instances look like a cycle.
-        /// </remarks>
-        internal sealed class ReferenceIdentity : IEqualityComparer<object>
-        {
-            internal static readonly ReferenceIdentity Instance = new();
-
-            bool IEqualityComparer<object>.Equals(object? x, object? y) => ReferenceEquals(x, y);
-
-            int IEqualityComparer<object>.GetHashCode(object obj) =>
-                System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
         }
 
         #endregion
@@ -2656,10 +2704,14 @@ namespace Mapsicle
         /// </summary>
         /// <typeparam name="T">The target type.</typeparam>
         /// <param name="source">The source object.</param>
-        /// <returns>A new instance of T mapped from source, or default(T) if source is null or max depth reached.</returns>
+        /// <returns>A new instance of T mapped from source, or default(T) if source is null or already being mapped further up.</returns>
+        /// <exception cref="InvalidOperationException">
+        /// The graph is too deep for what is left of the thread's stack, or the call reached
+        /// <see cref="MaxObjectsPerCall"/>. Nothing is returned rather than part of the graph.
+        /// </exception>
         /// <remarks>
         /// Supports type coercion, nested objects, collections, and flattening.
-        /// Circular references are detected via depth tracking and return default.
+        /// A reference back to an instance still being mapped returns default.
         /// </remarks>
         public static T? MapTo<T>(this object? source)
         {
@@ -2832,23 +2884,9 @@ namespace Mapsicle
                     // throw would turn silent data loss into a map-time exception, which
                     // PropertyConversion's own rule says is the worse of the two. It degrades
                     // to the destination default and says so through the logger.
-                    var exception = Expression.Parameter(typeof(Exception), "ex");
                     var built = Expression.Convert(Expression.New(fromEnumerable, call), destType);
-
-                    var guarded = Expression.TryCatch(
-                        built,
-                        Expression.Catch(
-                            exception,
-                            UnlessObjectLimit(
-                                exception,
-                                Expression.Call(
-                                    typeof(Mapper)
-                                        .GetMethod(nameof(LogCollectionFallback), BindingFlags.NonPublic | BindingFlags.Static)!
-                                        .MakeGenericMethod(destType),
-                                    exception,
-                                    Expression.Constant(destType, typeof(Type))))));
-
-                    return Expression.Lambda<Func<object, T>>(guarded, sourceParam).Compile();
+                    var build = Expression.Lambda<Func<object, T>>(built, sourceParam).Compile();
+                    return new Func<object, T>(source => BuiltCollection(source, build));
                 }
             }
 
@@ -3387,7 +3425,7 @@ namespace Mapsicle
                 var result = new List<T>(array.Length);
                 RegisterList(source, typeof(List<T>), result, nested);
                 var cursor = new ArrayCursor(array);
-                MapItems(ref cursor, result);
+                MapItems(ref cursor, result, source);
                 return result;
             }
 
@@ -3404,10 +3442,11 @@ namespace Mapsicle
                     }
 
                     // Mapping a collection is one level of nesting however many items it holds, so
-                    // depth is taken once here rather than per element. When it cannot be taken the
-                    // existing loop below runs instead, because it already produces the right thing
-                    // at the ceiling and that edge is not worth a second implementation.
-                    if (IncrementDepth())
+                    // depth is taken once here rather than per element. When it cannot be taken, the
+                    // list is already being mapped further up, and the existing loop below runs
+                    // instead: it already produces the right thing there, and that edge is not worth
+                    // a second implementation.
+                    if (EnterItems<T>(source))
                     {
                         try
                         {
@@ -3415,7 +3454,7 @@ namespace Mapsicle
                         }
                         finally
                         {
-                            DecrementDepth();
+                            LeaveItems<T>(source);
                         }
                     }
                 }
@@ -3423,7 +3462,7 @@ namespace Mapsicle
                 var result = new List<T>(list.Count);
                 RegisterList(source, typeof(List<T>), result, nested);
                 var cursor = new ListCursor(list);
-                MapItems(ref cursor, result);
+                MapItems(ref cursor, result, source);
                 return result;
             }
 
@@ -3656,7 +3695,7 @@ namespace Mapsicle
             try
             {
                 var cursor = new EnumeratorCursor(enumerator);
-                MapItems(ref cursor, result);
+                MapItems(ref cursor, result, source);
             }
             finally
             {
@@ -3717,7 +3756,7 @@ namespace Mapsicle
             public object? Current => _enumerator.Current;
         }
 
-        private static void MapItems<T, TCursor>(ref TCursor cursor, List<T> result)
+        private static void MapItems<T, TCursor>(ref TCursor cursor, List<T> result, object source)
             where TCursor : struct, IItemCursor
         {
             Type? itemType = null;
@@ -3786,11 +3825,13 @@ namespace Mapsicle
 
                     if (!perItem && NeedsDepthTracking(itemType))
                     {
-                        if (!IncrementDepth())
+                        if (!EnterItems<T>(source))
                         {
-                            // The ceiling was already reached, so nothing deeper can map: the
-                            // rest of the collection degrades to defaults, matching what the
-                            // per-item flag did before this loop was split.
+                            // This collection is already being mapped further up, a cycle: the rest
+                            // of it degrades to defaults. Checked by the collection, because with no
+                            // instance to check every list past the ceiling was taken for a cycle
+                            // and its items were lost.
+                            if (!alreadyMapped) result.Add(default!);
                             ChargeUnbuilt(mark);
                             while (cursor.MoveNext())
                             {
@@ -3842,7 +3883,7 @@ namespace Mapsicle
             {
                 if (depthHeld)
                 {
-                    DecrementDepth();
+                    LeaveItems<T>(source);
                 }
             }
         }
@@ -3952,9 +3993,8 @@ namespace Mapsicle
                                 "Set Mapper.CoerceDictionaryValues to parse values of the wrong type.");
                         }
                     }
-                    catch (Exception ex)
+                    catch (Exception ex) when (!StopsCall(ex))
                     {
-                        ThrowIfLimitHit(ex);
                         Logger?.Invoke($"[Mapsicle] Type conversion failed for property '{prop.Name}': {ex.Message}");
                     }
                 }
@@ -4099,6 +4139,25 @@ namespace Mapsicle
 
 
         /// <summary>
+        /// The collection <paramref name="build"/> makes, or the default, reported, where the
+        /// collection's constructor refuses the mapped items.
+        /// </summary>
+        private static TCollection BuiltCollection<TCollection>(object source, Func<object, TCollection> build)
+        {
+            try
+            {
+                return build(source);
+            }
+            catch (Exception ex) when (!StopsCall(ex))
+            {
+                Logger?.Invoke(
+                    $"[Mapsicle] Could not build {typeof(TCollection).Name} from the mapped items: {ex.Message}. " +
+                    "The destination was left at its default.");
+                return default!;
+            }
+        }
+
+        /// <summary>
         /// Builds a dictionary destination by mapping each key and value separately.
         /// </summary>
         /// <remarks>
@@ -4112,17 +4171,6 @@ namespace Mapsicle
         /// A key that maps to null is skipped rather than throwing, matching what the rest of the
         /// mapper does with a value it cannot produce.
         /// </remarks>
-        /// <summary>
-        /// Reports a collection destination that could not be constructed, and yields its default.
-        /// </summary>
-        private static TCollection LogCollectionFallback<TCollection>(Exception ex, Type destType)
-        {
-            Logger?.Invoke(
-                $"[Mapsicle] Could not build {destType.Name} from the mapped items: {ex.Message}. " +
-                "The destination was left at its default.");
-            return default!;
-        }
-
         internal static Dictionary<TKey, TValue> BuildMappedDictionary<TKey, TValue>(object? source)
             where TKey : notnull
         {
@@ -4689,11 +4737,28 @@ namespace Mapsicle
     }
 
     /// <summary>
-    /// The call reached <see cref="Mapper.MaxObjectsPerCall"/>. Its own type so that no fallback
-    /// that turns a failure into a default can catch it.
+    /// The mapper stopped the call rather than return part of the graph. Its own type so that no
+    /// fallback that turns a failure into a default can catch it.
     /// </summary>
-    internal sealed class MaxObjectsPerCallException : InvalidOperationException
+    internal abstract class CallStoppedException : InvalidOperationException
+    {
+        private protected CallStoppedException(string message) : base(message) { }
+    }
+
+    /// <summary>The call reached <see cref="Mapper.MaxObjectsPerCall"/>.</summary>
+    internal sealed class MaxObjectsPerCallException : CallStoppedException
     {
         internal MaxObjectsPerCallException(string message) : base(message) { }
+    }
+
+    /// <summary>The graph goes deeper than what is left of the thread's stack can hold.</summary>
+    internal sealed class GraphTooDeepException : CallStoppedException
+    {
+        internal GraphTooDeepException(int depth) : base(
+            "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up " +
+            (depth > 0 ? $"{depth:N0} levels down" : "by maps started from a converter or a constructor factory") +
+            " with more to map. The call stopped and nothing was returned, rather than a graph cut short; " +
+            "a destination passed in may be partly filled. Run the map on a thread with a larger stack, " +
+            "new Thread(work, maxStackSize), or map the graph in parts, or put [IgnoreMap] on the member that nests.") { }
     }
 }

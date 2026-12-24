@@ -41,8 +41,9 @@ namespace Mapsicle
         /// </summary>
         /// <remarks>
         /// Past this depth mapping stops when the same source instance repeats on the current path,
-        /// or when the thread is close to running out of stack, which is the rule
-        /// <see cref="Mapper.MaxDepth"/> follows. An acyclic graph deeper than this maps whole.
+        /// which is the rule <see cref="Mapper.MaxDepth"/> follows. An acyclic graph deeper than this
+        /// maps whole, or throws <see cref="InvalidOperationException"/> where the thread's stack
+        /// cannot hold it.
         ///
         /// This used to accept 0, and 0 disables the mapper completely: the first depth check fails
         /// before any property is read, so every call returns the destination default with nothing
@@ -703,39 +704,43 @@ namespace Mapsicle
         // Its own method: a lambda capturing the limit in Charge cost a closure on every count.
         private static void Trip(CallFrame call, int limit, bool preserving)
         {
-            MaxObjectsPerCallException hit;
-            lock (_hits)
-            {
-                if (!_hits.TryGetValue(call, out hit!))
-                {
-                    hit = Mapper.TooManyObjects(limit, preserving);
-                    _hits.Add(call, hit);
-                }
-            }
+            Stop(call, HitOf(call) ?? Mapper.TooManyObjects(limit, preserving));
+        }
 
-            Mapper.FactoryTripped(hit);
+        /// <summary>
+        /// Records on the call what stopped it, unless something already had, and throws that.
+        /// </summary>
+        private static void Stop(CallFrame? call, CallStoppedException hit)
+        {
+            if (call != null)
+            {
+                lock (_hits)
+                {
+                    if (_hits.TryGetValue(call, out var first)) hit = first!;
+                    else _hits.Add(call, hit);
+                }
+
+                Volatile.Write(ref call.Stopped, true);
+                Mapper.FactoryTripped(hit);
+            }
 
             DropIfIdle();
             ExceptionDispatchInfo.Capture(hit).Throw();
         }
 
-        // The limit each call that reached it threw, kept off the frame so that every call's
-        // frame stays one int larger than a plain one and no more. Only a call over the limit
-        // has an entry, and it goes with the frame.
-        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CallFrame, MaxObjectsPerCallException> _hits = new();
+        // What each call that was stopped threw, kept off the frame so that a call's frame stays
+        // small. Only a stopped call has an entry, and it goes with the frame.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CallFrame, CallStoppedException> _hits = new();
 
-        private static MaxObjectsPerCallException? HitOf(CallFrame call) =>
+        private static CallStoppedException? HitOf(CallFrame call) =>
             _hits.TryGetValue(call, out var hit) ? hit : null;
 
         /// <summary>
-        /// For a catch that could turn a failure into a default: rethrows the limit if the call
-        /// reached it, or if the caught exception carries it.
+        /// Whether the call has been stopped, by the exception caught or before it. For the filter
+        /// of a catch that turns a failure into a default. See <see cref="Mapper.StopsCall"/>.
         /// </summary>
-        private void ThrowIfLimitHit(Exception caught)
-        {
-            if (BudgetOf(_path.Value) is { } call && HitOf(call) is { } hit) ExceptionDispatchInfo.Capture(hit).Throw();
-            Mapper.ThrowIfLimitHit(caught);
-        }
+        private bool StopsCall(Exception caught) =>
+            (BudgetOf(_path.Value) is { } call && HitOf(call) != null) || Mapper.StopsCall(caught);
 
         /// <summary>Throws the limit if the call reached it, once the call is over.</summary>
         private void ThrowIfHit(PathFrame frame)
@@ -745,7 +750,7 @@ namespace Mapsicle
             // A static call under this one that reached its limit throws it here too, even when
             // a getter in between caught it.
             var underneath = Mapper.FactoryCallClosed();
-            if (Volatile.Read(ref call.Objects) > _options.MaxObjectsPerCall && HitOf(call) is { } hit)
+            if (Volatile.Read(ref call.Stopped) && HitOf(call) is { } hit)
             {
                 ExceptionDispatchInfo.Capture(hit).Throw();
             }
@@ -830,12 +835,15 @@ namespace Mapsicle
 
         /// <summary>
         /// The outermost frame of a call: a map with no call above it, a list, or a map onto an
-        /// existing destination. Holds the objects the call has built; past the limit, the
+        /// existing destination. Holds the objects the call has built; once it is stopped, the
         /// exception it threw is in <see cref="_hits"/>.
         /// </summary>
         private sealed class CallFrame : PathFrame
         {
             internal int Objects;
+
+            // Something stopped the call, and what it threw is in _hits. Written after it.
+            internal bool Stopped;
 
             // One while the plain root the call was handed is about to be built, which is not counted.
             internal int Free;
@@ -986,27 +994,29 @@ namespace Mapsicle
         /// first level, because below the ceiling a cycle through a collection otherwise expands
         /// once per element at every level.
         /// </param>
-        /// <returns>Null to enter, or what to log for a refusal.</returns>
+        /// <returns>Null to enter, or what to log for a repeat.</returns>
+        /// <exception cref="GraphTooDeepException">
+        /// The thread's stack is nearly used up. See <see cref="Mapper.RequireStack"/>.
+        /// </exception>
         private string? Refusal(PathFrame? parent, object source, Type destination, int depth, bool checksInstances)
         {
-            if (depth < _options.MaxDepth)
+            if (checksInstances || depth >= _options.MaxDepth)
             {
-                if (!checksInstances) return null;
-            }
-            else if (depth >= Mapper.StackGuardDepth)
-            {
-                return $"[Mapsicle] Depth {Mapper.StackGuardDepth} reached, stopping to protect the stack";
-            }
-            else if (!Mapper.HasStackHeadroom())
-            {
-                return $"[Mapsicle] Stack nearly exhausted at depth {depth}, stopping to protect the process";
+                _lookups++;
+                if (IsOnPath(parent, source, destination))
+                {
+                    if (checksInstances && _preserve) Refused(parent, source, destination);
+                    return "[Mapsicle] Circular reference reached, the same instance is already being mapped";
+                }
             }
 
-            _lookups++;
-            if (!IsOnPath(parent, source, destination)) return null;
+            // Thrown rather than refused: this is not a repeat, so a default here is lost data.
+            if (depth >= Mapper.LevelsWithoutStackCheck(_options.MaxDepth) && !Mapper.HasStackHeadroom())
+            {
+                Stop(BudgetOf(parent), new GraphTooDeepException(depth));
+            }
 
-            if (checksInstances && _preserve) Refused(parent, source, destination);
-            return "[Mapsicle] Circular reference reached, the same instance is already being mapped";
+            return null;
         }
 
         public List<T> MapTo<T>(System.Collections.IEnumerable? source)
@@ -1444,37 +1454,27 @@ namespace Mapsicle
 
             if (fromEnumerable != null)
             {
-                var exception = Expression.Parameter(typeof(Exception), "ex");
                 var built = Expression.Convert(Expression.New(fromEnumerable, call), destType);
-
-                var guarded = Expression.TryCatch(
-                    built,
-                    Expression.Catch(
-                        exception,
-                        Expression.Block(
-                            Expression.Call(
-                                Expression.Constant(this),
-                                typeof(MapperInstance).GetMethod(nameof(ThrowIfLimitHit), BindingFlags.NonPublic | BindingFlags.Instance)!,
-                                exception),
-                            Expression.Call(
-                                Expression.Constant(this),
-                                typeof(MapperInstance)
-                                    .GetMethod(nameof(LogCollectionFallback), BindingFlags.NonPublic | BindingFlags.Instance)!
-                                    .MakeGenericMethod(destType),
-                                exception))));
-
-                return Expression.Lambda<Func<object, T>>(guarded, sourceParam).Compile();
+                var build = Expression.Lambda<Func<object, T>>(built, sourceParam).Compile();
+                return new Func<object, T>(source => BuiltCollection(source, build));
             }
 
             return Expression.Lambda<Func<object, T>>(Expression.Default(destType), sourceParam).Compile();
         }
 
-        private TCollection LogCollectionFallback<TCollection>(Exception ex)
+        private TCollection BuiltCollection<TCollection>(object source, Func<object, TCollection> build)
         {
-            _options.Logger?.Invoke(
-                $"[Mapsicle] Could not build {typeof(TCollection).Name} from the mapped items: {ex.Message}. " +
-                "The destination was left at its default.");
-            return default!;
+            try
+            {
+                return build(source);
+            }
+            catch (Exception ex) when (!StopsCall(ex))
+            {
+                _options.Logger?.Invoke(
+                    $"[Mapsicle] Could not build {typeof(TCollection).Name} from the mapped items: {ex.Message}. " +
+                    "The destination was left at its default.");
+                return default!;
+            }
         }
 
         private Dictionary<TKey, TValue> BuildMappedDictionary<TKey, TValue>(object? source)

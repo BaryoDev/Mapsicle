@@ -65,5 +65,45 @@ namespace Mapsicle.NamingConventions.Tests
                 NcLimitSource.Dense = null;
             }
         }
+
+        // Skipped as a member that cannot be read, it left DenseName empty and said nothing.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AGraphTooDeepForTheStackReachesTheCaller(bool fluent)
+        {
+            var mapper = new Mapsicle.Fluent.MapperConfiguration(c => c.CreateMap<NcLimitSource, NcLimitDest>()).CreateMapper();
+            NcLimitDest? dest = null;
+            Exception? Map(int depth)
+            {
+                NcLimitSource.Dense = new NcLimitNode { Name = "end" };
+                for (var i = 1; i < depth; i++) NcLimitSource.Dense = new NcLimitNode { Name = "n" + i, Links = { NcLimitSource.Dense } };
+
+                Exception? thrown = null;
+                var thread = new Thread(() => thrown = Record.Exception(() =>
+                {
+                    dest = fluent
+                        ? mapper.MapWithConvention<NcLimitSource, NcLimitDest>(new NcLimitSource(), NamingConvention.SnakeCase, NamingConvention.PascalCase)
+                        : new NcLimitSource().MapWithConvention<NcLimitSource, NcLimitDest>(NamingConvention.SnakeCase, NamingConvention.PascalCase);
+                }), 1024 * 1024);
+                thread.Start();
+                thread.Join();
+                return thrown;
+            }
+
+            try
+            {
+                var thrown = Assert.IsAssignableFrom<InvalidOperationException>(Map(30_000));
+                Assert.StartsWith("[Mapsicle] The graph is too deep", thrown.Message);
+                Assert.Null(dest);
+
+                Assert.Null(Map(200));
+                Assert.Equal("n199", dest!.DenseName);
+            }
+            finally
+            {
+                NcLimitSource.Dense = null;
+            }
+        }
     }
 }

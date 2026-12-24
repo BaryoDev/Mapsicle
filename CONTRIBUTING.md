@@ -99,12 +99,16 @@ API", so check the target framework in the failure before you go looking elsewhe
 
 `Mapsicle.EntityFramework` and `Mapsicle.AspNetCore` are `net8.0` only, on purpose.
 
-**Circular references return `default` rather than throwing.** `Mapper.MaxDepth` is 32 and
-`IncrementDepth` returns `false` past it, which silently yields `null` for that branch of the graph.
-That is the documented behaviour and the difference the README claims against AutoMapper, so a change
-that makes deep graphs throw is a breaking change, not a bug fix. `PreserveReferences` is the
-opt-in exception: it hands a back-reference the object being filled. The other one is
-`MaxObjectsPerCall`, which throws.
+**Circular references return `default` rather than throwing.** `IncrementDepth` returns `false` for an
+instance already on the path, which yields `null` for that member. That is the documented behaviour
+and the difference the README claims against AutoMapper, so a change that makes a cycle throw is a
+breaking change, not a bug fix. `PreserveReferences` is the opt-in exception: it hands a
+back-reference the object being filled.
+
+**Only a repeat may be left out.** A graph with no cycle in it comes back whole or the call throws, so
+`false` is never the answer to a depth. Where the stack is nearly used up `IncrementDepth` throws
+`GraphTooDeepException`, and `MaxObjectsPerCall` throws too. Both are `CallStoppedException`: a catch
+that turns a failure into a default takes `when (!Mapper.StopsCall(ex))`, so neither ends in one.
 
 **`src/Mapsicle/Mapsicle.csproj` has `InternalsVisibleTo("Mapsicle.Tests")`.** Internals of the core
 are testable from that project only.

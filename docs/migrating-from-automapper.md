@@ -140,6 +140,10 @@ still overflow the stack. Mapsicle returns the destination default for the membe
 at an instance already being mapped, with no configuration. If you configured `PreserveReferences`, note that Mapsicle does not preserve
 identity: two references to the same object become two mapped objects.
 
+**Very deep graphs.** A graph with no cycle in it maps whole, or throws an `InvalidOperationException`
+you can catch where the thread's stack cannot hold it. It does not overflow the stack and it does not
+come back cut short.
+
 **Unconfigured pairs.** AutoMapper throws. Mapsicle maps by convention. Code that relied on the
 throw as a signal loses that signal.
 

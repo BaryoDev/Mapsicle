@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
+using System.Threading;
 using Mapsicle.Audit;
 using Mapsicle.Caching;
 using Mapsicle.DataAnnotations;
@@ -179,6 +180,41 @@ namespace Mapsicle.Docs.Tests
 
             Assert.Equal("self", dto!.Name);
             Assert.Equal(1, copies);
+        }
+
+        [Fact]
+        public void ADeepNode_MapsWholeOnALargerStack_AndThrowsOnAOneMegabyteOne()
+        {
+            DocNode? node = null;
+            for (var i = 0; i < 30_000; i++) node = new DocNode { Next = node };
+
+            DocNodeDto? dto = null;
+            var thread = new Thread(() => dto = node.MapTo<DocNodeDto>(), maxStackSize: 256 * 1024 * 1024);
+            thread.Start();
+            thread.Join();
+
+            var levels = 0;
+            for (var at = dto; at != null; at = at.Next) levels++;
+            Assert.Equal(30_000, levels);
+
+            // A larger MaxDepth does not change it.
+            foreach (var maxDepth in new[] { 32, 1_000_000 })
+            {
+                Exception? thrown = null;
+                Mapper.MaxDepth = maxDepth;
+                try
+                {
+                    thread = new Thread(() => thrown = Record.Exception(() => node.MapTo<DocNodeDto>()), maxStackSize: 1024 * 1024);
+                    thread.Start();
+                    thread.Join();
+                }
+                finally
+                {
+                    Mapper.MaxDepth = 32;
+                }
+
+                Assert.Contains("The graph is too deep for this thread's stack", Assert.IsAssignableFrom<InvalidOperationException>(thrown).Message);
+            }
         }
 
         [Fact]

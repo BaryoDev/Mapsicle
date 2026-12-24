@@ -4,7 +4,7 @@ using Xunit;
 namespace Mapsicle.Fluent.Tests
 {
     /// <summary>
-    /// The fluent lane stops a deep acyclic chain short of the end of the stack, like the static one.
+    /// The fluent lane throws on a deep acyclic chain before the end of the stack, like the static one.
     /// </summary>
     /// <remarks>
     /// A 2,200 deep chain overflowed a default thread through the fluent mapper. On regression this
@@ -16,28 +16,34 @@ namespace Mapsicle.Fluent.Tests
         public class FshNode { public int Value { get; set; } public FshNode? Next { get; set; } }
         public class FshNodeDto { public int Value { get; set; } public FshNodeDto? Next { get; set; } }
 
-        private static int MappedLength(int chainLength)
+        private static (int Length, Exception? Thrown) Map(int chainLength)
         {
             FshNode? head = null;
             for (var i = chainLength - 1; i >= 0; i--) head = new FshNode { Value = i, Next = head };
 
             var mapper = new MapperConfiguration(_ => { }).CreateMapper();
             var length = 0;
-            var thread = new Thread(() =>
+            Exception? thrown = null;
+            var thread = new Thread(() => thrown = Record.Exception(() =>
             {
                 for (var at = mapper.Map<FshNodeDto>(head); at != null; at = at.Next) length++;
-            }, 1024 * 1024);
+            }), 1024 * 1024);
             thread.Start();
             thread.Join();
-            return length;
+            return (length, thrown);
         }
 
         [Fact]
-        public void AChainDeeperThanTheStackStopsInsteadOfOverflowing() =>
-            Assert.InRange(MappedLength(20_000), 1, 19_999);
+        public void AChainDeeperThanTheStackThrowsInsteadOfOverflowing()
+        {
+            var (length, thrown) = Map(20_000);
+
+            Assert.StartsWith("[Mapsicle] The graph is too deep", Assert.IsAssignableFrom<InvalidOperationException>(thrown).Message);
+            Assert.Equal(0, length);
+        }
 
         [Fact]
         public void AChainTheStackCanHoldStillMapsWhole() =>
-            Assert.Equal(500, MappedLength(500));
+            Assert.Equal((500, null), Map(500));
     }
 }

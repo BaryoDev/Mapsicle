@@ -90,6 +90,54 @@ namespace Mapsicle.EntityFramework.Tests
             StopsAt(20_000, Complete(12), () => Single(door));
         }
 
+        private static OlNode Chain(int length)
+        {
+            var head = new OlNode { Name = "end" };
+            for (var i = 1; i < length; i++)
+            {
+                var next = new OlNode { Name = "n" + i };
+                next.Links.Add(head);
+                head = next;
+            }
+
+            return head;
+        }
+
+        private static Exception? OnAOneMegabyteThread(Func<object?> door)
+        {
+            Exception? thrown = null;
+            var thread = new Thread(() => thrown = Record.Exception(() => { door(); }), 1024 * 1024);
+            thread.Start();
+            thread.Join();
+            while (thrown is AggregateException aggregate) thrown = aggregate.InnerExceptions[0];
+            return thrown;
+        }
+
+        public static IEnumerable<object[]> EveryDoor() => SingleDoors();
+
+        // It came back cut short, and the package went on to write, cache or validate that.
+        [Theory]
+        [MemberData(nameof(EveryDoor))]
+        public void AGraphTooDeepForTheStackThrowsThroughEachDoor(string door)
+        {
+            try
+            {
+                OlHook.Graph = Chain(30_000);
+                var thrown = OnAOneMegabyteThread(() => Open(door));
+                Assert.IsAssignableFrom<InvalidOperationException>(thrown);
+                Assert.StartsWith("[Mapsicle] The graph is too deep", thrown!.Message);
+
+                OlHook.Graph = Chain(200);
+                Assert.Null(OnAOneMegabyteThread(() => Open(door)));
+            }
+            finally
+            {
+                OlHook.Graph = null;
+            }
+        }
+
+        private object? Open(string door) => Single(door);
+
         private object? Single(string door)
         {
             switch (door)
