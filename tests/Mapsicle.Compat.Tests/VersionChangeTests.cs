@@ -188,6 +188,29 @@ public class VersionChangeTests
     public class FixedCrate(InnerDto[] items) { public InnerDto[] Items { get; } = items; }
 
     [Fact]
+    public void ProjectToMapsEnumsAndListsAndConvertsConstructorArguments()
+    {
+        var configuration = new MapperConfiguration(cfg =>
+        {
+            cfg.CreateMap<Inner, InnerDto>();
+            cfg.CreateMap<Job, JobSummary>();
+            cfg.CreateMap<Job, JobCard>();
+        });
+        var jobs = new[] { new Job { State = JobState.Done, Steps = [new Inner { X = 3 }] } }.AsQueryable();
+
+        var summary = jobs.ProjectTo<JobSummary>(configuration).Single();
+        Assert.Equal((ShownState.Done, typeof(List<Inner>).ToString()), (summary.State, summary.Steps));
+        var card = jobs.ProjectTo<JobCard>(configuration).Single();
+        Assert.Equal(("Done", 3), (card.State, Assert.Single(card.Steps).X));
+    }
+
+    public enum JobState { Open, Done }
+    public enum ShownState { Open, Done }
+    public class Job { public JobState State { get; set; } public List<Inner>? Steps { get; set; } }
+    public class JobSummary { public ShownState State { get; set; } public string? Steps { get; set; } }
+    public class JobCard(string state, List<InnerDto> steps) { public string State { get; } = state; public List<InnerDto> Steps { get; } = steps; }
+
+    [Fact]
     public void AStringIsMappedToAnArrayOnlyWithAMapOfItsOwn()
     {
         var without = new MapperConfiguration(cfg => cfg.CreateMap<Rack, RackDto>());

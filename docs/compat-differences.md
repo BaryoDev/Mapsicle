@@ -82,12 +82,15 @@ way, from its own upgrade guides and from running the same code on 9.0.0, 10.1.1
 | 10 | At `MaxDepth`, a collection is empty or null. It used to hold nulls. |
 | 10 | `ReverseMap` also reverses `MapFrom` given as text, and the naming conventions. |
 | 10 | Source validation counts only simple members in `MapFrom`. |
+| 10 | `ProjectTo` maps an enum to another enum. It used to throw. |
 | 11 | When `MapFrom` is one chain of members and calls, a null met inside a call throws, such as a null line in `MapFrom(s => s.Lines.Max(l => l.Price))`. It used to give the default value. A null before a dot, such as `s.Lines` here, still does. |
 | 11 | A read only collection already on the destination, such as `IEnumerable<T>`, is replaced through its setter. It used to be filled. |
 | 11 | A member whose type has a constructor with one parameter of the source type, such as `new Email(string)`, is built with it, without a map. It used to throw, and `AssertConfigurationIsValid()` reported it. |
 | 11 | Mapping onto an existing object that holds an array: where the member is declared as `ICollection<T>` or `IList<T>` and the source has a list, the call throws, because an array cannot be filled. The array used to be replaced. A member declared as an array is still replaced. |
 | 11 | An array member without a setter, on an existing object, has its elements set to null when the source list is null. It used to be left alone. |
 | 11 | A string is no longer mapped to an array letter by letter, only to a list such as `List<char>`. A `string` to `char[]` throws, and `AssertConfigurationIsValid()` reports it. `cfg.CreateMap<string, char[]>().ConvertUsing(s => s == null ? new char[0] : s.ToCharArray())` brings it back. |
+| 11 | `ProjectTo` converts what it passes to a constructor, such as an enum to a string or a list of mapped items. It used to throw. |
+| 11 | `ProjectTo` maps a list to a string as the name of the list's type, as `Map` does. It used to throw, which showed the mistake. |
 | 11 | An interface destination needs `AsProxy()`. |
 | 11 | A dictionary whose key and value types stay the same, such as `Dictionary<string, List<Line>>`, is a new dictionary with the values of the source in it. Before, a value that is a list was copied, and one with a map of its own was mapped. A change to such a value now shows on both sides. |
 | 11 | Prefixes and postfixes set globally apply in every profile. |
