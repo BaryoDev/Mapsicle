@@ -35,16 +35,16 @@
     "green": {
       "moved": 149,
       "passed": 147,
-      "passedAndNoticeWhenEveryMapThrows": 28,
-      "passedAndDoNotNotice": 35,
-      "passedAndNotCheckedYet": 84
+      "passedAndNoticeWhenEveryMapThrows": 47,
+      "passedAndDoNotNotice": 47,
+      "passedAndNotCheckedYet": 53
     },
     "partly green": {
       "moved": 87,
-      "passed": 72,
-      "passedAndNoticeWhenEveryMapThrows": 10,
-      "passedAndDoNotNotice": 23,
-      "passedAndNotCheckedYet": 39
+      "passed": 74,
+      "passedAndNoticeWhenEveryMapThrows": 17,
+      "passedAndDoNotNotice": 32,
+      "passedAndNotCheckedYet": 25
     }
   },
   "move": {
@@ -56,40 +56,28 @@
     },
     "partly green": {
       "moved": 87,
-      "passed": 72,
-      "failed": 15,
+      "passed": 74,
+      "failed": 13,
       "notTriedYet": 181
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1",
       "Mapsicle.Migrate.2.7.0-lab.2.nupkg sha256:52d5cb82a56f, package 2.7.0-lab.2",
       "Mapsicle.Migrate.3.0.0-lab.10.nupkg sha256:7434cabe1c6f, package 3.0.0-lab.10",
-      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0e5a67383f96, package 3.0.0-lab.12"
+      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0e5a67383f96, package 3.0.0-lab.12",
+      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0f14f3062ced, package 3.0.0-lab.12"
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
       "move: refused part of it": 14,
-      "build: code does not compile": 2,
       "move: AutoMapper is still a dependency": 1
     },
     "failures": [
-      {
-        "repo": "vimalshan/erpService",
-        "before": "partly green",
-        "reason": "build: code does not compile",
-        "error": "src/Services/adminServices/stationeryServices/src/Stationery.Application/Common/Behaviors/LoggingBehavior.cs(2,28): error CS0234: The type or namespace name 'Logging' does not exist in the namespace 'Microsoft.Extensions' (are you missing an assembly reference?)"
-      },
       {
         "repo": "vsantele/AzureFunctions-CleanArchitecture",
         "before": "partly green",
         "reason": "move: refused part of it",
         "error": "src/Infrastructure/Infrastructure.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no longer needs it, so upgra"
-      },
-      {
-        "repo": "URIS-2025/uris-2025-26-project-assignment-treningcentar_tim_3",
-        "before": "partly green",
-        "reason": "build: code does not compile",
-        "error": "LoggerService/LoggerService.Tests/Integration/LoggerIntegrationTests.cs(139,36): error CS1729: 'MapperConfiguration' does not contain a constructor that takes 2 arguments"
       },
       {
         "repo": "mbRostik/TryIt",
@@ -179,18 +167,18 @@
   },
   "sabotage": {
     "green": {
-      "moved": 63,
-      "failed": 28,
-      "passed": 35,
-      "notTriedYet": 356,
-      "testsNoticed": 28
+      "moved": 94,
+      "failed": 47,
+      "passed": 47,
+      "notTriedYet": 325,
+      "testsNoticed": 47
     },
     "partly green": {
-      "moved": 41,
-      "passed": 23,
-      "failed": 18,
-      "notTriedYet": 227,
-      "testsNoticed": 10
+      "moved": 60,
+      "passed": 32,
+      "failed": 28,
+      "notTriedYet": 208,
+      "testsNoticed": 17
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1-sabotage",
@@ -199,8 +187,8 @@
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "test: tests that passed now fail": 38,
-      "move: refused part of it": 6,
+      "test: tests that passed now fail": 64,
+      "move: refused part of it": 9,
       "build: code does not compile": 2
     },
     "failures": [
@@ -479,6 +467,180 @@
         "before": "partly green",
         "reason": "move: refused part of it",
         "error": "src/GovUk.Education.ExploreEducationStatistics.Admin/GovUk.Education.ExploreEducationStatistics.Admin.csproj: IdentityServer4.EntityFramework.Storage depends on it (IdentityServer4.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Replace or remove Identi"
+      },
+      {
+        "repo": "matheusosp/payment-API",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "payment-api.Unit.Tests/PaymentAPI.Unit.Tests.csproj::payment_api.Unit.Tests.Commands.RegisterSaleCommandTests.Dado_um_comando_valido_a_venda_deve_ser_gerada"
+      },
+      {
+        "repo": "petrenko-sergii/WindPowerPlatformAPI",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "test/WindPowerPlatformAPI.Tests/WindPowerPlatformAPI.Tests.csproj::WindPowerPlatformAPI.Tests.CommandsControllerTests.DeleteCommand_WhenValidResourceIDSubmitted_Returns200OK"
+      },
+      {
+        "repo": "chaitanya8641/budget_track",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "BudgetTrack.Tests/BudgetTrack.Tests.csproj::BudgetTrack.Tests.BudgetControllerTests.AddCreditTransaction_WhenCalledWithValidUser_ReturnsSuccess"
+      },
+      {
+        "repo": "Z3r0J/BookAuthorCRUD",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "backend/BookAuthorCRUD.Test/BookAuthorCRUD.Test.csproj::BookAuthorCRUD.Test.Application.Test.Mapping.AuthorMappingTest.ShouldConvertAuthorToResponse(source: typeof(BookAuthorCRUD.Domain.Entities.Author), destination: typeof(BookAuthorCRUD.Contract.DTOs.Author.AuthorResponse))"
+      },
+      {
+        "repo": "Regulus01/SupplyChain",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "UnitTest/SupplyChain.Application.Test/SupplyChain.Application.Test.csproj::SupplyChain.Application.Test.TipoDeMercadoria.TipoDeMercadoriaTest.Create_TaskList_Success"
+      },
+      {
+        "repo": "vctrrmts/TicketProject",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Tests/SearchService.UnitTests/SearchService.UnitTests.csproj::SearchService.UnitTests.Tests.Categories.Commands.CreateCategory.CreateCategoryCommandHandlerTest.Should_BeValid"
+      },
+      {
+        "repo": "danielfv91/fluxus-project",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/Fluxus.Unit/Fluxus.Unit.csproj::Fluxus.UnitTests.Application.Features.CashFlows.Reports.GenerateDailyCashFlowReport.GenerateDailyCashFlowReportProfileTests.Should_Map_DailyConsolidation_To_ReportModel"
+      },
+      {
+        "repo": "Cecropia/POC_KeycloackWithDotNet",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "KeyCloakIntegration/tests/Application.UnitTests/Application.UnitTests.csproj::KeyCloakIntegration.Application.UnitTests.Common.Mappings.MappingTests.ShouldSupportMappingFromSourceToDestination(KeyCloakIntegration.Domain.Entities.TodoItem,KeyCloakIntegration.Application.Common.Models.LookupDto)"
+      },
+      {
+        "repo": "AyoubDammaq/SaaS-Clinic",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "Services/ReportingService/Reporting.Application/Reporting.Application.csproj: EPPlus 8.0.6 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 10 lines to change: Services/ReportingService/Reporting.Applica"
+      },
+      {
+        "repo": "BlacKCaT27/DotNetCoreReference",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "Bcss.Reference.Grpc.Server.Test/Bcss.Reference.Grpc.Server.Test.csproj::Bcss.Reference.Grpc.Server.Test.Component.CreateWeatherForecastTests.CanCreateWeatherForecast"
+      },
+      {
+        "repo": "Artexacta/Arquitectura-Limpia-De-Cero",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "03_MvvmTesteoXUnit/TerceroTest/TerceroTest.csproj::TerceroTest.Controllers.ProductoControllerUnitTest.LlamadaIndexNormal"
+      },
+      {
+        "repo": "ilya1004/WorkHubApplication",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "Backend/IdentityService/IdentityService.Tests/IdentityService.Tests.csproj::IdentityService.Tests.UnitTests.Tests.Mapping.ApiMapping.AuthMappingProfiles.ConfirmEmailRequestToCommandTests.ShouldMapConfirmEmailRequestToCommand"
+      },
+      {
+        "repo": "SeanVenz/barangay-application",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "CebuCityFamilyRecords/CebuCityFamilyTests/CebuCityFamilyAPITests.csproj::CebuCityFamilyAPITests.Mapper.AccountMappingTests.AccountCreationDtoMapsToAccount_MapsCorrectly_ReturnsMappedAccount"
+      },
+      {
+        "repo": "BrunoRobertoGoncalves/MedTrackAPI",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "MedTrackApi.Tests/MedTrackApi.Tests.csproj::MedTrackAPI.Tests.ServicesTests.PacienteServiceTests.AdicionarAsync_DeveRetornarPacienteDTO"
+      },
+      {
+        "repo": "DaniloJovic/reddit-angular-app",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/componentTests/componentTests.csproj::CommentTests.CreateComment_ReplyLinks"
+      },
+      {
+        "repo": "mohamedahmedma/Resturants.CleanArchitecture",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "test/Restaurant.ApplicationTests/Restaurant.ApplicationTests.csproj::Restaurant.Application.Restaurant.DTOS.Tests.RestaurantsProfileTests.CreateMap_ForCreateRestaurantCommandToRestaurant_MapsCorrectly"
+      },
+      {
+        "repo": "kareemhamed001/HMSAPI",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "HMSApi.Tests/HMSApi.Tests.csproj::HMSApi.Tests.BuildingsControllerTests.Add_WhenBuildingIsCreated_ShouldReturnOk"
+      },
+      {
+        "repo": "jakobfriedl/parcel-logistics-service",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "src/database/FH.ParcelLogistics.DataAccess.Tests/FH.ParcelLogistics.DataAccess.Tests.csproj::FH.ParcelLogistics.DataAccess.Tests.HopRepositoryTests.GetByCode_ReturnsHop"
+      },
+      {
+        "repo": "SofiaPineyro/Larenas-Pineyro-Varela",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Codigo/Obligatorio/codigo/ArenaGestor/SpecFlowSnack.spec/SpecFlowSnack.spec.csproj::SpecFlowSnack.spec.Features.SnackMaintenanceFeature.Duplicate snack creation"
+      },
+      {
+        "repo": "MohamedAmin1996/TodoApi",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/TodoApi.Application.UnitTests/TodoApi.Application.UnitTests.csproj::TodoApi.Application.UnitTests.Todos.CreateTodoCommandHandlerTests.Handle_ValidCommand_ReturnsTodoResponse"
+      },
+      {
+        "repo": "replaysMike/Binner",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "Binner/Binner.Web/Binner.Web.csproj: Binner.LicensedProvider depends on it (Binner.LicensedProvider -> AutoMapper), so the old package would come back beside the new one. Replace or remove Binner.LicensedProvider first."
+      },
+      {
+        "repo": "UngureanuAnaMaria/EduPath",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "TestProject1/TestProject1.csproj::Application.Tests.CommandHandlers.Create.CreateCourseCommandHandlerTests.Handle_Should_Return_Failure_When_Course_Creation_Fails"
+      },
+      {
+        "repo": "orbirpinar/CQRS-Example-Project",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "EasyCargo.Api.Commands.Unit.Tests/EasyCargo.Api.Commands.Unit.Tests.csproj::EasyCargo.Api.Commands.Tests.Handlers.CreateOrderHandlerTests.Handle_WhenMethodCalled_ShouldReturnCreateOrder"
+      },
+      {
+        "repo": "ManuRaikwar/movie-management-app",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "API/MovieApp.Tests/MovieApp.Tests.csproj::MovieApp.Tests.MovieServiceTests.AddMovie_CallsRepository"
+      },
+      {
+        "repo": "emirbuckun/Leave-Management-System",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "test/LeaveManagement.Application.UnitTests/LeaveManagement.Application.UnitTests.csproj::LeaveManagement.Application.UnitTests.Features.LeaveTypes.Queries.GetLeaveTypeListQueryHandlerTests.GetLeaveTypeListTest"
+      },
+      {
+        "repo": "datngo68/vibe-coding",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "backend/QLDT.Application/QLDT.Application.csproj: EPPlus 8.4.1 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 134 lines to change: backend/QLDT.API/Program.cs:5 `using OfficeOpenXml;`; backend/QLDT.API"
+      },
+      {
+        "repo": "nahom4/SocialMediaWebApi",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "group-1A/Application.Tests/Application.Tests.csproj::Application.Tests.Features.CommentFeatureTest.Commands.CreateCommentHandlerTest.ValidCreateCommentTest"
+      },
+      {
+        "repo": "Irinabu/MyVetAppointment.API",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/MyVetAppointment.IntegrationTests/MyVetAppointment.IntegrationTests.csproj::MyVetAppointment.IntegrationTests.Controllers.AppointmentTests.Should_DeleteAppointment"
+      },
+      {
+        "repo": "Djohnnie/CloudNativeAndAKS-Allphi-2020",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "csharpwars/backend/CSharpWars/CSharpWars.Tests/CSharpWars.Tests.csproj::CSharpWars.Tests.Logic.BotLogicTests.BotLogic_CreateBot_Should_Create_A_Bot"
       }
     ]
   }
