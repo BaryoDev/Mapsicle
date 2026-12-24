@@ -12,7 +12,8 @@
     <IsTestProject>true</IsTestProject>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <Suite>$(MSBuildThisFileDirectory)</Suite>
-    <!-- The newest language when these tests were written. -->
+    <!-- The newest language when these tests were written. From C# 14 on, Contains on an array is a method
+         on spans, and AutoMapper.Extensions.ExpressionMapping 8.0.0 fails its own test Issue87 with it. -->
     <LangVersion>13</LangVersion>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <RunAnalyzers>false</RunAnalyzers>

@@ -32,7 +32,8 @@ What it does, in order:
    `Microsoft.Extensions.Logging` with version 15, the project gets its own reference to it, on the
    version you had. The command compares the type names in that package with the ones in your code,
    and adds the reference as well when it cannot tell. The report says which of the two it was.
-   The drop-in also contains `AutoMapper.Collection`, so a reference to it is replaced in the same way.
+   The drop-in also contains `AutoMapper.Collection` and `AutoMapper.Extensions.ExpressionMapping`,
+   so a reference to one of them is replaced in the same way.
    A string that names the assembly follows it, and so does one that names the file `AutoMapper.dll`,
    unless your repository has a file by that name. The report lists the strings it was not sure about.
 5. Runs your tests again and compares them by name. If a test that passed before does not pass now,
@@ -62,8 +63,7 @@ It would rather leave a project alone than move half of it. Each refusal is in t
 reason, and so is every project that has to stay because it shares AutoMapper types with a refused one.
 
 - **Another package that needs AutoMapper**, such as `AutoMapper.Collection.EntityFrameworkCore`,
-  `AutoMapper.Extensions.ExpressionMapping`, `Volo.Abp.AutoMapper` or `KubernetesClient` in some
-  versions. The old package would come back next to the drop-in, and every type would exist twice.
+  `Volo.Abp.AutoMapper` or `KubernetesClient` in some versions. The old package would come back next to the drop-in, and every type would exist twice.
   When a newer release of that package no longer needs AutoMapper, the report names it.
 - **A project that only gets AutoMapper from such a package.** There is nothing in it to change, and
   the old package is still there, so the command does not call that done. It reads what NuGet

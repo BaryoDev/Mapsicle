@@ -19,6 +19,7 @@ internal sealed class AutoMapperMove : LibraryMove
         ["AutoMapper"] = major => major,
         ["AutoMapper.Extensions.Microsoft.DependencyInjection"] = major => major switch { < 7 => 8, 7 => 9, 8 => 10, _ => major },
         ["AutoMapper.Collection"] = major => major + 3,
+        ["AutoMapper.Extensions.ExpressionMapping"] = major => major + 6,
     };
 
     private static readonly HashSet<string> OwnIds = new(Contained.Keys, StringComparer.OrdinalIgnoreCase);

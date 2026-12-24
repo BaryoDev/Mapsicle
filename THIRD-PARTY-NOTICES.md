@@ -53,6 +53,36 @@ The licence that covers the adapted parts and the tests:
 > DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
 > OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+## AutoMapper.Extensions.ExpressionMapping 8.0.0
+
+`src/Mapsicle.Compat/Companions/ExpressionMapping` is the source of
+AutoMapper.Extensions.ExpressionMapping 8.0.0, its last version for AutoMapper 14, with small changes:
+helpers the drop-in already had were taken out, its messages are constants instead of a resource file,
+and it stops before the stack runs out. Nothing in it comes from version 9 or later, which are made for
+later versions of AutoMapper. `tests/Mapsicle.Compat.CompanionSuite/upstream/ExpressionMapping` holds
+its own tests, unmodified. They are not part of any package.
+
+The licence that covers both:
+
+> The MIT License (MIT)
+>
+> Copyright (c) 2010 Jimmy Bogard
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+> associated documentation files (the "Software"), to deal in the Software without restriction,
+> including without limitation the rights to use, copy, modify, merge, publish, distribute,
+> sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or
+> substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+> NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+> NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+> DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
+> OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 ## AutoMapper.Collection 11.0.0
 
 `src/Mapsicle.Compat/Companions/Collection` is the source of AutoMapper.Collection 11.0.0, its last
@@ -85,7 +115,9 @@ The licence that covers both:
 ## NeinLinq
 
 `src/Mapsicle.Compat/QueryableExtensions/QueryRewriting.cs` has a visitor, `NullSafeQuery`, adapted
-from the copy of NeinLinq's null safe query rewriter in AutoMapper 14.0.0. Its licence is:
+from the copy of NeinLinq's null safe query rewriter in AutoMapper 14.0.0, and
+`src/Mapsicle.Compat/Companions/ExpressionMapping/NullsafeQueryRewriter.cs` is the copy of the same
+rewriter in AutoMapper.Extensions.ExpressionMapping 8.0.0. Its licence is:
 
 > The MIT License (MIT)
 >

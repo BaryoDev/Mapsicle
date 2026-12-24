@@ -122,6 +122,32 @@ public sealed class EndToEndTests(Feed feed) : IClassFixture<Feed>, IDisposable
             }
             """
         },
+        {
+            "AutoMapper.Extensions.ExpressionMapping", "6.0.4",
+            """
+            using System; using System.Collections.Generic; using System.Linq; using System.Linq.Expressions;
+            using AutoMapper; using AutoMapper.Extensions.ExpressionMapping;
+            namespace App;
+            public static class Search
+            {
+                static readonly IMapper Mapper = new MapperConfiguration(c =>
+                {
+                    c.AddExpressionMapping();
+                    c.CreateMap<Order, OrderDto>().ReverseMap();
+                }).CreateMapper();
+                public static int Count(IEnumerable<Order> orders, Expression<Func<OrderDto, bool>> filter)
+                    => orders.AsQueryable().Count(Mapper.MapExpression<Expression<Func<Order, bool>>>(filter));
+            }
+            """,
+            """
+            using App; using Xunit;
+            public class SearchTests
+            {
+                [Fact] public void AFilterOnTheDtoRunsOnTheOrders()
+                    => Assert.Equal(1, Search.Count([new() { Id = 1 }, new() { Id = 2 }], dto => dto.Id > 1));
+            }
+            """
+        },
     };
 
     [Theory]

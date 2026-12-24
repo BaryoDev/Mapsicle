@@ -337,6 +337,7 @@ class AutoMapper.Execution.ClassValueResolver
     public System.Reflection.MemberInfo GetSourceMember(AutoMapper.MemberMap memberMap)
 class AutoMapper.Execution.ExpressionBuilder
     public static System.Boolean IsMemberPath(System.Linq.Expressions.LambdaExpression lambda, out System.Collections.Generic.Stack<AutoMapper.Execution.Member>& members)
+    public static System.Collections.Generic.IEnumerable<System.Linq.Expressions.MemberExpression> GetMemberExpressions(System.Linq.Expressions.Expression expression)
     public static System.Linq.Expressions.Expression IfNullElse(System.Linq.Expressions.Expression expression, System.Linq.Expressions.Expression then, System.Linq.Expressions.Expression else)
     public static System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.Internal.TypePair typePair, System.Linq.Expressions.Expression source, AutoMapper.MemberMap memberMap = null, System.Linq.Expressions.Expression destination = null)
     public static System.Linq.Expressions.Expression NullCheck(System.Linq.Expressions.Expression expression, AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.MemberMap memberMap = null, System.Linq.Expressions.Expression defaultValue = null, AutoMapper.IncludedMember includedMember = null)
@@ -404,6 +405,111 @@ class AutoMapper.Execution.ValueResolverConfig
     public System.Type ConcreteType { get; }
     public System.Type InterfaceType { get; }
     public System.Type ResolvedType { get; }
+class AutoMapper.Extensions.ExpressionMapping.ConfigurationExtensions
+    public static AutoMapper.IMapperConfigurationExpression AddExpressionMapping(AutoMapper.IMapperConfigurationExpression config)
+class AutoMapper.Extensions.ExpressionMapping.ElementTypeHelper
+    public static System.Linq.Expressions.Expression ToType(System.Linq.Expressions.Expression expression, System.Type type)
+    public static System.Type GetDictionaryType(System.Type type)
+    public static System.Type GetElementType(System.Type enumerableType)
+    public static System.Type GetReadOnlyDictionaryType(System.Type type)
+    public static System.Type[] GetElementTypes(System.Type enumerableType, AutoMapper.Extensions.ExpressionMapping.ElementTypeFlags flags = AutoMapper.Extensions.ExpressionMapping.ElementTypeFlags.None)
+    public static System.Type[] GetElementTypes(System.Type enumerableType, System.Collections.IEnumerable enumerable, AutoMapper.Extensions.ExpressionMapping.ElementTypeFlags flags = AutoMapper.Extensions.ExpressionMapping.ElementTypeFlags.None)
+class AutoMapper.Extensions.ExpressionMapping.Impl.QueryDataSourceInjection<TSource>
+    .ctor(System.Linq.IQueryable<TSource> dataSource, AutoMapper.IMapper mapper)
+    public AutoMapper.Extensions.ExpressionMapping.Impl.IQueryDataSourceInjection<TSource> AfterProjection(System.Linq.Expressions.ExpressionVisitor[] visitors)
+    public AutoMapper.Extensions.ExpressionMapping.Impl.IQueryDataSourceInjection<TSource> BeforeProjection(System.Linq.Expressions.ExpressionVisitor[] visitors)
+    public AutoMapper.Extensions.ExpressionMapping.Impl.IQueryDataSourceInjection<TSource> OnError(System.Action<System.Exception> exceptionHandler)
+    public AutoMapper.Extensions.ExpressionMapping.Impl.IQueryDataSourceInjection<TSource> UsingInspector(AutoMapper.Extensions.ExpressionMapping.Impl.SourceInjectedQueryInspector inspector)
+    public AutoMapper.Extensions.ExpressionMapping.Impl.ISourceInjectedQueryable<TDestination> For<TDestination>()
+    public AutoMapper.Extensions.ExpressionMapping.Impl.ISourceInjectedQueryable<TDestination> For<TDestination>(System.Collections.Generic.IDictionary<System.String,System.Object> parameters, System.String[] membersToExpand)
+    public AutoMapper.Extensions.ExpressionMapping.Impl.ISourceInjectedQueryable<TDestination> For<TDestination>(System.Linq.Expressions.Expression<System.Func<TDestination,System.Object>>[] membersToExpand)
+    public AutoMapper.Extensions.ExpressionMapping.Impl.ISourceInjectedQueryable<TDestination> For<TDestination>(System.Object parameters, System.Linq.Expressions.Expression<System.Func<TDestination,System.Object>>[] membersToExpand)
+class AutoMapper.Extensions.ExpressionMapping.Impl.SourceInjectedQueryInspector
+    .ctor()
+    public System.Action<System.Linq.Expressions.Expression,System.Object> SourceResult { get;set; }
+    public System.Action<System.Object> DestResult { get;set; }
+    public System.Action<System.Type,System.Linq.Expressions.Expression> StartQueryExecuteInterceptor { get;set; }
+class AutoMapper.Extensions.ExpressionMapping.Impl.SourceInjectedQueryProvider<TSource,TDestination>
+    .ctor(AutoMapper.IMapper mapper, System.Linq.IQueryable<TSource> dataSource, System.Linq.IQueryable<TDestination> destQuery, System.Collections.Generic.IEnumerable<System.Linq.Expressions.ExpressionVisitor> beforeVisitors, System.Collections.Generic.IEnumerable<System.Linq.Expressions.ExpressionVisitor> afterVisitors, System.Action<System.Exception> exceptionHandler, System.Collections.Generic.IDictionary<System.String,System.Object> parameters, System.Collections.Generic.IEnumerable<System.Collections.Generic.IEnumerable<System.Reflection.MemberInfo>> membersToExpand)
+    public AutoMapper.Extensions.ExpressionMapping.Impl.SourceInjectedQueryInspector Inspector { get;set; }
+    public System.Linq.IQueryable CreateQuery(System.Linq.Expressions.Expression expression)
+    public System.Linq.IQueryable<TElement> CreateQuery<TElement>(System.Linq.Expressions.Expression expression)
+    public System.Object Execute(System.Linq.Expressions.Expression expression)
+    public TResult Execute<TResult>(System.Linq.Expressions.Expression expression)
+class AutoMapper.Extensions.ExpressionMapping.Impl.SourceSourceInjectedQuery<TSource,TDestination>
+    .ctor(System.Linq.IQueryable<TSource> dataSource, System.Linq.IQueryable<TDestination> destQuery, AutoMapper.IMapper mapper, System.Collections.Generic.IEnumerable<System.Linq.Expressions.ExpressionVisitor> beforeVisitors, System.Collections.Generic.IEnumerable<System.Linq.Expressions.ExpressionVisitor> afterVisitors, System.Action<System.Exception> exceptionHandler, System.Collections.Generic.IDictionary<System.String,System.Object> parameters, System.Collections.Generic.IEnumerable<System.Collections.Generic.IEnumerable<System.Reflection.MemberInfo>> membersToExpand, AutoMapper.Extensions.ExpressionMapping.Impl.SourceInjectedQueryInspector inspector)
+    public System.Collections.Generic.IEnumerator<TDestination> GetEnumerator()
+    public System.Linq.Expressions.Expression Expression { get; }
+    public System.Linq.IQueryProvider Provider { get; }
+    public System.Linq.IQueryable<TDestination> AsQueryable()
+    public System.Linq.IQueryable<TDestination> OnEnumerated(System.Action<System.Collections.Generic.IEnumerable<System.Object>> enumerationHandler)
+    public System.Type ElementType { get; }
+class AutoMapper.Extensions.ExpressionMapping.MapIncludesVisitor
+    .ctor(AutoMapper.IMapper mapper, AutoMapper.IConfigurationProvider configurationProvider, System.Collections.Generic.Dictionary<System.Type,System.Type> typeMappings)
+    protected virtual System.Linq.Expressions.Expression VisitLambda<T>(System.Linq.Expressions.Expression<T> node)
+    protected virtual System.Linq.Expressions.Expression VisitMember(System.Linq.Expressions.MemberExpression node)
+class AutoMapper.Extensions.ExpressionMapping.MapperExtensions
+    public static System.Collections.Generic.Dictionary<System.Type,System.Type> AddTypeMapping(System.Collections.Generic.Dictionary<System.Type,System.Type> typeMappings, AutoMapper.IConfigurationProvider configurationProvider, System.Type sourceType, System.Type destType)
+    public static System.Collections.Generic.Dictionary<System.Type,System.Type> AddTypeMapping<TSource,TDest>(System.Collections.Generic.Dictionary<System.Type,System.Type> typeMappings, AutoMapper.IConfigurationProvider configurationProvider)
+    public static System.Collections.Generic.ICollection<TDestDelegate> MapExpressionList<TDestDelegate>(AutoMapper.IMapper mapper, System.Collections.Generic.IEnumerable<System.Linq.Expressions.LambdaExpression> collection) where TDestDelegate : System.Linq.Expressions.LambdaExpression
+    public static System.Collections.Generic.ICollection<TDestDelegate> MapExpressionList<TSourceDelegate,TDestDelegate>(AutoMapper.IMapper mapper, System.Collections.Generic.ICollection<TSourceDelegate> collection) where TSourceDelegate : System.Linq.Expressions.LambdaExpression where TDestDelegate : System.Linq.Expressions.LambdaExpression
+    public static System.Collections.Generic.ICollection<TDestDelegate> MapIncludesList<TDestDelegate>(AutoMapper.IMapper mapper, System.Collections.Generic.IEnumerable<System.Linq.Expressions.LambdaExpression> collection) where TDestDelegate : System.Linq.Expressions.LambdaExpression
+    public static System.Collections.Generic.ICollection<TDestDelegate> MapIncludesList<TSourceDelegate,TDestDelegate>(AutoMapper.IMapper mapper, System.Collections.Generic.ICollection<TSourceDelegate> collection) where TSourceDelegate : System.Linq.Expressions.LambdaExpression where TDestDelegate : System.Linq.Expressions.LambdaExpression
+    public static System.Collections.Generic.List<System.Linq.Expressions.ParameterExpression> GetDestinationParameterExpressions(System.Linq.Expressions.LambdaExpression expression, AutoMapper.Extensions.ExpressionMapping.MapperInfoDictionary infoDictionary, System.Collections.Generic.Dictionary<System.Type,System.Type> typeMappings)
+    public static System.Linq.Expressions.LambdaExpression MapExpression(AutoMapper.IMapper mapper, System.Linq.Expressions.LambdaExpression expression, System.Type sourceExpressionType, System.Type destExpressionType)
+    public static System.Object MapObject(AutoMapper.IMapper mapper, System.Object obj, System.Type sourceType, System.Type destType)
+    public static System.Type ReplaceType(System.Collections.Generic.Dictionary<System.Type,System.Type> typeMappings, System.Type sourceType)
+    public static TDestDelegate MapExpression<TDestDelegate>(AutoMapper.IMapper mapper, System.Linq.Expressions.LambdaExpression expression) where TDestDelegate : System.Linq.Expressions.LambdaExpression
+    public static TDestDelegate MapExpression<TSourceDelegate,TDestDelegate>(AutoMapper.IMapper mapper, TSourceDelegate expression) where TSourceDelegate : System.Linq.Expressions.LambdaExpression where TDestDelegate : System.Linq.Expressions.LambdaExpression
+    public static TDestDelegate MapExpressionAsInclude<TDestDelegate>(AutoMapper.IMapper mapper, System.Linq.Expressions.LambdaExpression expression) where TDestDelegate : System.Linq.Expressions.LambdaExpression
+    public static TDestDelegate MapExpressionAsInclude<TSourceDelegate,TDestDelegate>(AutoMapper.IMapper mapper, TSourceDelegate expression) where TSourceDelegate : System.Linq.Expressions.LambdaExpression where TDestDelegate : System.Linq.Expressions.LambdaExpression
+class AutoMapper.Extensions.ExpressionMapping.MapperInfoDictionary
+    .ctor(AutoMapper.Extensions.ExpressionMapping.ParameterExpressionEqualityComparer comparer)
+    public System.Void Add(System.Linq.Expressions.ParameterExpression key, System.Collections.Generic.Dictionary<System.Type,System.Type> typeMappings)
+class AutoMapper.Extensions.ExpressionMapping.MemberVisitor
+    .ctor()
+    protected virtual System.Linq.Expressions.Expression VisitMember(System.Linq.Expressions.MemberExpression node)
+    public System.Collections.Generic.IEnumerable<System.Reflection.MemberInfo> MemberPath { get; }
+    public static System.Collections.Generic.IEnumerable<System.Reflection.MemberInfo> GetMemberPath(System.Linq.Expressions.Expression expression)
+class AutoMapper.Extensions.ExpressionMapping.ParameterExpressionEqualityComparer
+    .ctor()
+    public System.Boolean Equals(System.Linq.Expressions.ParameterExpression x, System.Linq.Expressions.ParameterExpression y)
+    public System.Int32 GetHashCode(System.Linq.Expressions.ParameterExpression obj)
+class AutoMapper.Extensions.ExpressionMapping.QueryableExtensions
+    public static AutoMapper.Extensions.ExpressionMapping.Impl.IQueryDataSourceInjection<TSource> UseAsDataSource<TSource>(System.Linq.IQueryable<TSource> dataSource, AutoMapper.IConfigurationProvider config)
+    public static AutoMapper.Extensions.ExpressionMapping.Impl.IQueryDataSourceInjection<TSource> UseAsDataSource<TSource>(System.Linq.IQueryable<TSource> dataSource, AutoMapper.IMapper mapper)
+class AutoMapper.Extensions.ExpressionMapping.Structures.MapperInfo
+    .ctor()
+    .ctor(System.Linq.Expressions.ParameterExpression newParameter, System.Type sourceType, System.Type destType)
+    public System.Linq.Expressions.ParameterExpression NewParameter { get;set; }
+    public System.Type DestType { get;set; }
+    public System.Type SourceType { get;set; }
+class AutoMapper.Extensions.ExpressionMapping.Structures.PropertyMapInfo
+    .ctor(System.Linq.Expressions.LambdaExpression customExpression, System.Collections.Generic.List<System.Reflection.MemberInfo> destinationPropertyInfos)
+    public System.Collections.Generic.List<System.Reflection.MemberInfo> DestinationPropertyInfos { get;set; }
+    public System.Linq.Expressions.LambdaExpression CustomExpression { get;set; }
+class AutoMapper.Extensions.ExpressionMapping.XpressionMapperVisitor
+    .ctor(AutoMapper.IMapper mapper, AutoMapper.IConfigurationProvider configurationProvider, System.Collections.Generic.Dictionary<System.Type,System.Type> typeMappings)
+    protected AutoMapper.IConfigurationProvider ConfigurationProvider { get; }
+    protected AutoMapper.IMapper Mapper { get; }
+    protected System.Linq.Expressions.Expression GetMemberExpressionFromCustomExpression(System.Collections.Generic.List<AutoMapper.Extensions.ExpressionMapping.Structures.PropertyMapInfo> propertyMapInfoList, AutoMapper.Extensions.ExpressionMapping.Structures.PropertyMapInfo lastWithCustExpression, System.Linq.Expressions.Expression mappedParentExpr)
+    protected System.Linq.Expressions.MemberExpression GetMemberExpressionFromMemberMaps(System.String fullName, System.Linq.Expressions.Expression visitedParentExpr)
+    protected System.String BuildFullName(System.Collections.Generic.List<AutoMapper.Extensions.ExpressionMapping.Structures.PropertyMapInfo> propertyMapInfoList)
+    protected System.Void FindDestinationFullName(System.Type typeSource, System.Type typeDestination, System.String sourceFullName, System.Collections.Generic.List<AutoMapper.Extensions.ExpressionMapping.Structures.PropertyMapInfo> propertyMapInfoList)
+    protected virtual System.Linq.Expressions.Expression VisitBinary(System.Linq.Expressions.BinaryExpression node)
+    protected virtual System.Linq.Expressions.Expression VisitConditional(System.Linq.Expressions.ConditionalExpression c)
+    protected virtual System.Linq.Expressions.Expression VisitConstant(System.Linq.Expressions.ConstantExpression node)
+    protected virtual System.Linq.Expressions.Expression VisitLambda<T>(System.Linq.Expressions.Expression<T> node)
+    protected virtual System.Linq.Expressions.Expression VisitMember(System.Linq.Expressions.MemberExpression node)
+    protected virtual System.Linq.Expressions.Expression VisitMemberInit(System.Linq.Expressions.MemberInitExpression node)
+    protected virtual System.Linq.Expressions.Expression VisitMethodCall(System.Linq.Expressions.MethodCallExpression node)
+    protected virtual System.Linq.Expressions.Expression VisitNew(System.Linq.Expressions.NewExpression node)
+    protected virtual System.Linq.Expressions.Expression VisitParameter(System.Linq.Expressions.ParameterExpression node)
+    protected virtual System.Linq.Expressions.Expression VisitTypeBinary(System.Linq.Expressions.TypeBinaryExpression node)
+    protected virtual System.Linq.Expressions.Expression VisitUnary(System.Linq.Expressions.UnaryExpression node)
+    public AutoMapper.Extensions.ExpressionMapping.MapperInfoDictionary InfoDictionary { get; }
+    public System.Collections.Generic.Dictionary<System.Type,System.Type> TypeMappings { get; }
+    public virtual System.Linq.Expressions.Expression Visit(System.Linq.Expressions.Expression node)
 class AutoMapper.Features.FeatureExtensions
     public static AutoMapper.IMapperConfigurationExpression SetFeature(AutoMapper.IMapperConfigurationExpression configuration, AutoMapper.Features.IGlobalFeature feature)
     public static AutoMapper.IMappingExpression<TSource,TDestination> SetFeature<TSource,TDestination>(AutoMapper.IMappingExpression<TSource,TDestination> mapping, AutoMapper.Features.IMappingFeature feature)
@@ -622,6 +728,10 @@ class AutoMapper.Mappers.EquivalentExpressionAddRemoveCollectionMapper
     public System.Boolean IsMatch(AutoMapper.Internal.TypePair typePair)
     public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configurationProvider, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
     public static TDestination Map<TSource,TSourceItem,TDestination,TDestinationItem>(TSource source, TDestination destination, AutoMapper.ResolutionContext context, AutoMapper.EquivalencyExpression.IEquivalentComparer equivalentComparer) where TSource : System.Collections.Generic.IEnumerable<TSourceItem> where TDestination : System.Collections.Generic.ICollection<TDestinationItem>
+class AutoMapper.Mappers.ExpressionMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configurationProvider, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
 class AutoMapper.Mappers.MapperRegistry
     public static System.Collections.Generic.List<AutoMapper.Internal.Mappers.IObjectMapper> Mappers()
 class AutoMapper.Mappers.ObjectToEquivalencyExpressionByEquivalencyExistingMapper
@@ -918,6 +1028,10 @@ class Microsoft.Extensions.DependencyInjection.ServiceCollectionExtensions
     public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddAutoMapper(Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Collections.Generic.IEnumerable<System.Reflection.Assembly> assemblies, Microsoft.Extensions.DependencyInjection.ServiceLifetime serviceLifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Transient)
     public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddAutoMapper(Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Reflection.Assembly[] assemblies)
     public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddAutoMapper(Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Type[] profileAssemblyMarkerTypes)
+enum AutoMapper.Extensions.ExpressionMapping.ElementTypeFlags
+    = BreakKeyValuePair
+    = None
+    = value__
 enum AutoMapper.MemberList
     = Destination
     = None
@@ -965,6 +1079,18 @@ interface AutoMapper.Execution.IValueResolver
     public abstract System.Type ResolvedType { get; }
     public virtual System.Linq.Expressions.LambdaExpression ProjectToExpression { get; }
     public virtual System.String SourceMemberName { get; }
+interface AutoMapper.Extensions.ExpressionMapping.Impl.IQueryDataSourceInjection<TSource>
+    public abstract AutoMapper.Extensions.ExpressionMapping.Impl.IQueryDataSourceInjection<TSource> AfterProjection(System.Linq.Expressions.ExpressionVisitor[] visitors)
+    public abstract AutoMapper.Extensions.ExpressionMapping.Impl.IQueryDataSourceInjection<TSource> BeforeProjection(System.Linq.Expressions.ExpressionVisitor[] visitors)
+    public abstract AutoMapper.Extensions.ExpressionMapping.Impl.IQueryDataSourceInjection<TSource> OnError(System.Action<System.Exception> exceptionHandler)
+    public abstract AutoMapper.Extensions.ExpressionMapping.Impl.IQueryDataSourceInjection<TSource> UsingInspector(AutoMapper.Extensions.ExpressionMapping.Impl.SourceInjectedQueryInspector inspector)
+    public abstract AutoMapper.Extensions.ExpressionMapping.Impl.ISourceInjectedQueryable<TDestination> For<TDestination>()
+    public abstract AutoMapper.Extensions.ExpressionMapping.Impl.ISourceInjectedQueryable<TDestination> For<TDestination>(System.Collections.Generic.IDictionary<System.String,System.Object> parameters, System.String[] membersToExpand)
+    public abstract AutoMapper.Extensions.ExpressionMapping.Impl.ISourceInjectedQueryable<TDestination> For<TDestination>(System.Linq.Expressions.Expression<System.Func<TDestination,System.Object>>[] membersToExpand)
+    public abstract AutoMapper.Extensions.ExpressionMapping.Impl.ISourceInjectedQueryable<TDestination> For<TDestination>(System.Object parameters, System.Linq.Expressions.Expression<System.Func<TDestination,System.Object>>[] membersToExpand)
+interface AutoMapper.Extensions.ExpressionMapping.Impl.ISourceInjectedQueryable<T>
+    public abstract System.Linq.IQueryable<T> AsQueryable()
+    public abstract System.Linq.IQueryable<T> OnEnumerated(System.Action<System.Collections.Generic.IEnumerable<System.Object>> enumerationHandler)
 interface AutoMapper.Features.IGlobalFeature
     public abstract System.Void Configure(AutoMapper.Internal.IGlobalConfiguration configuration)
 interface AutoMapper.Features.IMappingFeature

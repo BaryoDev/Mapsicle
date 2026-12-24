@@ -11,6 +11,7 @@ public sealed class CompanionPackageTests : IDisposable
 
     [Theory]
     [InlineData("AutoMapper.Collection", "9.0.0")]
+    [InlineData("AutoMapper.Extensions.ExpressionMapping", "6.0.4")]
     public async Task ACompanionNextToAutoMapperBecomesTheOneReference(string id, string version)
     {
         _code.AddPackage(id, version, "AutoMapper");
@@ -26,6 +27,7 @@ public sealed class CompanionPackageTests : IDisposable
     /// <summary>The project never names AutoMapper, so which version its code was written for follows from the companion's.</summary>
     [Theory]
     [InlineData("AutoMapper.Collection", "7.0.1", "8.0.0")]
+    [InlineData("AutoMapper.Extensions.ExpressionMapping", "4.1.5", "5.1.0")]
     public async Task ACompanionAloneMovesAndItsVersionSaysWhatTheCodeNeeds(string id, string forVersion10, string forVersion11)
     {
         _code.AddPackage(id, forVersion10, "AutoMapper").AddPackage(id, forVersion11, "AutoMapper");

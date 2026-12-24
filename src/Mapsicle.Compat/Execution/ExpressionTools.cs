@@ -194,6 +194,11 @@ public static class ExpressionBuilder
     public static MemberInfo GetMember(this LambdaExpression lambda) => lambda.SingleMember();
     public static MemberInfo[] GetMembersChain(this LambdaExpression lambda) => [.. lambda.Body.ReadChain().Select(step => step.MemberInfo)];
 
+    /// <summary>The accesses a chain starts with that read a property or a field, the first read first.</summary>
+    public static IEnumerable<MemberExpression> GetMemberExpressions(this Expression expression) => expression is MemberExpression
+        ? expression.ReadChain().Select(step => step.Expression as MemberExpression).TakeWhile(member => member != null)
+        : [];
+
     /// <summary>Whether the lambda only reads properties and fields, one from another.</summary>
     public static bool IsMemberPath(this LambdaExpression lambda, out Stack<Member> members)
     {

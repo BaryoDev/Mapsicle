@@ -46,10 +46,13 @@ keep the code. Each follows the last release made for AutoMapper 14 and passes t
 
 | Package | Follows | Its own tests |
 | :------ | :------ | :------------ |
+| `AutoMapper.Extensions.ExpressionMapping` | 8.0.0 | 361 of 361 |
 | `AutoMapper.Collection` | 11.0.0 | 27 of 27 |
 
 Different on purpose:
 
+- Expression mapping: an expression too deep for the thread's stack, such as a filter with thousands of
+  conditions, raises `MappingTooDeepException`.
 - `AddCollectionMappers`: a custom `IObjectMapper` works only in the configuration it was added to. In
   AutoMapper.Collection the first configuration to map a pair of collection types decides for all.
 
