@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- net6.0 is the oldest runtime the lab has, and every newer one runs it. No package may be added:
+       the runner shares its process with a project that brings its own versions. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net6.0</TargetFramework>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <AssemblyName>MappingProbe</AssemblyName>
+    <RootNamespace>MappingProbe</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <UseAppHost>false</UseAppHost>
+    <DebugType>none</DebugType>
+    <!-- SYSLIB0050: GetUninitializedObject's old home is the only one net6.0 and net10.0 share. -->
+    <NoWarn>$(NoWarn);SYSLIB0050</NoWarn>
+  </PropertyGroup>
+
+</Project>
