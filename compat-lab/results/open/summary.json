@@ -27,9 +27,9 @@
     "green": {
       "moved": 28,
       "passed": 28,
-      "passedAndNoticeWhenEveryMapThrows": 10,
-      "passedAndDoNotNotice": 15,
-      "passedAndNotCheckedYet": 3
+      "passedAndNoticeWhenEveryMapThrows": 11,
+      "passedAndDoNotNotice": 17,
+      "passedAndNotCheckedYet": 0
     },
     "partly green": {
       "moved": 21,
@@ -53,7 +53,8 @@
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1",
-      "Mapsicle.Migrate.2.7.0-lab.2.nupkg sha256:52d5cb82a56f, package 2.7.0-lab.2"
+      "Mapsicle.Migrate.2.7.0-lab.2.nupkg sha256:52d5cb82a56f, package 2.7.0-lab.2",
+      "Mapsicle.Migrate.2.7.0-lab.3.nupkg sha256:806bb25d385c, package 2.7.0-lab.3"
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
@@ -89,11 +90,11 @@
   },
   "sabotage": {
     "green": {
-      "moved": 25,
-      "failed": 10,
-      "passed": 15,
-      "notTriedYet": 69,
-      "testsNoticed": 10
+      "moved": 28,
+      "failed": 11,
+      "passed": 17,
+      "notTriedYet": 66,
+      "testsNoticed": 11
     },
     "partly green": {
       "moved": 3,
@@ -108,7 +109,7 @@
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "test: tests that passed now fail": 10,
+      "test: tests that passed now fail": 11,
       "move: refused part of it": 1
     },
     "failures": [
@@ -177,6 +178,12 @@
         "before": "green",
         "reason": "test: tests that passed now fail",
         "error": "CarRentalAPI.IntegrationTests/CarRentalAPI.IntegrationTests.csproj::CarRentalAPI.IntegrationTests.Controllers.CarControllerTests.AddCar_ForValidModel_ReturnsCreated"
+      },
+      {
+        "repo": "pctrung/TeeApp",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Backend/TeeApp.UnitTests/TeeApp.UnitTests.csproj::TeeApp.UnitTests.Application.CommentServiceTests.CreateComment_WithValidRequest_ReturnsCreated(postId: 1)"
       }
     ]
   }
