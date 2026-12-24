@@ -296,6 +296,10 @@ namespace Mapsicle
         /// graph raise the limit, or turn on <see cref="PreserveReferences"/>, under which the
         /// call builds each object once and the count also takes in each reference to an object
         /// already built.
+        ///
+        /// The limit does not bound a source-generated map. A declared pair costs one for its own
+        /// object when the runtime reaches it, and nothing for what the generated code builds
+        /// inside it; the generated extension method costs nothing.
         /// </remarks>
         public static int MaxObjectsPerCall
         {

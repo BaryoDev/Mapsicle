@@ -979,8 +979,8 @@ null, and an instance reached by two paths is copied once per path.
 1,000,000 units of work. Each of these counts one unit, for every type, not only types that can
 reach themselves:
 
-- each destination object the mapper builds, wherever it sits, including those a registered
-  generated mapper builds;
+- each destination object the runtime mapper builds, wherever it sits. A pair declared for the
+  source generator is counted only in part, see below;
 - each element of a collection the mapper builds element by element that has no object built for
   it: a null, a converted scalar, a refused repeat, or an item handed back as it is, such as a
   cache hit. This covers a list, array, set or other collection rebuilt from converted or mapped
@@ -1005,6 +1005,15 @@ or to turn on `PreserveReferences` where the graph shares instances. A 100,000 n
 100,000, a tenth of the limit, and 20,000 orders with a customer and four lines each cost 120,000.
 Items that all point at one owner whose list holds them all need n(n + 1) copies, so about 1,000
 such items reach it.
+
+**The limit does not bound a source-generated map.** Reached through `MapTo<T>(object)`, the typed
+door or a list door, a declared pair costs one unit for its own object, and the objects and list
+items the generated code builds inside it cost nothing. The generated extension, which an
+exact-type `order.MapTo<OrderDto>()` binds to, costs nothing at all. So a declared pair whose
+members share instances can still build far more objects than the limit: three nested lists of 100
+shared items build 1,000,000 leaves at a limit of 1,000. This is how 2.6.1 behaved for every pair.
+Until generated code counts, planned for 2.7.1, do not declare a pair whose source graph an
+outside caller can shape. Left undeclared, the runtime mapper maps it and the limit holds.
 
 ```csharp
 Mapper.MaxObjectsPerCall = 5_000_000;  // raise the limit
