@@ -16,7 +16,12 @@ import sys
 VERSION = "14.0.0"
 FOLDED = "AutoMapper.Extensions.Microsoft.DependencyInjection"
 ITEM = re.compile(r'<(PackageReference|PackageVersion|GlobalPackageReference)\b[^>]*?(?:/>|>.*?</\1\s*>)', re.S | re.I)
-NAME = re.compile(r'\b(Include|Update)\s*=\s*"(AutoMapper|%s)"' % re.escape(FOLDED), re.I)
+# The drop-in also contains these three.
+WITHIN = ["AutoMapper.Collection", "AutoMapper.Extensions.ExpressionMapping", "AutoMapper.Extensions.EnumMapping"]
+
+
+def reference(packages):
+    return re.compile(r'\b(Include|Update)\s*=\s*"(%s)"' % "|".join(map(re.escape, packages)), re.I)
 
 
 TARGETS = re.compile(r"(<TargetFrameworks?\b[^>]*>)([^<]*)(</TargetFrameworks?>)", re.I)
@@ -29,9 +34,9 @@ def raise_targets(match):
 
 
 HIDE = """  <Target Name="ProbeHidesAutoMapper" AfterTargets="ResolvePackageAssets">
-    <ItemGroup><ResolvedCompileFileDefinitions Remove="@(ResolvedCompileFileDefinitions)" Condition="'%(Filename)' == 'AutoMapper'" /></ItemGroup>
+    <ItemGroup><ResolvedCompileFileDefinitions Remove="@(ResolvedCompileFileDefinitions)" Condition="CONDITION" /></ItemGroup>
   </Target>
-"""
+""".replace("CONDITION", " or ".join("'%%(Filename)' == '%s'" % name for name in ["AutoMapper", *WITHIN]))
 
 
 def hide(data):
@@ -44,20 +49,21 @@ def newer(version):
     return bool(match and int(match.group(1)) >= 15)
 
 
-def rewrite(item, package, version):
+def rewrite(item, replaced, package, version):
     text = item.group(0)
-    if not NAME.search(text):
+    if not replaced.search(text):
         return text
     versions = re.findall(r'\bVersion(?:Override)?\s*=\s*"([^"]*)"|<Version>([^<]*)</Version>', text, re.I)
     if any(newer(a or b) for a, b in versions):
         return text
-    text = NAME.sub(r'\1="%s"' % package, text)
+    text = replaced.sub(r'\1="%s"' % package, text)
     text = re.sub(r'(\bVersion(?:Override)?\s*=\s*")[^"]*"', r'\g<1>%s"' % version, text, flags=re.I)
     return re.sub(r"(<Version>)[^<]*(</Version>)", r"\g<1>%s\g<2>" % version, text, flags=re.I)
 
 
 def main(root, report, raised=False, drop_in=None):
     package, version = ("Mapsicle.Compat", drop_in) if drop_in else ("AutoMapper", VERSION)
+    replaced = reference(["AutoMapper", FOLDED, *(WITHIN if drop_in else [])])
     changed = []
     for folder, folders, files in os.walk(root):
         folders[:] = [f for f in folders if f not in (".git", "bin", "obj", "node_modules")]
@@ -66,7 +72,7 @@ def main(root, report, raised=False, drop_in=None):
                 path = os.path.join(folder, name)
                 with open(path, "rb") as source:
                     data = source.read().decode("utf-8", "surrogateescape")
-                rewritten = ITEM.sub(lambda item: rewrite(item, package, version), data)
+                rewritten = ITEM.sub(lambda item: rewrite(item, replaced, package, version), data)
                 if raised:
                     rewritten = TARGETS.sub(raise_targets, rewritten)
                 if drop_in and name.lower().endswith("proj"):
