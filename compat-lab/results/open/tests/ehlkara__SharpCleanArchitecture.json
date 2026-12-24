@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"HR.LeaveManagement.Clean/test/HR.LeaveManagement.Application.UnitTests/HR.LeaveManagement.Application.UnitTests.csproj::HR.LeaveManagement.Application.UnitTests.Features.LeaveTypes.Queries.GetLeaveTypeListQueryHandlerTests.GetLeaveTypeListTest": 1, "HR.LeaveManagement.Clean/test/HR.LeaveManagement.Application.UnitTests/HR.LeaveManagement.Application.UnitTests.csproj::HR.LeaveManagement.Application.UnitTests.UnitTest1.Test1": 1}, "casesWithChangingNames": {}}

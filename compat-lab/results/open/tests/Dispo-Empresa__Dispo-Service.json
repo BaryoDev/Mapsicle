@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"tests/Dispo.Core.Application.Tests/Dispo.Core.Application.Tests.csproj::Dispo.Core.Application.Tests.MovementServiceTests.MoveProductAsync_ValidProductMovimentation_UpdateWarehouseQuantity": 1}, "casesWithChangingNames": {}}

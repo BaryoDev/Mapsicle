@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"Test/Test.csproj::Test.AgendaTests.CreateAgendaCommandHandler_ShouldCreateAgenda": 1, "Test/Test.csproj::Test.ConsultasTests.DesmarcarConsultaCommandHandler_ShouldRemoveConsulta": 1, "Test/Test.csproj::Test.ConsultasTests.ListarConsultasQueryHandler_ShouldReturnConsultas": 1, "Test/Test.csproj::Test.ConsultasTests.MarcarConsultaCommandHandler_ShouldMarcarConsulta": 1, "Test/Test.csproj::Test.MedicoTests.CadastrarMedico_DeveCadastrarComSucesso": 1}, "casesWithChangingNames": {}}

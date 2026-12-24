@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"ClienteApi.Tests/ClienteApi.Tests.csproj::ClienteApi.Tests.UnitTests.ClienteRepositoryTests.AddAsync_DeveSalvarClienteNoBanco": 1, "ClienteApi.Tests/ClienteApi.Tests.csproj::ClienteApi.Tests.UnitTests.ClienteRepositoryTests.GetAllAsync_DeveRetornarListaVazia_QuandoNaoHaClientes": 1, "ClienteApi.Tests/ClienteApi.Tests.csproj::ClienteApi.Tests.UnitTests.ClienteRepositoryTests.GetByIdAsync_DeveRetornarClienteCorreto": 1}, "casesWithChangingNames": {}}

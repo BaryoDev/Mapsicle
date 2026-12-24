@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"Incentive/tests/Incentive.UnitTests/Incentive.UnitTests.csproj::Incentive.UnitTests.Services.IncentiveServiceTests.CalculateIncentiveAsync_WithNonConfirmedBooking_ShouldThrowException": 1, "Incentive/tests/Incentive.UnitTests/Incentive.UnitTests.csproj::Incentive.UnitTests.Services.IncentiveServiceTests.CalculateIncentiveAsync_WithValidBooking_ShouldReturnIncentiveEarning": 1}, "casesWithChangingNames": {}}

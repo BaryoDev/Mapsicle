@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"API/EzStocks.Api.Infrastructure.UnitTests/EzStocks.Api.Infrastructure.UnitTests.csproj::EzStocks.Api.Infrastructure.UnitTests.Alphavantage.Mappers.SearchForSymbolResponseMapperTests.MapFromJson_ShouldReturnSearchForSymbolResponse": 1, "API/EzStocks.Api.Infrastructure.UnitTests/EzStocks.Api.Infrastructure.UnitTests.csproj::EzStocks.Api.Infrastructure.UnitTests.PolygonIO.PolygonIOStocksApiClientTests.GetAllTickersAsync_ShouldReturnAllTickers": 1}, "casesWithChangingNames": {}}

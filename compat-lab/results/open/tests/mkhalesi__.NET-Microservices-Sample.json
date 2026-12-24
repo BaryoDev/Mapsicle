@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"src/Services/Products/tests/ProductServiceComponent.Test/ProductService.ComponentTests.csproj::ProductService.ComponentTests.Controllers.ProductManagementControllerTest.Post_NewProductInDatabase": 1}, "casesWithChangingNames": {}}

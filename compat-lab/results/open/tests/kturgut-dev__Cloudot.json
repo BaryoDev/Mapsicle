@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"test/Cloudot.Module.Management.Tests/Cloudot.Module.Management.Tests.csproj::Cloudot.Module.Management.Tests.AuthServiceTests.RefreshTokenAsync_Should_Return_New_Tokens_When_Valid": 1}, "casesWithChangingNames": {}}

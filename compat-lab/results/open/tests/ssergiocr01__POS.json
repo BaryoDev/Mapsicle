@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"POS.Test/POS.Test.csproj::POS.Test.Category.CategoryApplicationTest.RegisterCategory_WhenSendingNullValuesOrEmptyValues_ValidationErrors": 1}, "casesWithChangingNames": {}}

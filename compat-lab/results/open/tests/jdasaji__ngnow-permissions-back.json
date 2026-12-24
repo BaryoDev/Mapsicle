@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"N5now.App.Permissions.Features.Test/N5now.App.Permissions.Features.Test.csproj::N5now.App.Permissions.Features.Test.GetPermissionsAllHandlerTests.Handle_Should_Return_ResultResponse_With_Correct_Data": 1, "N5now.App.Permissions.Features.Test/N5now.App.Permissions.Features.Test.csproj::N5now.App.Permissions.Features.Test.PermissionsRequestCommandHandlerTests.handler_should_result_response": 1}, "casesWithChangingNames": {}}

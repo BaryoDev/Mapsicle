@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"Test/Test.csproj::LearningASPTest.E2E.AuthControllerTest.ShouldNotRegisterUserWithSameEmail": 1, "Test/Test.csproj::LearningASPTest.E2E.AuthControllerTest.ShouldRegisterUser": 1, "Test/Test.csproj::LearningASPTest.E2E.AuthControllerTest.ShouldReturnCurrentUserAfterLogin": 1, "Test/Test.csproj::LearningASPTest.RepositoryUserServiceTest.Test_GetAllUsers": 1}, "casesWithChangingNames": {}}

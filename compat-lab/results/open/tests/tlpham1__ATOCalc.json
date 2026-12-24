@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"ATOCalcTests/ATOCalcTests.csproj::ATOCalc.Models.Tests.TaxCalculatorTests.setMonSuperTest": 1, "ATOCalcTests/ATOCalcTests.csproj::ATOCalc.Models.Tests.TaxCalculatorTests.setStrPayPeriodTest": 1, "ATOCalcTests/ATOCalcTests.csproj::ATOCalcTests.Models.IntegrationTests.getIntegrationTest": 1, "ATOCalcTests/ATOCalcTests.csproj::ATOCalcTests.Models.IntegrationTests.postIntegrationTest": 1}, "casesWithChangingNames": {}}

@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"Tests/Hotelaria.Tests.csproj::Hotelaria.Tests.ComandaApiTest.TestPostComandaSucess": 1, "Tests/Hotelaria.Tests.csproj::Hotelaria.Tests.QuartoApiTest.TestPostQuartoSucess": 1, "Tests/Hotelaria.Tests.csproj::Hotelaria.Tests.ServicoApiTest.TestPostServicoSucess": 1, "Tests/Hotelaria.Tests.csproj::Hotelaria.Tests.UsuarioApiTest.TestGetUsuariosByCpfFail": 1, "Tests/Hotelaria.Tests.csproj::Hotelaria.Tests.UsuarioApiTest.TestPostUsuarioSucess": 1}, "casesWithChangingNames": {}}

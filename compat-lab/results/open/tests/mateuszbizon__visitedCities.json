@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"VisitedCitiesApi/VisitedCitiesApiTests/VisitedCitiesApiTests.csproj::VisitedCitiesApiTests.VisitServiceUnitTests.GetVisitedLocations_GetLocations": 1, "VisitedCitiesApi/VisitedCitiesApiTests/VisitedCitiesApiTests.csproj::VisitedCitiesApiTests.VisitServiceUnitTests.UnvisitLocation_Valid": 1, "VisitedCitiesApi/VisitedCitiesApiTests/VisitedCitiesApiTests.csproj::VisitedCitiesApiTests.VisitServiceUnitTests.VisitLocation_Valid": 1}, "casesWithChangingNames": {}}

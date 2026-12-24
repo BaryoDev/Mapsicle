@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"tests/Api.Tests/Api.Tests.csproj::Api.Tests.UnitTest1.Test1": 1, "tests/Application.Tests/Application.Tests.csproj::Application.Tests.ImportNormalizerTests.NormalizeMonths_ShouldParseFlatAndNested": 1, "tests/Application.Tests/Application.Tests.csproj::Application.Tests.ScoringRulesTests.ClampScore_ShouldClampBetween0And100": 1, "tests/Application.Tests/Application.Tests.csproj::Application.Tests.UnitTest1.Test1": 1}, "casesWithChangingNames": {}}

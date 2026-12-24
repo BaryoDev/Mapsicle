@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"IFSPStore.Test/IFSPStore.Test.csproj::IFSPStore.Test.UnitTestDomain.TestCidade": 1, "IFSPStore.Test/IFSPStore.Test.csproj::IFSPStore.Test.UnitTestDomain.TestCliente": 1, "IFSPStore.Test/IFSPStore.Test.csproj::IFSPStore.Test.UnitTestDomain.TestGrupo": 1, "IFSPStore.Test/IFSPStore.Test.csproj::IFSPStore.Test.UnitTestDomain.TestProduto": 1, "IFSPStore.Test/IFSPStore.Test.csproj::IFSPStore.Test.UnitTestDomain.TestUsuario": 1, "IFSPStore.Test/IFSPStore.Test.csproj::IFSPStore.Test.UnitTestDomain.TestVenda": 1}, "casesWithChangingNames": {}}

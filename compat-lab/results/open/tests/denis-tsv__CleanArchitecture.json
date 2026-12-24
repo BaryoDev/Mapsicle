@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"Maximum/Max.Tests/Max.Tests.csproj::Max.Tests.CleanArchitectureTests.CrossLayerReferences": 1, "Maximum/Max.UseCases.Tests.Unit/Max.UseCases.Tests.Unit.csproj::Max.UseCases.Tests.Unit.Handlers.Orders.Commands.CreateOrder.CreateOrderTests.Test1": 1, "Minimum/Min.UseCases.Tests.Unit/Min.UseCases.Tests.Unit.csproj::Min.UseCases.Tests.Unit.Handlers.Order.Commands.CreateOrder.CreateOrderTests.SomeInputData_Success": 1}, "casesWithChangingNames": {}}

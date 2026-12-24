@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"BakerySystem.Services.Tests/BakerySystem.Services.Tests.csproj::BakerySystem.Services.Tests.PossitionServiceTests.PossitionByIdShouldReturnTrueIfExists": 1, "BakerySystem.Services.Tests/BakerySystem.Services.Tests.csproj::BakerySystem.Services.Tests.ProductServiceTests.CategoryExistByIdShouldReturnTrueWhenExist": 1, "BakerySystem.Services.Tests/BakerySystem.Services.Tests.csproj::BakerySystem.Services.Tests.ProductServiceTests.ProductExistByIdShouldReturnTrueWhenExist": 1}, "casesWithChangingNames": {}}

@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"HotelManagement.Tests/HotelManagement.Tests.csproj::HotelManagement.Tests.Handlers.CreateRoomHandlerTests.Handle_ValidRequest_ReturnsRoomRequestModel": 1}, "casesWithChangingNames": {}}

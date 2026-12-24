@@ -1,1 +1,1 @@
-null
+{"passedInBoth": {"src/Tests/BuildingBlockTests/BuildingBlock.Test/BuildingBlock.Test.csproj::BuildingBlock.Test.BuildingBlockTest.ElasticServiceTest2": 1, "src/Tests/ServiceTests/AuthenticationService.Test/AuthenticationService.Test.csproj::AuthenticationService.Test.ServiceTest.Test1": 1, "src/Tests/ServiceTests/OrderService.Test/OrderService.Test.csproj::OrderService.Test.Tests.Test1": 1}, "casesWithChangingNames": {}}
