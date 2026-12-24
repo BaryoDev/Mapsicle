@@ -39,33 +39,33 @@
       "projects": 350,
       "moved": 350,
       "passed": 335,
-      "passedAndNoticeWhenEveryMapThrows": 91,
-      "passedAndDoNotNotice": 106,
-      "passedAndNotCheckedYet": 138
+      "passedAndNoticeWhenEveryMapThrows": 134,
+      "passedAndDoNotNotice": 157,
+      "passedAndNotCheckedYet": 44
     },
     "partly green": {
       "projects": 220,
       "moved": 220,
-      "passed": 189,
-      "passedAndNoticeWhenEveryMapThrows": 36,
-      "passedAndDoNotNotice": 71,
-      "passedAndNotCheckedYet": 82
+      "passed": 190,
+      "passedAndNoticeWhenEveryMapThrows": 64,
+      "passedAndDoNotNotice": 100,
+      "passedAndNotCheckedYet": 26
     },
     "extra green": {
       "projects": 184,
       "moved": 184,
       "passed": 173,
-      "passedAndNoticeWhenEveryMapThrows": 7,
-      "passedAndDoNotNotice": 15,
-      "passedAndNotCheckedYet": 151
+      "passedAndNoticeWhenEveryMapThrows": 29,
+      "passedAndDoNotNotice": 41,
+      "passedAndNotCheckedYet": 103
     },
     "extra partly green": {
       "projects": 121,
       "moved": 121,
       "passed": 104,
-      "passedAndNoticeWhenEveryMapThrows": 7,
-      "passedAndDoNotNotice": 7,
-      "passedAndNotCheckedYet": 90
+      "passedAndNoticeWhenEveryMapThrows": 17,
+      "passedAndDoNotNotice": 22,
+      "passedAndNotCheckedYet": 65
     }
   },
   "move": {
@@ -77,8 +77,8 @@
     },
     "partly green": {
       "moved": 341,
-      "passed": 293,
-      "failed": 48,
+      "passed": 294,
+      "failed": 47,
       "notTriedYet": 0
     },
     "mover": [
@@ -90,14 +90,17 @@
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0f14f3062ced, package 3.0.0-lab.12",
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:6c4398182e34, package 3.0.0-lab.12",
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:c136eb81ec63, package 3.0.0-lab.12",
-      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:cf5b5e6c91ac, package 3.0.0-lab.12"
+      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:cf5b5e6c91ac, package 3.0.0-lab.12",
+      "Mapsicle.Migrate.3.0.0-lab.13.nupkg sha256:573a5fe91f11, package 3.0.0-lab.13"
     ],
-    "passedWithAnOlderVersionAndFailNow": [],
+    "passedWithAnOlderVersionAndFailNow": [
+      "mts-the-encoder/Health-Med_Hackathon_FIAP"
+    ],
     "failureReasons": {
-      "move: refused part of it": 63,
+      "move: refused part of it": 64,
       "test: tests that passed now fail": 4,
-      "move: AutoMapper is still a dependency": 4,
-      "build: code does not compile": 3
+      "move: AutoMapper is still a dependency": 3,
+      "build: code does not compile": 2
     },
     "failures": [
       {
@@ -283,8 +286,8 @@
       {
         "repo": "2236721325/Learning",
         "before": "green",
-        "reason": "move: AutoMapper is still a dependency",
-        "error": "11.0.1"
+        "reason": "move: refused part of it",
+        "error": "AbpLearn/AbpDDDLearn/AbpDDDLearn.Application/AbpDDDLearn.Application.csproj: still gets AutoMapper after the move. Volo.Abp.AutoMapper depends on it (Volo.Abp.AutoMapper -> AutoMapper), so the old package would come back beside the new one. Replace or remove Volo.Abp.AutoMapper first."
       },
       {
         "repo": "MinhQuan0716/WebApi",
@@ -321,16 +324,10 @@
         "error": "MovieForum/MovieForum/MovieForum.Web.csproj: AutoMapper.Collection depends on it (AutoMapper.Collection -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Collection first."
       },
       {
-        "repo": "erossini/MyTicket",
-        "before": "partly green",
-        "reason": "build: code does not compile",
-        "error": "MyTicket.TicketManagement.Application/Models/Authentication/RegistrationRequest.cs(1,29): error CS0234: The type or namespace name 'DataAnnotations' does not exist in the namespace 'System.ComponentModel' (are you missing an assembly reference?)"
-      },
-      {
         "repo": "ewancoder/exadel-report-hub",
         "before": "partly green",
         "reason": "move: refused part of it",
-        "error": "src/ExportPro.Auth/ExportPro.Auth.Tests/ExportPro.Auth.Tests.csproj: MediatR is referenced as an assembly file, not as a package. Replace the <Reference> with a PackageReference first, then run this again."
+        "error": "src/ExportPro.Jobs/ExportPro.Export.Job.ServiceHost/ExportPro.Export.Job.ServiceHost.csproj: still gets AutoMapper after the move. ExportPro.StorageService.DataAccess depends on it (ExportPro.StorageService.DataAccess -> AutoMapper), so the old package would come back beside the new one. Replace or "
       },
       {
         "repo": "EMraan619/SharafDG",
@@ -552,33 +549,35 @@
   },
   "sabotage": {
     "green": {
-      "moved": 225,
-      "failed": 103,
-      "passed": 122,
-      "notTriedYet": 309,
-      "testsNoticed": 98
+      "moved": 376,
+      "failed": 177,
+      "passed": 199,
+      "notTriedYet": 158,
+      "testsNoticed": 164
     },
     "partly green": {
-      "moved": 144,
-      "passed": 78,
-      "failed": 66,
-      "notTriedYet": 197,
-      "testsNoticed": 43
+      "moved": 235,
+      "passed": 122,
+      "failed": 113,
+      "notTriedYet": 106,
+      "testsNoticed": 82
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1-sabotage",
       "Mapsicle.Migrate.2.7.0-lab.2.nupkg sha256:52d5cb82a56f, package 2.7.0-lab.2-sabotage",
       "Mapsicle.Migrate.3.0.0-lab.10.nupkg sha256:7434cabe1c6f, package 3.0.0-lab.10-sabotage",
+      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:06e654d2154a, package 3.0.0-lab.12-sabotage",
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0e5a67383f96, package 3.0.0-lab.12-sabotage",
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0f14f3062ced, package 3.0.0-lab.12-sabotage",
+      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:6c4398182e34, package 3.0.0-lab.12-sabotage",
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:cf5b5e6c91ac, package 3.0.0-lab.12-sabotage"
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "test: tests that passed now fail": 141,
-      "move: refused part of it": 24,
-      "move: AutoMapper is still a dependency": 2,
-      "build: code does not compile": 2
+      "test: tests that passed now fail": 246,
+      "move: refused part of it": 38,
+      "build: code does not compile": 3,
+      "move: AutoMapper is still a dependency": 3
     },
     "failures": [
       {
@@ -1032,6 +1031,348 @@
         "error": "csharpwars/backend/CSharpWars/CSharpWars.Tests/CSharpWars.Tests.csproj::CSharpWars.Tests.Logic.BotLogicTests.BotLogic_CreateBot_Should_Create_A_Bot"
       },
       {
+        "repo": "ytrindade/cashflow",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/UseCases.Test/UseCases.Test.csproj::UseCases.Test.Expenses.GetAll.GetAllExpensesUseCaseTest.Success"
+      },
+      {
+        "repo": "developerjayuk/playground-.net",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "WorldTravel/tests/WorldTravel.Application.Tests/WorldTravel.Application.Tests.csproj::WorldTravel.Application.Tests.Dtos.CountryProfileTests.CreateMap_ForCountryToCountryDto_MapsCorrectly"
+      },
+      {
+        "repo": "tudoranghelina91/pwpa-call-logging",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "Api/test/PWPA.Call.Logging.BackEnd.ApplicationCore.UnitTests/PWPA.CallLogging.BackEnd.ApplicationCore.UnitTests.csproj::PWPA.CallLogging.BackEnd.ApplicationCore.UnitTests.GetCalls.GetCallsHandlerTests.Handle_Should_Return_GetCallsResponse_When_Called"
+      },
+      {
+        "repo": "agustinafassina/Crud.Users.Api",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "UsersApi.Tests/UsersApi.Tests.csproj::UsersApi.Tests.Configurations.ContractMappingTests.Map_UserCreateDtoRequest_ToUserEntity"
+      },
+      {
+        "repo": "wblackmon/CleanArchitecture",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "CleanArchitecture.UnitTests/CleanArchitecture.UnitTests.csproj::CleanArchitecture.UnitTests.Features.LeaveRequests.LeaveTypes.Queries.GetLeaveTypeListQueryHandlerTests.GetLeaveTypesListTest"
+      },
+      {
+        "repo": "luke-h1/ees-ckeditor-38",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "src/GovUk.Education.ExploreEducationStatistics.Admin/GovUk.Education.ExploreEducationStatistics.Admin.csproj: IdentityServer4.EntityFramework.Storage depends on it (IdentityServer4.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Replace or remove Identi"
+      },
+      {
+        "repo": "MichalBoczula/eShop-Microservices",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "Orders.Tests/Orders.Tests.csproj::Orders.Tests.Features.Commands.CreateOrder.CreateOrderCommandHandlerTests.ShouldCreateOrder"
+      },
+      {
+        "repo": "24-Q3/APIDemo",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Controller.Tests/Controller.Tests.csproj::Controller.Tests.RepoControollerTest.GetEmployees_ShouldReturnAllEmplyees"
+      },
+      {
+        "repo": "rauscherapp/rauscherapi",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "api-rauscher/Application.Tests/Application.Tests.csproj::Application.Tests.AppParameterSecretsTests.ListarAppParameters_ReturnsSecretsMasked"
+      },
+      {
+        "repo": "andriwandres/ChatClient",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "ChatClient/Core/Application/Core.Application.Test/Core.Application.Test.csproj::Core.Application.Test.Requests.Countries.Queries.GetCountriesQueryTests.GetCountriesQueryHandler_ReturnsCountries"
+      },
+      {
+        "repo": "all2v/pushcore-backend",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "src/Infrastructure/Astrum.Infrastructure/Astrum.Infrastructure.csproj: AutoMapper.Extensions.ExpressionMapping depends on it (AutoMapper.Extensions.ExpressionMapping -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Extensions.ExpressionMapping first"
+      },
+      {
+        "repo": "Atiram/Margarita_Grafa_PetProject2025",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "ClinicService.Test/ClinicService.Test.csproj::ClinicService.Test.IntergationTests.DoctorIntegrationTests.Create_ValidViewModel_ReturnsViewModel"
+      },
+      {
+        "repo": "mohammed-khair-allahham/ProjectManagmentApp",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/Application.UnitTests/Application.UnitTests.csproj::ProjectManagmentApp.Application.UnitTests.Common.Mappings.MappingTests.ShouldSupportMappingFromSourceToDestination(ProjectManagmentApp.Domain.Entities.Project,ProjectManagmentApp.Application.Projects.Commands.ProjectResponseDto)"
+      },
+      {
+        "repo": "Konstantin-del/chat-api-net",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Messages.Bll.Tests/Messages.Bll.Tests.csproj::Messages.Bll.Tests.UserControllerTests.AuthenticateUserAsync_ActionExecutes_ReturnUser"
+      },
+      {
+        "repo": "coderepohub/EmployeeManagementTool",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "EmployeeManagementTool/EmployeeManagementTool.UnitTest/EmployeeManagementTool.UnitTest.csproj::EmployeeManagementTool.UnitTest.EmployeeMappingProfileTests.Map_EmployeeListToEmployeeDtoList_StatusMapped"
+      },
+      {
+        "repo": "FabioRodrigues0/FinancialApp",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "Product/Product.UnitTest/Product.UnitTest.csproj::Product.UnitTest.Mapper.AutoMapperTest.AutoMapperDocument"
+      },
+      {
+        "repo": "Zamanof/ASP_NET_FSDE_Oct_24_3_ru",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "ASP NET 23. TaskFlow CQRS Unit Test/ASP NET 23. TaskFlow CQRS Unit Test.csproj::ASP_NET_23._TaskFlow_CQRS_Unit_Test.Handlers.CreateProjectCommandHandlerTests.Handle_ValidCommand_CallsAddAsyncAndReturnsDto"
+      },
+      {
+        "repo": "SUContent/SEDO-Exam-Prep-2-2",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "HouseRentingSystem.UnitTests/HouseRentingSystem.UnitTests.csproj::HouseRentingSystem.Tests.UnitTests.HouseServiceTests.AllCategories_ShouldReturnCorrectCategories"
+      },
+      {
+        "repo": "AndG087/AgendaEletronica",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/Agenda.Tests/Agenda.Tests.csproj::Agenda.Tests.ContatoServiceTests.CriarAsync_ComDadosValidos_DevePersistirERetornarDto"
+      },
+      {
+        "repo": "anawatmuangjai/cozy-file-service",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/CozyFileServive.Application.UnitTests/CozyFileServive.Application.UnitTests.csproj::CozyFileServive.Application.UnitTests.ManageFiles.Commands.CreateFileCommandHandlerTests.Handle_ValidCreateFileCommandRequest_Success"
+      },
+      {
+        "repo": "Jowindebondt/tournament-manager",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Server/Modules/Competition/Competition.Test/Test.Competition.Api/Test.Competition.Api.csproj::Test.Competition.Api.Controllers.CT_MatchController.GetAllByPouleAsync_ReturnsOk_WithFilledList"
+      },
+      {
+        "repo": "mateuspfs/Controle-Gastos-Casa",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "api/ControleGastosCasa.Tests/ControleGastosCasa.Tests.csproj::ControleGastosCasa.Tests.Services.CategoriaServiceTests.CreateAsync_ComDadosValidos_DeveRetornarSucesso"
+      },
+      {
+        "repo": "Anoobus/orion-web",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "orion.web.test/orion.web.test.csproj::Orion.Web.test.BLL.ClientsRepositoryShould.WhenDeletingClient_WithClientInUse_ThenDoNothing"
+      },
+      {
+        "repo": "TOGUNOLUWATOBI/FYPBackEnd",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "FYPBackendUnitTest/FYPBackendUnitTest.csproj::FYPBackendUnitTest.Tests.SignUp"
+      },
+      {
+        "repo": "crispessin/ProductManagerAPI",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "IntegrationTests/IntegrationTests.csproj::IntegrationTests.ProductControllerIntegrationTests.Deve_Atualizar_Produto"
+      },
+      {
+        "repo": "albert2297/AccessControlBackend",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "AccessControl.Tests/AccessControl.Tests.csproj::AccessControl.Tests.UnitTests.Controllers.LogsControllerTests.GetLogEntities_ReturnsOkWithLogsAndUserDetails"
+      },
+      {
+        "repo": "Omar-Abo-Ziada/Demos",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "MyResturants/MyResturants.Application.Tests/MyResturants.Application.Tests.csproj::MyResturants.Application.Resturants.Dtos.Tests.ResturantsProfileTests.CreateMap_ForResturantCommandToResturant_ShouldMapCorrectly"
+      },
+      {
+        "repo": "Danwerk/FruitOrderDistributed",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Tests.WebApp/Tests.WebApp.csproj::Tests.WebApp.IntegrationTests.api.ProductIntegrationTests.create / get / edit / delete product"
+      },
+      {
+        "repo": "tuyen583/HeThongQuanLiPhongKhamHOLASMILE",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "backend/HolaSmileDMS/Application/Application.csproj: EPPlus 6.0.4 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 90 lines to change: backend/HolaSmileDMS/Application/Usecases/Assistants/ExcelSupply/Dow"
+      },
+      {
+        "repo": "sorryb/AzureFunctionCleanArchitecture",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/Application.UnitTests/Application.UnitTests.csproj::CleanArchitecture8.Application.UnitTests.Common.Mappings.MappingTests.ShouldSupportMappingFromSourceToDestination(CleanArchitecture8.Domain.Entities.TodoItem,CleanArchitecture8.Application.Common.Models.LookupDto)"
+      },
+      {
+        "repo": "fabinho1992/FinancialGoalsManager",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "FinancialGoalsManager.Tests1/FinancialGoalsManager.Tests1.csproj::FinancialGoalsManager.Tests1.Application.FinancialTests.GetFinancialGoalTest.Get_FinancialGoal_Ok"
+      },
+      {
+        "repo": "altay-brusan/commercial-and-industrial-energy-management-system",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "Cni-Backend/tests/Application.UnitTests/Application.UnitTests.csproj::Backend.Application.UnitTests.Common.Mappings.MappingTests.ShouldSupportMappingFromSourceToDestination(Backend.Domain.Entities.Device,Backend.Application.Devices.Queries.DeviceDto)"
+      },
+      {
+        "repo": "renyuan-fei/Auction",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionControllerTests.CreateAuction_FailedSave_Returns400BadRequest"
+      },
+      {
+        "repo": "VanessJ/PV179_Project",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Bazzar.Bl.Tests/Bazzar.Bl.Tests.csproj::Bazzar.Bl.Tests.QueryObjectTests.GetAdByExactTitle_ReturnsCorrectAdDto"
+      },
+      {
+        "repo": "Nodirbek-Abdulaxadov/Game-Store",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "GameStore.Test/GameStore.Test.csproj::GameStore.Test.BLL.GameServiceTest.GameService_AddGameAsync"
+      },
+      {
+        "repo": "DreamCreatives/studio-manager-api",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "StudioManager.Application.Tests/StudioManager.Application.Tests.csproj::StudioManager.Application.Tests.Mapps.EquipmentTypes.EquipmentTypeProjectionTests.should_map_equipment_type_to_equipment_type_projection"
+      },
+      {
+        "repo": "fantom3527/OIS",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "PeoplesCities/Backend/PeopleCities.Tests/PeopleCities.Tests.csproj::PeopleCities.Tests.Features.Cities.Queries.GetCityDetailsQueryHandlerTests.GetCityDetailsQueryHandler_Success"
+      },
+      {
+        "repo": "BlaiseD/Contoso.XPlatform",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "Contoso.Repositories/Contoso.Repositories.csproj: AutoMapper.Extensions.ExpressionMapping depends on it (AutoMapper.Extensions.ExpressionMapping -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Extensions.ExpressionMapping first."
+      },
+      {
+        "repo": "ssr-04/Presedio-Training",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "Day-23/ClinicApi.Tests/ClinicApi.Tests.csproj::DoctorServiceTests+DoctorServiceAddDoctorTests.AddDoctorAsync_SpecialityServiceThrowsException_PropagatesException_Updated"
+      },
+      {
+        "repo": "swimm86/template-framework",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "src/Tests/Shared/Mapper/Shared.Infrastructure.Mapper.AutoMapper.Tests/Shared.Infrastructure.Mapper.AutoMapper.Tests.csproj::Shared.Infrastructure.Mapper.AutoMapper.Tests.ConcurrencyTests.ConfigureCollection_Parallel_KeepsDestinationIsolated"
+      },
+      {
+        "repo": "vikmihh/Projects",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "server/CoWork/WebApp/WebApp.csproj: AutoMapper.EF6 depends on it (AutoMapper.EF6 -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.EF6 first."
+      },
+      {
+        "repo": "MrTomkaYurii/Demo-AspNet-CargoDeliveryService",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "01-Ntier-Drivers/NtierDrivers.UnitTests/NtierDrivers.UnitTests.csproj::NtierDrivers.UnitTests.AuxiliaryManagersTests.CompanyManager_CreateCompany_WhenEF_SavesAndReturnsDTO"
+      },
+      {
+        "repo": "Hepsiburada-Backend-Bootcamp/Homework3-Sarp-Arslan",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "RecipeBook.Test/RecipeBook.Test.csproj::RecipeBook.Test.IntegrationTests.AuthorIntegrationTest.GetById_Should_ReturnBad_Request_If_Id_Not_Found"
+      },
+      {
+        "repo": "esteban-coder/MusicStoreAPI",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "MusicStore.HealthCheckApi/MusicStore.HealthCheckApi.csproj: AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so the old package would come back beside the new one. AspNetCore.HealthChecks.UI 9.0.0 no longer needs it, so upgrade AspNetCore.Healt"
+      },
+      {
+        "repo": "patricioor/AppGestaoDeClinicas",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "GeCli.Manager.Tests/GeCli.Manager.Tests.csproj::GeCli.Manager.Tests.CustomerManagerTest.DeleteCustomer_NotFound"
+      },
+      {
+        "repo": "CesaragsUC/master-project",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "src/Billing.Domain/Billing.Domain.csproj: HybridRepoNet depends on it (HybridRepoNet -> AutoMapper), so the old package would come back beside the new one. HybridRepoNet 5.0.0 no longer needs it, so upgrade HybridRepoNet first."
+      },
+      {
+        "repo": "GabrielSoalheiro/PhoneAPI",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/Phone.Application.Tests/Phone.Application.Tests.csproj::Phone.Application.Tests.Commands.CreateContact.CreateContactCommandHandlerTests.Handle should create contact and return DTO"
+      },
+      {
+        "repo": "Anastasiia174/GloboTicket.TicketManagement",
+        "before": "green",
+        "reason": "build: code does not compile",
+        "error": "src/Core/GloboTicket.TicketManagement.Application/Models/Authentication/RegistrationRequest.cs(3,29): error CS0234: The type or namespace name 'DataAnnotations' does not exist in the namespace 'System.ComponentModel' (are you missing an assembly reference?)"
+      },
+      {
+        "repo": "kayamuhammet/SurveySystem",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Survey.Tests/Survey.Tests.csproj::Survey.Tests.Application.Mappings.SurveyMappingProfileTests.Should_Map_CreateSurveyDto_To_Survey_Correctly"
+      },
+      {
+        "repo": "kokoeverest/SponsorSphere",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "Backend/IntegrationTests/SponsorSphere.IntegrationTests.csproj::SponsorSphere.IntegrationTests.AthleteTests.AthleteControllerTests.AthletesController_GetAllAthletesFromDatabase_ReturnAllAthletes"
+      },
+      {
+        "repo": "AROR4/Smart-Inventory-and-WMS",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Backend/SmartInventory.Tests/SmartInventory.Tests.csproj::SmartInventory.Tests.CategoryServiceTests.CreateCategory_Success"
+      },
+      {
+        "repo": "tech-4-u/Auctions",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionControllerTests.CreateAuction_FailedSave_Returns400BadRequest"
+      },
+      {
+        "repo": "MiKoks/StudyGroupFinder",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Tests/Tests.csproj::Tests.Integration.HappyFlowIntegrationTests.User study group creation flow"
+      },
+      {
+        "repo": "ChristoferCarlsson/Library-Fullstack",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Api.IntegrationTests/Api.IntegrationTests.csproj::AuthorsControllerTests.Create_Then_GetById_ShouldReturnAuthor"
+      },
+      {
+        "repo": "AshedFox/SPP_3",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "AssemblyBrowserLib.Tests/AssemblyBrowserLib.Tests.csproj::AssemblyBrowserLib.Tests.AssemblyParserTests.Parse_ParsingAssembly_AssemblyParsedWithoutExceptions(path: \"./AutoMapper.dll\")"
+      },
+      {
+        "repo": "Ombi-app/Ombi",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "src/Ombi.Mapping/Ombi.Mapping.csproj: AutoMapper.Collection depends on it (AutoMapper.Collection -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Collection first."
+      },
+      {
+        "repo": "BrunoCandia/GloboTicket.TicketManagement",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "GloboTicket.TicketManagement.Application.UnitTests/GloboTicket.TicketManagement.Application.UnitTests.csproj::GloboTicket.TicketManagement.Application.UnitTests.Categories.Commands.CreateCategory.CreateCategoryCommandHandlerTests.Handle_ValidCategory_AddedToCategoriesRepo"
+      },
+      {
         "repo": "smhrazacb/Hi-tech",
         "before": "partly green",
         "reason": "test: tests that passed now fail",
@@ -1482,6 +1823,162 @@
         "error": "Ecommerce.API.Tests/Ecommerce.API.Tests.csproj::Ecommerce.API.Tests.UnitTest1.GetProductsReturnsAllproducts"
       },
       {
+        "repo": "smwangi/irt",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Irt.UnitTest/Irt.UnitTest.csproj::Irt.UnitTest.Application.Mappers.DatasetMappingTests.ShouldMap_DatasetToDatasetDto_Correctly"
+      },
+      {
+        "repo": "madur/RDWAutoFinder",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "src/Tests/AutoFinder.Application.UnitTests/AutoFinder.Application.UnitTests.csproj::AutoFinder.Application.UnitTests.RdwAutoFinder.RdwAutoFinderTest.FindAutoByOnlyPlateNumber_Success"
+      },
+      {
+        "repo": "aledevx/Evolutio",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/UseCases.Test/UseCases.Test.csproj::UseCases.Test.User.GetById.GetUserByIdUseCaseTest.Success"
+      },
+      {
+        "repo": "mszczepanowski11/cars-website-api",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "CarsWebsite.Tests/CarsWebsite.Tests.csproj::CarsWebsiteTests.AdvertBulkActionTests.BulkAction_Activate_AfterDeactivate_ReactivatesAdverts"
+      },
+      {
+        "repo": "onied/main",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "backend/Onied/Courses/Tests.Courses/Tests.Courses.csproj::Tests.Courses.UnitTests.ControllerTests.CategoriesControllerTests.Get_ReturnsListOfCategories"
+      },
+      {
+        "repo": "Guihenr1/ClinicaOnline",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "test/ClinicaOnline.Application.Tests/ClinicaOnline.Application.Tests.csproj::ClinicaOnline.Application.Tests.Services.UsuarioTests.Should_Return_Failure_When_Add_User_With_Existing_Email"
+      },
+      {
+        "repo": "Silviokinaake/EducationHub",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/EducationHub.Tests.Integration/EducationHub.Tests.Integration.csproj::EducationHub.Tests.Integration.Controllers.CursosIntegrationTests.ObterCursoPorId_ComIdInvalido_DeveRetornarNotFound"
+      },
+      {
+        "repo": "kichol/CarAuctions",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionControllerTests.CreateAuction_FailedSave_Returns400BadRequest"
+      },
+      {
+        "repo": "Victor-MacielMF/PulseHub",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "PulseHub.Application.Tests/PulseHub.Application.Tests.csproj::PulseHub.Application.Tests.Services.ProductServiceTests.Should_Create_Product_Successfully"
+      },
+      {
+        "repo": "sawabond/WFMS",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "src/api/BusinessLogic.Tests/BusinessLogic.Tests.csproj::BusinessLogic.Tests.Services.AuthServiceTests.Login_ReturnsAuthModel_IfLoginSucceed"
+      },
+      {
+        "repo": "HSBallina/BookLibrary",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "BookLibrary.Tests.Data/BookLibrary.Tests.Data.csproj::BookLibrary.Tests.Data.AuthorTests.GetShouldReturnAuthor"
+      },
+      {
+        "repo": "crobuksacro/OL-OASP_DEV_H-07_23.WebShop",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "OL-OASP_DEV_H-07_23.WebShop.UnitTest/OL-OASP_DEV_H-07_23.WebShop.UnitTest.csproj::OL_OASP_DEV_H_07_23.WebShop.UnitTest.BuyerServiceUnitTest.AddBuyerFeedback_AddsBuyerFeedbackToOrder_ValidatesIfResponseIsNotNull"
+      },
+      {
+        "repo": "fengrui358/NetLibCore",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "NetLib.Core.Framework/NetLib.Core.Framework.csproj: EPPlus 7.6.0 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 60 lines to change: NetLib.Core.Framework/Excel/EpplusExtensions.cs:14 `using OfficeOpenX"
+      },
+      {
+        "repo": "CatAndDog53/StudentsManagementSystem",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "ServicesTests/ServicesTests.csproj::ServicesTests.CoursesServiceTests.Add_AddsCourse"
+      },
+      {
+        "repo": "ahmadabdelbary2001/HR.LeaveManagement.Clean",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "HR.LeaveManagement.Application.UnitTests/HR.LeaveManagement.Application.UnitTests.csproj::HR.LeaveManagement.Application.UnitTests.Features.LeaveAllocations.Queries.GetLeaveAllocationDetailHandlerTests.GetLeaveAllocationDetailsTest"
+      },
+      {
+        "repo": "abumutolib/IndigoSoftTestTask",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/Application.UnitTests/Application.UnitTests.csproj::IndigoSoftTestTask.Application.UnitTests.Common.Mappings.MappingTests.ShouldSupportMappingFromSourceToDestination(IndigoSoftTestTask.Domain.Entities.User,IndigoSoftTestTask.Application.Users.Queries.UserVm)"
+      },
+      {
+        "repo": "VadimSadriev/AspNetCoreAuthSamples",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "src/backend/Auth.IntegrationTests/Auth.IntegrationTests.csproj::Auth.IntegrationTests.AccountControllerTests.Signip_Fail"
+      },
+      {
+        "repo": "1taky/Digital-Library",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "backend/DigitalLibrary.Tests/DigitalLibrary.Tests.csproj::DigitalLibrary.Tests.Services.BookServiceTests.CreateAsync_WhenRequestIsValid_ShouldCreateBook"
+      },
+      {
+        "repo": "ZIRTR0X/TarotScoreur",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Sources/Tests/UT_GrpcService/UT_GrpcService.csproj::UT_GrpcService.UT_GameServiceV1.TestGetGameByDate(startDate: 2022-09-21T00:00:00.0000000, endDate: 2022-09-29T00:00:00.0000000, page: 1, pageSize: 10, expected: { \"games\": [ { \"id\": \"6\", \"name\": \"Game 6\", \"rules\": \"FrenchTarotRules\", \"startDate\": \""
+      },
+      {
+        "repo": "Mihinator3000/Infotecs",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Infotecs.Tests/Infotecs.Tests.csproj::Infotecs.Tests.Converters.ConvertersTests.Convert_Result_ToDto_AllIsMapped"
+      },
+      {
+        "repo": "DevLucasMello/Microservices-Detran",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/TP.Condutores.Application.Tests/TP.Condutores.Application.Tests.csproj::TP.Condutores.Application.Tests.Queries.CondutorQueriesTests.Obter Todos Condutores"
+      },
+      {
+        "repo": "Rosen010/SoftUni-DevOps-HouseRentingSystem",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "HouseRentingSystem.Tests/HouseRentingSystem.Tests.csproj::HouseRentingSystem.Tests.UnitTests.HouseServiceTests.AllCategories_ShouldReturnCorrectCategories"
+      },
+      {
+        "repo": "Spooffit/dotnet-rpg",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/dotnet-rpg.Application.UnitTests/dotnet-rpg.Application.UnitTests.csproj::dotnet_rpg.Application.UnitTests.Mappings.MappingTests.ShouldSupportMappingFromSourceToDestination(source: typeof(dotnet_rpg.Application.Dtos.Character.AddCharacterRequestDto), destination: typeof(dotnet_rpg.Core.Entitie"
+      },
+      {
+        "repo": "lswinicki/The-schedule-of-sparring-matches",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "SheduleMatchProject/Test/Test.csproj::Test.Services.ClubServices.AddTest.Club_Add_IsOk"
+      },
+      {
+        "repo": "GowthamSivasubramaniam/Genspark-training",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "Migration Project/ShoppingApp/ShoppingApp.csproj: EPPlus 8.0.8 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 27 lines to change: Migration Project/ShoppingApp/Services/NewsManagementService.cs:8 `usin"
+      },
+      {
+        "repo": "MigueArcos/SampleAPI",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/ArchitectureTest.Domain.Tests/ArchitectureTest.Domain.Tests.csproj::ArchitectureTest.Domain.Tests.ApplicationServices.ChecklistCrudServiceTests.Create_WhenAnExceptionIsThrownDuringTransaction_ReturnsError"
+      },
+      {
         "repo": "Wuerike/dotnet-microservices",
         "before": "green",
         "reason": "test: tests that passed now fail",
@@ -1594,6 +2091,234 @@
         "before": "partly green",
         "reason": "test: tests that passed now fail",
         "error": "HR.LeaveManagement.Clean/test/HR.LeaveManagement.Application.UnitTests/HR.LeaveManagement.Application.UnitTests.csproj::HR.LeaveManagement.Application.UnitTests.Features.LeaveTypes.Queries.GetLeaveTypeListQueryHandlerTests.GetLeaveTypeListTest"
+      },
+      {
+        "repo": "xLarsMc/Projeto-FullStack",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Backend/Solution/UseCases.Test/UseCases.Test.csproj::UseCases.Test.User.Register.RegisterUserUserCaseTest.Sucess"
+      },
+      {
+        "repo": "DhiaMokhtar/new",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "nopNes/src/Tests/Nop.Tests/Nop.Tests.csproj::Nop.Tests.Nop.Core.Tests.Caching.DistributedCacheManagerTests.SholdThrowsExceptionButNotCacheIt"
+      },
+      {
+        "repo": "RealEskalate/2023-project-phase-starter-projects",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "aait/backend/group-1A/Application.Tests/Application.Tests.csproj::Application.Tests.Features.CommentFeatureTest.Commands.CreateCommentHandlerTest.ValidCreateCommentTest"
+      },
+      {
+        "repo": "AIEventPlatform-SEP490-Capstone/AIEvent",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "Backend/AIEvent/tests/AIEvent.Application.Test/AIEvent.Application.Test.csproj::AIEvent.Application.Test.Services.EventServiceTests.UTCID01_GetEventByIdAsync_WithValidExistingEventId_ShouldReturnSuccess"
+      },
+      {
+        "repo": "Stiliyan26/BurgerMasters-Back-end",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "BurgerMasters/BurgerMasters.UnitTests/BurgerMasters.UnitTests.csproj::BurgerMasters.UnitTests.Controllers.MenuControllerTests.GetAllAsync_ReturnsOk"
+      },
+      {
+        "repo": "HamedBagheri1992/Clay",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "ClaySolutions/tests/ClayService/ClayService.Application.UnitTests/ClayService.Application.UnitTests.csproj::ClayService.Application.UnitTests.Features.Door.Commands.CreateDoorTests.Handle_ValidDoor_AddedToDoorRepo"
+      },
+      {
+        "repo": "artem-gck/document-flow-server",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "MicroServices/CompanyManagementService/CompanyManagementServiceApi/CompanyManagementServiceApi.csproj: AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so the old package would come back beside the new one. AspNetCore.HealthChecks.UI 9.0.0 no l"
+      },
+      {
+        "repo": "quandhhe151315/SEP490_G55_SPR24_BE",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "KitchenDelights/Business.Test/Business.Test.csproj::Business.Test.AdvertisementManagerTest.CreateAdvertisement_CreateWithAdvertisementDTO_AdvertisementNotExistInRepo"
+      },
+      {
+        "repo": "aariuz/crayon-cloud-sale-api",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "UnitTests/UnitTests.csproj::UnitTests.MappingTests.Should_Map_Account_To_AccountDto"
+      },
+      {
+        "repo": "Nik0la10/BookStore12_TIS",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "BookStoreTest/BookStore.Test.csproj::BookStoreTest.AuthorServiceTest.AddAuthor_Test_Ok"
+      },
+      {
+        "repo": "JackieMaw/CleanArchitecture8",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/Application.UnitTests/Application.UnitTests.csproj::CleanArchitecture8.Application.UnitTests.Common.Mappings.MappingTests.ShouldSupportMappingFromSourceToDestination(CleanArchitecture8.Domain.Entities.TodoItem,CleanArchitecture8.Application.Common.Models.LookupDto)"
+      },
+      {
+        "repo": "oznakdn/WebAPI-Learning",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "BookStore/Tests/WebApi.UnitTests/WebApi.UnitTests.csproj::WebApi.UnitTests.Application.BookOperations.Commands.CreateBook.CreateBookCommandTests.WhenValidaInputAreGiven_Book_ShouldBeCreated"
+      },
+      {
+        "repo": "andyrub18/LeaveManagement",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/Application.UnitTests/Application.UnitTests.csproj::Application.UnitTests.Features.LeaveTypes.Queries.GetLeaveTypeListQueryHandlerTests.GetLeaveTypeListTest"
+      },
+      {
+        "repo": "syeager/Articlib-Api",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "Articlib/Core/Source/Articlib.Core.Api/Articlib.Core.Api.csproj: AutoMapperBuilder depends on it (AutoMapperBuilder -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapperBuilder first."
+      },
+      {
+        "repo": "VelkoTgr6/SEDO-Regular-Exam-2024-10",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "HouseRentingSystem.UnitTests/HouseRentingSystem.UnitTests.csproj::HouseRentingSystem.Tests.UnitTests.HouseServiceTests.AllCategories_ShouldReturnCorrectCategories"
+      },
+      {
+        "repo": "Mldamico/movies-aspnet-api",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "MoviesTest/MoviesTest.csproj::MoviesTest.UnitTest.ActorsControllerTests.CreateActorWithPhoto_ShouldWork"
+      },
+      {
+        "repo": "tahleegrace/LandmarkRemark",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "LandmarkRemark.Services.Tests/LandmarkRemark.Services.Tests.csproj::LandmarkRemark.Services.Tests.Landmarks.LandmarkServiceTests.TestCreateLandmarkWorksSuccessfully"
+      },
+      {
+        "repo": "Celldweler/Facility-Leasing-Backend",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/Leasing.Api.UnitTests/Leasing.Api.UnitTests.csproj::Leasing.Api.UnitTests.Services.ContractServiceTests.CreateContractAsync"
+      },
+      {
+        "repo": "iDoctor1977/MicroServicesTemplate",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "CoreServicesTemplate.StorageRoom/CoreServicesTemplate.StorageRoom.Api.Testing/CoreServicesTemplate.StorageRoom.Api.Testing.csproj::CoreServicesTemplate.StorageRoom.Api.Testing.Controllers.CreateWalletEventTest.Should_Send_An_Email_When_Wallet_Event_Received"
+      },
+      {
+        "repo": "ahmedmmordi/re-use",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "src/backend/ReUse.Tests/ReUse.Tests.csproj::ReUse.Tests.Services.ActivityServiceTests.CreateActivityAsync_AddsEntityAndSaves_WithAllFields"
+      },
+      {
+        "repo": "TaufiqOf/Legal",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Tests/Legal.Application.Admin.Tests/Legal.Application.Admin.Tests.csproj::Legal.Application.Admin.Tests.Services.ContractServiceTests.GetAll_ReturnsMappedDtos"
+      },
+      {
+        "repo": "Nadegamra/PST",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Backend.Test/Backend.Test.csproj::Backend.Test.AuthHandlerTests.ApproveRegistrationRequestTest"
+      },
+      {
+        "repo": "agurokeendavid/HR.LeaveManagement.Clean",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "HR.LeaveManagement.Application.UnitTests/HR.LeaveManagement.Application.UnitTests.csproj::HR.LeaveManagement.Application.UnitTests.Features.LeaveTypes.Queries.GetLeaveTypeListQueryHandlerTests.GetLeaveTypeListTest"
+      },
+      {
+        "repo": "jordiroddua/Carsties",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionControllerTest.CreateAuction_FailedSave_Returns400BadRequest"
+      },
+      {
+        "repo": "yoyoboot/Yoyo.Abp",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "src/Abp.AutoMapper/Abp.AutoMapper.csproj: AutoMapper.Collection depends on it (AutoMapper.Collection -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Collection first."
+      },
+      {
+        "repo": "unbrokable/CinemaBooking",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/Application.Tests/Application.Tests.csproj::CinemaBooking.Application.Tests.Common.Mappings.MappingTests.ShouldSupportMappingFromSourceToDestination(CinemaBooking.Domain.Entities.Booking,CinemaBooking.Application.Bookings.Commands.CreateBooking.BookingDetailsDto)"
+      },
+      {
+        "repo": "NikolaySt/quiz",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "BackendCandidateChallenge/QuizGame.Service.Tests/QuizGame.Service.Tests.csproj::QuizGame.Service.Tests.AnswerServiceTest.Create"
+      },
+      {
+        "repo": "rms2307/Manager.User",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Manager.Tests/Manager.Tests.csproj::Manager.Tests.Services.UserServiceTests.Create_WhenUserIsInvalid_ReturnsDomainException"
+      },
+      {
+        "repo": "dicomes/Hadzy",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "src/Services/YouTubeVideoFetcher/YouTubeVideoFetcher.UnitTests/YouTubeVideoFetcher.UnitTests.csproj::YouTubeVideoFetcher.UnitTests.VideoServiceTests.GetVideoByIdAsync_ReturnsVideo_WhenVideoExists"
+      },
+      {
+        "repo": "mecxvare-corporation/Hermes",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Hermes/Services/UserService/UserService.Tests.Unit/UserService.Tests.Unit.csproj::UserService.Tests.Unit.Queries.InterestQueryShould.RetrieveAllInterestsAsync"
+      },
+      {
+        "repo": "Ovsyannikov345/EMS",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "CatalogueService/CatalogueService.Tests/CatalogueService.Tests.csproj: AutoFixture.Community.AutoMapper depends on it (AutoFixture.Community.AutoMapper -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoFixture.Community.AutoMapper first."
+      },
+      {
+        "repo": "PunkyLama/Katas",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "test/Infrastructure.Tests/Infrastructure.Tests.csproj::Infrastructure.Tests.BaseAccountPersistencePortTests.GetAccountByIdAsync_ShouldReturnCorrectAccount"
+      },
+      {
+        "repo": "BabakBehravesh/EventManagementSystem",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "Tests/EventManagementSystem.UnitTests/EventManagementSystem.UnitTests.csproj::EventManagementSystem.Presentation.Controllers.UnitTests.ParticipationsControllerTests.GetParticipantsInEvent_ValidEventId_ReturnsRegistrations"
+      },
+      {
+        "repo": "absjabed/CodeCampAsthaIT",
+        "before": "green",
+        "reason": "move: AutoMapper is still a dependency",
+        "error": "10.0.0"
+      },
+      {
+        "repo": "stepanusjanu19/CustomerAPI",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "UnitTests/UnitTests.csproj::UnitTests.Controllers.CustomerControllerTests.Create_ShouldReturnCreated_WhenCustomerIsValid"
+      },
+      {
+        "repo": "workasaservice/WaaS-Onion-Template",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/Application.UnitTests/Application.UnitTests.csproj::WaaS.Application.UnitTests.Common.Mappings.MappingTests.ShouldSupportMappingFromSourceToDestination(WaaS.Domain.Entities.TodoItem,WaaS.Application.Common.Models.LookupDto)"
+      },
+      {
+        "repo": "raschmitt/net-core-docker-sample",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "src/Tests/Tests.csproj::Tests.Unit.Domain.Entities.ItemTests.Should_inactivate_an_item"
+      },
+      {
+        "repo": "vSchiaffino/EcommerceAspNet",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Ecommerce.DomainTest/Ecommerce.DomainTest.csproj::Ecommerce.DomainTest.Services.CategoryServiceTest.ShouldCreateTheCategory"
       }
     ]
   }
