@@ -32,6 +32,7 @@ internal sealed class Migration(Options options, TextWriter output, string? pack
         var context = new MoveContext(workspace, packages, report, options);
         foreach (var move in _moves.Where(m => options.Only.Contains(m.Name)))
             await move.PlanAsync(context);
+        await KeptDependencies.AddAsync(context);
         if (await packages.FeedProblemAsync() is { } feedProblem)
             report.Add("packages", FindingKind.Note, "--source", $"{feedProblem}, so package dependencies were read from nuget.org only");
 
@@ -98,6 +99,7 @@ internal sealed class Migration(Options options, TextWriter output, string? pack
         report.Applied = true;
         output.WriteLine("Running the tests after the move");
         var after = await verifier.RunAsync(afterMove: true);
+        NoteOtherVersions(context, report);
         var newFailures = after.Failures.Where(f => !before.Failures.ContainsKey(f.Key)).Select(f => $"{f.Key} does not build or finish after the move: {f.Value}.").ToList();
         var tests = report.Verification = TestComparison.Compare(before.Tests, after.Tests, newFailures.Count == 0 ? null : string.Join("\n\n", newFailures));
         if (tests.Unchanged)
@@ -122,6 +124,20 @@ internal sealed class Migration(Options options, TextWriter output, string? pack
             report.Outcome = $"Behaviour changed: {what}. The changes are still in place. Undo them with git, or run again with --rollback-on-failure.";
         }
         return Finish(report, ExitCodes.BehaviourChanged);
+    }
+
+    /// <summary>
+    /// A restore takes the next version up when the one asked for is missing, or when another package
+    /// needs more. The tests then ran on a version the changed files do not name.
+    /// </summary>
+    private void NoteOtherVersions(MoveContext context, MigrationReport report)
+    {
+        var restored = Workspace.Open(options.Target).Projects.ToDictionary(p => p.Name);
+        var used = context.Replacements.Where(r => r.New is { Version: var v } && !v.Contains('*') && !v.Contains('[') && !v.Contains('('))
+            .Select(r => (r.Library, r.Project.Name, New: r.New!, Resolved: restored.TryGetValue(r.Project.Name, out var p) ? PackageGraph.ResolvedVersion(p, r.New!.Id) : null))
+            .Where(r => r.Resolved is not null && !r.Resolved.Equals(r.New.Version, StringComparison.OrdinalIgnoreCase)).Distinct();
+        foreach (var (library, project, target, resolved) in used)
+            report.Add(library, FindingKind.Note, project, $"{target.Id} {target.Version} was asked for and the restore used {resolved}, so the tests ran on that one");
     }
 
     private static string Failures(VerifierRun run)

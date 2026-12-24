@@ -43,6 +43,26 @@ internal static class SourceEdit
     public static IEnumerable<string> EnclosingCalls(SyntaxNode node)
         => node.Ancestors().Select(CalledName).OfType<string>();
 
+    /// <summary>The type a new(...) makes, when the declaration it stands in writes that type out.</summary>
+    public static string? TargetType(BaseObjectCreationExpressionSyntax created) => created.Parent switch
+    {
+        EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax variable } } => LastName(variable.Type),
+        EqualsValueClauseSyntax { Parent: PropertyDeclarationSyntax property } => LastName(property.Type),
+        ArrowExpressionClauseSyntax { Parent: PropertyDeclarationSyntax property } => LastName(property.Type),
+        ArrowExpressionClauseSyntax { Parent: MethodDeclarationSyntax method } => LastName(method.ReturnType),
+        ReturnStatementSyntax returned when returned.Ancestors().FirstOrDefault(a => a is MethodDeclarationSyntax or AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or AccessorDeclarationSyntax)
+            is MethodDeclarationSyntax method => LastName(method.ReturnType),
+        _ => null,
+    };
+
+    private static string? LastName(TypeSyntax type) => type switch
+    {
+        SimpleNameSyntax name => name.Identifier.ValueText,
+        QualifiedNameSyntax name => name.Right.Identifier.ValueText,
+        NullableTypeSyntax nullable => LastName(nullable.ElementType),
+        _ => null,
+    };
+
     public static string? CalledName(SyntaxNode node) => node switch
     {
         InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } => access.Name.Identifier.ValueText,

@@ -31,9 +31,14 @@ internal abstract class LibraryMove : ILibraryMove
     /// </summary>
     protected virtual bool MovesWithoutVersion => false;
 
+    /// <summary>
+    /// What in the code stands in the way. Asked for the projects that name the library and for the ones
+    /// that only reach it through a project reference, as a test project often does.
+    /// </summary>
     protected virtual IEnumerable<string> Blockers(MoveContext context, Project project) => [];
 
-    protected virtual void MoveSources(MoveContext context, IReadOnlySet<Project> moving)
+    /// <summary>Rewrites the code of every project that reaches the library, its own reference or not.</summary>
+    protected virtual void MoveSources(MoveContext context, IReadOnlySet<Project> projects)
     {
     }
 
@@ -52,6 +57,8 @@ internal abstract class LibraryMove : ILibraryMove
 
         var foreign = await ForeignPackages.FindAsync(context, map.Ids, Obstructs, id => id.Contains(Library, StringComparison.OrdinalIgnoreCase), Harmless);
         var users = direct.Union(foreign.Keys).ToHashSet();
+        var closures = workspace.Projects.ToDictionary(p => p, p => p.Closure());
+        IEnumerable<Project> Reaching(IReadOnlySet<Project> projects) => workspace.Projects.Where(p => closures[p].Overlaps(projects));
         var moving = new HashSet<Project>();
         foreach (var group in ProjectGroups.Build(workspace, users, map.Ids))
         {
@@ -66,7 +73,8 @@ internal abstract class LibraryMove : ILibraryMove
             var due = Due(context, group, map);
             if (due.Count == 0)
                 continue;
-            var reasons = group.SelectMany(p => AllBlockers(context, p, map, foreign).Select(r => (Project: p, Reason: r))).ToList();
+            var reasons = group.SelectMany(p => ReferenceBlockers(context, p, map, foreign).Select(r => (Project: p, Reason: r)))
+                .Concat(Reaching(group).SelectMany(p => Blockers(context, p).Select(r => (Project: p, Reason: r)))).ToList();
             if (reasons.Count == 0)
             {
                 moving.UnionWith(group.Where(p => !map.KeepsIds || due.Contains(p)));
@@ -80,9 +88,20 @@ internal abstract class LibraryMove : ILibraryMove
 
         foreach (var project in moving.Where(p => !workspace.Selected.Contains(p)))
             report.Add(Library, FindingKind.Note, project.Name, $"was not asked for, and moved because it shares {Library} types or a version file with a project that was");
+        foreach (var project in moving)
+        {
+            foreach (var item in PackageUse.References(project, map.Ids))
+            {
+                foreach (var id in item.Ids.Where(map.Ids.Contains))
+                {
+                    var versions = PackageUse.Versions(workspace, project, item, id).DefaultIfEmpty("").Where(v => map.Applies(PackageVersionNumber.Lowest(v)));
+                    context.Replacements.AddRange(versions.Select(v => new Replacement(Library, map.Ids, project, id, v, map[id])));
+                }
+            }
+        }
         new ReferenceMove(workspace, map, report).Apply(moving, users.Except(moving).ToHashSet());
         if (moving.Count > 0)
-            MoveSources(context, moving);
+            MoveSources(context, Reaching(moving).ToHashSet());
     }
 
     /// <summary>The projects of a group on a version that has to move. The rest are reported with the reason they stay.</summary>
@@ -109,7 +128,7 @@ internal abstract class LibraryMove : ILibraryMove
         return due;
     }
 
-    private IEnumerable<string> AllBlockers(MoveContext context, Project project, PackageMap map, Dictionary<Project, string> foreign)
+    private IEnumerable<string> ReferenceBlockers(MoveContext context, Project project, PackageMap map, Dictionary<Project, string> foreign)
     {
         if (PackageUse.LegacyReference(project, map.Ids) is { } legacy)
             yield return legacy;
@@ -125,17 +144,15 @@ internal abstract class LibraryMove : ILibraryMove
                     yield return $"the version of {id} was not found in the project, in a central file or in a property, so the new version cannot be put in its place";
             }
         }
-        foreach (var blocker in Blockers(context, project))
-            yield return blocker;
     }
 
-    /// <summary>The lowest version of one package a project asks for, or null when it does not name it.</summary>
-    protected static Version? LowestVersion(MoveContext context, Project project, string id)
+    /// <summary>The versions of one package a project asks for, lowest first. More than one when they depend on a condition.</summary>
+    protected static IReadOnlyList<Version> VersionsOf(MoveContext context, Project project, string id)
     {
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { id };
         return PackageUse.References(project, ids)
             .SelectMany(item => PackageUse.Versions(context.Workspace, project, item, id))
-            .Select(PackageVersionNumber.Lowest).OfType<Version>().Order().FirstOrDefault();
+            .Select(PackageVersionNumber.Lowest).OfType<Version>().Order().ToList();
     }
 
     /// <summary>One sentence from a list of places in the code, cut off before it fills the screen.</summary>

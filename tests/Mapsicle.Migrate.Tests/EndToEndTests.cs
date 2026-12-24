@@ -84,6 +84,7 @@ public sealed class EndToEndTests(Feed feed) : IClassFixture<Feed>, IDisposable
         Assert.True(exitCode == ExitCodes.Done, output);
         Assert.True(output.Contains("Every test that passed before the move passes after it (2 of 2)."), output);
         Assert.Contains("| After | 2 | 1 |", output);
+        Assert.DoesNotContain("the restore used", output);
         Assert.DoesNotContain("None of this is in the files now.", output);
         Assert.Contains($"Include=\"{Destinations.DropInPackage}\" Version=\"{Feed.Working}\"", _code.Read("App/App.csproj"));
     }
@@ -190,11 +191,28 @@ public sealed class EndToEndTests(Feed feed) : IClassFixture<Feed>, IDisposable
         AddSample();
         await CommitAsync();
 
-        var (exitCode, output) = await RunAsync("--package-version", "0.0.3-absent");
+        // Above every version any folder on the machine may hold, since a restore takes a higher one when it can.
+        var (exitCode, output) = await RunAsync("--package-version", "99.0.0-absent");
 
         Assert.True(exitCode == ExitCodes.BehaviourChanged, output);
         Assert.Contains("does not build or finish after the move", output);
         Assert.Contains("NU1102", output);
+    }
+
+    /// <summary>
+    /// A restore quietly takes the next version up when the one asked for is missing, and the report
+    /// then claimed a result for a package the tests never ran on.
+    /// </summary>
+    [Fact]
+    public async Task TheReportSaysWhenTheTestsRanOnAnotherVersionThanTheOneWritten()
+    {
+        AddSample();
+        await CommitAsync();
+
+        var (exitCode, output) = await RunAsync("--package-version", "0.0.1-earlier");
+
+        Assert.True(exitCode == ExitCodes.Done, output);
+        Assert.Contains($"0.0.1-earlier was asked for and the restore used {Feed.Working}", output);
     }
 
     [Fact]
@@ -244,7 +262,6 @@ public sealed class EndToEndTests(Feed feed) : IClassFixture<Feed>, IDisposable
                 <PackageReference Include="xunit" Version="2.9.3" />
                 <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
                 <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="9.0.0" />
-                <PackageReference Include="Microsoft.Extensions.Logging" Version="9.0.0" />
                 <PackageReference Include="MediatR" Version="13.0.0" />
                 <PackageReference Include="MassTransit" Version="9.0.0" />
                 <PackageReference Include="FluentAssertions" Version="8.0.0" />
@@ -294,6 +311,8 @@ public sealed class EndToEndTests(Feed feed) : IClassFixture<Feed>, IDisposable
         Assert.Contains("Include=\"MediatR\" Version=\"12.5.0\"", project);
         Assert.Contains("Include=\"MassTransit\" Version=\"8.5.13\"", project);
         Assert.Contains("Include=\"AwesomeAssertions\" Version=\"8.2.0\"", project);
+        // Only MediatR 13 brought this one, and the test calls AddLogging.
+        Assert.Contains("Include=\"Microsoft.Extensions.Logging\" Version=\"", project);
         Assert.DoesNotContain("LicenseKey", _code.Read("App.Tests/OrderTests.cs"));
     }
 }

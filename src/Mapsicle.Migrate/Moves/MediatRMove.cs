@@ -41,5 +41,5 @@ internal sealed class MediatRMove : LibraryMove
             yield return $"it uses members that {Package} {FreeVersion} does not have: {Sites(sites)}";
     }
 
-    protected override void MoveSources(MoveContext context, IReadOnlySet<Project> moving) => Licence.Remove(context, moving);
+    protected override void MoveSources(MoveContext context, IReadOnlySet<Project> projects) => Licence.Remove(context, projects);
 }
