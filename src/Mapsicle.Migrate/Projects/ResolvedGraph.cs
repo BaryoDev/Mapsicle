@@ -18,13 +18,16 @@ internal sealed class ResolvedGraph
 
     public IReadOnlyList<Framework> Frameworks { get; }
 
-    /// <summary>Null when the file is not one a finished restore wrote.</summary>
-    public static ResolvedGraph? Read(string assetsFile, string projectDirectory)
+    /// <summary>Null when the file is not one a finished restore of this project wrote. Projects in one folder share it.</summary>
+    public static ResolvedGraph? Read(string assetsFile, string projectPath)
     {
         try
         {
             using var document = JsonDocument.Parse(File.ReadAllBytes(assetsFile));
             var root = document.RootElement;
+            if (!IsOf(root, projectPath))
+                return null;
+            var projectDirectory = Path.GetDirectoryName(projectPath)!;
             var frameworks = root.GetProperty("targets").EnumerateObject()
                 .Select(t => new Framework(RootsOf(root, t.Name), LibrariesOf(root, t.Value, projectDirectory))).ToList();
             return new ResolvedGraph(frameworks);
@@ -35,11 +38,18 @@ internal sealed class ResolvedGraph
         }
     }
 
+    /// <summary>Compared by file name, since the restore may have run on another machine or in another folder.</summary>
+    private static bool IsOf(JsonElement root, string projectPath)
+        => !root.TryGetProperty("project", out var project) || !project.TryGetProperty("restore", out var restore) || !restore.TryGetProperty("projectPath", out var path)
+            || path.GetString()!.Split('/', '\\')[^1].Equals(Path.GetFileName(projectPath), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// The shortest way to a package through each package a project asks for. Every project on the way
     /// is looked into, and <paramref name="drops"/> says which of a project's own references are gone.
+    /// Those may have lifted a version, so a package that another one brings is judged by what that one
+    /// asks for when <paramref name="asAsked"/> is set, and by what the restore settled on otherwise.
     /// </summary>
-    public IReadOnlyList<Chain> ChainsTo(Func<Library, bool> wanted, Func<string?, string, bool> drops)
+    public IReadOnlyList<Chain> ChainsTo(Func<Library, bool> wanted, Func<string?, string, bool> drops, bool asAsked)
     {
         var found = new List<Chain>();
         foreach (var framework in Frameworks)
@@ -57,7 +67,7 @@ internal sealed class ResolvedGraph
                         if (visited.Add(library.Id))
                             projects.Enqueue((library.ProjectPath, library.Needs.Select(n => n.Id)));
                     }
-                    else if (Shortest(framework, library, wanted) is { } packages
+                    else if (Shortest(framework, library, wanted, asAsked) is { } packages
                         && !found.Any(c => c.Owner == project.Path && c.Packages.SequenceEqual(packages.Select(p => p.Id))))
                     {
                         found.Add(new Chain(project.Path, [.. packages.Select(p => p.Id)], packages[^1].Version));
@@ -68,7 +78,7 @@ internal sealed class ResolvedGraph
         return found;
     }
 
-    private static List<Library>? Shortest(Framework framework, Library from, Func<Library, bool> wanted)
+    private static List<Library>? Shortest(Framework framework, Library from, Func<Library, bool> wanted, bool asAsked)
     {
         var pending = new Queue<List<Library>>([[from]]);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { from.Id };
@@ -78,7 +88,14 @@ internal sealed class ResolvedGraph
                 return path;
             foreach (var need in path[^1].Needs)
             {
-                if (framework.Libraries.TryGetValue(need.Id, out var next) && seen.Add(next.Id))
+                if (!framework.Libraries.TryGetValue(need.Id, out var next))
+                    continue;
+                if (asAsked && PackageVersionNumber.Lowest(need.Range) is { } lowest)
+                    next = next with { Version = lowest.ToString() };
+                // Another package on the way can ask for a higher version of one that was seen.
+                if (wanted(next))
+                    return [.. path, next];
+                if (seen.Add(next.Id))
                     pending.Enqueue([.. path, next]);
             }
         }

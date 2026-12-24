@@ -20,7 +20,7 @@ internal sealed class Project(MsBuildFile file, string name)
     public string? AssetsFile { get; set; }
 
     /// <summary>What <see cref="AssetsFile"/> says, or null when there is none to read.</summary>
-    public ResolvedGraph? Resolved => _resolved ??= AssetsFile is null ? null : ResolvedGraph.Read(AssetsFile, File.Directory);
+    public ResolvedGraph? Resolved => _resolved ??= AssetsFile is null ? null : ResolvedGraph.Read(AssetsFile, Path);
 
     private ResolvedGraph? _resolved;
 

@@ -107,6 +107,7 @@ internal sealed class Codebase : IDisposable
                 ? (object)new { type = "package", path = r.Library.ToLowerInvariant() }
                 : new { type = "project", path = Path.GetRelativePath(folder, r.Library).Replace('\\', '/'), msbuildProject = Path.GetRelativePath(folder, r.Library).Replace('\\', '/') }),
             projectFileDependencyGroups = new Dictionary<string, string[]> { ["net8.0"] = [.. asked.Select(a => Name(a).Replace("/", " >= "))] },
+            project = new { restore = new { projectPath = Path.Combine(Root, project) } },
         };
         return Add(Path.Combine(folder, "obj", "project.assets.json"), JsonSerializer.Serialize(assets));
     }

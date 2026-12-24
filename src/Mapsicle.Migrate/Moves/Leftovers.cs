@@ -27,7 +27,7 @@ internal static class Leftovers
         foreach (var project in context.Workspace.Selected)
         {
             if (project.Resolved is { } graph && project.IsRestoredSinceItsFilesChanged)
-                chains.AddRange(Find(library, graph, (path, id) => (path is null ? project : byPath.GetValueOrDefault(path)) is { } owner && Drops(owner, id)).Select(c => (project, c)));
+                chains.AddRange(Find(library, graph, (path, id) => (path is null ? project : byPath.GetValueOrDefault(path)) is { } owner && Drops(owner, id), asAsked: true).Select(c => (project, c)));
             else if (foreign.TryGetValue(project, out var package) && library.HasToMove(package.Brings, package.Version) && !IsRefused(context.Report, library, project))
                 context.Report.Add(library.Library, FindingKind.Refused, project.Name, $"still gets {library.Library} after the move. {package.Reason}");
         }
@@ -41,13 +41,13 @@ internal static class Leftovers
         foreach (var library in context.Watched)
         {
             var chains = restored.Selected.Where(p => p.Resolved is not null && p.IsRestoredSinceItsFilesChanged)
-                .SelectMany(p => Find(library, p.Resolved!, (_, _) => false).Select(c => (p, c))).ToList();
+                .SelectMany(p => Find(library, p.Resolved!, (_, _) => false, asAsked: false).Select(c => (p, c))).ToList();
             await ReportAsync(context, library, byPath, chains);
         }
     }
 
-    private static IReadOnlyList<ResolvedGraph.Chain> Find(WatchedLibrary library, ResolvedGraph graph, Func<string?, string, bool> drops)
-        => graph.ChainsTo(l => library.Ids.Contains(l.Id) && library.HasToMove(l.Id, PackageVersionNumber.Lowest(l.Version)), drops);
+    private static IReadOnlyList<ResolvedGraph.Chain> Find(WatchedLibrary library, ResolvedGraph graph, Func<string?, string, bool> drops, bool asAsked)
+        => graph.ChainsTo(l => library.Ids.Contains(l.Id) && library.HasToMove(l.Id, PackageVersionNumber.Lowest(l.Version)), drops, asAsked);
 
     /// <summary>One refusal for each project that brings the library in, naming the projects that get it from there.</summary>
     private static async Task ReportAsync(MoveContext context, WatchedLibrary library, Dictionary<string, Project> byPath, List<(Project Project, ResolvedGraph.Chain Chain)> chains)
