@@ -53,10 +53,14 @@ def throws(values):
     return "throws.type" in values
 
 
+def differing(a, b, ignore):
+    return [p for p in [*a, *(p for p in b if p not in a)] if a.get(p) != b.get(p) and p not in ignore]
+
+
 def compare(left, right, ignore=frozenset()):
     """The kind of difference between two results, and the paths where they differ."""
     a, b = lines(left), lines(right)
-    paths = [p for p in [*a, *(p for p in b if p not in a)] if a.get(p) != b.get(p) and p not in ignore]
+    paths = differing(a, b, ignore)
     if not paths:
         return SAME, []
     if throws(a) != throws(b):
@@ -154,10 +158,14 @@ def one_case(case, first, second, fourteen, ours):
     ignore14 = always_changing(other, [usable(run, case) for run in fourteen.more])
     ignore14 = ignore if ignore14 is None else ignore | still_there(ignore14, other, result, ours, case)
     kind14, paths14 = compare(other, result, ignore14)
-    # Version 14 can run on a newer .NET than the project, and .NET words its own errors in another way there.
-    if kind14 == SAME or (kind == kind14 == MESSAGE and not set(paths) & set(paths14)):
+    if kind14 == SAME:
         return VERSION, kind, paths, bool(ignore)
-    return OURS, kind, [p for p in paths if p in paths14] or paths, bool(ignore)
+    own, theirs, there = lines(control), lines(other), lines(result)
+    if throws(own) != throws(there):
+        return OURS, kind, paths14, bool(ignore)
+    # Version 14 can run on a newer .NET than the project, and .NET writes some dates and errors in another way there.
+    neither = [p for p in differing(theirs, there, ignore14) if own.get(p) != there.get(p)]
+    return (OURS if neither else VERSION), kind, neither or paths, bool(ignore)
 
 
 def shown(run, case, paths):

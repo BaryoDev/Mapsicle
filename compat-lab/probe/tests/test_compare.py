@@ -82,6 +82,31 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(compare.OURS, verdict(own, own, fourteen, failed("new", "something else"))[0])
         self.assertEqual(compare.OURS, verdict(own, own, fourteen, failed("neither", "bad input"))[0])
 
+    def test_each_path_has_to_be_as_in_the_project_or_as_in_14_which_can_run_on_another_net(self):
+        # .NET 8 writes the time with a narrow space where .NET 6 has a plain one.
+        six, eight = "$.Day\tSystem.String \"1:00 AM\"", "$.Day\tSystem.String \"1:00\u202fAM\""
+        own, fourteen = run(NAME, six), run(OTHER, eight)
+        self.assertEqual(compare.VERSION, verdict(own, own, fourteen, run(OTHER, six))[0])
+        for wrong in ("$.Day\tSystem.String \"2:00 AM\"", "$.Day\tnull"):
+            found = compare.one_case(CASE, own, own, fourteen, run(OTHER, wrong))
+            self.assertEqual((compare.OURS, compare.VALUE, ["$.Day"]), found[:3])
+        self.assertEqual(compare.OURS, verdict(own, own, fourteen, run(OTHER))[0])
+
+    def test_nothing_is_as_in_the_project_by_path_when_only_one_of_the_two_throws(self):
+        throws, both = run("throws.type\tSystem.Exception"), run(NAME, NOW)
+        found = compare.one_case(CASE, throws, throws, both, run(NAME))
+        self.assertEqual((compare.OURS, compare.THROWS, ["$.At"]), found[:3])
+        found = compare.one_case(CASE, both, both, both, throws)
+        self.assertEqual((compare.OURS, compare.THROWS, ["throws.type", "throws.message"]), found[:3])
+
+    def test_what_is_shown_of_a_difference_is_where_14_differs_too(self):
+        def three(first, second, third):
+            return run("$.A\t" + first, "$.B\t" + second, "$.C\t" + third)
+        own, fourteen, ours = three("1", "1", "1"), three("2", "1", "1"), three("2", "1", "3")
+        plan = {"configurations": [{"name": "c", "kind": "in code", "skipped": "", "maps": [{"name": "m", "profile": "", "from": "A", "to": "B"}]}]}
+        shown = compare.project(plan, own, own, fourteen, ours)[1][0]["examples"][0]
+        self.assertEqual(({"$.C": "1"}, {"$.C": "1"}, {"$.C": "3"}), (shown["own"], shown["14"], shown["dropIn"]))
+
     def test_a_project_without_a_moved_build_counts_the_maps_a_comparison_would_have(self):
         pair = {"name": "A -> B", "profile": "P", "from": "A", "to": "B"}
         first = {"name": "all profiles", "kind": "all profiles", "skipped": "", "maps": [pair, pair]}

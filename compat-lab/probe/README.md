@@ -65,7 +65,7 @@ python3 probe.py summary --results open-apps
 | :-- | :-- |
 | identical | Every case that could be compared gives the same result as the project's own version |
 | different | The result is neither that of the project's own version nor that of 14.0.0. This is the drop-in's fault |
-| different as in 14 | It differs from the project's own version, and 14.0.0 differs in the same way |
+| different as in 14 | It differs from the project's own version, and each value that differs is the one 14.0.0 gives |
 | different, no 14 to compare with | It differs, and 14.0.0 has no result for the case |
 | not comparable | With the reason. None is left out of the totals |
 
@@ -82,6 +82,11 @@ does not say that the project can move.
 A case gets 40 seconds. A map that takes them up twice is given up in that build: its other cases are left out,
 the run goes on with the next map, and `doesNotComeBack` names the builds it happened in. A case that comes back
 in neither build is the same result. One that comes back everywhere but after the move is a difference.
+
+Each value is judged on its own: it has to be the one of the project's own version or the one of 14.0.0. The two
+can run on different .NET versions, which write the same time or error in different words. When only one of the
+project's version and the drop-in throws, the whole result has to be that of 14.0.0. The example kept for a
+difference shows the values that are neither.
 
 Version 14 only runs on .NET 8. An older project is raised to `net8.0` for this one build, and its line says
 so. Where 14.0.0 still cannot be restored or compiled, its file replaces the older one in the project's own

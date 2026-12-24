@@ -23,7 +23,7 @@ import probe  # noqa: E402
 from kept import Kept  # noqa: E402
 from lablib import paths  # noqa: E402
 
-SHA = "0" * 40
+SHA = "%040x" % (os.getpid() << 112)   # its own, so that two runs do not share a saved source
 FEED = VERSION = None
 RECORD = {"index": 0, "repo": "compat-lab-test/probe-fixture", "sha": SHA, "status": "green", "sdk": "8.0.134", "configuration": "Debug",
           "testProjects": [{"project": "App.Tests/App.Tests.csproj", "framework": "net8.0", "several": False, "autoMapper": "12.0.1"}]}
