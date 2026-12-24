@@ -32,7 +32,6 @@ internal sealed class Migration(Options options, TextWriter output, string? pack
         var context = new MoveContext(workspace, packages, report, options);
         foreach (var move in _moves.Where(m => options.Only.Contains(m.Name)))
             await move.PlanAsync(context);
-        await KeptDependencies.AddAsync(context);
         if (await packages.FeedProblemAsync() is { } feedProblem)
             report.Add("packages", FindingKind.Note, "--source", $"{feedProblem}, so package dependencies were read from nuget.org only");
 

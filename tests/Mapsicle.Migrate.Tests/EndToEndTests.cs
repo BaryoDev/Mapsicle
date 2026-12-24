@@ -244,6 +244,7 @@ public sealed class EndToEndTests(Feed feed) : IClassFixture<Feed>, IDisposable
                 <PackageReference Include="xunit" Version="2.9.3" />
                 <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
                 <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="9.0.0" />
+                <PackageReference Include="Microsoft.Extensions.Logging" Version="9.0.0" />
                 <PackageReference Include="MediatR" Version="13.0.0" />
                 <PackageReference Include="MassTransit" Version="9.0.0" />
                 <PackageReference Include="FluentAssertions" Version="8.0.0" />
@@ -293,8 +294,6 @@ public sealed class EndToEndTests(Feed feed) : IClassFixture<Feed>, IDisposable
         Assert.Contains("Include=\"MediatR\" Version=\"12.5.0\"", project);
         Assert.Contains("Include=\"MassTransit\" Version=\"8.5.13\"", project);
         Assert.Contains("Include=\"AwesomeAssertions\" Version=\"8.2.0\"", project);
-        // Only MediatR 13 brought this one, and the test calls AddLogging.
-        Assert.Contains("Include=\"Microsoft.Extensions.Logging\" Version=\"", project);
         Assert.DoesNotContain("LicenseKey", _code.Read("App.Tests/OrderTests.cs"));
     }
 }

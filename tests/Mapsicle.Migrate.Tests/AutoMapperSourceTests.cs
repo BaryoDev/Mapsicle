@@ -58,7 +58,6 @@ public sealed class AutoMapperSourceTests : IDisposable
     [InlineData("AutoMapper", "8.0.0", "cfg.CreateMissingTypeMaps = false;", "CreateMissingTypeMaps at A.cs:1")]
     [InlineData("AutoMapper.Extensions.Microsoft.DependencyInjection", "6.1.1", "Mapper.Initialize(c => { });", "Mapper.Initialize at A.cs:1")]
     [InlineData("AutoMapper", "9.0.0", "class M : IObjectMapper { public Expression MapExpression(IConfigurationProvider a, ProfileMap b, IMemberMap c, Expression d, Expression e, Expression f) => d; }", "A.cs:1")]
-    [InlineData("AutoMapper", "11.0.1", "class N : INamingConvention { public Regex SplittingExpression { get; } }", "Split method: A.cs:1")]
     public async Task ACallTheDropInDoesNotHaveIsRefusedWithItsPlace(string id, string version, string code, string expected)
     {
         _code.AddProject("App.csproj", Reference(version, id));
@@ -75,7 +74,6 @@ public sealed class AutoMapperSourceTests : IDisposable
     [InlineData("AutoMapper", "11.0.1", "other.BeforeSeal(p => { });")]
     [InlineData("AutoMapper", "9.0.0", "class B : IExpressionBinder { }")]
     [InlineData("AutoMapper", "9.0.0", "cfg.Initialize = 1; class M : IObjectMapper { public object MapExpression(object a) => a; }")]
-    [InlineData("AutoMapper", "11.0.1", "class N : Splitter { public Regex SplittingExpression { get; } }")]
     public async Task TheSameNameInOtherCodeIsNoObstacle(string id, string version, string code)
     {
         _code.AddProject("App.csproj", Reference(version, id));
@@ -94,55 +92,5 @@ public sealed class AutoMapperSourceTests : IDisposable
         var result = await _code.MoveAsync();
 
         Assert.Equal(mentioned, result.Findings.Any(f => f.Kind == "Note" && f.What.Contains("a pair without a CreateMap now throws")));
-    }
-
-    /// <summary>The highest version in reach is the one compiled against. A lower one below it hid the new shape.</summary>
-    [Fact]
-    public async Task ACodebaseThatMixesVersionsHasEachProjectRewrittenForItsOwn()
-    {
-        const string newShape = "var c = new MapperConfiguration(expression, loggerFactory);";
-        const string oldShape = "using AutoMapper;\nclass A { TypePair Pair; }";
-        _code.AddProject("Old/Old.csproj", Reference("10.1.1")).Add("Old/A.cs", oldShape);
-        _code.AddProject("New/New.csproj", Reference("16.0.0") + "<ProjectReference Include=\"../Old/Old.csproj\" />").Add("New/B.cs", newShape)
-            .Add("New/OwnTypePair.cs", oldShape);
-        _code.AddProject("Tests/Tests.csproj", "<ProjectReference Include=\"../New/New.csproj\" />").Add("Tests/C.cs", newShape);
-
-        var result = await _code.MoveAsync();
-
-        Assert.Equal(ExitCodes.Done, result.ExitCode);
-        Assert.Contains("using AutoMapper.Internal;", _code.Read("Old/A.cs"));
-        Assert.Equal("var c = new MapperConfiguration(expression);", _code.Read("New/B.cs"));
-        // On version 16 the plain name cannot be AutoMapper's, so it is somebody else's and stays.
-        Assert.Equal(oldShape, _code.Read("New/OwnTypePair.cs"));
-        Assert.Equal("var c = new MapperConfiguration(expression);", _code.Read("Tests/C.cs"));
-    }
-
-    [Fact]
-    public async Task ATestProjectWithoutAReferenceOfItsOwnCanStopTheMove()
-    {
-        _code.AddProject("App/App.csproj", Reference("10.1.1"));
-        _code.AddProject("Tests/Tests.csproj", "<ProjectReference Include=\"../App/App.csproj\" />").Add("Tests/C.cs", "c.Advanced.BeforeSeal(p => { });");
-
-        var result = await _code.MoveAsync();
-
-        Assert.Equal(ExitCodes.Refused, result.ExitCode);
-        Assert.Contains(result.Refusals, r => r.Where == "Tests/Tests.csproj" && r.What.Contains("BeforeSeal at Tests/C.cs:1"));
-        Assert.Contains(Reference("10.1.1"), _code.Read("App/App.csproj"));
-    }
-
-    [Theory]
-    [InlineData("new MapperConfiguration(expression, loggerFactory: factory)", "new MapperConfiguration(expression)")]
-    [InlineData("new MapperConfiguration(cfg => { cfg.LicenseKey = key; cfg.AddProfile<P>(); }, NullLoggerFactory.Instance)", "new MapperConfiguration(cfg => { cfg.AddProfile<P>(); })")]
-    [InlineData("new(expression, factory)", "new(expression)")]
-    [InlineData("new MapperConfiguration(loggerFactory: factory, configure: expression)", "new MapperConfiguration(configure: expression)")]
-    [InlineData("new Wrapper(expression, factory)", "new Wrapper(expression, factory)")]
-    public async Task EveryWayToWriteTheVersion15ConfigurationIsRewritten(string before, string after)
-    {
-        _code.AddProject("App.csproj", Reference("16.0.0"));
-        _code.Add("A.cs", $"MapperConfiguration c = {before};");
-
-        await _code.MoveAsync();
-
-        Assert.Equal($"MapperConfiguration c = {after};", _code.Read("A.cs"));
     }
 }

@@ -28,9 +28,7 @@ What it does, in order:
 2. Stops if you have uncommitted changes, so that git can always show and undo what it did.
 3. Runs your own tests.
 4. Makes the changes. Only the lines that name the package change. Formatting, line endings and
-   encoding are kept. When only AutoMapper brought in a package that your code uses, such as
-   `Microsoft.Extensions.Logging` with version 15, the project gets its own reference to it, on the
-   version you had. The report says so.
+   encoding are kept.
 5. Runs your tests again and compares them by name. If a test that passed before does not pass now,
    it names the test and exits with 1. With `--rollback-on-failure` it also puts every file back.
 
@@ -67,8 +65,7 @@ reason, and so is every project that has to stay because it shares AutoMapper ty
   Those versions also made maps nobody asked for, and version 9 stopped, so this is a change to look
   at by hand.
 - **A few members of 9 and 10** that later versions took out, such as `Advanced.BeforeSeal`, and your
-  own `IObjectMapper` classes from that time, or `INamingConvention` classes from before 12. The
-  report lists the places.
+  own `IObjectMapper` classes from that time. The report lists the places.
 
 Code for 9 and 10 that only names a type which moved, such as `TypePair`, gets the `using` it needs.
 

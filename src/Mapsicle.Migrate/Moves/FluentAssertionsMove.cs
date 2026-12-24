@@ -50,7 +50,7 @@ internal sealed class FluentAssertionsMove : LibraryMove
     protected override PackageMap CreateMap(MoveContext context)
     {
         _all = context.Options.All;
-        _from7 = _all && !context.Workspace.Projects.Any(p => VersionsOf(context, p, Package).Any(v => v.Major >= 8));
+        _from7 = _all && !context.Workspace.Projects.Any(p => LowestVersion(context, p, Package) is { Major: >= 8 });
         return new PackageMap(Library,
         [
             new(Package, new PackageTarget(FreePackage, _from7 ? FreeVersion7 : FreeVersion)),
@@ -70,7 +70,7 @@ internal sealed class FluentAssertionsMove : LibraryMove
 
     protected override IEnumerable<string> Blockers(MoveContext context, Project project)
     {
-        var version = VersionsOf(context, project, Package).LastOrDefault();
+        var version = LowestVersion(context, project, Package);
         if (version is not null && version.Major < (_from7 ? 7 : 8))
             yield return $"{Package} {version} is free, but another project in this codebase is on a later version that moves. Two versions cannot stay side by side after the move, so put them on one version first.";
         foreach (var blocker in Licence.Blockers(context, project))
@@ -80,7 +80,7 @@ internal sealed class FluentAssertionsMove : LibraryMove
             yield return $"it uses assertions that {FreePackage} {FreeVersion} does not have: {Sites(sites)}. {FreePackage} 9 may have them, under the namespace {FreePackage}.";
     }
 
-    protected override void MoveSources(MoveContext context, IReadOnlySet<Project> projects) => Licence.Remove(context, projects);
+    protected override void MoveSources(MoveContext context, IReadOnlySet<Project> moving) => Licence.Remove(context, moving);
 
     /// <summary>The name follows a Should() in the same chain, or sits in the options of an equivalency check.</summary>
     private static bool IsAssertion(SimpleNameSyntax name)

@@ -54,19 +54,14 @@ internal sealed class Codebase : IDisposable
     public Codebase AddRestoredDependency(string id, string dependency, string dependencyVersion)
         => AddNuspec(id, "1.0.0", [(dependency, dependencyVersion)]);
 
-    public Codebase AddVersionedPackage(string id, string version, params (string Id, string Version)[] dependencies) => AddNuspec(id, version, dependencies);
-
-    public Codebase AddVersionedPackage(string id, string version, (string Id, string Version)[] dependencies, string frameworkReference)
-        => AddNuspec(id, version, dependencies, $"<frameworkReferences><group targetFramework=\"net8.0\"><frameworkReference name=\"{frameworkReference}\" /></group></frameworkReferences>");
-
-    private Codebase AddNuspec(string id, string version, IEnumerable<(string Id, string Version)> dependencies, string more = "")
+    private Codebase AddNuspec(string id, string version, IEnumerable<(string Id, string Version)> dependencies)
     {
         var folder = Path.Combine(Packages, id.ToLowerInvariant(), version);
         Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(folder, id.ToLowerInvariant() + ".nuspec"), $"""
             <?xml version="1.0" encoding="utf-8"?>
             <package><metadata><id>{id}</id><version>{version}</version>
-              <dependencies><group targetFramework="net8.0">{string.Concat(dependencies.Select(d => $"<dependency id=\"{d.Id}\" version=\"{d.Version}\" />"))}</group></dependencies>{more}
+              <dependencies><group targetFramework="net8.0">{string.Concat(dependencies.Select(d => $"<dependency id=\"{d.Id}\" version=\"{d.Version}\" />"))}</group></dependencies>
             </metadata></package>
             """);
         return this;

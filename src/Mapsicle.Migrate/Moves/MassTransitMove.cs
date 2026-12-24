@@ -79,7 +79,7 @@ internal sealed class MassTransitMove : LibraryMove
         {
             foreach (var id in item.Ids.Where(Unpublished))
             {
-                if (VersionsOf(context, project, id).LastOrDefault(IsCharged) is { } version)
+                if (LowestVersion(context, project, id) is { } version && IsCharged(version))
                     yield return $"{id} was not published at {FreeVersion}, so there is no free version of it to go to";
             }
         }
