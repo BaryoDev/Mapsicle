@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Mapsicle.DependencyInjection;
 using Mapsicle.Fluent;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,6 +33,29 @@ namespace Mapsicle.Docs.Tests
 
             Assert.Equal(3, dto.Id);
             Assert.Equal("ORD-3", dto.Reference);
+        }
+
+        [Fact]
+        public void MappingAList_NamesTheElementType()
+        {
+            using var mapper = MapperFactory.Create();
+            var orders = new List<Order> { new() { Id = 1, Reference = "ORD-1" }, new() { Id = 2, Reference = "ORD-2" } };
+
+            List<OrderDto> dtos = mapper.MapTo<OrderDto>(orders);
+
+            Assert.Equal(new[] { "ORD-1", "ORD-2" }, dtos.Select(d => d.Reference));
+        }
+
+        [Fact]
+        public void RequiredMembers_AreRefusedByProjectTo_AndMappedByMapTo()
+        {
+            var projectTo = typeof(EntityFramework.QueryableExtensions).GetMethods().Where(m => m.Name == "ProjectTo").ToList();
+
+            Assert.NotEmpty(projectTo);
+            Assert.All(projectTo, m => Assert.True(
+                m.GetGenericArguments()[^1].GenericParameterAttributes.HasFlag(GenericParameterAttributes.DefaultConstructorConstraint),
+                "ProjectTo no longer asks for new(), so the guide's section on required members is out of date"));
+            Assert.Equal("ORD-3", ((object)new Order { Reference = "ORD-3" }).MapTo<OrderWithRequiredDto>()!.Reference);
         }
 
         [Fact]
@@ -147,6 +171,8 @@ namespace Mapsicle.Docs.Tests
         public class Address { public string? City { get; set; } }
 
         public class OrderDto { public int Id { get; set; } public string? Reference { get; set; } }
+
+        public class OrderWithRequiredDto { public required string Reference { get; set; } }
 
         public class OrderWithNestedDto
         {

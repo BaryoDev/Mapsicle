@@ -88,7 +88,7 @@ lets you delete the profiles. You can take the command first and that road later
 | A `Profile` per area with `CreateMap` per pair | Nothing. Convention handles it. Delete them. |
 | `IMapper` injected everywhere | `IMapperInstance` injected everywhere, one package to install |
 | `ForMember` with a resolver | `Mapsicle.Fluent`, same shape |
-| `ProjectTo<T>()` | `Mapsicle.EntityFramework`, same shape |
+| `ProjectTo<T>()` | `Mapsicle.EntityFramework`, same shape, except for a type with a `required` member |
 | `AssertConfigurationIsValid()` | No direct equivalent, and see below |
 
 The bulk of a migration is deleting configuration, not translating it.
@@ -141,6 +141,14 @@ than `Map`. `Map` exists but means something else here: it maps onto an existing
 is AutoMapper's `Map(source, destination)` overload.
 
 The return is nullable, because a null source maps to null rather than throwing.
+
+For a list, name the element type rather than the list. `_mapper.Map<List<OrderDto>>(orders)` becomes:
+
+```csharp
+List<OrderDto> dtos = _mapper.MapTo<OrderDto>(orders);
+```
+
+Changing only the method name gives you a `List<List<OrderDto>>`, which does not compile (CS0029).
 
 ## Profiles and CreateMap
 
@@ -250,6 +258,12 @@ migration. In short:
 
 Mapsicle wins where the shapes are not all known when you compile, where the licence has to be
 permissive, and where you would rather not write a `CreateMap` per pair.
+
+## ProjectTo and required members
+
+`ProjectTo<T>()` in `Mapsicle.EntityFramework` asks for a type that `new T()` can create. A type with
+a `required` member is not one, so the call does not compile (CS9040). Write that projection out as a
+`Select`, or remove `required` from the type. `MapTo<T>()` has no such limit.
 
 ## Suggested order for a large codebase
 

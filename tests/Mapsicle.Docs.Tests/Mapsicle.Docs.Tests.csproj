@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Mapsicle.DependencyInjection/Mapsicle.DependencyInjection.csproj" />
     <ProjectReference Include="../../src/Mapsicle.Fluent/Mapsicle.Fluent.csproj" />
+    <ProjectReference Include="../../src/Mapsicle.EntityFramework/Mapsicle.EntityFramework.csproj" />
     <ProjectReference Include="../../src/Mapsicle.Serilog/Mapsicle.Serilog.csproj" />
     <ProjectReference Include="../../src/Mapsicle.Json/Mapsicle.Json.csproj" />
     <ProjectReference Include="../../src/Mapsicle.Caching/Mapsicle.Caching.csproj" />
