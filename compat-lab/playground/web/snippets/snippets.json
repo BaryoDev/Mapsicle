@@ -1,0 +1,8 @@
+[
+  { "id": "simple", "title": "A simple map", "file": "1-simple.cs" },
+  { "id": "mapfrom", "title": "ForMember with MapFrom", "file": "2-mapfrom.cs" },
+  { "id": "profile", "title": "A profile, nested and flattened", "file": "3-profile.cs" },
+  { "id": "records", "title": "Records and constructor parameters", "file": "4-records.cs" },
+  { "id": "projectto", "title": "ProjectTo on an IQueryable", "file": "5-projectto.cs" },
+  { "id": "deep", "title": "The deep chain that ends AutoMapper 14", "file": "6-deep.cs" }
+]

@@ -1,0 +1,14 @@
+<Project>
+
+  <!-- Apart from the repository's own versions: the packages here run in a browser and are not shipped,
+       and the compiler is a newer one than the lowest that the source generator supports. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+  </ItemGroup>
+
+</Project>

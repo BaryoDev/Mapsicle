@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Playground test page</title>
+<style>
+body { font: 15px/1.5 system-ui, sans-serif; margin: 16px; max-width: 900px; }
+textarea { width: 100%; height: 320px; font: 13px/1.4 ui-monospace, monospace; }
+pre { white-space: pre-wrap; border: 1px solid #999; padding: 8px; min-height: 60px; }
+</style>
+</head>
+<body>
+<p>State: <b id="state">loading</b> <span id="progress"></span></p>
+<p>
+  <select id="snippets"></select>
+  <button id="run">Run</button>
+  <button id="stop">Stop</button>
+</p>
+<textarea id="code" spellcheck="false"></textarea>
+<p>
+  Levels <input id="levels" type="number" value="30000">
+  <select id="shape"><option>property</option><option>constructor</option><option>list</option></select>
+  <button id="deep">Map a deep chain</button>
+  <button id="migrate">Move a sample project</button>
+</p>
+<pre id="result"></pre>
+<script type="module">
+import { createPlayground } from './playground.js';
+const $ = id => document.getElementById(id);
+const show = result => { $('result').textContent = result.output === undefined ? JSON.stringify(result, null, 2) : [result.output, ...result.diagnostics.map(d => `${d.severity} ${d.id} (${d.line},${d.column}): ${d.message}`), result.error].filter(Boolean).join('\n'); };
+const playground = window.playground = createPlayground({
+  onState: state => { $('state').textContent = state; },
+  onProgress: ({ loaded, total }) => { $('progress').textContent = `${loaded} of ${total} files`; },
+});
+const snippets = await (await fetch('./snippets.json')).json();
+$('snippets').append(...snippets.map(s => new Option(s.title, s.id)));
+$('snippets').onchange = () => { $('code').value = snippets.find(s => s.id === $('snippets').value).code; };
+$('snippets').onchange();
+$('run').onclick = async () => show(await playground.run($('code').value));
+$('stop').onclick = () => playground.stop();
+$('deep').onclick = async () => show(await playground.deep($('levels').valueAsNumber, $('shape').value));
+$('migrate').onclick = async () => show(await playground.migrate({
+  'App/App.csproj': '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net8.0</TargetFramework>\n  </PropertyGroup>\n  <ItemGroup>\n    <PackageReference Include="AutoMapper" Version="13.0.1" />\n  </ItemGroup>\n</Project>\n',
+  'App/Maps.cs': 'using AutoMapper;\n\npublic class Maps : Profile { }\n',
+}));
+</script>
+</body>
+</html>

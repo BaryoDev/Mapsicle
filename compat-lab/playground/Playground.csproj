@@ -1,0 +1,79 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Playground</AssemblyName>
+    <RootNamespace>Mapsicle.Playground</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <DebugType>none</DebugType>
+    <!-- Every call is made from JavaScript, in a browser. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <!-- Plain files with names that stay the same between builds. -->
+  <PropertyGroup>
+    <WasmFingerprintAssets>false</WasmFingerprintAssets>
+    <CompressionEnabled>false</CompressionEnabled>
+    <WasmEnableWebcil>true</WasmEnableWebcil>
+  </PropertyGroup>
+
+  <!-- Only what a snippet cannot name is trimmed: the compiler, and the class library below it. -->
+  <PropertyGroup>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>full</TrimMode>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="web\**;test\**" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <ProjectReference Include="..\..\src\Mapsicle.Compat\Mapsicle.Compat.csproj" />
+  </ItemGroup>
+
+  <!-- The migration command runs here as it is. Without its sources the rest still builds. -->
+  <PropertyGroup>
+    <MigrateDir Condition="'$(MigrateDir)' == ''">$(MSBuildThisFileDirectory)..\..\src\Mapsicle.Migrate\</MigrateDir>
+    <HasMigrate Condition="Exists('$(MigrateDir)Mapsicle.Migrate.csproj')">true</HasMigrate>
+    <DefineConstants Condition="'$(HasMigrate)' == 'true'">$(DefineConstants);MIGRATE</DefineConstants>
+    <!-- It is a program for an installed runtime, used here as a library. -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(HasMigrate)' == 'true'">
+    <ProjectReference Include="$(MigrateDir)Mapsicle.Migrate.csproj" />
+    <TrimmerRootAssembly Include="Mapsicle.Migrate" RootMode="All" />
+  </ItemGroup>
+
+  <!-- What a snippet compiles against. Each one is embedded as a reference for the compiler and kept
+       whole by the trimmer, so that anything that compiles can also run. -->
+  <ItemGroup>
+    <SnippetReference Include="System.Runtime;System.Console;System.Collections;System.Collections.Concurrent;System.Collections.Immutable" />
+    <SnippetReference Include="System.Linq;System.Linq.Expressions;System.Linq.Queryable;System.ObjectModel;System.Memory" />
+    <SnippetReference Include="System.ComponentModel;System.ComponentModel.Primitives;System.ComponentModel.TypeConverter;System.ComponentModel.Annotations" />
+    <SnippetReference Include="System.Threading;System.Threading.Tasks;System.Threading.Thread;System.Text.RegularExpressions;System.Text.Json" />
+    <SnippetReference Include="System.Runtime.Extensions;System.Reflection;System.Globalization;Microsoft.CSharp;netstandard" />
+    <SnippetReference Include="Microsoft.Extensions.DependencyInjection;Microsoft.Extensions.DependencyInjection.Abstractions;Microsoft.Extensions.Options" />
+    <SnippetReference Include="Mapsicle;Mapsicle.Compat" />
+    <TrimmerRootAssembly Include="@(SnippetReference)" RootMode="All" />
+    <TrimmerRootAssembly Include="System.Private.CoreLib;Playground" RootMode="All" />
+  </ItemGroup>
+
+  <Target Name="EmbedSnippetReferences" DependsOnTargets="FindReferenceAssembliesForReferences" BeforeTargets="SplitResourcesByCulture">
+    <PropertyGroup>
+      <_SnippetReferences>;@(SnippetReference);</_SnippetReferences>
+    </PropertyGroup>
+    <ItemGroup>
+      <_SnippetReferencePath Include="@(ReferencePathWithRefAssemblies)" Condition="$(_SnippetReferences.Contains(';%(Filename);'))" />
+      <EmbeddedResource Include="@(_SnippetReferencePath)" LogicalName="reference/%(Filename)" WithCulture="false" Type="Non-Resx" />
+    </ItemGroup>
+  </Target>
+
+</Project>
