@@ -3,6 +3,9 @@ using Mapsicle.Migrate.Reporting;
 
 namespace Mapsicle.Migrate.Moves;
 
+/// <summary>A package one project stops referencing. New is null when nothing takes its place.</summary>
+internal sealed record Replacement(string Library, Project Project, string OldId, string OldVersion, PackageTarget? New);
+
 /// <summary>What every library's move works on.</summary>
 internal sealed class MoveContext(Workspace workspace, PackageGraph packages, MigrationReport report, Options options)
 {
@@ -11,6 +14,9 @@ internal sealed class MoveContext(Workspace workspace, PackageGraph packages, Mi
     public PackageGraph Packages { get; } = packages;
     public MigrationReport Report { get; } = report;
     public Options Options { get; } = options;
+
+    /// <summary>What the moves so far decided, for the steps that need all of them together.</summary>
+    public List<Replacement> Replacements { get; } = [];
 }
 
 internal interface ILibraryMove

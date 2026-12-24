@@ -59,13 +59,28 @@ internal static class EarlierAutoMapper
         var mappers = context.Sources.Mentioning([project], "MapExpression")
             .SelectMany(f => f.Root.DescendantNodes().OfType<MethodDeclarationSyntax>()
                 .Where(m => m.Identifier.ValueText == "MapExpression" && m.ParameterList.Parameters.Count == 6
-                    && m.Parent is TypeDeclarationSyntax { BaseList: { } bases }
-                    && bases.Types.Any(b => b.Type.ToString() is "IObjectMapper" or "IObjectMapperInfo" or "AutoMapper.IObjectMapper" or "AutoMapper.IObjectMapperInfo"))
+                    && Implements(m, "IObjectMapper", "IObjectMapperInfo"))
                 .Select(m => context.Sources.Where(f, m)))
             .ToList();
         if (mappers.Count > 0)
             yield return $"it implements IObjectMapper as versions 9 and 10 declared it, and MapExpression takes five arguments since version 11: {string.Join("; ", mappers)}";
     }
+
+    /// <summary>Version 12 gave naming conventions a Split method in place of a regular expression.</summary>
+    public static IEnumerable<string> ConventionBlockers(MoveContext context, Project project)
+    {
+        var conventions = context.Sources.Mentioning([project], "SplittingExpression")
+            .SelectMany(f => f.Root.DescendantNodes().OfType<PropertyDeclarationSyntax>()
+                .Where(p => p.Identifier.ValueText == "SplittingExpression" && Implements(p, "INamingConvention"))
+                .Select(p => context.Sources.Where(f, p)))
+            .ToList();
+        if (conventions.Count > 0)
+            yield return $"it implements INamingConvention as versions before 12 declared it, with SplittingExpression where there is now a Split method: {string.Join("; ", conventions)}";
+    }
+
+    private static bool Implements(MemberDeclarationSyntax member, params string[] interfaces)
+        => member.Parent is TypeDeclarationSyntax { BaseList: { } bases }
+            && bases.Types.Any(b => interfaces.Any(i => b.Type.ToString() == i || b.Type.ToString() == "AutoMapper." + i));
 
     public static void Rewrite(MoveContext context, IReadOnlySet<Project> projects)
     {

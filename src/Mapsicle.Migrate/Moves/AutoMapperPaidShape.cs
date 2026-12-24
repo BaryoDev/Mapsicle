@@ -19,13 +19,22 @@ internal static class AutoMapperPaidShape
         Licence.Remove(context, projects);
         foreach (var file in context.Sources.Mentioning(projects, "MapperConfiguration"))
         {
-            foreach (var created in file.Root.DescendantNodes().OfType<ObjectCreationExpressionSyntax>())
+            foreach (var created in file.Root.DescendantNodes().OfType<BaseObjectCreationExpressionSyntax>().Where(IsConfiguration))
             {
-                if (SourceEdit.CalledName(created) != "MapperConfiguration" || created.ArgumentList is not { Arguments.Count: 2 } list)
+                if (created.ArgumentList is not { Arguments: { Count: 2 } arguments })
                     continue;
-                file.Edits.Replace(list.Arguments[0].Span.End, list.Arguments[1].Span.End, "");
+                if (arguments[0].NameColon?.Name.Identifier.ValueText == "loggerFactory")
+                    file.Edits.Replace(arguments[0].SpanStart, arguments[1].SpanStart, "");
+                else
+                    file.Edits.Replace(arguments[0].Span.End, arguments[1].Span.End, "");
                 context.Report.Add("AutoMapper", FindingKind.Moved, context.Sources.Where(file, created), "the logger factory argument of MapperConfiguration is removed, as version 14 does not take one");
             }
         }
     }
+
+    private static bool IsConfiguration(BaseObjectCreationExpressionSyntax created) => created switch
+    {
+        ImplicitObjectCreationExpressionSyntax => SourceEdit.TargetType(created) == "MapperConfiguration",
+        _ => SourceEdit.CalledName(created) == "MapperConfiguration",
+    };
 }

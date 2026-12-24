@@ -10,6 +10,8 @@ internal sealed class AutoMapperMove : LibraryMove
     protected override string Library => "AutoMapper";
     protected override bool MovesWithoutVersion => true;
 
+    private static readonly HashSet<string> OwnIds = new(StringComparer.OrdinalIgnoreCase) { "AutoMapper", "AutoMapper.Extensions.Microsoft.DependencyInjection" };
+
     protected override PackageMap CreateMap(MoveContext context)
     {
         var target = new PackageTarget(Destinations.DropInPackage, context.Options.PackageVersion ?? Destinations.DefaultDropInVersion);
@@ -24,23 +26,27 @@ internal sealed class AutoMapperMove : LibraryMove
     protected override string? LeftAlone(string id, Version? version) => null;
 
     protected override IEnumerable<string> Blockers(MoveContext context, Project project)
-        => Oldest(context, project) switch
-        {
-            < 9 => RemovedApi.Before9(context, project).Concat(EarlierAutoMapper.Blockers(context, project)),
-            < 11 => EarlierAutoMapper.Blockers(context, project),
-            >= 15 => AutoMapperPaidShape.Licence.Blockers(context, project),
-            _ => [],
-        };
-
-    protected override void MoveSources(MoveContext context, IReadOnlySet<Project> moving)
     {
-        AssemblyNameStrings.Rewrite(context, moving);
-        var versions = moving.ToDictionary(p => p, p => Oldest(context, p));
-        // A project can call the library it only gets through a reference, so the whole group is read.
-        if (versions.Values.Any(v => v >= 15))
-            AutoMapperPaidShape.Rewrite(context, moving);
-        EarlierAutoMapper.Rewrite(context, moving.Where(p => versions[p] < 11).ToHashSet());
-        foreach (var project in moving.Where(p => versions[p] < 9))
+        var (lowest, highest) = CompiledAgainst(context, project);
+        var found = Enumerable.Empty<string>();
+        if (highest >= 15)
+            found = found.Concat(AutoMapperPaidShape.Licence.Blockers(context, project));
+        if (lowest < 9)
+            found = found.Concat(RemovedApi.Before9(context, project));
+        if (lowest < 11)
+            found = found.Concat(EarlierAutoMapper.Blockers(context, project));
+        if (lowest < 12)
+            found = found.Concat(EarlierAutoMapper.ConventionBlockers(context, project));
+        return found;
+    }
+
+    protected override void MoveSources(MoveContext context, IReadOnlySet<Project> projects)
+    {
+        AssemblyNameStrings.Rewrite(context, projects);
+        var versions = projects.ToDictionary(p => p, p => CompiledAgainst(context, p));
+        AutoMapperPaidShape.Rewrite(context, projects.Where(p => versions[p].Highest >= 15).ToHashSet());
+        EarlierAutoMapper.Rewrite(context, projects.Where(p => versions[p].Lowest < 11).ToHashSet());
+        foreach (var project in projects.Where(p => versions[p].Lowest < 9 && PackageUse.References(p, OwnIds).Any()))
         {
             context.Report.Add(Library, FindingKind.Note, project.Name,
                 "version 8 and earlier made a map for a pair nobody configured. Version 9 stopped, and the drop-in does the same, so a pair without a CreateMap now throws. Check code your tests do not reach.");
@@ -48,19 +54,26 @@ internal sealed class AutoMapperMove : LibraryMove
     }
 
     /// <summary>
-    /// The lowest major version the project compiles against, its own or one a referenced project
-    /// brings. The dependency injection package ran one or two numbers behind until version 11.
+    /// The major versions the project's code was compiled against. NuGet settles on the highest one its
+    /// own reference or a referenced project asks for, so an older project below it does not count.
+    /// Lowest and highest differ when a condition gives one project two versions.
     /// </summary>
-    private static int? Oldest(MoveContext context, Project project)
-        => project.Closure().SelectMany(p => new[]
+    private static (int? Lowest, int? Highest) CompiledAgainst(MoveContext context, Project project)
+    {
+        var asked = project.Closure().SelectMany(p => new[]
         {
-            LowestVersion(context, p, "AutoMapper")?.Major,
-            LowestVersion(context, p, "AutoMapper.Extensions.Microsoft.DependencyInjection")?.Major switch
-            {
-                < 7 => 8,
-                7 => 9,
-                8 => 10,
-                var major => major,
-            },
-        }).Min();
+            VersionsOf(context, p, "AutoMapper").Select(v => v.Major).ToList(),
+            VersionsOf(context, p, "AutoMapper.Extensions.Microsoft.DependencyInjection").Select(v => FromRegistration(v.Major)).ToList(),
+        }).Where(v => v.Count > 0).ToList();
+        return asked.Count == 0 ? (null, null) : (asked.Max(v => v.Min()), asked.Max(v => v.Max()));
+    }
+
+    /// <summary>The dependency injection package ran one or two numbers behind until version 11.</summary>
+    private static int FromRegistration(int major) => major switch
+    {
+        < 7 => 8,
+        7 => 9,
+        8 => 10,
+        _ => major,
+    };
 }

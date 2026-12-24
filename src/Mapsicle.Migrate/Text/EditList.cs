@@ -38,7 +38,8 @@ internal sealed class EditList
         var endsLine = lineEnd == text.Length || text[lineEnd] is '\r' or '\n';
         if (!startsLine || !endsLine)
         {
-            Replace(start, startsLine ? lineEnd : end, "");
+            // In the middle of a line one of the two blanks around it goes too.
+            Replace(start, startsLine || (!endsLine && lineStart < start) ? lineEnd : end, "");
             return;
         }
         if (lineEnd < text.Length && text[lineEnd] == '\r')
