@@ -1,6 +1,6 @@
 {
   "suite": "AutoMapper.Extensions.EnumMapping 4.1.0, commit f4760a50e2fe5cc8fb8e7cdd1a06fe9fffd662a8; AutoMapper.Extensions.ExpressionMapping 8.0.0, commit b8b4900d4331d2bb42487484621b42649094fcc4; AutoMapper.Collection 11.0.0, commit eafbf005becf73f989e1b1c0d52e8699439f837c",
-  "generated": "2026-12-24T06:16:27Z",
+  "generated": "2026-12-24T10:59:05Z",
   "scored": "Compat",
   "targetFramework": "net10.0",
   "os": "Linux x86_64",
