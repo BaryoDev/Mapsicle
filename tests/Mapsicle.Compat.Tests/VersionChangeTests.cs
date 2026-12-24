@@ -98,6 +98,8 @@ public class VersionChangeTests
     {
         public string? Resolve(Place source, object destination, string? member, ResolutionContext context) => "resolved";
     }
+
+    [Fact]
     public void ADictionaryOfTheSameTypesHoldsTheValuesOfTheSource()
     {
         var mapper = Mapper(cfg => { cfg.CreateMap<Shelf, ShelfCopy>(); cfg.CreateMap<Inner, Inner>(); });
