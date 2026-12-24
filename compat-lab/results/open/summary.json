@@ -29,40 +29,42 @@
   },
   "headline": {
     "green": {
-      "moved": 94,
-      "passed": 94,
-      "passedAndNoticeWhenEveryMapThrows": 11,
-      "passedAndDoNotNotice": 17,
-      "passedAndNotCheckedYet": 66
+      "moved": 126,
+      "passed": 125,
+      "passedAndNoticeWhenEveryMapThrows": 20,
+      "passedAndDoNotNotice": 21,
+      "passedAndNotCheckedYet": 84
     },
     "partly green": {
-      "moved": 60,
-      "passed": 49,
+      "moved": 69,
+      "passed": 56,
       "passedAndNoticeWhenEveryMapThrows": 4,
-      "passedAndDoNotNotice": 13,
-      "passedAndNotCheckedYet": 32
+      "passedAndDoNotNotice": 15,
+      "passedAndNotCheckedYet": 37
     }
   },
   "move": {
     "green": {
-      "moved": 94,
-      "passed": 94,
-      "notTriedYet": 108
+      "moved": 126,
+      "passed": 125,
+      "failed": 1,
+      "notTriedYet": 76
     },
     "partly green": {
-      "moved": 60,
-      "passed": 49,
-      "failed": 11,
-      "notTriedYet": 66
+      "moved": 69,
+      "passed": 56,
+      "failed": 13,
+      "notTriedYet": 57
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1",
       "Mapsicle.Migrate.2.7.0-lab.2.nupkg sha256:52d5cb82a56f, package 2.7.0-lab.2",
-      "Mapsicle.Migrate.3.0.0-lab.10.nupkg sha256:7434cabe1c6f, package 3.0.0-lab.10"
+      "Mapsicle.Migrate.3.0.0-lab.10.nupkg sha256:7434cabe1c6f, package 3.0.0-lab.10",
+      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0e5a67383f96, package 3.0.0-lab.12"
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "move: refused part of it": 9,
+      "move: refused part of it": 12,
       "build: code does not compile": 2
     },
     "failures": [
@@ -131,33 +133,52 @@
         "before": "partly green",
         "reason": "move: refused part of it",
         "error": "backend/QLDT.Application/QLDT.Application.csproj: EPPlus 8.4.1 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 134 lines to change: backend/QLDT.API/Program.cs:5 `using OfficeOpenXml;`; backend/QLDT.API"
+      },
+      {
+        "repo": "pirocorp/Databases-Advanced---Entity-Framework",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "08. C# Auto Mapping Objects/Lab/Demo/Demo/Demo.csproj: it uses calls AutoMapper removed by version 9, which the drop-in does not have: Mapper.Initialize at 08. C# Auto Mapping Objects/Lab/Demo/Demo/Startup.cs:28; Mapper.Initialize at 08. C# Auto Mapping Objects/Lab/Demo/Demo/Startup.cs:41; Mapper.Ma"
+      },
+      {
+        "repo": "TonyCasey/cryptobot",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "CryptoBot.BackTester/CryptoBot.BackTester.csproj: AutoMapper comes from packages.config. Convert the project to PackageReference first, then run this again."
+      },
+      {
+        "repo": "javidgahramanov/SubscriptionManagement.Backend",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "Hosts/SubscriptionManagement.WebApi.Host/SubscriptionManagement.WebApi.Host.csproj: AutoMapper.Extensions.ExpressionMapping depends on it (AutoMapper.Extensions.ExpressionMapping -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Extensions.Expression"
       }
     ]
   },
   "sabotage": {
     "green": {
-      "moved": 28,
-      "failed": 11,
-      "passed": 17,
-      "notTriedYet": 174,
-      "testsNoticed": 11
+      "moved": 41,
+      "failed": 20,
+      "passed": 21,
+      "notTriedYet": 161,
+      "testsNoticed": 20
     },
     "partly green": {
-      "moved": 21,
-      "passed": 13,
-      "failed": 8,
-      "notTriedYet": 105,
+      "moved": 24,
+      "passed": 15,
+      "failed": 9,
+      "notTriedYet": 102,
       "testsNoticed": 4
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1-sabotage",
-      "Mapsicle.Migrate.2.7.0-lab.2.nupkg sha256:52d5cb82a56f, package 2.7.0-lab.2-sabotage"
+      "Mapsicle.Migrate.2.7.0-lab.2.nupkg sha256:52d5cb82a56f, package 2.7.0-lab.2-sabotage",
+      "Mapsicle.Migrate.3.0.0-lab.10.nupkg sha256:7434cabe1c6f, package 3.0.0-lab.10-sabotage"
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "test: tests that passed now fail": 15,
-      "build: code does not compile": 2,
-      "move: refused part of it": 2
+      "test: tests that passed now fail": 24,
+      "move: refused part of it": 3,
+      "build: code does not compile": 2
     },
     "failures": [
       {
@@ -273,6 +294,66 @@
         "before": "partly green",
         "reason": "move: refused part of it",
         "error": "src/FetchPosts/FetchPosts/FetchPosts.csproj: EPPlus 5.8.14 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 8 lines to change: src/FetchPosts/FetchPosts/CreationModule/PostsCreation.cs:4 `using OfficeOpe"
+      },
+      {
+        "repo": "nc-team-inertia/spreeview",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Spreeview/SpreeviewTests/SpreeviewTests.csproj::SpreeviewTests.ControllerTests.CommentControllerTests.GetCommentById_CallsServiceMethodOnce"
+      },
+      {
+        "repo": "mihamacovei/CleanArchitectureJT",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "src/Infrastructure/Infrastructure.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no longer needs it, so upgra"
+      },
+      {
+        "repo": "ktorsun/car-auctions",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionControllerTests.CreateAuction_FailedSave_Returns400BadRequest"
+      },
+      {
+        "repo": "kiqreis/recipe-book-app",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/UseCases.Test/UseCases.Test.csproj::UseCases.Test.RecipeManagement.Create.CreateRecipeTest.Error_Invalid_File"
+      },
+      {
+        "repo": "drm0011/CryptoAPI",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "CryptoAPI.TestProject/CryptoAPI.TestProject.csproj::CryptoAPI.TestProject.PortfolioRepositoryIntegrationTests.AddPortfolioItemAsync_AddsItem_WhenPortfolioExists"
+      },
+      {
+        "repo": "SantiagoPerezAgustin/Bichtec-Tienda-Virtual",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "BicTechBack/tests/IntegrationTests/BicTechBack.IntegrationTests.csproj::BicTechBack.IntegrationTests.Services.CarritoServiceIntegration.AddProductoToCarritoAsync_Exito_AgregaProducto"
+      },
+      {
+        "repo": "titancamp/travely",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "src/ServiceManager/Travely.ServiceManager.UnitTests/Travely.ServiceManager.UnitTests.csproj::Travely.ServiceManager.UnitTests.ActivityManagerTests.CreateActivity_NewActivityWithExistingType_ShouldCreateValidActivity"
+      },
+      {
+        "repo": "oleksandr-maksymikhin/Distributed_Information_Systems",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "BoxOfficeApi/BoxOffice.IntegrationTests/BoxOffice.IntegrationTests.csproj::BoxOffice.IntegrationTests.Movie.DeleteMovieTest.DeleteAsync_IfNoExceptionOccurred_DeleteEntityFromDb"
+      },
+      {
+        "repo": "kpi-anton-akh/data-in-cloud",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "DataInCloud.IntegrationTests/DataInCloud.IntegrationTests.csproj::DataInCloud.IntegrationTests.Car.DeleteAsyncTests.DeleteAsync_IfRecordExists_RemovesEntityFromDb"
+      },
+      {
+        "repo": "DjDecay21/TheFlights",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "LOT-Project_Tests/LOT-Project_Tests.csproj::LOT_Project_Tests.FlightServiceTests.Add_ValidFlight_FlightAdded"
       }
     ]
   }
