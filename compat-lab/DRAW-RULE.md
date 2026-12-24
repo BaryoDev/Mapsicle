@@ -70,4 +70,10 @@ under it.
 
 ## Changes to this rule
 
-None.
+- 24 December 2026, before the first batch was drawn. About 160,000 project files mention
+  AutoMapper, and reading all of them through GitHub's search limit would take many hours. The
+  keeper splits the whole range into about 600 file size slices, puts the slices in random order,
+  and reads each one it reaches to its end until the frame is large enough. So the frame is a random
+  sample of the eligible projects GitHub's search can see, not all of them.
+- The queries and counts are published with the final result rather than before it, because the
+  queries plus the open list would let someone work out most of the sealed list.
