@@ -77,6 +77,11 @@ public abstract class TypeMapConfiguration(MemberList memberList, TypePair types
     public IPropertyMapConfiguration GetDestinationMemberConfiguration(MemberInfo destinationMember) =>
         MemberConfigurations.Find(configuration => configuration.DestinationMember == destinationMember);
 
+    // By name, because the lambda in ForMember names the member where it was first declared. The one a
+    // class overrides it with looked like another member, and ForAllOtherMembers ignored it.
+    private protected MemberInfo[] NotConfigured(IEnumerable<MemberInfo> members) =>
+        members.Where(member => !MemberConfigurations.Exists(configuration => configuration.DestinationMember?.Name == member.Name)).ToArray();
+
     protected abstract void IgnoreDestinationMember(MemberInfo property, bool ignorePaths = true);
 
     protected void ReverseMapCore(TypeMapConfiguration reverseMap)

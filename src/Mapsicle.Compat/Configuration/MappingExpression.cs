@@ -40,7 +40,7 @@ public sealed class MappingExpression(MemberList memberList, TypePair types) : M
 
     public void ForAllOtherMembers(Action<IMemberConfigurationExpression> memberOptions) => TypeMapActions.Add(typeMap =>
     {
-        foreach (var member in typeMap.DestinationSetters.Where(member => GetDestinationMemberConfiguration(member) == null).ToArray())
+        foreach (var member in NotConfigured(typeMap.DestinationSetters))
         {
             ForMember(member, memberOptions);
         }
@@ -87,7 +87,7 @@ public class MappingExpression<TSource, TDestination> : MappingExpressionBase<TS
 
     public void ForAllOtherMembers(Action<IMemberConfigurationExpression<TSource, TDestination, object>> memberOptions) => TypeMapActions.Add(typeMap =>
     {
-        foreach (var member in typeMap.DestinationSetters.Where(member => GetDestinationMemberConfiguration(member) == null).ToArray())
+        foreach (var member in NotConfigured(typeMap.DestinationSetters))
         {
             ForDestinationMember(member, memberOptions);
         }

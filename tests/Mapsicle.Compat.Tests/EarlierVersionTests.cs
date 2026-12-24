@@ -69,6 +69,41 @@ public class EarlierVersionTests
         configuration.AssertConfigurationIsValid();
     }
 
+    /// <summary>
+    /// Members are compared by name, as versions 9 and 10 did. A lambda names the member where it was
+    /// first declared, so one configured on a class that overrides it was ignored as well, and its
+    /// value was lost without an error.
+    /// </summary>
+    [Fact]
+    public void ForAllOtherMembersLeavesOnesDeclaredElsewhere()
+    {
+        var overridden = Bare<Overriding>(map => map.ForMember(d => d.Name, o => o.MapFrom(s => s.Name)));
+        var hidden = Bare<Hiding>(map => map.ForMember(d => ((Named)d).Name, o => o.MapFrom(s => s.Name)));
+        var fromInterface = Bare<Implementing>(ByInterface);
+        var path = Bare<Holding>(map => map.ForPath(d => d.Inner!.Name, o => o.MapFrom(s => s.Name)));
+
+        Assert.Equal(("name", 0), (overridden.Name, overridden.Id));
+        Assert.Equal(("name", 0), (hidden.Name, hidden.Id));
+        Assert.Equal(("name", 0), (fromInterface.Name, fromInterface.Id));
+        Assert.Equal(("name", "name", 0), (path.Inner!.Name, path.Name, path.Id));
+
+        static T Bare<T>(Action<IMappingExpression<Source, T>> configure) => new MapperConfiguration(cfg =>
+        {
+            var map = cfg.CreateMap<Source, T>();
+            configure(map);
+            map.ForAllOtherMembers(o => o.Ignore());
+        }).CreateMapper().Map<T>(new Source { Id = 4 });
+
+        static void ByInterface<T>(IMappingExpression<Source, T> map) where T : INamed => map.ForMember(d => d.Name, o => o.MapFrom(s => s.Name));
+    }
+
+    public interface INamed { string? Name { get; set; } }
+    public class Named { public virtual string? Name { get; set; } }
+    public class Overriding : Named { public int Id { get; set; } public override string? Name { get; set; } }
+    public class Hiding : Named { public int Id { get; set; } public new string? Name { get; set; } }
+    public class Implementing : INamed { public int Id { get; set; } public string? Name { get; set; } }
+    public class Holding { public int Id { get; set; } public string? Name { get; set; } public Named? Inner { get; set; } }
+
     [Fact]
     public void ForAllMapsAndForAllPropertyMapsNeedNoInternal()
     {
