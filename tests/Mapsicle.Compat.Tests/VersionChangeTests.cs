@@ -1,4 +1,5 @@
 using AutoMapper;
+using AutoMapper.Internal;
 using AutoMapper.QueryableExtensions;
 using Xunit;
 
@@ -140,6 +141,26 @@ public class VersionChangeTests
         Assert.All(errors, error => Assert.IsType<AutoMapperConfigurationException>(error));
         Assert.Throws<AutoMapperConfigurationException>(new MapperConfiguration(cfg => cfg.CreateMap<Person, HolderDto>()).AssertConfigurationIsValid);
     }
+
+    [Fact]
+    public void APathInMapFromHasNoSourceMember()
+    {
+        var configuration = new MapperConfiguration(cfg =>
+        {
+            cfg.CreateMap<Path, PathDto>()
+                .ForMember(d => d.Total, o => o.MapFrom(s => s.Nested!.X))
+                .ForMember(d => d.Other, o => o.MapFrom(s => s.Total));
+        });
+        var members = configuration.Internal().FindTypeMapFor<Path, PathDto>().PropertyMaps.ToDictionary(m => m.DestinationName, m => m.SourceMember?.Name);
+        Assert.Null(members["Total"]);
+        Assert.Equal("Total", members["Other"]);
+        var mapped = configuration.CreateMapper().Map<PathDto>(new Path { Total = 1, Nested = new Inner { X = 2 } });
+        Assert.Equal((2, 1), (mapped.Total, mapped.Other));
+    }
+
+    public class Path { public int Total { get; set; } public Inner? Nested { get; set; } }
+
+    public class PathDto { public int Total { get; set; } public int Other { get; set; } }
 
     [Fact]
     public void AStringIsMappedToAnArrayOnlyWithAMapOfItsOwn()

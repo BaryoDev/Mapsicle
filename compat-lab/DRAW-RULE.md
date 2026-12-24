@@ -86,3 +86,8 @@ under it.
      and the project is **partly green** at best. When it is the only one, the project is not usable.
   3. A project that restores more packages while it builds, as Azure Functions projects do, is
      **not usable**. The build has no network, and the read-only package mirror stays off for it.
+- 24 December 2026, after the final run of `e540896` and before the next sealed run. 300 sealed projects
+  were never opened. They are the sealed group for a later version, under the same rules, until they run
+  out. A project whose commit is also in the open list, or in the part of the sealed list that was
+  opened, is left out and counted, because the builders may have seen it under another name. The first
+  draw removed duplicates by name only.
