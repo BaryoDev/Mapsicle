@@ -29,32 +29,32 @@
   },
   "headline": {
     "green": {
-      "moved": 126,
-      "passed": 125,
-      "passedAndNoticeWhenEveryMapThrows": 20,
-      "passedAndDoNotNotice": 21,
+      "moved": 149,
+      "passed": 147,
+      "passedAndNoticeWhenEveryMapThrows": 28,
+      "passedAndDoNotNotice": 35,
       "passedAndNotCheckedYet": 84
     },
     "partly green": {
-      "moved": 69,
-      "passed": 56,
-      "passedAndNoticeWhenEveryMapThrows": 4,
-      "passedAndDoNotNotice": 15,
-      "passedAndNotCheckedYet": 37
+      "moved": 87,
+      "passed": 72,
+      "passedAndNoticeWhenEveryMapThrows": 10,
+      "passedAndDoNotNotice": 23,
+      "passedAndNotCheckedYet": 39
     }
   },
   "move": {
     "green": {
-      "moved": 126,
-      "passed": 125,
-      "failed": 1,
-      "notTriedYet": 76
+      "moved": 149,
+      "passed": 147,
+      "failed": 2,
+      "notTriedYet": 53
     },
     "partly green": {
-      "moved": 69,
-      "passed": 56,
-      "failed": 13,
-      "notTriedYet": 57
+      "moved": 87,
+      "passed": 72,
+      "failed": 15,
+      "notTriedYet": 39
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1",
@@ -64,8 +64,9 @@
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "move: refused part of it": 12,
-      "build: code does not compile": 2
+      "move: refused part of it": 14,
+      "build: code does not compile": 2,
+      "move: AutoMapper is still a dependency": 1
     },
     "failures": [
       {
@@ -151,23 +152,41 @@
         "before": "green",
         "reason": "move: refused part of it",
         "error": "Hosts/SubscriptionManagement.WebApi.Host/SubscriptionManagement.WebApi.Host.csproj: AutoMapper.Extensions.ExpressionMapping depends on it (AutoMapper.Extensions.ExpressionMapping -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Extensions.Expression"
+      },
+      {
+        "repo": "mt0211/PetFriends_Backend",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "AdminReport/AdminReport.csproj: EPPlus 7.7.0 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 135 lines to change: AdminReport/Services/AdminReportService.cs:228 `using (var package = new OfficeOpenXml.E"
+      },
+      {
+        "repo": "SandeepKumarN/Celsior-Training",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "11oct24/ExcelApp/ExcelApp/ExcelApp.csproj: EPPlus 7.4.0 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 11 lines to change: 11oct24/ExcelApp/ExcelApp/Program.cs:1 `using OfficeOpenXml;`; 11oct24/ExcelAp"
+      },
+      {
+        "repo": "2236721325/Learning",
+        "before": "green",
+        "reason": "move: AutoMapper is still a dependency",
+        "error": "11.0.1"
       }
     ]
   },
   "sabotage": {
     "green": {
-      "moved": 41,
-      "failed": 20,
-      "passed": 21,
-      "notTriedYet": 161,
-      "testsNoticed": 20
+      "moved": 63,
+      "failed": 28,
+      "passed": 35,
+      "notTriedYet": 139,
+      "testsNoticed": 28
     },
     "partly green": {
-      "moved": 24,
-      "passed": 15,
-      "failed": 9,
-      "notTriedYet": 102,
-      "testsNoticed": 4
+      "moved": 41,
+      "passed": 23,
+      "failed": 18,
+      "notTriedYet": 85,
+      "testsNoticed": 10
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1-sabotage",
@@ -176,8 +195,8 @@
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "test: tests that passed now fail": 24,
-      "move: refused part of it": 3,
+      "test: tests that passed now fail": 38,
+      "move: refused part of it": 6,
       "build: code does not compile": 2
     },
     "failures": [
@@ -354,6 +373,108 @@
         "before": "green",
         "reason": "test: tests that passed now fail",
         "error": "LOT-Project_Tests/LOT-Project_Tests.csproj::LOT_Project_Tests.FlightServiceTests.Add_ValidFlight_FlightAdded"
+      },
+      {
+        "repo": "dotneteeer/Diary",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "Diary.Tests/Diary.Tests.csproj::Diary.Tests.UnitTests.ReportServiceTest.CreateReport_ShouldBe_NewReport"
+      },
+      {
+        "repo": "DevsFiap/Fase1",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "test/TechChallengeFase01.Tests/TechChallengeFase01.Tests.csproj::TechChallengeFase01.Tests.Mappings.DtoToEntityMapTests.Mapear AtualizarContatoDto para Contato com sucesso"
+      },
+      {
+        "repo": "m4kolvia/BoxTicketApi",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "BoxTicketApi.Test/BoxTicketApi.Test.csproj::BoxTicketApi.Test.BLL.Tests.AutoMapperProfileTests.Map_GenreRequest_To_Genre"
+      },
+      {
+        "repo": "NikitaIvakh/PineappleSite",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "Services/Coupon/Coupon.Test/Coupon.Test.csproj::Coupon.Test.Queries.GetCouponByCodeRequestHandlerTest.GtCouponByCodeRequestHandler_Success"
+      },
+      {
+        "repo": "PaulStSmith/DeviceDB",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "DevicesAPI.Tests/DevicesAPI.Tests.csproj::DevicesAPI.Tests.DeviceMappingProfileTests.Should_Map_CreateDeviceDto_To_Device"
+      },
+      {
+        "repo": "benaduo/Bookstore",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "API/Tests/Bookstore.Tests/Bookstore.Tests.csproj::Bookstore.Tests.LogicsTest.BookLogicsTest.Handle_ValidBookId_ReturnsBookResponse"
+      },
+      {
+        "repo": "pyjcg-sys/BJCX",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/BJCX.Tests/BJCX.Tests.csproj::BJCX.Tests.LeaveWorkflowTests.\u5f85\u529e\u5217\u8868_\u6309\u5f53\u524d\u7528\u6237\u8fc7\u6ee4"
+      },
+      {
+        "repo": "emi-pereyra17/BICTECH-Tienda-Virtual",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "BicTechBack/tests/IntegrationTests/BicTechBack.IntegrationTests.csproj::BicTechBack.IntegrationTests.Services.CarritoServiceIntegration.AddProductoToCarritoAsync_Exito_AgregaProducto"
+      },
+      {
+        "repo": "AbuDawood/RepositoryBasedCleanArchitecture",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "src/Infrastructure/Infrastructure.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no longer needs it, so upgra"
+      },
+      {
+        "repo": "BSVN/Commons",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "Test/BSN.Commons.AutoMapper.Tests/BSN.Commons.AutoMapper.Tests.csproj::BSN.Commons.AutoMapper.Tests.CommonMapperProfileTests.CustomProfileConverter_ConvertsCorrectly"
+      },
+      {
+        "repo": "Sziszka90/RoomBooking",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "RoomBooking.Testing/RoomBooking.Testing.csproj::RoomBooking.Testing.Services.BookingsServiceTests.CreateAsync_WithValidData_ShouldCreateBooking"
+      },
+      {
+        "repo": "ChienDainn/MoviesAPI",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Angular 19 - .NET 9/Module 10 - Testing in Angular/End/MoviesAPI/MoviesAPITests/MoviesAPITests.csproj::MoviesAPITests.Controllers.GenresControllerTests.Get_ReturnsAllOfTheGenres"
+      },
+      {
+        "repo": "huseyinafsin/ApartmentManagmentSystem",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "ApartmentManagmentTest/ApartmentManagmentTest.csproj::ApartmentManagmentTest.TenantServiceTest.TenantDelete_ReturnsSuccessTest"
+      },
+      {
+        "repo": "gavilanch/Angular-y-ASP.NET-Core",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Angular 19 - .NET 9/Modulo 9 - Pruebas en .NET/Fin/PeliculasAPI/PeliculasAPIPruebas/PeliculasAPIPruebas.csproj::PeliculasAPIPruebas.Controllers.GenerosControllerPruebas.Get_DebeDevolver404_CuandoGeneroConIdNoExiste"
+      },
+      {
+        "repo": "KevenMateus/e-Auditoria",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "e-Auditoria-Api/tests/EAuditoria.Tests/EAuditoria.Tests.csproj::EAuditoria.Tests.Services.EmpresaServiceTests.Atualizar_ComEmpresaExistente_DeveAtualizarERetornar"
+      },
+      {
+        "repo": "laball/demo",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "AutoMapperDemo/AutoMapperDemo.csproj: AutoMapper comes from packages.config. Convert the project to PackageReference first, then run this again."
+      },
+      {
+        "repo": "luke-h1/ees-pnpm-infra",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "src/GovUk.Education.ExploreEducationStatistics.Admin/GovUk.Education.ExploreEducationStatistics.Admin.csproj: IdentityServer4.EntityFramework.Storage depends on it (IdentityServer4.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Replace or remove Identi"
       }
     ]
   }
