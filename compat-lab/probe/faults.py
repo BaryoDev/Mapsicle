@@ -217,6 +217,11 @@ def noticed(plan, own, again, fourteen, ours):
             yield index, number, next(maps)
 
 
+def shows(item, quiet):
+    """Whether a map differs, and not just as it does with no fault on, which it can where there is no 14 to settle it."""
+    return item["verdict"] in (compare.OURS, compare.UNEXPLAINED) and [item.get(k) for k in ("verdict", "cases", "kinds")] != [quiet.get(k) for k in ("verdict", "cases", "kinds")]
+
+
 def one_project(runner, kept, feed, name, repo):
     with open(os.path.join(kept.root, name)) as source:
         lanes = json.load(source)["lanes"]
@@ -230,6 +235,7 @@ def count(runner, kept, feed, lanes, repo):
     total = 0
     for plan, own, again, fourteen, moved in subjects(runner, lanes):
         refused = failing_projections(own)
+        quiet = {}
         survey = runner.run(moved, plan, {"PROBE_FAULT": SURVEY})[0]
         for fault, record in found.items():
             if fault != OFF and fault not in survey.faults:
@@ -237,7 +243,9 @@ def count(runner, kept, feed, lanes, repo):
             ours = runner.run(moved, plan, {"PROBE_FAULT": fault})[0]
             for index, number, item in noticed(plan, own, again, fourteen, ours):
                 total += fault == OFF
-                differs = item["verdict"] in (compare.OURS, compare.UNEXPLAINED)
+                differs = shows(item, quiet.get((index, number), {}))
+                if fault == OFF:
+                    quiet[index, number] = item
                 silent = item.get("alwaysThrew") or (fault == PROJECTION and (index, number) in refused)
                 label = "%s | %s%s" % (repo, item["map"], " | " + SILENT if silent else "")
                 if item["map"] in ours.altered.get(index, ()):
@@ -258,6 +266,8 @@ def main():
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--only")
     arguments = parser.parse_args()
+    # Now, because HEAD can be another commit when the run ends.
+    arguments.commit = subprocess.run(["git", "rev-parse", "--short", arguments.commit], cwd=REPO, check=True, capture_output=True, text=True).stdout.strip()
     shared = probe.lab.Shared()
     kept = Kept(paths.scratch("probe-kept"))
     lock = threading.Lock()
@@ -294,8 +304,7 @@ def main():
 
 
 def report(arguments, done, failed):
-    commit = subprocess.run(["git", "rev-parse", "--short", arguments.commit], cwd=REPO, check=True, capture_output=True, text=True).stdout.strip()
-    summary = {"dropIn": commit, "projects": len(done), "maps": sum(r["maps"] for r in done), "projectsThatFailed": failed,
+    summary = {"dropIn": arguments.commit, "projects": len(done), "maps": sum(r["maps"] for r in done), "projectsThatFailed": failed,
                "differencesWithNoFaultOn": [a for r in done for a in r["faults"][OFF]["falseAlarms"]], "faults": {}}
     print("\n%d projects, %d maps\n%-60s %8s %8s %11s %10s %10s" % (summary["projects"], summary["maps"], "fault", "exposed", "noticed", "never works", "projects", "elsewhere"))
     for fault in (OFF, *FAULTS):

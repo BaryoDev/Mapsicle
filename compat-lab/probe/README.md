@@ -20,6 +20,7 @@ compat-lab/pack.sh /tmp/feed 3.0.0-lab.1                                        
 python3 compat-lab/probe/tests/test_compare.py
 python3 compat-lab/probe/tests/test_kept_moves.py
 python3 compat-lab/probe/tests/test_mover.py
+python3 compat-lab/probe/tests/test_faults.py
 python3 compat-lab/probe/tests/test_probe.py /tmp/feed 3.0.0-lab.1                       # proves the probe, 8 to 16 minutes
 python3 compat-lab/probe/probe.py run --feed /tmp/feed --package-version 3.0.0-lab.1     # carries on where it stopped
 python3 compat-lab/probe/probe.py run --feed /tmp/feed --package-version 3.0.0-lab.1 --apps
@@ -58,6 +59,11 @@ python3 probe.py merge --results open-apps part-0-apps part-450-apps part-900-ap
 python3 probe.py summary
 python3 probe.py summary --results open-apps
 ```
+
+`again` compares the kept builds once more, with another drop-in or a newer probe. A kept build still needs the
+packages in the shared folder. When one is gone the build cannot start, and the project's line begins with how
+many maps are missing. Set its record in `probe-kept` aside then, take its line out of the results, and use `run`.
+Start one `probe.py` at a time, because each builds the runner into the same folder.
 
 `merge` keeps the first answer for a project probed twice, and stops with an error when the answers differ.
 
@@ -117,5 +123,7 @@ changed rule gives the same result, as when a dropped member would have been fal
   source text that derive from `Profile`, to compare with the number found.
 - A member that the project's own code reads from a fixed set of words, such as `"in-use"`, gets other words
   here, so only what that code does with an unknown word is seen.
+- A read-only collection over a private list stays empty, so a list, null or nested map that goes wrong only
+  behind one is not seen. That was the reason for about 45 of 148 missed faults that were looked at.
 - A map whose control throws for every source but null proves little, so those are counted apart.
 - A configuration made with `new MapperConfigurationExpression()` inside other code is not found.

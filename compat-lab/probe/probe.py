@@ -310,8 +310,23 @@ def last_line(part):
 
 def problem(result, text):
     lines = [line.strip() for line in text.splitlines() if line.strip()]
-    best = next((line for line in lines if re.search(r"Unhandled exception|error|overflow", line, re.I)), lines[0] if lines else "")
+    at = next((n for n, line in enumerate(lines) if re.search(r"Unhandled exception|error|overflow", line, re.I)), 0)
+    # dotnet writes only "Error:" on the first line when a package is gone, and which one on the next.
+    best = " ".join(lines[at:at + 4]) if lines and lines[at].endswith(":") else "".join(lines[at:at + 1])
     return ("%s exit code %s: %s" % (result.killed, result.exit, best)).strip()[:300]
+
+
+def say_what_is_lost(result, before):
+    """A kept build that cannot start any more takes its maps out of the totals, which has to be seen."""
+    found, earlier = result["maps"].get("found", 0), None
+    if before and "found" in before["maps"]:
+        earlier = max(before["maps"]["found"], before.get("foundBefore", 0))
+    if earlier is None:
+        if any(": not looked at: " in p for p in result["problems"]):
+            result["problems"].insert(0, "a kept build cannot start, so maps may be missing, set it aside and use run")
+    elif found < earlier:
+        result["foundBefore"] = earlier
+        result["problems"].insert(0, "%d of the %d maps found before are missing, set the kept build aside and use run" % (earlier - found, earlier))
 
 
 def probe(runner, record, stored):
@@ -399,6 +414,10 @@ class Output:
         self.projects = lab.Results(folder_of(name), "projects")
         self.maps = lab.Results(folder_of(name), "maps")
         self.lock = threading.Lock()
+
+    def before(self, repo):
+        with self.lock:
+            return next((r for r in self.projects.load() if r["repo"] == repo), None)
 
     def replace(self, result, maps):
         with self.lock:
@@ -530,6 +549,7 @@ def one(shared, kept, runner, output, mover, record, arguments):
     shared.enter()
     try:
         stored = kept.load(name_of(record, arguments))
+        was_kept = stored is not None
         if stored is None:
             stored = build_all(shared, kept, record, mover)
             kept.save(name_of(record, arguments), stored)
@@ -547,6 +567,8 @@ def one(shared, kept, runner, output, mover, record, arguments):
             kept.save(name_of(record, arguments), stored)
             result, maps = probe(runner, record, {**stored, "lanes": {**lanes, FOURTEEN: stored["lanes"][FOURTEEN]}})
         result["fourteenDidNotBuild"] = stored.get("fourteenDidNotBuild", [])
+        if was_kept:
+            say_what_is_lost(result, output.before(record["repo"]))
     except Exception as error:
         traceback.print_exc()
         result, maps = {"index": record["index"], "repo": record["repo"], "sha": record["sha"], "before": record["status"],
