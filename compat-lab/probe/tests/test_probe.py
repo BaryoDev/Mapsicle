@@ -131,6 +131,9 @@ class ProbeTests(unittest.TestCase):
         tables = next(m for m in self.maps if m["map"] == "App.Cart -> App.Tables")
         self.assertEqual((compare.IDENTICAL, None, None), (tables["verdict"], tables.get("reasons"), tables.get("casesWithChangingValues")), tables)
 
+    def test_an_object_that_throws_when_asked_for_its_text_does_not_end_the_run(self):
+        self.assertEqual(compare.IDENTICAL, self.verdicts(self.maps)["Cart -> Tables"])
+
     def test_a_map_that_ends_the_process_is_reported_and_the_run_goes_on(self):
         fatal = next(m for m in self.maps if m["map"] == "App.Fatal -> App.Marked")
         self.assertTrue(any("ends the process" in r for r in fatal["reasons"]), fatal)

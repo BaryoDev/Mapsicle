@@ -54,6 +54,8 @@ namespace App
     {
         readonly ConcurrentDictionary<string, int> _words = new(Enumerable.Range(0, 20).ToDictionary(n => "word " + n));
         readonly ConcurrentDictionary<object, int> _objects = new(Enumerable.Range(0, 20).ToDictionary(n => (object)new City { Name = "city " + n }));
+        // Made without its constructor, as an unusual map can leave one, it throws when it is asked for its text.
+        readonly System.Net.IPEndPoint _halfMade = (System.Net.IPEndPoint)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(System.Net.IPEndPoint));
     }
 
     public static class Unseen

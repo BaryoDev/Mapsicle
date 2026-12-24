@@ -65,9 +65,16 @@ sealed class Dump
         if (value is Hashtable || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(System.Collections.Concurrent.ConcurrentDictionary<,>))) { Table((IDictionary)value, name, path, depth); return; }
         if (value is IEnumerable many) { Line(path, name); Items(many, path, depth); if (Filler.IsSystem(type) || type.IsArray) return; }
         else if (type.Assembly.IsDynamic) { Line(path, name); Properties(value, type, path, depth); return; }
-        else if (Filler.IsSystem(type) && !IsPlain(type)) { Line(path, name + " " + Names.Clean(value.ToString())); return; }
+        else if (Filler.IsSystem(type) && !IsPlain(type)) { Line(path, name + " " + OwnText(value)); return; }
         else Line(path, name);
         Fields(value, type, path, depth);
+    }
+
+    /// <summary>What an object says of itself. One that was made without its constructor can throw instead.</summary>
+    static string OwnText(object value)
+    {
+        try { return Names.Clean(value.ToString()); }
+        catch (Exception error) { return "whose text throws " + Names.Short(error); }
     }
 
     static bool IsPlain(Type type) => type.FullName.StartsWith("System.Tuple", StringComparison.Ordinal) || type.FullName.StartsWith("System.ValueTuple", StringComparison.Ordinal)
