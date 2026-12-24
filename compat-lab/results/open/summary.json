@@ -37,49 +37,49 @@
     "positionsNotTriedBefore": 0,
     "green": {
       "projects": 350,
-      "moved": 333,
-      "passed": 319,
+      "moved": 350,
+      "passed": 335,
       "passedAndNoticeWhenEveryMapThrows": 80,
       "passedAndDoNotNotice": 89,
-      "passedAndNotCheckedYet": 150
+      "passedAndNotCheckedYet": 166
     },
     "partly green": {
       "projects": 220,
-      "moved": 213,
-      "passed": 183,
+      "moved": 220,
+      "passed": 189,
       "passedAndNoticeWhenEveryMapThrows": 31,
       "passedAndDoNotNotice": 57,
-      "passedAndNotCheckedYet": 95
+      "passedAndNotCheckedYet": 101
     },
     "extra green": {
       "projects": 184,
-      "moved": 136,
-      "passed": 128,
+      "moved": 169,
+      "passed": 160,
       "passedAndNoticeWhenEveryMapThrows": 0,
       "passedAndDoNotNotice": 0,
-      "passedAndNotCheckedYet": 128
+      "passedAndNotCheckedYet": 160
     },
     "extra partly green": {
       "projects": 121,
-      "moved": 92,
-      "passed": 79,
+      "moved": 114,
+      "passed": 98,
       "passedAndNoticeWhenEveryMapThrows": 0,
       "passedAndDoNotNotice": 0,
-      "passedAndNotCheckedYet": 79
+      "passedAndNotCheckedYet": 98
     }
   },
   "move": {
     "green": {
-      "moved": 469,
-      "passed": 447,
-      "failed": 22,
-      "notTriedYet": 65
+      "moved": 519,
+      "passed": 495,
+      "failed": 24,
+      "notTriedYet": 15
     },
     "partly green": {
-      "moved": 305,
-      "passed": 262,
-      "failed": 43,
-      "notTriedYet": 36
+      "moved": 334,
+      "passed": 287,
+      "failed": 47,
+      "notTriedYet": 7
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1",
@@ -94,7 +94,7 @@
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "move: refused part of it": 54,
+      "move: refused part of it": 60,
       "test: tests that passed now fail": 4,
       "move: AutoMapper is still a dependency": 4,
       "build: code does not compile": 3
@@ -237,6 +237,18 @@
         "before": "green",
         "reason": "move: refused part of it",
         "error": "src/SFA.DAS.Payments.FundingSource.Application/SFA.DAS.Payments.FundingSource.Application.csproj: SFA.DAS.Payments.Application depends on it (SFA.DAS.Payments.Application -> AutoMapper), so the old package would come back beside the new one. Replace or remove SFA.DAS.Payments.Application first."
+      },
+      {
+        "repo": "hiennt200210/employee-management",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "backend/MISA.AspNetCore.Application/MISA.AspNetCore.Application.csproj: EPPlus 6.2.10 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 28 lines to change: backend/MISA.AspNetCore.Application/Services/Emp"
+      },
+      {
+        "repo": "Nikotastic/Employee-Management-System",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "EmployeeManagementSystem.Infrastructure/EmployeeManagementSystem.Infrastructure.csproj: EPPlus 5.2.5 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 16 lines to change: EmployeeManagementSystem.Infrastr"
       },
       {
         "repo": "pirocorp/Databases-Advanced---Entity-Framework",
@@ -387,6 +399,24 @@
         "error": "ERP-BlazorApp/ERP-LecturersMangement/ERP-LecturersMangement.csproj: EPPlus 7.2.0 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 1 line to change: ERP-BlazorApp/ERP-LecturersMangement/LecturersComponent"
       },
       {
+        "repo": "Leeyaoi/InnoViber",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "InnoViber.BLL/InnoViber.BLL.csproj: AutoMapper.Extensions.ExpressionMapping depends on it (AutoMapper.Extensions.ExpressionMapping -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Extensions.ExpressionMapping first."
+      },
+      {
+        "repo": "Neosoft-Private-Limited/rest-dot-net-core-6",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "src/API/GloboTicket.TicketManagement.Api/GloboTicket.TicketManagement.Api.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so the old package would come back beside the new one. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
+      },
+      {
+        "repo": "uiters/book-management",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "book-management-be/book-management-identity/book-management-identity.csproj: Duende.IdentityServer.EntityFramework depends on it (Duende.IdentityServer.EntityFramework -> Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Duende.Ident"
+      },
+      {
         "repo": "awancilik/mvctest",
         "before": "partly green",
         "reason": "move: refused part of it",
@@ -493,6 +523,12 @@
         "before": "green",
         "reason": "move: refused part of it",
         "error": "ERP-BlazorApp/ERP-LecturersMangement/ERP-LecturersMangement.csproj: EPPlus 7.1.3 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 2 lines to change: ERP-BlazorApp/ERP-LecturersMangement/LecturersComponen"
+      },
+      {
+        "repo": "MihailMakarenko/Shop_BY",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "ProductMicroService/ProductService/ProductService.csproj: SyrianBallaS.AutoMapper.Extensions.Microsoft.DependencyInjection.Signed depends on it (SyrianBallaS.AutoMapper.Extensions.Microsoft.DependencyInjection.Signed -> AutoMapper), so the old package would come back beside the new one. Replace or r"
       }
     ]
   },
