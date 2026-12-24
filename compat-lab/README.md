@@ -1,0 +1,106 @@
+# compat-lab
+
+Takes a list of public projects, runs each project's own tests twice as they are, applies the migration
+command, and runs them again. How projects are chosen and what counts as passing is in `DRAW-RULE.md`.
+
+## Set up a machine
+
+Ubuntu 24.04, x86-64, root. Everything else is installed by the script, which ends by proving that the
+sandbox holds on this machine. Do not run projects on a machine where it fails.
+
+```bash
+sudo compat-lab/setup.sh
+```
+
+## Run
+
+```bash
+# 1. Before the move. Carries on where it stopped. Two workers suit 4 cores.
+python3 compat-lab/run.py baseline --list compat-lab/open/candidates.json --workers 2 --stop-at-green 350
+
+# 2. Pack the command and the drop-in into one folder.
+dotnet pack src/Mapsicle.Migrate -c Release -o /tmp/feed
+dotnet pack src/<drop-in> -c Release -o /tmp/feed
+
+# 3. After the move.
+python3 compat-lab/run.py move --tool /tmp/feed/Mapsicle.Migrate.<v>.nupkg --feed /tmp/feed --package-version <v>
+
+# 4. Counts and every failure, in results/open/summary.json.
+python3 compat-lab/run.py summary
+```
+
+`--results <folder>` puts results elsewhere, which is how the sealed list is run: give `--list` and
+`--results` folders outside the repository, and `summary --totals-only` prints counts that name no project
+and no error. `--label <name>` keeps the results of one version of the command apart from another's.
+`baseline --retry <regex>` forgets unusable projects whose reason matches and tries them again.
+
+Raw logs, clones and packages are kept in `/var/tmp/compat-lab` (`COMPAT_LAB_SCRATCH` changes that). The
+sandbox account must be able to walk to it, so it cannot be under a private folder such as `/root`.
+
+## Results
+
+`results/open/baseline.jsonl` has one JSON object per project: status, reason, SDK, configuration, test
+counts, seconds per step, and disk used. `results/open/tests/` has the exact names of the tests that passed
+in both runs. `move.jsonl` has one object per moved project. Nothing is left out: a project that failed in
+any way has a line saying where and why.
+
+| Status | Meaning |
+| :-- | :-- |
+| green | Built, at least one test passes, none fails, both runs agree, AutoMapper is in a test project that ran |
+| partly green | The same, but some tests fail, or one of several test projects hung or crashed |
+| not usable | Everything else, with the reason |
+
+A test project that does not build while others do is listed under `testProjectsNotBuilt`.
+
+## What the lab changes, and what it does not
+
+No file of a project is edited except by the migration command. These settings are the same before and after:
+
+- The SDK is 8 when the project targets nothing newer, and 10 otherwise. If the project does not build
+  with 8, 10 is tried. A pinned SDK that is not installed is replaced by mounting another `global.json`
+  over the project's. The one that built it is used after the move too.
+- net6.0, net7.0 and net9.0 tests run on their own runtime, unpacked from Microsoft's packages on nuget.org.
+  netcoreapp3.1 and net5.0 cannot use Ubuntu 24.04's OpenSSL, so they roll forward to 6.0.
+- `nuget.config` is replaced the same way, so nuget.org is the only feed. Package folders inside the
+  repository are kept. A project that needs a private feed is not usable.
+- Warnings do not fail the build, the package audit is off, and lock files are not enforced. The full list
+  is `SETTINGS` in `lablib/project.py`.
+- A test project with several target frameworks is run on its newest one.
+- When a debug build only fails because it calls npm, a release build is tried.
+- Symbolic links in a repository are checked out as plain files.
+
+Some test names contain a generated value and differ on each run. Those tests are compared by how many
+cases of the method passed.
+
+## The sandbox
+
+Building a project runs its code, and so does restoring it. All of it, and the migration command, runs in
+bubblewrap under an account that owns nothing, with no network, a cleared environment, and a file system
+that holds `/usr`, the SDKs and the project's own folder. Restore can also reach `lablib/mirror.py`, over a
+unix socket. It answers reads of nuget.org packages and nothing else. Memory, processes, file size, disk
+and time are limited, and everything is killed at the end.
+
+A system call filter (`lablib/seccomp.py`) closes what namespaces leave open. The one that mattered here:
+a network namespace does not cover vsock, so a project could have opened a socket to the hypervisor.
+
+Cloning runs outside, with git only, hooks off, https only and no code from the project.
+
+```bash
+python3 compat-lab/tests/test_sandbox.py    # breaking out fails, and the same attempts work outside
+python3 compat-lab/tests/test_pipeline.py   # bad moves are reported as bad, a no-op move passes
+python3 compat-lab/tests/test_verdict.py    # reading and comparing test results
+```
+
+## Controls
+
+A move that changes nothing must leave every project passing. A failure here is the lab's fault:
+
+```bash
+python3 compat-lab/run.py move --control --label noop --mover-dir compat-lab/tests/noop-mover \
+    --mover "/usr/bin/python3.12 -I /mover/mover.py {path} {report}"
+```
+
+A passing project says little if its tests never map anything. `--sabotage` moves projects to a drop-in
+whose maps always throw and counts how many projects notice. It asks for the package version with
+`-sabotage` appended, so the feed needs those packages too, and it stops with a message when they are
+missing. Results go to `sabotage.jsonl` and `testsNoticed` in the summary.

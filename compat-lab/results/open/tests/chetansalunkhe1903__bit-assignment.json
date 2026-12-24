@@ -1,0 +1,7 @@
+{
+"passedInBoth": {
+"Application.Tests/Application.Tests.csproj::Application.Tests.UnitTest1.Test1": 1,
+"Infrastructure.Tests/Infrastructure.Tests.csproj::Infrastructure.Tests.UnitTest1.Test1": 1
+},
+"casesWithChangingNames": {}
+}

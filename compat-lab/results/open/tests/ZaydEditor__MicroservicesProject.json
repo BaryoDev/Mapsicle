@@ -1,0 +1,14 @@
+{
+"passedInBoth": {
+"Microservices.UnitTests/Microservices.UnitTests.csproj::Microservices.UnitTests.OrderServiceTests.CreateOrderTest.CreateAsync_ShouldCreateOrder_WhenInputIsValid": 1,
+"Microservices.UnitTests/Microservices.UnitTests.csproj::Microservices.UnitTests.OrderServiceTests.CreateOrderTest.CreateAsync_ShouldThrowException_WhenProductNotFound": 1,
+"Microservices.UnitTests/Microservices.UnitTests.csproj::Microservices.UnitTests.OrderServiceTests.CreateOrderTest.CreateAsync_ShouldThrowException_WhenStockIsInsufficient": 1,
+"Microservices.UnitTests/Microservices.UnitTests.csproj::Microservices.UnitTests.OrderServiceTests.GetOrderByIdTest.GetByIdAsync_ShouldReturnOrder_WhenIdIsValid": 1,
+"Microservices.UnitTests/Microservices.UnitTests.csproj::Microservices.UnitTests.OrderServiceTests.GetOrderByIdTest.GetByIdAsync_ShouldThrowNotFoundException_WhenOrderDoesNotExist": 1,
+"Microservices.UnitTests/Microservices.UnitTests.csproj::Microservices.UnitTests.ProductServiceTests.CreateProductTest.CreateAsync_ShouldCreateProduct_WhenInputIsValid": 1,
+"Microservices.UnitTests/Microservices.UnitTests.csproj::Microservices.UnitTests.ProductServiceTests.CreateProductTest.CreateAsync_ShouldThrowValidationException_WhenInputIsInvalid": 1,
+"Microservices.UnitTests/Microservices.UnitTests.csproj::Microservices.UnitTests.ProductServiceTests.GetProductByIdTest.GetByIdAsync_ShouldReturnProduct_WhenIdIsValid": 1,
+"Microservices.UnitTests/Microservices.UnitTests.csproj::Microservices.UnitTests.ProductServiceTests.GetProductByIdTest.GetByIdAsync_ShouldThrowNotFoundException_WhenProductDoesNotExist": 1
+},
+"casesWithChangingNames": {}
+}

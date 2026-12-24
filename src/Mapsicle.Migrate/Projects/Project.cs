@@ -1,0 +1,43 @@
+namespace Mapsicle.Migrate.Projects;
+
+/// <summary>A project and everything that reaches it: imported files, references, sources.</summary>
+internal sealed class Project(MsBuildFile file, string name)
+{
+    public MsBuildFile File { get; } = file;
+
+    /// <summary>The path relative to the workspace root, with forward slashes.</summary>
+    public string Name { get; } = name;
+
+    public string Path => File.Path;
+
+    /// <summary>The project file itself, then every props and targets file it imports.</summary>
+    public List<MsBuildFile> Files { get; } = [];
+
+    public List<Project> References { get; } = [];
+    public bool HasPackagesConfig { get; set; }
+
+    public IEnumerable<PackageItem> PackageItems() => Files.SelectMany(f => f.PackageItems());
+
+    /// <summary>The project and every project it references, directly or not.</summary>
+    public IReadOnlySet<Project> Closure()
+    {
+        var seen = new HashSet<Project>();
+        var pending = new Stack<Project>([this]);
+        while (pending.TryPop(out var next))
+        {
+            if (!seen.Add(next))
+                continue;
+            foreach (var reference in next.References)
+                pending.Push(reference);
+        }
+        return seen;
+    }
+
+    public bool IsTestProject => PackageItems().Any(i => i.Kind != PackageItemKind.CentralVersion
+        && i.Operation == "include"
+        && i.Ids.Any(id => id.Equals("Microsoft.NET.Test.Sdk", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("TUnit", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("xunit.v3", StringComparison.OrdinalIgnoreCase)));
+
+    public override string ToString() => Name;
+}

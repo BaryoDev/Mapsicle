@@ -1,0 +1,10 @@
+{
+"passedInBoth": {
+"BosStore.UnitTests/BosStore.UnitTests.csproj::BosStore.UnitTests.BookServiceTests.AddBookAsync_ShouldReturnAddedBookDto": 1,
+"BosStore.UnitTests/BosStore.UnitTests.csproj::BosStore.UnitTests.BookServiceTests.DeleteBookAsync_ShouldReturnTrue": 1,
+"BosStore.UnitTests/BosStore.UnitTests.csproj::BosStore.UnitTests.BookServiceTests.GetAllBooksAsync_ShouldReturnPagedResult": 1,
+"BosStore.UnitTests/BosStore.UnitTests.csproj::BosStore.UnitTests.BookServiceTests.GetBookByIdAsync_ShouldReturnBookDto": 1,
+"BosStore.UnitTests/BosStore.UnitTests.csproj::BosStore.UnitTests.BookServiceTests.UpdateBookAsync_ShouldReturnUpdatedBookDto": 1
+},
+"casesWithChangingNames": {}
+}

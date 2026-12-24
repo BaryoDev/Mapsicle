@@ -1,0 +1,329 @@
+using System.Text;
+
+namespace Mapsicle.Migrate.Tests;
+
+/// <summary>Each way a codebase can name the AutoMapper package, and what is left after the move.</summary>
+public sealed class AutoMapperReferenceTests : IDisposable
+{
+    private const string New = Codebase.New;
+    private const string V = Codebase.Version;
+    private readonly Codebase _code = new();
+
+    public void Dispose() => _code.Dispose();
+
+    [Theory]
+    // The plain forms.
+    [InlineData("<PackageReference Include=\"AutoMapper\" Version=\"12.0.1\" />", $"<PackageReference Include=\"{New}\" Version=\"{V}\" />")]
+    [InlineData("<PackageReference Include=\"automapper\" Version=\"9.0.0\"/>", $"<PackageReference Include=\"{New}\" Version=\"{V}\"/>")]
+    [InlineData("<PackageReference Version='10.1.1' Include='AutoMapper'></PackageReference>", $"<PackageReference Version='{V}' Include='{New}'></PackageReference>")]
+    [InlineData("<PackageReference Include=\"AutoMapper.Extensions.Microsoft.DependencyInjection\" Version=\"12.0.1\" />", $"<PackageReference Include=\"{New}\" Version=\"{V}\" />")]
+    [InlineData("<PackageReference Include=\"AutoMapper\" Version=\"[12.0.1,14)\" />", $"<PackageReference Include=\"{New}\" Version=\"{V}\" />")]
+    [InlineData("<PackageReference Include=\"AutoMapper\" Version=\"12.*\" PrivateAssets=\"all\" />", $"<PackageReference Include=\"{New}\" Version=\"{V}\" PrivateAssets=\"all\" />")]
+    [InlineData("<PackageReference Include=\"AutoMapper\"><Version>13.0.1</Version></PackageReference>", $"<PackageReference Include=\"{New}\"><Version>{V}</Version></PackageReference>")]
+    public async Task OneReference(string before, string after)
+    {
+        _code.AddProject("App/App.csproj", before);
+        var original = _code.Read("App/App.csproj");
+
+        var result = await _code.MoveAsync();
+
+        Assert.Equal(ExitCodes.Done, result.ExitCode);
+        Assert.Equal(original.Replace(before, after), _code.Read("App/App.csproj"));
+    }
+
+    [Fact]
+    public async Task BothPackagesBecomeOneReferenceAndTheSpareLineGoes()
+    {
+        _code.AddProject("App.csproj", """
+            <PackageReference Include="AutoMapper" Version="12.0.1" />
+                <PackageReference Include="AutoMapper.Extensions.Microsoft.DependencyInjection" Version="12.0.1" />
+                <PackageReference Include="Serilog" Version="3.1.1" />
+            """);
+
+        await _code.MoveAsync();
+
+        Assert.Equal($"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net8.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <PackageReference Include="{New}" Version="{V}" />
+                <PackageReference Include="Serilog" Version="3.1.1" />
+              </ItemGroup>
+            </Project>
+
+            """, _code.Read("App.csproj"));
+    }
+
+    [Fact]
+    public async Task AReferencePerFrameworkKeepsItsConditions()
+    {
+        _code.Add("App.csproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup Condition="'$(TargetFramework)' == 'net6.0'">
+                <PackageReference Include="AutoMapper" Version="12.0.1" />
+              </ItemGroup>
+              <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+                <PackageReference Include="AutoMapper" Version="13.0.1" />
+              </ItemGroup>
+            </Project>
+            """);
+
+        await _code.MoveAsync();
+
+        Assert.Equal($"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup Condition="'$(TargetFramework)' == 'net6.0'">
+                <PackageReference Include="{New}" Version="{V}" />
+              </ItemGroup>
+              <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+                <PackageReference Include="{New}" Version="{V}" />
+              </ItemGroup>
+            </Project>
+            """, _code.Read("App.csproj"));
+    }
+
+    [Fact]
+    public async Task AConditionalReferenceGoesWhenAnUnconditionalOneCoversIt()
+    {
+        _code.Add("App.csproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup>
+                <PackageReference Include="AutoMapper.Extensions.Microsoft.DependencyInjection" Version="12.0.1" Condition="'$(UseDi)' == 'true'" />
+                <PackageReference Include="AutoMapper" Version="12.0.1" />
+              </ItemGroup>
+            </Project>
+            """);
+
+        await _code.MoveAsync();
+
+        Assert.Equal($"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup>
+                <PackageReference Include="{New}" Version="{V}" />
+              </ItemGroup>
+            </Project>
+            """, _code.Read("App.csproj"));
+    }
+
+    [Fact]
+    public async Task CentralVersionsMoveWithTheProjectsThatUseThem()
+    {
+        _code.Add("Directory.Packages.props", """
+            <Project>
+              <PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally></PropertyGroup>
+              <ItemGroup>
+                <PackageVersion Include="AutoMapper" Version="12.0.1" />
+                <PackageVersion Include="AutoMapper.Extensions.Microsoft.DependencyInjection" Version="12.0.1" />
+                <PackageVersion Include="Serilog" Version="3.1.1" />
+              </ItemGroup>
+            </Project>
+            """);
+        _code.AddProject("Core/Core.csproj", "<PackageReference Include=\"AutoMapper\" />");
+        _code.AddProject("Web/Web.csproj", "<PackageReference Include=\"AutoMapper.Extensions.Microsoft.DependencyInjection\" VersionOverride=\"11.0.0\" />");
+
+        var result = await _code.MoveAsync();
+
+        Assert.Equal(ExitCodes.Done, result.ExitCode);
+        Assert.Contains($"<PackageReference Include=\"{New}\" />", _code.Read("Core/Core.csproj"));
+        Assert.Contains($"<PackageReference Include=\"{New}\" VersionOverride=\"{V}\" />", _code.Read("Web/Web.csproj"));
+        Assert.Equal($"""
+            <Project>
+              <PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally></PropertyGroup>
+              <ItemGroup>
+                <PackageVersion Include="{New}" Version="{V}" />
+                <PackageVersion Include="Serilog" Version="3.1.1" />
+              </ItemGroup>
+            </Project>
+            """, _code.Read("Directory.Packages.props"));
+    }
+
+    [Theory]
+    [InlineData("Directory.Build.props")]
+    [InlineData("Directory.Build.targets")]
+    public async Task ASharedReferenceMovesAndTheProjectsOwnDuplicateGoes(string shared)
+    {
+        _code.Add(shared, """
+            <Project>
+              <ItemGroup>
+                <PackageReference Include="AutoMapper" Version="12.0.1" />
+              </ItemGroup>
+            </Project>
+            """);
+        _code.AddProject("Web/Web.csproj", "<PackageReference Include=\"AutoMapper.Extensions.Microsoft.DependencyInjection\" Version=\"12.0.1\" />");
+
+        await _code.MoveAsync();
+
+        Assert.Contains($"<PackageReference Include=\"{New}\" Version=\"{V}\" />", _code.Read(shared));
+        Assert.DoesNotContain("PackageReference", _code.Read("Web/Web.csproj"));
+    }
+
+    [Fact]
+    public async Task AnUpdateItemThatHoldsTheVersionMoves()
+    {
+        _code.Add("Directory.Build.targets", """
+            <Project>
+              <ItemGroup>
+                <PackageReference Update="AutoMapper" Version="12.0.1" />
+              </ItemGroup>
+            </Project>
+            """);
+        _code.AddProject("App/App.csproj", "<PackageReference Include=\"AutoMapper\" />");
+
+        var result = await _code.MoveAsync();
+
+        Assert.Equal(ExitCodes.Done, result.ExitCode);
+        Assert.Contains($"<PackageReference Update=\"{New}\" Version=\"{V}\" />", _code.Read("Directory.Build.targets"));
+        Assert.Contains($"<PackageReference Include=\"{New}\" />", _code.Read("App/App.csproj"));
+    }
+
+    [Fact]
+    public async Task AGlobalReferenceMoves()
+    {
+        _code.Add("Directory.Packages.props", """
+            <Project>
+              <ItemGroup>
+                <GlobalPackageReference Include="AutoMapper" Version="12.0.1" />
+              </ItemGroup>
+            </Project>
+            """);
+        _code.AddProject("App/App.csproj", "");
+
+        await _code.MoveAsync();
+
+        Assert.Contains($"<GlobalPackageReference Include=\"{New}\" Version=\"{V}\" />", _code.Read("Directory.Packages.props"));
+    }
+
+    [Fact]
+    public async Task AVersionPropertyGoesOnceNothingReadsIt()
+    {
+        _code.Add("Versions.props", """
+            <Project>
+              <PropertyGroup>
+                <AutoMapperVersion>12.0.1</AutoMapperVersion>
+                <SerilogVersion>3.1.1</SerilogVersion>
+              </PropertyGroup>
+            </Project>
+            """);
+        _code.Add("Directory.Build.props", "<Project><Import Project=\"$(MSBuildThisFileDirectory)Versions.props\" /></Project>");
+        _code.AddProject("App/App.csproj", "<PackageReference Include=\"AutoMapper\" Version=\"$(AutoMapperVersion)\" />");
+
+        await _code.MoveAsync();
+
+        Assert.Contains($"<PackageReference Include=\"{New}\" Version=\"{V}\" />", _code.Read("App/App.csproj"));
+        Assert.Equal("""
+            <Project>
+              <PropertyGroup>
+                <SerilogVersion>3.1.1</SerilogVersion>
+              </PropertyGroup>
+            </Project>
+            """, _code.Read("Versions.props"));
+    }
+
+    [Fact]
+    public async Task AVersionPropertySomethingElseReadsStays()
+    {
+        _code.AddProject("App/App.csproj", """
+            <PackageReference Include="AutoMapper" Version="$(SharedVersion)" />
+                <PackageReference Include="Other" Version="$(SharedVersion)" />
+            """, "\n    <SharedVersion>12.0.1</SharedVersion>");
+
+        await _code.MoveAsync();
+
+        Assert.Contains("<SharedVersion>12.0.1</SharedVersion>", _code.Read("App/App.csproj"));
+        Assert.Contains("<PackageReference Include=\"Other\" Version=\"$(SharedVersion)\" />", _code.Read("App/App.csproj"));
+    }
+
+    [Fact]
+    public async Task ACommentedOutReferenceAndANamespaceImportAreLeftAsTheyAre()
+    {
+        const string Kept = """
+            <Using Include="AutoMapper" />
+                <!-- <PackageReference Include="AutoMapper" Version="8.0.0" /> -->
+            """;
+        _code.AddProject("App.csproj", $"""
+            {Kept}
+                <PackageReference Include="AutoMapper" Version="12.0.1" />
+            """);
+
+        await _code.MoveAsync();
+
+        Assert.Contains(Kept, _code.Read("App.csproj"));
+        Assert.Contains($"<PackageReference Include=\"{New}\" Version=\"{V}\" />", _code.Read("App.csproj"));
+    }
+
+    [Fact]
+    public async Task ASecondRunChangesNothing()
+    {
+        _code.Add("Directory.Packages.props", """
+            <Project><ItemGroup>
+              <PackageVersion Include="AutoMapper" Version="12.0.1" />
+            </ItemGroup></Project>
+            """);
+        _code.AddProject("App/App.csproj", "<PackageReference Include=\"AutoMapper\" />");
+        await _code.MoveAsync();
+        var first = _code.Snapshot();
+
+        var second = await _code.MoveAsync();
+
+        Assert.Equal(first, _code.Snapshot());
+        Assert.Equal(ExitCodes.Done, second.ExitCode);
+        Assert.Contains("Nothing to move.", second.Output);
+    }
+
+    [Fact]
+    public async Task ADryRunPrintsTheChangeAndWritesNothing()
+    {
+        _code.AddProject("App.csproj", "<PackageReference Include=\"AutoMapper\" Version=\"12.0.1\" />");
+        var before = _code.Snapshot();
+
+        var result = await _code.MoveAsync("--dry-run");
+
+        Assert.Equal(before, _code.Snapshot());
+        Assert.Contains("-    <PackageReference Include=\"AutoMapper\" Version=\"12.0.1\" />\n", result.Output);
+        Assert.Contains($"+    <PackageReference Include=\"{New}\" Version=\"{V}\" />\n", result.Output);
+    }
+
+    public static TheoryData<string> Encodings => new() { "utf-8", "utf-8-bom", "utf-16", "latin1" };
+
+    [Theory]
+    [MemberData(nameof(Encodings))]
+    public async Task ByteOrderMarkEncodingAndLineEndingsSurvive(string name)
+    {
+        Encoding encoding = name switch
+        {
+            "utf-8" => new UTF8Encoding(false),
+            "utf-8-bom" => new UTF8Encoding(true),
+            "utf-16" => new UnicodeEncoding(false, true),
+            _ => Encoding.Latin1,
+        };
+        const string Text = "<Project Sdk=\"Microsoft.NET.Sdk\">\r\n\t<!-- caf\u00e9 -->\r\n\t<ItemGroup>\r\n\t\t<PackageReference Include=\"AutoMapper\" Version=\"12.0.1\" />\r\n\t</ItemGroup>\r\n</Project>";
+        _code.Add("App.csproj", Text, encoding);
+
+        await _code.MoveAsync();
+
+        var expected = Text.Replace("Include=\"AutoMapper\" Version=\"12.0.1\"", $"Include=\"{New}\" Version=\"{V}\"");
+        Assert.Equal([.. encoding.GetPreamble(), .. encoding.GetBytes(expected)], File.ReadAllBytes(Path.Combine(_code.Root, "App.csproj")));
+    }
+
+    [Fact]
+    public async Task StringsThatNameTheAssemblyFollowIt()
+    {
+        _code.AddProject("App.csproj", "<PackageReference Include=\"AutoMapper\" Version=\"12.0.1\" />");
+        _code.Add("Load.cs", """
+            var a = Type.GetType("AutoMapper.IMapper, AutoMapper");
+            var b = Assembly.Load("AutoMapper");
+            var c = "AutoMapper";
+            """);
+
+        var result = await _code.MoveAsync();
+
+        Assert.Equal($"""
+            var a = Type.GetType("AutoMapper.IMapper, {New}");
+            var b = Assembly.Load("{New}");
+            var c = "AutoMapper";
+            """, _code.Read("Load.cs"));
+        Assert.Contains(result.Findings, f => f.Kind == "Note" && f.Where == "Load.cs:3");
+    }
+}

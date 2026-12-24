@@ -1,0 +1,20 @@
+{
+"passedInBoth": {
+"tests/Application.UnitTests/Application.UnitTests.csproj::CleanArchitecture.Application.UnitTests.Common.Behaviours.RequestLoggerTests.ShouldCallGetUserNameAsyncOnceIfAuthenticated": 1,
+"tests/Application.UnitTests/Application.UnitTests.csproj::CleanArchitecture.Application.UnitTests.Common.Behaviours.RequestLoggerTests.ShouldNotCallGetUserNameAsyncOnceIfUnauthenticated": 1,
+"tests/Application.UnitTests/Application.UnitTests.csproj::CleanArchitecture.Application.UnitTests.Common.Exceptions.ValidationExceptionTests.DefaultConstructorCreatesAnEmptyErrorDictionary": 1,
+"tests/Application.UnitTests/Application.UnitTests.csproj::CleanArchitecture.Application.UnitTests.Common.Exceptions.ValidationExceptionTests.MulitpleValidationFailureForMultiplePropertiesCreatesAMultipleElementErrorDictionaryEachWithMultipleValues": 1,
+"tests/Application.UnitTests/Application.UnitTests.csproj::CleanArchitecture.Application.UnitTests.Common.Exceptions.ValidationExceptionTests.SingleValidationFailureCreatesASingleElementErrorDictionary": 1,
+"tests/Application.UnitTests/Application.UnitTests.csproj::CleanArchitecture.Application.UnitTests.Common.Mappings.MappingTests.ShouldHaveValidConfiguration": 1,
+"tests/Application.UnitTests/Application.UnitTests.csproj::CleanArchitecture.Application.UnitTests.Common.Mappings.MappingTests.ShouldSupportMappingFromSourceToDestination(CleanArchitecture.Domain.Entities.TodoItem,CleanArchitecture.Application.Common.Models.LookupDto)": 1,
+"tests/Application.UnitTests/Application.UnitTests.csproj::CleanArchitecture.Application.UnitTests.Common.Mappings.MappingTests.ShouldSupportMappingFromSourceToDestination(CleanArchitecture.Domain.Entities.TodoItem,CleanArchitecture.Application.TodoLists.Queries.GetTodos.TodoItemDto)": 1,
+"tests/Application.UnitTests/Application.UnitTests.csproj::CleanArchitecture.Application.UnitTests.Common.Mappings.MappingTests.ShouldSupportMappingFromSourceToDestination(CleanArchitecture.Domain.Entities.TodoList,CleanArchitecture.Application.Common.Models.LookupDto)": 1,
+"tests/Application.UnitTests/Application.UnitTests.csproj::CleanArchitecture.Application.UnitTests.Common.Mappings.MappingTests.ShouldSupportMappingFromSourceToDestination(CleanArchitecture.Domain.Entities.TodoList,CleanArchitecture.Application.TodoLists.Queries.GetTodos.TodoListDto)": 1,
+"tests/Domain.UnitTests/Domain.UnitTests.csproj::CleanArchitecture.Domain.UnitTests.ValueObjects.ColourTests.ShouldPerformExplicitConversionGivenSupportedColourCode": 1,
+"tests/Domain.UnitTests/Domain.UnitTests.csproj::CleanArchitecture.Domain.UnitTests.ValueObjects.ColourTests.ShouldPerformImplicitConversionToColourCodeString": 1,
+"tests/Domain.UnitTests/Domain.UnitTests.csproj::CleanArchitecture.Domain.UnitTests.ValueObjects.ColourTests.ShouldReturnCorrectColourCode": 1,
+"tests/Domain.UnitTests/Domain.UnitTests.csproj::CleanArchitecture.Domain.UnitTests.ValueObjects.ColourTests.ShouldThrowUnsupportedColourExceptionGivenNotSupportedColourCode": 1,
+"tests/Domain.UnitTests/Domain.UnitTests.csproj::CleanArchitecture.Domain.UnitTests.ValueObjects.ColourTests.ToStringReturnsCode": 1
+},
+"casesWithChangingNames": {}
+}

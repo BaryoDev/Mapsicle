@@ -1,0 +1,4 @@
+{
+  // A pin this machine does not have. The lab has to replace it without touching the file.
+  "sdk": { "version": "6.0.400", "rollForward": "disable" }
+}

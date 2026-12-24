@@ -1,0 +1,9 @@
+{
+"passedInBoth": {
+"templates/tests/Application.UnitTest/Application.UnitTest.csproj::Application.UnitTest.Mappers.StatusProfileMapperTests.StatusMapper_FromStatusToStatusResponse_Success": 1,
+"templates/tests/Application.UnitTest/Application.UnitTest.csproj::Application.UnitTest.Services.StatusServiceTests.StatusService_CheckStatus_Success": 1,
+"templates/tests/Infrastructure.IntegrationTests/Infrastructure.IntegrationTests.csproj::Infrastructure.IntegrationTests.Repositories.StatusRepositoryTests.StatusRepository_CheckStatus_Success": 1,
+"templates/tests/WebApi.EndToEndTests/WebApi.EndToEndTests.csproj::WebApi.EndToEndTests.Controllers.StatusServiceTests.Check_ServiceStatus_Success": 1
+},
+"casesWithChangingNames": {}
+}

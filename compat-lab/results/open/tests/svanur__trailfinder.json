@@ -1,0 +1,29 @@
+{
+"passedInBoth": {
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::DifficultyAnalyzerFactoryTests.GetAnalyzer_ReturnsDefaultDifficultyAnalyzer_ForUnknownSurfaceType": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::DifficultyAnalyzerFactoryTests.GetAnalyzer_ReturnsPavedRouteDifficultyAnalyzer_ForPavedSurfaceType": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::DifficultyAnalyzerFactoryTests.GetAnalyzer_ReturnsTrailRouteDifficultyAnalyzer_ForTrailSurfaceType": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::PavedRouteDifficultyAnalyzerTests.Analyze_ReturnsCorrectDifficultyLevel_ForPavedRoutes(distance: 10000, elevationGain: 40, terrainType: Flat, routeType: Circular, expectedDifficulty: Moderate)": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::PavedRouteDifficultyAnalyzerTests.Analyze_ReturnsCorrectDifficultyLevel_ForPavedRoutes(distance: 15000, elevationGain: 80, terrainType: Flat, routeType: OutAndBack, expectedDifficulty: Hard)": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::PavedRouteDifficultyAnalyzerTests.Analyze_ReturnsCorrectDifficultyLevel_ForPavedRoutes(distance: 45000, elevationGain: 200, terrainType: Hilly, routeType: PointToPoint, expectedDifficulty: Extreme)": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::TrailFinder.Core.Tests.Services.TrailAnalysis.TerrainAnalyzerTests.AnalyzeTerrain_HandlesZeroDistance_ReturnsMountainousOrUnknown": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::TrailFinder.Core.Tests.Services.TrailAnalysis.TerrainAnalyzerTests.AnalyzeTerrain_ReturnsCorrectTerrainType(totalDistance: 1000, elevationGain: 10, expectedTerrain: Flat)": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::TrailFinder.Core.Tests.Services.TrailAnalysis.TerrainAnalyzerTests.AnalyzeTerrain_ReturnsCorrectTerrainType(totalDistance: 1000, elevationGain: 100, expectedTerrain: Hilly)": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::TrailFinder.Core.Tests.Services.TrailAnalysis.TerrainAnalyzerTests.AnalyzeTerrain_ReturnsCorrectTerrainType(totalDistance: 1000, elevationGain: 101, expectedTerrain: Mountainous)": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::TrailFinder.Core.Tests.Services.TrailAnalysis.TerrainAnalyzerTests.AnalyzeTerrain_ReturnsCorrectTerrainType(totalDistance: 1000, elevationGain: 20, expectedTerrain: Flat)": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::TrailFinder.Core.Tests.Services.TrailAnalysis.TerrainAnalyzerTests.AnalyzeTerrain_ReturnsCorrectTerrainType(totalDistance: 1000, elevationGain: 21, expectedTerrain: Rolling)": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::TrailFinder.Core.Tests.Services.TrailAnalysis.TerrainAnalyzerTests.AnalyzeTerrain_ReturnsCorrectTerrainType(totalDistance: 1000, elevationGain: 50, expectedTerrain: Rolling)": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::TrailFinder.Core.Tests.Services.TrailAnalysis.TerrainAnalyzerTests.AnalyzeTerrain_ReturnsCorrectTerrainType(totalDistance: 1000, elevationGain: 51, expectedTerrain: Hilly)": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::TrailFinder.Core.Tests.Services.TrailAnalysis.TerrainAnalyzerTests.AnalyzeTerrain_ReturnsCorrectTerrainType(totalDistance: 10000, elevationGain: 2000, expectedTerrain: Mountainous)": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::TrailFinder.Core.Tests.Services.TrailAnalysis.TerrainAnalyzerTests.AnalyzeTerrain_ReturnsCorrectTerrainType(totalDistance: 2000, elevationGain: 100, expectedTerrain: Rolling)": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::TrailFinder.Core.Tests.Services.TrailAnalysis.TerrainAnalyzerTests.AnalyzeTerrain_ReturnsCorrectTerrainType(totalDistance: 3000, elevationGain: 300, expectedTerrain: Hilly)": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::TrailFinder.Core.Tests.Services.TrailAnalysis.TerrainAnalyzerTests.AnalyzeTerrain_ReturnsCorrectTerrainType(totalDistance: 5000, elevationGain: 50, expectedTerrain: Flat)": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::TrailFinder.Core.Tests.Services.TrailAnalysis.TrailRouteDifficultyAnalyzerTests.Analyze_ReturnsCorrectDifficultyLevel_ForTrailRoutes(distance: 18000, elevationGain: 800, terrainType: Flat, routeType: OutAndBack, expectedDifficulty: Hard)": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::TrailFinder.Core.Tests.Services.TrailAnalysis.TrailRouteDifficultyAnalyzerTests.Analyze_ReturnsCorrectDifficultyLevel_ForTrailRoutes(distance: 35000, elevationGain: 2000, terrainType: Mountainous, routeType: PointToPoint, expectedDifficulty: Extreme)": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::TrailFinder.Core.Tests.Services.TrailAnalysis.TrailRouteDifficultyAnalyzerTests.Analyze_ReturnsCorrectDifficultyLevel_ForTrailRoutes(distance: 4000, elevationGain: 150, terrainType: Flat, routeType: Circular, expectedDifficulty: Moderate)": 1,
+"TrailFinder.Core.Tests/TrailFinder.Core.Tests.csproj::TrailFinder.Core.Tests.Services.TrailAnalysis.TrailRouteDifficultyAnalyzerTests.Analyze_ReturnsCorrectDifficultyLevel_ForTrailRoutes(distance: 8000, elevationGain: 300, terrainType: Flat, routeType: Circular, expectedDifficulty: Moderate)": 1,
+"TrailFinder.IntegrationTests/TrailFinder.IntegrationTests.csproj::TrailFinder.IntegrationTests.GpxFileAnalysisTests.ExtractGpxInfo_ThrowsException_ForEmptyGpxFile": 1,
+"TrailFinder.IntegrationTests/TrailFinder.IntegrationTests.csproj::TrailFinder.IntegrationTests.GpxFileAnalysisTests.ExtractGpxInfo_ThrowsException_ForGpxWithoutTrackPoints": 1
+},
+"casesWithChangingNames": {}
+}

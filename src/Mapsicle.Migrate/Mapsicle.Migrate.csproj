@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <!-- The machine it runs on may only have a newer runtime than the one it was built for. -->
+    <RollForward>Major</RollForward>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>mapsicle-migrate</ToolCommandName>
+    <PackageId>Mapsicle.Migrate</PackageId>
+    <Description>One command that moves a .NET codebase off AutoMapper, and off MediatR, MassTransit, FluentAssertions and EPPlus where their new versions charge, and compares your own tests before and after.</Description>
+    <PackageTags>automapper;automapper-alternative;migration;mediatr;fluentassertions;masstransit;epplus;dotnet-tool</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mapsicle.Migrate.Tests" />
+  </ItemGroup>
+
+</Project>

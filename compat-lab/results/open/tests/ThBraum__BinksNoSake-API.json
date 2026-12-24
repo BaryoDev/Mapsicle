@@ -1,0 +1,14 @@
+{
+"passedInBoth": {
+"BinksNoSake.Tests/BinksNoSake.Tests.csproj::BinksNoSake.Tests.IntegrationTests.BinksNoSakeContextTests.SaveChangesAsync_ShouldReturnTrue": 1,
+"BinksNoSake.Tests/BinksNoSake.Tests.csproj::BinksNoSake.Tests.IntegrationTests.BinksNoSakeContextTests.Save_SetCreatedValue": 1,
+"BinksNoSake.Tests/BinksNoSake.Tests.csproj::BinksNoSake.Tests.UnitTests.BinksNoSake.Persistence.UnitTests.CapitaoPersistTests.TestGetAllCapitaes_ReturnsCapitaes": 1,
+"BinksNoSake.Tests/BinksNoSake.Tests.csproj::BinksNoSake.Tests.UnitTests.BinksNoSake.Persistence.UnitTests.CapitaoPersistTests.TestGetCapitaoById_ReturnsCapitao": 1,
+"BinksNoSake.Tests/BinksNoSake.Tests.csproj::BinksNoSake.Tests.UnitTests.BinksNoSake.Persistence.UnitTests.PirataPersist.AddPirataWithNewCapitao_ReturnsPirata": 1,
+"BinksNoSake.Tests/BinksNoSake.Tests.csproj::BinksNoSake.Tests.UnitTests.BinksNoSake.Persistence.UnitTests.PirataPersist.TestAddPirataWithExistingCapitao_ReturnsPirata": 1,
+"BinksNoSake.Tests/BinksNoSake.Tests.csproj::BinksNoSake.Tests.UnitTests.BinksNoSake.Persistence.UnitTests.PirataPersist.TestGetAllPiratas_ReturnsPiratas": 1,
+"BinksNoSake.Tests/BinksNoSake.Tests.csproj::BinksNoSake.Tests.UnitTests.BinksNoSake.Persistence.UnitTests.PirataPersist.TestGetPirataById_ReturnsPirata": 1,
+"BinksNoSake.Tests/BinksNoSake.Tests.csproj::BinksNoSake.Tests.UnitTests.BinksNoSake.Persistence.UnitTests.PirataPersist.TestGetPirataByTerm_ReturnsPirata": 1
+},
+"casesWithChangingNames": {}
+}

@@ -1,0 +1,20 @@
+{
+"passedInBoth": {
+"FinalProject/Code/Dotnet/BankingSystemTest/BankingSystemTest.csproj::BankingSystemTest.ControllerTest.AccountControllerTest.CreateAccount_ShouldReturnBadRequest_WhenFailed": 1,
+"FinalProject/Code/Dotnet/BankingSystemTest/BankingSystemTest.csproj::BankingSystemTest.ControllerTest.AccountControllerTest.CreateAccount_ShouldReturnOk_WhenSuccess": 1,
+"FinalProject/Code/Dotnet/BankingSystemTest/BankingSystemTest.csproj::BankingSystemTest.ControllerTest.TransactionControllerTest.ApproveTransaction_ShouldReturnBadRequest_WhenError": 1,
+"FinalProject/Code/Dotnet/BankingSystemTest/BankingSystemTest.csproj::BankingSystemTest.ControllerTest.TransactionControllerTest.ApproveTransaction_ShouldReturnOk_WhenApproved": 1,
+"FinalProject/Code/Dotnet/BankingSystemTest/BankingSystemTest.csproj::BankingSystemTest.ControllerTest.TransactionControllerTest.ApproveTransaction_ShouldReturnOk_WhenRejected": 1,
+"FinalProject/Code/Dotnet/BankingSystemTest/BankingSystemTest.csproj::BankingSystemTest.ControllerTest.TransactionControllerTest.GetAllTransactionsByAccount_ShouldReturnTransactionsForAccount": 1,
+"FinalProject/Code/Dotnet/BankingSystemTest/BankingSystemTest.csproj::BankingSystemTest.ControllerTest.TransactionControllerTest.GetAllTransactionsToApprove_ShouldReturnListOfTransactions": 1,
+"FinalProject/Code/Dotnet/BankingSystemTest/BankingSystemTest.csproj::BankingSystemTest.ControllerTest.TransactionControllerTest.MakeTransaction_ShouldReturnBadRequest_WhenFailed": 1,
+"FinalProject/Code/Dotnet/BankingSystemTest/BankingSystemTest.csproj::BankingSystemTest.ControllerTest.TransactionControllerTest.MakeTransaction_ShouldReturnOk_WhenSuccessful": 1,
+"FinalProject/Code/Dotnet/BankingSystemTest/BankingSystemTest.csproj::BankingSystemTest.Tests.Test1": 1,
+"FinalProject/Code/Dotnet/BankingSystemTest/BankingSystemTest.csproj::Tests.ServiceTest.AccountServiceTest.CloseAccount_ShouldReturnNotFound_WhenInvalidAccount": 1,
+"FinalProject/Code/Dotnet/BankingSystemTest/BankingSystemTest.csproj::Tests.ServiceTest.AccountServiceTest.CreateAccount_ShouldReturnInvalidAccountType_WhenWrongType": 1,
+"FinalProject/Code/Dotnet/BankingSystemTest/BankingSystemTest.csproj::Tests.ServiceTest.AccountServiceTest.CreateAccount_ShouldReturnUserNotFound_WhenInvalidUser": 1,
+"FinalProject/Code/Dotnet/BankingSystemTest/BankingSystemTest.csproj::Tests.ServiceTest.AccountServiceTest.GetAccountsByUserId_ShouldReturnEmpty_WhenNoneExist": 1,
+"FinalProject/Code/Dotnet/BankingSystemTest/BankingSystemTest.csproj::Tests.ServiceTest.AccountServiceTest.RequestChange_ShouldReturnNotFound_WhenInvalidAccount": 1
+},
+"casesWithChangingNames": {}
+}

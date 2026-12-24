@@ -1,0 +1,611 @@
+#!/usr/bin/env python3
+"""Runs public projects' own tests before and after the move. See README.md."""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import threading
+import time
+import traceback
+import zipfile
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+from lablib import mirror, paths, sandbox, source, toolchain, verdict  # noqa: E402
+from lablib.project import Project, Unusable  # noqa: E402
+
+GREEN, PARTLY, NOT_USABLE = "green", "partly green", "not usable"
+SHARED_LIMIT = 18 * 1024 ** 3
+START_FLOOR = 10 * 1024 ** 3
+
+
+class Shared:
+    """What all projects in this run use: the .NET folder, the mirror and the unpacked packages."""
+
+    def __init__(self, feed=None):
+        paths.prepare()
+        paths.sweep()
+        self.store = mirror.Store(paths.scratch("mirror"), feed)
+        self.dotnet = toolchain.build(paths.scratch("dotnet"), self.store)
+        self.store.settle()
+        self.socket = paths.scratch("mirror-%d.sock" % os.getpid())
+        self.server = mirror.start(self.socket, self.store)
+        self.gate = threading.Condition()
+        self.running, self.finished = 0, 0
+
+    def enter(self):
+        with self.gate:
+            while shutil.disk_usage(paths.SCRATCH).free < START_FLOOR and self.running:
+                self.gate.wait(30)
+            self.running += 1
+
+    def leave(self):
+        with self.gate:
+            self.running -= 1
+            self.finished += 1
+            if self.finished % 10 == 0:
+                self.store.drop_downloads()
+            self.gate.notify_all()
+
+    def used(self, libraries):
+        for library in libraries:
+            try:
+                os.utime(os.path.join(self.store.shared, library))
+            except OSError:
+                pass
+
+    def trim(self):
+        """Removes the packages used longest ago. Only called when no project is running."""
+        total = sandbox.folder_size(self.store.shared)
+        versions = []
+        for package in os.scandir(self.store.shared):
+            if package.name.startswith("."):
+                continue
+            versions += [(v.stat().st_mtime, v.path) for v in os.scandir(package.path)]
+        for _, path in sorted(versions):
+            if total < SHARED_LIMIT * 0.7:
+                break
+            total -= sandbox.folder_size(path)
+            shutil.rmtree(path, ignore_errors=True)
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+        os.unlink(self.socket)
+
+
+class Results:
+    """One JSON object per line, written as each project finishes, so a stopped run carries on."""
+
+    def __init__(self, folder, name):
+        os.makedirs(folder, exist_ok=True)
+        self.folder, self.name, self.lock = folder, name, threading.Lock()
+        self.path = os.path.join(folder, name + ".jsonl")
+
+    def load(self):
+        if not os.path.exists(self.path):
+            return []
+        with open(self.path) as lines:
+            return [json.loads(line) for line in lines if line.strip()]
+
+    def add(self, record):
+        with self.lock, open(self.path, "a") as sink:
+            sink.write(json.dumps(record, sort_keys=False) + "\n")
+
+    def drop(self, unwanted):
+        kept = [r for r in self.load() if not unwanted(r)]
+        with open(self.path + ".part", "w") as sink:
+            sink.writelines(json.dumps(r) + "\n" for r in kept)
+        os.rename(self.path + ".part", self.path)
+
+    def names_file(self, record):
+        return os.path.join(self.folder, "tests", record["repo"].replace("/", "__") + ".json")
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class Attempt:
+    """One project's folder, which is gone when the block ends. Its logs stay in the scratch folder."""
+
+    def __init__(self, shared, record, kind):
+        self.shared, self.record = shared, record
+        self.logs = paths.scratch("logs", kind, record["repo"].replace("/", "__"))
+
+    def __enter__(self):
+        shutil.rmtree(self.logs, ignore_errors=True)
+        os.makedirs(self.logs)
+        self.root = tempfile.mkdtemp(prefix="p%d-" % os.getpid(), dir=paths.scratch("work"))
+        self.project = Project(self.root, self.shared)
+        return self.project
+
+    def __exit__(self, *_):
+        for name in os.listdir(self.project.host["logs"]):
+            shutil.move(os.path.join(self.project.host["logs"], name), os.path.join(self.logs, name))
+        shutil.rmtree(self.root, ignore_errors=True)
+
+
+def fetch(project, record):
+    started = time.monotonic()
+    try:
+        source.fetch(record, project.repo, paths.scratch("sources"))
+    except source.SourceError as error:
+        raise Unusable("fetch", "fetch: could not be cloned", str(error)[:300])
+    project.seconds["fetch"] = round(time.monotonic() - started, 1)
+
+
+# Reasons that another SDK or configuration could cure. The rest would only fail again.
+WORTH_ANOTHER_TRY = re.compile(r"needs a newer sdk|: other|package conflict|build command|sdk package|npm|workload|letter case")
+NEWER_COMPILER = re.compile(r"CS9\d{3}|CS8652|CS8773|CS8936|error (?:CS1002|CS1003|CS1026|CS1513|CS1525|RZ\d+)")
+
+
+def get_built(shared, record, kind, attempts):
+    """Tries the likeliest SDK first. Returns the open attempt that built, or raises the first failure."""
+    first = None
+    plans = None
+    output = ""
+    while plans is None or plans:
+        attempt = Attempt(shared, record, kind)
+        project = attempt.__enter__()
+        output = ""
+        try:
+            fetch(project, record)
+            tests = project.test_projects(record.get("testProjects", []))
+            if not tests:
+                raise Unusable("fetch", "fetch: no test project found")
+            if plans is None:
+                plans = [(sdk, "Debug") for sdk in project.choose_sdks(tests)]
+            sdk, configuration = plans.pop(0)
+            attempts.append("%s %s" % (sdk, configuration))
+            project.prepare(tests, sdk)
+            ready = project.restore(tests)
+            shared.used(project.libraries)
+            built, output, killed = project.build(ready, configuration)
+            if not built:
+                raise Unusable("build", *verdict.classify("build", output, killed))
+            return attempt, project, tests, ready, built, output
+        except Unusable as failure:
+            attempt.__exit__()
+            first = first or failure
+            if "npm" in failure.reason and configuration == "Debug":
+                # The web templates only call npm for a debug build.
+                plans = [(sdk, "Release")] + plans
+            curable = WORTH_ANOTHER_TRY.search(failure.reason) or (
+                "does not compile" in failure.reason and NEWER_COMPILER.search(output))
+            if not plans or not curable:
+                raise first
+        except BaseException:
+            attempt.__exit__()
+            raise
+
+
+def baseline_one(shared, record, results):
+    result = {"index": record["index"], "repo": record["repo"], "sha": record["sha"], "status": NOT_USABLE,
+              "reason": "", "error": "", "finished": "", "attempts": []}
+    started = time.monotonic()
+    attempt = None
+    try:
+        attempt, project, tests, ready, built, output = get_built(shared, record, "baseline", result["attempts"])
+        result.update(sdk=project.sdk, configuration=project.configuration, testProjectsFound=len(tests),
+                      testProjectsBuilt=len(built))
+        if len(built) < len(tests):
+            done = {t["project"] for t in built}
+            result["testProjectsNotBuilt"] = [t for t in tests if t not in done]
+            result["notBuiltError"] = verdict.classify("build", output)[1]
+        first, runs = project.test(built, "1")
+        built = keep_finished(result, built, first, runs)
+        result["testProjects"] = [{**t, **{k: runs[t["project"]][k] for k in ("passed", "failed", "skipped")}} for t in built]
+        second, runs = project.test(built, "2")
+        built = keep_finished(result, built, second, runs)
+        if len(built) < len(result["testProjects"]):
+            raise Unusable("test", "test: the two runs disagreed", result["testProjectsNotFinished"][-1])
+        stable, varying, disagree = verdict.compare_runs(first, second)
+        result["passedInBoth"] = sum(stable.values()) + sum(varying.values())
+        if disagree:
+            result["disagreed"] = disagree[:20]
+            raise Unusable("test", "test: the two runs disagreed", "%d tests, first: %s" % (len(disagree), disagree[0]))
+        if not any(t["autoMapper"] and t["passed"] + t["failed"] for t in result["testProjects"]):
+            raise Unusable("test", "test: AutoMapper is not in any test project that ran")
+        incomplete = first.count(verdict.FAILED) or result.get("testProjectsNotFinished")
+        result["status"] = PARTLY if incomplete else GREEN
+        write_names(results.names_file(record), stable, varying)
+    except Unusable as failure:
+        result["reason"], result["error"] = failure.reason, failure.error
+    except Exception as error:
+        traceback.print_exc()
+        result["reason"], result["error"] = "harness: failed", "%s: %s" % (type(error).__name__, str(error)[:250])
+    finally:
+        if attempt is not None:
+            result["seconds"] = project.seconds
+            result["diskMB"] = sandbox.folder_size(project.root) // 1024 ** 2
+            attempt.__exit__()
+    result["seconds"] = {**result.get("seconds", {}), "total": round(time.monotonic() - started, 1)}
+    result["finished"] = now()
+    if result["status"] == NOT_USABLE:
+        source.forget(record, paths.scratch("sources"))
+    return result
+
+
+def keep_finished(result, built, tests, runs):
+    """Sets aside a test project that hung or crashed, as one waiting for a database does.
+
+    The rest can still be compared, but the project is partly green at best, because this one did not pass.
+    """
+    kept = []
+    for item in built:
+        run = runs[item["project"]]
+        why = ""
+        if run["killed"]:
+            why = "stopped by the " + run["killed"]
+        elif run["summary"] not in ("Completed", "Failed", "no result file"):
+            why = "the run did not complete"
+        elif run["summary"] == "Failed" and not run["failed"]:
+            why = "the run failed without a failing test"
+        elif run["summary"] == "no result file" and run["exit"]:
+            why = "no result file"
+        if why:
+            result.setdefault("testProjectsNotFinished", []).append(
+                "%s: %s. %s" % (item["project"], why, run["line"]))
+            tests.drop(item["project"])
+        else:
+            kept.append(item)
+    result["counts"] = {k: tests.count(k) for k in (verdict.PASSED, verdict.FAILED, verdict.SKIPPED)}
+    if not kept:
+        windows = all("Windows desktop" in line for line in result["testProjectsNotFinished"])
+        raise Unusable("test", "test: windows only" if windows else "test: no test project finished",
+                       result["testProjectsNotFinished"][0][:300])
+    if not tests.count(verdict.PASSED):
+        line = next((r["line"] for r in runs.values() if r["line"]), "")
+        raise Unusable("test", "test: no test passes" if tests.count(verdict.FAILED) else "test: no test ran", line)
+    return kept
+
+
+def write_names(path, stable, varying):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as sink:
+        json.dump({"passedInBoth": {k: stable[k] for k in sorted(stable)}, "casesWithChangingNames": varying},
+                  sink, indent=0, ensure_ascii=False)
+        sink.write("\n")
+
+
+# The move
+
+
+class Mover:
+    """The migration command, taken from its package, or any other command for a control."""
+
+    def __init__(self, arguments):
+        self.version = arguments.package_version
+        if arguments.sabotage:
+            self.version += "-sabotage"
+        self.folder, self.commit = None, ""
+        stamp = os.path.join(arguments.feed or "", arguments.package_version + ".commit")
+        if os.path.exists(stamp):
+            with open(stamp) as source_commit:
+                self.commit = source_commit.read().strip()
+        if arguments.mover:
+            self.folder = os.path.abspath(arguments.mover_dir) if arguments.mover_dir else None
+            self.command = arguments.mover.split()
+            self.name = arguments.mover
+            return
+        with open(arguments.tool, "rb") as package:
+            digest = hashlib.sha256(package.read()).hexdigest()[:12]
+        self.folder = paths.scratch("mover-" + digest)
+        with zipfile.ZipFile(arguments.tool) as package:
+            settings = next(n for n in package.namelist() if n.endswith("DotnetToolSettings.xml"))
+            entry = re.search(r'EntryPoint="([^"]+)"', package.read(settings).decode()).group(1)
+            if not os.path.isdir(self.folder):
+                package.extractall(self.folder)
+                os.system("chmod -R a+rX '%s'" % self.folder)
+        self.name = "%s sha256:%s" % (os.path.basename(arguments.tool), digest)
+        self.command = ["dotnet", "/mover/%s/%s" % (os.path.dirname(settings), entry), "{path}", "--no-verify",
+                        "--allow-dirty", "--offline", "--package-version", "{version}", "--report", "{report}"]
+
+    def fill(self):
+        values = {"{path}": "/work/repo", "{version}": self.version, "{report}": "/results/report.json"}
+        return [values.get(part, part) for part in self.command]
+
+
+def move_one(shared, record, before, names, mover, control):
+    result = {"index": record["index"], "repo": record["repo"], "sha": record["sha"], "before": before["status"],
+              "status": "failed", "reason": "", "error": "", "finished": ""}
+    started = time.monotonic()
+    with Attempt(shared, record, "sabotage" if mover.version.endswith("-sabotage") else "move") as project:
+        try:
+            move_steps(shared, record, before, names, mover, control, project, result)
+        except Unusable as failure:
+            result["reason"], result["error"] = failure.reason, failure.error
+        except Exception as error:
+            traceback.print_exc()
+            result["reason"], result["error"] = "harness: failed", "%s: %s" % (type(error).__name__, str(error)[:250])
+        result["seconds"] = {**project.seconds, "total": round(time.monotonic() - started, 1)}
+    result["finished"] = now()
+    return result
+
+
+def move_steps(shared, record, before, names, mover, control, project, result):
+    fetch(project, record)
+    tests = [t["project"] for t in before["testProjects"]]
+    project.prepare(tests, before["sdk"])
+    project.restore(tests)
+
+    # The command edits the project's own pins and feeds, not the ones mounted over them.
+    overrides, project.mounts.extra = project.mounts.extra, []
+    if mover.folder:
+        project.mounts.extra = [(mover.folder, "/mover")]
+    moved, output = project._step("move", mover.fill(), sandbox.Limits(seconds=600))
+    result["exit"] = moved.exit
+    try:
+        report = json.loads(sandbox.read_untrusted(project.host["results"], "report.json", 20_000_000))
+        result["changedFiles"] = len(report.get("changedFiles", []))
+        findings = report.get("findings", [])
+        result["findings"] = dict(Counter(f.get("kind") for f in findings))
+        result["refused"] = [("%s: %s" % (f.get("where"), f.get("what")))[:300]
+                             for f in findings if f.get("kind") == "Refused"][:20]
+    except (OSError, ValueError, AttributeError):
+        pass
+    if moved.killed or moved.exit:
+        what = "refused part of it" if moved.exit == 4 else "exit code %s" % moved.exit
+        lines = result.get("refused") or [line for line in output.splitlines() if line.strip()][-1:] or [""]
+        raise Unusable("move", "move: " + (moved.killed or what), lines[0][:300])
+
+    project.mounts.extra = overrides
+    project.prepare(tests, before["sdk"])
+    ready = project.restore(tests)
+    missing = [t for t in tests if t not in {r["project"] for r in ready}]
+    if missing:
+        with_error = open(os.path.join(project.host["logs"], sorted(os.listdir(project.host["logs"]))[-1]), errors="replace")
+        with with_error:
+            raise Unusable("restore", *verdict.classify("restore", with_error.read()))
+    built, output, killed = project.build(ready, before["configuration"])
+    if len(built) < len(tests):
+        raise Unusable("build", *verdict.classify("build", output, killed))
+    after, runs = project.test(built, "after")
+    result["counts"] = {k: after.count(k) for k in (verdict.PASSED, verdict.FAILED, verdict.SKIPPED)}
+    failed, gone = verdict.compare_after(Counter(names["passedInBoth"]), names["casesWithChangingNames"], after)
+    result["testsNowFailing"], result["testsGone"] = len(failed), len(gone)
+    if failed or gone:
+        result["firstTests"] = (failed + gone)[:20]
+        killed = next((r["killed"] for r in runs.values() if r["killed"]), "")
+        why = "stopped by the " + killed if killed else "tests that passed now fail" if failed else "tests disappeared"
+        raise Unusable("test", "test: " + why, failure_line(project, (failed + gone)[0]))
+    remaining = sorted({t["autoMapper"] for t in ready if t["autoMapper"]})
+    if remaining and not control:
+        result["autoMapperStillThere"] = remaining
+        raise Unusable("move", "move: AutoMapper is still a dependency", ", ".join(remaining))
+    result["status"] = "passed"
+
+
+def failure_line(project, name):
+    return name[:300]
+
+
+def load_list(path):
+    with open(path) as candidates:
+        records = json.load(candidates)
+    for index, record in enumerate(records):
+        record["index"] = index
+        if not source.valid(record):
+            raise SystemExit("not a repository and commit: %r" % record)
+    return records
+
+
+def slice_of(records, arguments):
+    """The part of the list this machine takes. Positions stay those of the whole list."""
+    end = arguments.start + arguments.count if arguments.count else None
+    return records[arguments.start:end]
+
+
+def drive(shared, records, workers, work, finished):
+    """Runs work over records in order, trimming the shared packages between projects when they grow."""
+    pending, lock, stop = list(records), threading.Lock(), threading.Event()
+    trimming = threading.Lock()
+
+    def loop():
+        while not stop.is_set():
+            with trimming:
+                pass
+            with lock:
+                if not pending:
+                    return
+                record = pending.pop(0)
+            shared.enter()
+            try:
+                result = work(record)
+            finally:
+                shared.leave()
+            if finished(result):
+                stop.set()
+            if shared.finished % 25 == 0 and trimming.acquire(blocking=False):
+                try:
+                    if sandbox.folder_size(shared.store.shared) > SHARED_LIMIT:
+                        with shared.gate:
+                            shared.gate.wait_for(lambda: shared.running == 0)
+                        shared.trim()
+                finally:
+                    trimming.release()
+
+    with ThreadPoolExecutor(workers) as pool:
+        for future in [pool.submit(loop) for _ in range(workers)]:
+            future.result()
+
+
+def say(result):
+    why = " (%s) %s" % (result["reason"], result["error"][:140]) if result["reason"] else ""
+    counts = result.get("counts") or {}
+    print("%s #%d %s: %s%s [%s passed, %s failed, %ss]" % (
+        result["finished"][11:19], result["index"], result["repo"], result["status"], why,
+        counts.get("passed", 0), counts.get("failed", 0), result["seconds"]["total"]), flush=True)
+
+
+def baseline(arguments):
+    results = Results(arguments.results, "baseline")
+    if arguments.retry:
+        results.drop(lambda r: r["status"] == NOT_USABLE and re.search(arguments.retry, "%s %s" % (r["reason"], r["error"])))
+    known = results.load()
+    done = {(r["repo"], r["sha"]) for r in known}
+    greens = sum(r["status"] == GREEN for r in known)
+    records = [r for r in slice_of(load_list(arguments.list), arguments) if (r["repo"], r["sha"]) not in done]
+    if arguments.limit:
+        records = records[:arguments.limit]
+    shared = Shared()
+
+    def finished(result):
+        nonlocal greens
+        results.add(result)
+        say(result)
+        greens += result["status"] == GREEN
+        return bool(arguments.stop_at_green and greens >= arguments.stop_at_green)
+
+    try:
+        drive(shared, records, arguments.workers, lambda r: baseline_one(shared, r, results), finished)
+    finally:
+        shared.close()
+
+
+def move(arguments):
+    mover = Mover(arguments)
+    kind = "sabotage" if arguments.sabotage else "control" if arguments.control else "move"
+    results = Results(arguments.results, kind if not arguments.label else "%s-%s" % (kind, arguments.label))
+    before = {(r["repo"], r["sha"]): r for r in Results(arguments.results, "baseline").load()}
+    done = {(r["repo"], r["sha"]) for r in results.load()}
+    wanted = (GREEN,) if arguments.green_only else (GREEN, PARTLY)
+    records = [r for r in slice_of(load_list(arguments.list), arguments) if (r["repo"], r["sha"]) not in done
+               and before.get((r["repo"], r["sha"]), {}).get("status") in wanted]
+    if arguments.limit:
+        records = records[:arguments.limit]
+    shared = Shared(arguments.feed)
+    if arguments.sabotage and not any(mover.version.lower() in v for v in shared.store.local().values()):
+        raise SystemExit("the feed holds no package with version %s, see README.md" % mover.version)
+
+    def one(record):
+        with open(results.names_file(record)) as names:
+            result = move_one(shared, record, before[record["repo"], record["sha"]], json.load(names), mover, arguments.control)
+        result["mover"], result["packageVersion"], result["commit"] = mover.name, mover.version, mover.commit
+        return result
+
+    def finished(result):
+        results.add(result)
+        say(result)
+
+    try:
+        drive(shared, records, arguments.workers, one, finished)
+    finally:
+        shared.close()
+
+
+def merge(arguments):
+    """Joins result folders from several machines into one, in list order. Nothing is dropped quietly."""
+    conflicts = 0
+    names = sorted({n for folder in arguments.folders for n in os.listdir(folder) if n.endswith(".jsonl")})
+    for name in names:
+        target = Results(arguments.results, name[:-len(".jsonl")])
+        joined = {(r["repo"], r["sha"]): (r, arguments.results) for r in target.load()}
+        for folder in arguments.folders:
+            for record in Results(folder, target.name).load():
+                known = joined.setdefault((record["repo"], record["sha"]), (record, folder))[0]
+                if known["status"] != record["status"]:
+                    conflicts += 1
+                    print("%s: %s is %s here and %s in %s, kept the first" % (
+                        name, record["repo"], known["status"], record["status"], folder))
+        rows = sorted(joined.values(), key=lambda pair: pair[0]["index"])
+        if target.name == "baseline":
+            for record, folder in rows:
+                source_file = Results(folder, "baseline").names_file(record)
+                if record["status"] != NOT_USABLE and folder != arguments.results:
+                    os.makedirs(os.path.join(arguments.results, "tests"), exist_ok=True)
+                    shutil.copyfile(source_file, target.names_file(record))
+        with open(target.path + ".part", "w") as sink:
+            sink.writelines(json.dumps(record) + "\n" for record, _ in rows)
+        os.rename(target.path + ".part", target.path)
+        print("%s: %d records" % (name, len(rows)))
+    if conflicts:
+        raise SystemExit("%d projects had different answers on different machines, listed above" % conflicts)
+
+
+def summary(arguments):
+    before = Results(arguments.results, "baseline").load()
+    tried = {r["index"] for r in before}
+    text = {"candidatesTried": len(before),
+            "triedFromTheTopWithoutAGap": next(i for i in range(len(tried) + 1) if i not in tried)}
+    text["baseline"] = dict(Counter(r["status"] for r in before))
+    if not arguments.totals_only:
+        text["notUsableReasons"] = dict(Counter(r["reason"] for r in before if r["status"] == NOT_USABLE).most_common())
+    text["testsPassingBefore"] = {s: sum(r.get("passedInBoth", 0) for r in before if r["status"] == s) for s in (GREEN, PARTLY)}
+    for name in sorted(os.listdir(arguments.results)):
+        match = re.fullmatch(r"((move|control|sabotage)(-.*)?)\.jsonl", name)
+        if not match:
+            continue
+        rows = Results(arguments.results, match.group(1)).load()
+        section = {}
+        for status in (GREEN, PARTLY):
+            group = [r for r in rows if r["before"] == status]
+            section[status] = {"moved": len(group), **Counter(r["status"] for r in group)}
+            section[status]["notTriedYet"] = sum(r["status"] == status for r in before) - len(group)
+            if match.group(2) == "sabotage":
+                section[status]["testsNoticed"] = sum(bool(r.get("testsNowFailing") or r.get("testsGone")) for r in group)
+        section["mover"] = sorted({"%s, package %s" % (r["mover"], r["packageVersion"]) for r in rows})
+        if not arguments.totals_only:
+            section["failureReasons"] = dict(Counter(r["reason"] for r in rows if r["status"] != "passed").most_common())
+            section["failures"] = [{k: r[k] for k in ("repo", "before", "reason", "error")} for r in rows if r["status"] != "passed"]
+        text[match.group(1)] = section
+    if arguments.totals_only:
+        print(json.dumps(text, indent=2))
+        return
+    path = os.path.join(arguments.results, "summary.json")
+    with open(path, "w") as sink:
+        json.dump(text, sink, indent=2)
+        sink.write("\n")
+    print(json.dumps({k: v for k, v in text.items()}, indent=2))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(required=True)
+
+    def add(name, action):
+        command = commands.add_parser(name)
+        command.set_defaults(action=action)
+        command.add_argument("--results", default=os.path.join(HERE, "results", "open"))
+        return command
+
+    for name, action in (("baseline", baseline), ("move", move)):
+        command = add(name, action)
+        command.add_argument("--list", default=os.path.join(HERE, "open", "candidates.json"))
+        command.add_argument("--workers", type=int, default=2)
+        command.add_argument("--limit", type=int, default=0, help="stop after this many projects")
+        command.add_argument("--start", type=int, default=0, help="first position in the list, from 0")
+        command.add_argument("--count", type=int, default=0, help="how many positions from there, 0 for the rest")
+        if name == "baseline":
+            command.add_argument("--stop-at-green", type=int, default=0)
+            command.add_argument("--retry", help="forget unusable projects whose reason matches, and try them again")
+            continue
+        command.add_argument("--tool", help="the migration command's package, a .nupkg file")
+        command.add_argument("--feed", help="folder with our own unpublished packages")
+        command.add_argument("--package-version", default="0.0.0")
+        command.add_argument("--mover", help="another command to run instead, with {path} {version} {report}")
+        command.add_argument("--mover-dir", help="folder that command needs, mounted at /mover")
+        command.add_argument("--control", action="store_true", help="the mover changes nothing, so AutoMapper may stay")
+        command.add_argument("--sabotage", action="store_true", help="use the <version>-sabotage packages, whose maps throw")
+        command.add_argument("--green-only", action="store_true")
+        command.add_argument("--label", default="", help="keeps this run's results apart")
+    add("merge", merge).add_argument("folders", nargs="+", help="result folders from other machines")
+    add("summary", summary).add_argument("--totals-only", action="store_true")
+
+    arguments = parser.parse_args()
+    if arguments.action is move and not (arguments.tool or arguments.mover):
+        parser.error("move needs --tool or --mover")
+    arguments.action(arguments)
+
+
+if __name__ == "__main__":
+    main()

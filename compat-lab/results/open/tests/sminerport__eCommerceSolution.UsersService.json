@@ -1,0 +1,9 @@
+{
+"passedInBoth": {
+"UsersUnitTests/UsersUnitTests.csproj::UsersUnitTests.UsersServiceTests.GetUserByUserID_ReturnsDto": 1,
+"UsersUnitTests/UsersUnitTests.csproj::UsersUnitTests.UsersServiceTests.Login_InvalidCredentials_ReturnsNull": 1,
+"UsersUnitTests/UsersUnitTests.csproj::UsersUnitTests.UsersServiceTests.Login_ValidCredentials_ReturnsUser": 1,
+"UsersUnitTests/UsersUnitTests.csproj::UsersUnitTests.UsersServiceTests.Register_ReturnsAuthenticationResponse": 1
+},
+"casesWithChangingNames": {}
+}
