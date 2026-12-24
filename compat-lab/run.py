@@ -471,6 +471,8 @@ def recheck_one(shared, move, before, names, mover, runs):
         cause, result["tests"] = verdict.recheck(sorted(watched), failed_before, failed_after)
         if cause == verdict.ONLY_AFTER_IT and result["runsFinishedBefore"] < runs:
             raise Unusable("test", "recheck: only %d of %d runs without the move finished" % (result["runsFinishedBefore"], runs))
+        if cause == verdict.IN_NEITHER and min(result["runsFinishedBefore"], result["runsFinishedAfter"]) < runs:
+            raise Unusable("test", "recheck: not every run finished, so nothing can be said about the cause")
         result["status"], result["cause"] = "rechecked", cause
     except Unusable as failure:
         result["reason"], result["error"] = failure.reason, failure.error

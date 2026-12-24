@@ -53,8 +53,9 @@ green`. `--stop-at-green` changes the number.
 `run.py recheck --tool <package> --feed <folder> --package-version <v>` looks for the cause when a move failed
 only because tests that passed now fail. It runs the tests of the original 10 more times, and those of the
 moved project 10 more times, and writes `recheck.jsonl` with how often each test failed in both. A test the
-original also failed at least once is marked "also fails without the move", any other "only fails after the
-move". The project gets the first cause only when all its failing tests do. The summary shows it next to the
+original also failed at least once is marked "also fails without the move". One that failed only in the moved
+project is marked "only fails after the move", and one that failed in none of the 20 runs "did not fail again".
+The project gets the first cause only when all its failing tests do. The summary shows it next to the
 failure. The move stays a failure in every total, also when a later try passes: a test that fails at random
 without the move also passes at random after it. Run it before `move` tries the failures again.
 

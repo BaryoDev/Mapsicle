@@ -114,6 +114,13 @@ class RecheckTests(unittest.TestCase):
     def test_an_original_that_fails_some_other_test_excuses_nothing(self):
         self.assertEqual("only fails after the move", self.cause(["a"], {"b": 10}, {"a": 1})[0])
 
+    def test_a_test_that_fails_in_neither_is_not_said_to_fail_only_after_the_move(self):
+        cause, rows = self.cause(["a"], {"b": 10}, {"b": 10})
+        self.assertEqual("did not fail again", cause)
+        self.assertEqual([{"test": "a", "failedBefore": 0, "failedAfter": 0, "cause": "did not fail again"}], rows)
+        self.assertEqual("did not fail again", self.cause(["a", "b"], {"b": 1}, {})[0])
+        self.assertEqual("only fails after the move", self.cause(["a", "b"], {}, {"b": 1})[0])
+
     def test_nothing_to_look_at_is_not_an_excuse(self):
         self.assertEqual("only fails after the move", self.cause([], {}, {})[0])
 
