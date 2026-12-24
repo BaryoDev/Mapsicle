@@ -19,3 +19,5 @@
   start had room for a third of the depth of a later one. A new process on .NET 10 with a 1 MB stack
   mapped a chain 1,050 levels deep and a tree of lists 385, and now maps 3,520 and 830. A warm tree
   of lists takes about a tenth longer on .NET 8, and no longer on .NET 10.
+- The message for a graph too deep for the stack also names the other cause: a converter or resolver
+  that asks for the map it is part of. It never ends, and the advice to use a larger stack is no help there.

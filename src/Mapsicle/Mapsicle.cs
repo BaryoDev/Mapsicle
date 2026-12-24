@@ -4828,6 +4828,7 @@ namespace Mapsicle
             $"[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up {where} " +
             "with more to map. The call stopped and nothing was returned, rather than a graph cut short; " +
             "a destination passed in may be partly filled. Run the map on a thread with a larger stack, " +
-            $"new Thread(work, maxStackSize), or map the graph in parts, {lastRemedy}.";
+            $"new Thread(work, maxStackSize), or map the graph in parts, {lastRemedy}. If the graph is not deep, " +
+            "look for a converter or resolver that asks for the map it is part of, which never ends.";
     }
 }

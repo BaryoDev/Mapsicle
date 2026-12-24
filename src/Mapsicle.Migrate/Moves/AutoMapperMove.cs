@@ -57,6 +57,7 @@ internal sealed class AutoMapperMove : LibraryMove
         AutoMapperPaidShape.Rewrite(context, projects.Where(p => versions[p].Highest >= 15).ToHashSet());
         EarlierAutoMapper.Rewrite(context, projects.Where(p => versions[p].Lowest < 11).ToHashSet());
         EarlierAutoMapper.NoteMappingNull(context, projects.Where(p => versions[p].Lowest < 12));
+        EarlierAutoMapper.NoteSourceMember(context, projects.Where(p => versions[p].Lowest < 12));
         foreach (var project in projects.Where(p => versions[p].Lowest < 9 && PackageUse.References(p, ContainedIds).Any()))
         {
             context.Report.Add(Library, FindingKind.Note, project.Name,

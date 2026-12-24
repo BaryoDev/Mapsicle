@@ -92,6 +92,24 @@ internal static class EarlierAutoMapper
         }
     }
 
+    /// <summary>Such code builds as before too, and reads null where it read a member.</summary>
+    public static void NoteSourceMember(MoveContext context, IEnumerable<Project> projects)
+    {
+        var first = context.Sources.Mentioning(projects, "SourceMember")
+            .SelectMany(f => f.Root.DescendantNodes().OfType<IdentifierNameSyntax>()
+                .Where(n => n.Identifier.ValueText == "SourceMember" && IsRead(n) && ImportsAutoMapper(n))
+                .Select(n => context.Sources.Where(f, n)))
+            .Order(StringComparer.Ordinal).FirstOrDefault();
+        if (first is not null)
+        {
+            context.Report.Add(Core, FindingKind.Note, first,
+                "since version 12, PropertyMap.SourceMember is null when MapFrom takes a longer path, such as s => s.Customer.Name. It used to be the source member with the destination's name, if there is one: https://github.com/BaryoDev/Mapsicle/blob/main/docs/compat-differences.md#coming-from-9-to-13");
+        }
+    }
+
+    private static bool IsRead(SimpleNameSyntax name)
+        => name.Parent is MemberBindingExpressionSyntax || (name.Parent is MemberAccessExpressionSyntax access && access.Name == name);
+
     /// <summary>Judged by the shape of the call, since the types are not known here.</summary>
     private static bool MapsOntoAnObject(InvocationExpressionSyntax call)
     {

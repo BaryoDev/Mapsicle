@@ -85,6 +85,24 @@ public sealed class AutoMapperSourceTests : IDisposable
     }
 
     [Theory]
+    [InlineData("11.0.1", "using AutoMapper;\nclass A { object M(PropertyMap map) => map.SourceMember; }\n", true)]
+    [InlineData("10.1.1", "using AutoMapper;\nclass A { object? M(PropertyMap? map) => map?.SourceMember.Name; }\n", true)]
+    [InlineData("12.0.1", "using AutoMapper;\nclass A { object M(PropertyMap map) => map.SourceMember; }\n", false)]
+    [InlineData("11.0.1", "using Other;\nclass A { object M(Link link) => link.SourceMember; }\n", false)]
+    [InlineData("11.0.1", "using AutoMapper;\nclass A { [SourceMember(\"B\")] public int C { get; set; } }\n", false)]
+    public async Task ReadingTheSourceMemberIsNotedForCodeFromBefore12(string version, string source, bool noted)
+    {
+        _code.AddProject("App.csproj", Reference(version));
+        _code.Add("A.cs", source);
+
+        var result = await _code.MoveAsync();
+
+        var notes = result.Findings.Where(f => f.What.Contains("PropertyMap.SourceMember")).Select(f => (f.Kind, f.Where));
+        Assert.Equal(noted ? [("Note", "A.cs:2")] : [], notes);
+        Assert.Equal(ExitCodes.Done, result.ExitCode);
+    }
+
+    [Theory]
     [InlineData("AutoMapper", "10.1.1", "cfg.Advanced.BeforeSeal(p => { });", "BeforeSeal at A.cs:1")]
     [InlineData("AutoMapper.Extensions.Microsoft.DependencyInjection", "8.1.1", "cfg.Advanced.BeforeSeal(p => { });", "BeforeSeal at A.cs:1")]
     [InlineData("AutoMapper", "9.0.0", "using AutoMapper.QueryableExtensions; class B : IExpressionBinder { }", "IExpressionBinder at A.cs:1")]

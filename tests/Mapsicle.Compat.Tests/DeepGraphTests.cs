@@ -208,6 +208,18 @@ public class DeepGraphTests
         Assert.Contains("larger stack", error.Message);
     }
 
+    /// <summary>The message blamed the graph and advised a larger stack, for a source with one level.</summary>
+    [Fact]
+    public void AConverterThatAsksForItsOwnMapIsNamedAsAPossibleCause()
+    {
+        var mapper = new MapperConfiguration(cfg => cfg.CreateMap<List<Node>, List<NodeDto>>()
+            .ConvertUsing((source, _, context) => context.Mapper.Map<List<NodeDto>>(source))).CreateMapper();
+
+        var error = Assert.Throws<MappingTooDeepException>(() => OnStack.Run(OnStack.Small, () => mapper.Map<List<NodeDto>>(new List<Node> { new() }).Count));
+
+        Assert.Contains("a converter or resolver that asks for the map it is part of", error.Message);
+    }
+
     [Theory]
     [MemberData(nameof(PathNames))]
     public void DefaultStackMapsEverythingOrThrows(string path)
