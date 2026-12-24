@@ -37,49 +37,49 @@
     "positionsNotTriedBefore": 0,
     "green": {
       "projects": 350,
-      "moved": 285,
-      "passed": 278,
+      "moved": 309,
+      "passed": 297,
       "passedAndNoticeWhenEveryMapThrows": 69,
       "passedAndDoNotNotice": 77,
-      "passedAndNotCheckedYet": 132
+      "passedAndNotCheckedYet": 151
     },
     "partly green": {
       "projects": 220,
-      "moved": 182,
-      "passed": 155,
+      "moved": 197,
+      "passed": 169,
       "passedAndNoticeWhenEveryMapThrows": 27,
       "passedAndDoNotNotice": 47,
-      "passedAndNotCheckedYet": 81
+      "passedAndNotCheckedYet": 95
     },
     "extra green": {
       "projects": 184,
-      "moved": 109,
-      "passed": 104,
+      "moved": 115,
+      "passed": 110,
       "passedAndNoticeWhenEveryMapThrows": 0,
       "passedAndDoNotNotice": 0,
-      "passedAndNotCheckedYet": 104
+      "passedAndNotCheckedYet": 110
     },
     "extra partly green": {
       "projects": 121,
-      "moved": 67,
-      "passed": 57,
+      "moved": 75,
+      "passed": 65,
       "passedAndNoticeWhenEveryMapThrows": 0,
       "passedAndDoNotNotice": 0,
-      "passedAndNotCheckedYet": 57
+      "passedAndNotCheckedYet": 65
     }
   },
   "move": {
     "green": {
-      "moved": 394,
-      "passed": 382,
-      "failed": 12,
-      "notTriedYet": 140
+      "moved": 424,
+      "passed": 407,
+      "failed": 17,
+      "notTriedYet": 110
     },
     "partly green": {
-      "moved": 249,
-      "passed": 212,
-      "failed": 37,
-      "notTriedYet": 92
+      "moved": 272,
+      "passed": 234,
+      "failed": 38,
+      "notTriedYet": 69
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1",
@@ -94,10 +94,10 @@
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "move: refused part of it": 41,
-      "move: AutoMapper is still a dependency": 3,
-      "test: tests that passed now fail": 3,
-      "build: code does not compile": 2
+      "move: refused part of it": 45,
+      "test: tests that passed now fail": 4,
+      "build: code does not compile": 3,
+      "move: AutoMapper is still a dependency": 3
     },
     "failures": [
       {
@@ -177,6 +177,42 @@
         "before": "partly green",
         "reason": "move: refused part of it",
         "error": "Contoso.Repositories/Contoso.Repositories.csproj: AutoMapper.Extensions.ExpressionMapping depends on it (AutoMapper.Extensions.ExpressionMapping -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Extensions.ExpressionMapping first."
+      },
+      {
+        "repo": "vikmihh/Projects",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "server/CoWork/WebApp/WebApp.csproj: AutoMapper.EF6 depends on it (AutoMapper.EF6 -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.EF6 first."
+      },
+      {
+        "repo": "esteban-coder/MusicStoreAPI",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "MusicStore.HealthCheckApi/MusicStore.HealthCheckApi.csproj: AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so the old package would come back beside the new one. AspNetCore.HealthChecks.UI 9.0.0 no longer needs it, so upgrade AspNetCore.Healt"
+      },
+      {
+        "repo": "CesaragsUC/master-project",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "src/Billing.Domain/Billing.Domain.csproj: HybridRepoNet depends on it (HybridRepoNet -> AutoMapper), so the old package would come back beside the new one. HybridRepoNet 5.0.0 no longer needs it, so upgrade HybridRepoNet first."
+      },
+      {
+        "repo": "Anastasiia174/GloboTicket.TicketManagement",
+        "before": "green",
+        "reason": "build: code does not compile",
+        "error": "src/Core/GloboTicket.TicketManagement.Application/Models/Authentication/RegistrationRequest.cs(3,29): error CS0234: The type or namespace name 'DataAnnotations' does not exist in the namespace 'System.ComponentModel' (are you missing an assembly reference?)"
+      },
+      {
+        "repo": "AshedFox/SPP_3",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "AssemblyBrowserLib.Tests/AssemblyBrowserLib.Tests.csproj::AssemblyBrowserLib.Tests.AssemblyParserTests.Parse_ParsingAssembly_AssemblyParsedWithoutExceptions(path: \"./AutoMapper.dll\")"
+      },
+      {
+        "repo": "Ombi-app/Ombi",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "src/Ombi.Mapping/Ombi.Mapping.csproj: AutoMapper.Collection depends on it (AutoMapper.Collection -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Collection first."
       },
       {
         "repo": "pirocorp/Databases-Advanced---Entity-Framework",
