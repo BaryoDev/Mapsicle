@@ -46,9 +46,9 @@
     "partly green": {
       "projects": 220,
       "moved": 220,
-      "passed": 185,
+      "passed": 186,
       "passedAndNoticeWhenEveryMapThrows": 74,
-      "passedAndDoNotNotice": 110,
+      "passedAndDoNotNotice": 111,
       "passedAndNotCheckedYet": 1
     },
     "extra green": {
@@ -77,20 +77,21 @@
     },
     "partly green": {
       "moved": 341,
-      "passed": 292,
-      "failed": 49,
+      "passed": 293,
+      "failed": 48,
       "notTriedYet": 0
     },
     "mover": [
-      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0e5a67383f96, package 3.0.0-lab.12",
-      "Mapsicle.Migrate.3.0.0-lab.13.nupkg sha256:528c0e49e3c9, package 3.0.0-lab.13",
       "Mapsicle.Migrate.3.0.0-lab.15.nupkg sha256:f0fb342303e7, package 3.0.0-lab.15",
       "Mapsicle.Migrate.3.0.0-lab.17.nupkg sha256:3224c0defd9d, package 3.0.0-lab.17",
-      "Mapsicle.Migrate.3.0.0-lab.30.nupkg sha256:07d0a4990612, package 3.0.0-lab.30",
       "Mapsicle.Migrate.3.0.0-lab.30.nupkg sha256:60e39ff2a618, package 3.0.0-lab.30",
-      "Mapsicle.Migrate.3.0.0-lab.30.nupkg sha256:750f904ec03b, package 3.0.0-lab.30",
       "Mapsicle.Migrate.3.0.0-lab.30.nupkg sha256:7fdefe104b9b, package 3.0.0-lab.30",
-      "Mapsicle.Migrate.3.0.0-lab.30.nupkg sha256:c3db19f1a69c, package 3.0.0-lab.30"
+      "Mapsicle.Migrate.3.0.0-lab.30.nupkg sha256:c3db19f1a69c, package 3.0.0-lab.30",
+      "Mapsicle.Migrate.3.0.0-lab.31.nupkg sha256:45cd08d981ba, package 3.0.0-lab.31",
+      "Mapsicle.Migrate.3.0.0-lab.31.nupkg sha256:4f4fba7ad276, package 3.0.0-lab.31",
+      "Mapsicle.Migrate.3.0.0-lab.31.nupkg sha256:84090d543833, package 3.0.0-lab.31",
+      "Mapsicle.Migrate.3.0.0-lab.31.nupkg sha256:e8a64888bba9, package 3.0.0-lab.31",
+      "Mapsicle.Migrate.3.0.0-lab.31.nupkg sha256:f6adc98f51cc, package 3.0.0-lab.31"
     ],
     "passedWithAnOlderVersionAndFailNow": [
       "developerjayuk/playground-.net",
@@ -99,14 +100,14 @@
       "Hepsiburada-Backend-Bootcamp/Homework3-Sarp-Arslan",
       "patricioor/AppGestaoDeClinicas",
       "mts-the-encoder/Health-Med_Hackathon_FIAP",
-      "afatouh7/nopCommercetask",
       "nikasn-portfolio/portfolio",
       "Wencsong/nopCommerce-develop",
+      "DhiaMokhtar/new",
       "mecxvare-corporation/Hermes"
     ],
     "failureReasons": {
       "move: refused part of it": 62,
-      "test: tests that passed now fail": 9,
+      "test: tests that passed now fail": 8,
       "test: tests disappeared": 1
     },
     "failures": [
@@ -339,7 +340,7 @@
         "error": "src/tests/Validators.Tests/Validators.Tests.csproj::Validators.Tests.Apontamento.CreateApontamentoValidatorTest.Success",
         "recheck": "also fails without the move",
         "recheckedTests": [
-          "src/tests/Validators.Tests/Validators.Tests.csproj::Validators.Tests.Apontamento.CreateApontamentoValidatorTest.Success failed in 6 of 10 runs before the move and 5 of 10 after"
+          "src/tests/Validators.Tests/Validators.Tests.csproj::Validators.Tests.Apontamento.CreateApontamentoValidatorTest.Success failed in 7 of 10 runs before the move and 4 of 10 after"
         ]
       },
       {
@@ -353,16 +354,6 @@
         "before": "partly green",
         "reason": "move: refused part of it",
         "error": "D-SOFT/src/DSoftCore/DSoft.Api/DSoft.Api.csproj: AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so this project would still get the old package. AspNetCore.HealthChecks.UI 9.0.0 no longer needs it, so upgrade AspNetCore.HealthChecks.UI first."
-      },
-      {
-        "repo": "afatouh7/nopCommercetask",
-        "before": "partly green",
-        "reason": "test: tests that passed now fail",
-        "error": "src/Tests/Nop.Tests/Nop.Tests.csproj::Nop.Tests.Nop.Core.Tests.Caching.DistributedCacheManagerTests.SholdThrowsExceptionButNotCacheIt",
-        "recheck": "did not fail again",
-        "recheckedTests": [
-          "src/Tests/Nop.Tests/Nop.Tests.csproj::Nop.Tests.Nop.Core.Tests.Caching.DistributedCacheManagerTests.SholdThrowsExceptionButNotCacheIt failed in 0 of 10 runs before the move and 0 of 10 after"
-        ]
       },
       {
         "repo": "ewancoder/exadel-report-hub",
@@ -399,12 +390,10 @@
         "before": "partly green",
         "reason": "test: tests that passed now fail",
         "error": "C#/icd0021-22-23-s-main/SalonInfraClone/TestProject/TestProject.csproj::TestProject.IntegrationTests.IntegrationTestRecordController.Delete_Record",
-        "recheckWithAnotherVersion": "3.0.0-lab.12: also fails without the move",
+        "recheck": "also fails without the move",
         "recheckedTests": [
-          "C#/icd0021-22-23-s-main/SalonInfraClone/TestProject/TestProject.csproj::TestProject.IntegrationTests.IntegrationTestRecordController.Delete_Record failed in 4 of 10 runs before the move and 5 of 10 after",
-          "C#/icd0021-22-23-s-main/SalonInfraClone/TestProject/TestProject.csproj::TestProject.IntegrationTests.IntegrationTestRecordController.Post_RecordWithOutServices failed in 3 of 10 runs before the move and 5 of 10 after",
-          "C#/icd0021-22-23-s-main/SalonInfraClone/TestProject/TestProject.csproj::TestProject.IntegrationTests.IntegrationTestRecordController.Post_RecordWithServices failed in 4 of 10 runs before the move and 5 of 10 after",
-          "C#/icd0021-22-23-s-main/SalonInfraClone/TestProject/TestProject.csproj::TestProject.IntegrationTests.IntegrationTestRecordController.Put_RecordWithDifferentIds failed in 3 of 10 runs before the move and 5 of 10 after"
+          "C#/icd0021-22-23-s-main/SalonInfraClone/TestProject/TestProject.csproj::TestProject.IntegrationTests.IntegrationTestRecordController.Delete_Record failed in 5 of 10 runs before the move and 7 of 10 after",
+          "C#/icd0021-22-23-s-main/SalonInfraClone/TestProject/TestProject.csproj::TestProject.IntegrationTests.IntegrationTestRecordController.Post_RecordWithServices failed in 5 of 10 runs before the move and 7 of 10 after"
         ]
       },
       {
