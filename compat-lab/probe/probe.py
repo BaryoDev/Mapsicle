@@ -53,7 +53,7 @@ def build_runner():
 
 
 def outputs(project, built, kept):
-    """The output folder of each test project that uses the mapper."""
+    """The output folder of each test project that uses the mapper. A project can have old copies of it in git, below it."""
     found = []
     for item in built:
         folder = os.path.join(project.repo, os.path.dirname(item["project"]))
@@ -65,11 +65,11 @@ def outputs(project, built, kept):
                 continue
             pairs = [n[:-len(".deps.json")] for n in names if n.endswith(".deps.json") and n[:-len(".deps.json")] + ".runtimeconfig.json" in names]
             for name in pairs:
-                places.append((name == stem, item["framework"].lower() in at.lower(), project.configuration.lower() in at.lower(), len(pairs) == 1, at, name))
+                places.append((name == stem, item["framework"].lower() in at.lower(), project.configuration.lower() in at.lower(), -at.count(os.sep), len(pairs) == 1, at, name))
         if not places:
             continue
         best = max(places)
-        found.append({"project": item["project"], "name": best[5], "framework": item["framework"], "files": kept.add_folder(best[4])})
+        found.append({"project": item["project"], "name": best[6], "framework": item["framework"], "files": kept.add_folder(best[5])})
     return found
 
 
@@ -186,25 +186,32 @@ def swap_in_fourteen(own, kept, store):
     return lane
 
 
+def in_drop_in(output, kept):
+    """Where each library of the drop-in lies in its package, as the build says it. None for one it does not use."""
+    text = kept.read(output["files"][output["name"] + ".deps.json"]).decode()
+    return {name: re.search(r'"(lib/[^"/]+/%s\.dll)"' % re.escape(name), text) for name in ("Mapsicle", "Mapsicle.Compat")}
+
+
+def only_on_the_drop_in(lane, kept):
+    """Without the test projects that still run on what another package brings, which would be compared with themselves."""
+    without = [o["project"] for o in lane["outputs"] if None in in_drop_in(o, kept).values()]
+    if not without:
+        return lane
+    problem = "; ".join([lane["problem"]] * bool(lane["problem"]) + ["not on the drop-in: " + ", ".join(without)])
+    return {**lane, "outputs": [o for o in lane["outputs"] if o["project"] not in without], "problem": problem}
+
+
 def swap_drop_in(lane, kept, feed, version):
     """The moved build with another build of the drop-in. The project itself is not compiled again."""
     packages = {}
     for name in ("Mapsicle", "Mapsicle.Compat"):
         with open(os.path.join(feed, "%s.%s.nupkg" % (name, version)), "rb") as source_file:
-            packages[name + ".dll"] = zipfile.ZipFile(io.BytesIO(source_file.read()))
-    outputs_now, without = [], []
-    for output in lane["outputs"]:
-        files = dict(output["files"])
-        text = kept.read(files[output["name"] + ".deps.json"]).decode()
-        targets = {name: re.search(r'"(lib/[^"/]+/%s)"' % re.escape(name), text) for name in packages}
-        if None in targets.values():
-            without.append(output["project"])   # it still runs on what another package brings
-            continue
-        for name, package in packages.items():
-            files[name] = kept.add_bytes(package.read(targets[name].group(1)))
-        outputs_now.append({**output, "files": files})
-    problem = "; ".join([lane["problem"]] * bool(lane["problem"]) + ["not on the drop-in: " + ", ".join(without)] * bool(without))
-    return {**lane, "outputs": outputs_now, "mapper": [version], "problem": problem}
+            packages[name] = zipfile.ZipFile(io.BytesIO(source_file.read()))
+    lane = only_on_the_drop_in(lane, kept)
+    swapped = [{**output, "files": {**output["files"], **{name + ".dll": kept.add_bytes(packages[name].read(path.group(1)))
+                                                          for name, path in in_drop_in(output, kept).items()}}}
+               for output in lane["outputs"]]
+    return {**lane, "outputs": swapped, "mapper": [version]}
 
 
 # Running
@@ -558,7 +565,9 @@ def one(shared, kept, runner, output, mover, record, arguments):
         lanes = dict(stored["lanes"])
         if arguments.noop:
             lanes[MOVED] = {**lanes[OWN], "mapper": ["unchanged"], "problem": ""}
-        elif lanes[MOVED].get("mapper") != [arguments.package_version] and lanes[MOVED]["outputs"]:
+        elif lanes[MOVED].get("mapper") == [arguments.package_version]:
+            lanes[MOVED] = only_on_the_drop_in(lanes[MOVED], kept)
+        elif lanes[MOVED]["outputs"]:
             lanes[MOVED] = swap_drop_in(lanes[MOVED], kept, arguments.feed, arguments.package_version)
         result, maps = probe(runner, record, {**stored, "lanes": lanes})
         unsettled = [*maps, *result["configurations"]]

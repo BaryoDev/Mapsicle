@@ -51,6 +51,26 @@ class Files(dict):
         return data
 
 
+class OutputTests(unittest.TestCase):
+    def folder_taken(self, *folders):
+        """Which of these folders, each with a full build of the test project, is taken as the one its tests run in."""
+        with tempfile.TemporaryDirectory() as repo:
+            for folder in folders:
+                os.makedirs(os.path.join(repo, "App.Tests", folder), exist_ok=True)
+                for name in ("AutoMapper.dll", "App.Tests.deps.json", "App.Tests.runtimeconfig.json"):
+                    open(os.path.join(repo, "App.Tests", folder, name), "w").close()
+            project = SimpleNamespace(repo=repo, configuration="Debug")
+            kept = SimpleNamespace(add_folder=lambda path: os.path.relpath(path, os.path.join(repo, "App.Tests")))
+            found = probe.outputs(project, [{"project": "App.Tests/App.Tests.csproj", "framework": "net6.0"}], kept)
+        return found[0]["files"]
+
+    def test_a_committed_copy_below_the_output_folder_is_not_taken_for_it(self):
+        self.assertEqual("bin/Debug/net6.0", self.folder_taken("bin/Debug/net6.0/coverage/build-output", "bin/Debug/net6.0"))
+
+    def test_the_built_configuration_and_framework_go_before_a_shorter_path(self):
+        self.assertEqual("bin/x64/Debug/net6.0", self.folder_taken("bin/Release/net6.0", "bin/Debug", "bin/x64/Debug/net6.0"))
+
+
 class SwapTests(unittest.TestCase):
     def test_a_build_without_the_drop_in_is_left_out_and_said(self):
         with tempfile.TemporaryDirectory() as feed:
@@ -67,6 +87,11 @@ class SwapTests(unittest.TestCase):
         self.assertEqual(["Web"], [o["name"] for o in swapped["outputs"]])
         self.assertEqual((b"new Mapsicle", b"new Mapsicle.Compat"), tuple(swapped["outputs"][0]["files"][n] for n in ("Mapsicle.dll", "Mapsicle.Compat.dll")))
         self.assertIn("Cli.csproj", swapped["problem"])
+
+    def test_a_new_move_that_still_loads_automapper_is_left_out_too(self):
+        kept = Files()
+        lane = {"outputs": [{"project": "Cli.csproj", "name": "Cli", "files": {"Cli.deps.json": kept.add_bytes(b'"lib/net8.0/AutoMapper.dll"')}}], "problem": "", "mapper": ["2"]}
+        self.assertEqual({**lane, "outputs": [], "problem": "not on the drop-in: Cli.csproj"}, probe.only_on_the_drop_in(lane, kept))
 
 
 GONE = "App.Tests.csproj: not looked at: exit code 140: Error: An assembly was not found"
