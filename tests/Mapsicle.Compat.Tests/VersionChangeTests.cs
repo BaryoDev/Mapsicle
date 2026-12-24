@@ -98,6 +98,19 @@ public class VersionChangeTests
     {
         public string? Resolve(Place source, object destination, string? member, ResolutionContext context) => "resolved";
     }
+    public void ADictionaryOfTheSameTypesHoldsTheValuesOfTheSource()
+    {
+        var mapper = Mapper(cfg => { cfg.CreateMap<Shelf, ShelfCopy>(); cfg.CreateMap<Inner, Inner>(); });
+        var source = new Shelf { ByName = new() { ["a"] = [new Inner { X = 3 }] }, Rows = [[new Inner { X = 4 }]] };
+        var result = mapper.Map<ShelfCopy>(source);
+        Assert.NotSame(source.ByName, result.ByName);
+        Assert.Same(source.ByName["a"], result.ByName["a"]);
+        Assert.NotSame(source.Rows[0], result.Rows[0]);
+        Assert.Equal(4, result.Rows[0][0].X);
+    }
+
+    public class Shelf { public Dictionary<string, List<Inner>> ByName { get; set; } = []; public List<List<Inner>> Rows { get; set; } = []; }
+    public class ShelfCopy { public Dictionary<string, List<Inner>> ByName { get; set; } = []; public List<List<Inner>> Rows { get; set; } = []; }
     public class Place { public string? Name { get; set; } public int Floor { get; set; } }
     public class Parcel { public Place? To { get; set; } }
     public class ParcelDto { public string? ToName { get; set; } = "unknown"; public int ToFloor { get; set; } = 9; }

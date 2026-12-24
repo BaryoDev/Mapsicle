@@ -84,6 +84,7 @@ way, from its own upgrade guides and from running the same code on 9.0.0, 10.1.1
 | 10 | Source validation counts only simple members in `MapFrom`. |
 | 11 | A read only collection already on the destination, such as `IEnumerable<T>`, is replaced through its setter. It used to be filled. |
 | 11 | An interface destination needs `AsProxy()`. |
+| 11 | A dictionary whose key and value types stay the same, such as `Dictionary<string, List<Line>>`, is a new dictionary with the values of the source in it. Before, a value that is a list was copied, and one with a map of its own was mapped. A change to such a value now shows on both sides. |
 | 11 | Prefixes and postfixes set globally apply in every profile. |
 | 11 | An indexer counts as a property named `Item`. |
 | 12 | When a map or a member is set up twice, the last one counts. For a member set with both a resolver and an expression, the resolver used to win, whichever came last. |
