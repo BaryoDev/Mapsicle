@@ -12,7 +12,8 @@ internal static class GitTree
             var result = await ProcessRunner.RunAsync("git", ["ls-files", "-z"], folder);
             return result.ExitCode == 0 ? result.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries) : [];
         }
-        catch (Win32Exception)
+        // A browser cannot start programs at all, and the playground runs the command in one.
+        catch (Exception error) when (error is Win32Exception or PlatformNotSupportedException)
         {
             return [];
         }
