@@ -35,8 +35,8 @@
       "moved": 60,
       "passed": 49,
       "passedAndNoticeWhenEveryMapThrows": 4,
-      "passedAndDoNotNotice": 12,
-      "passedAndNotCheckedYet": 33
+      "passedAndDoNotNotice": 13,
+      "passedAndNotCheckedYet": 32
     }
   },
   "move": {
@@ -54,7 +54,6 @@
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1",
       "Mapsicle.Migrate.2.7.0-lab.2.nupkg sha256:52d5cb82a56f, package 2.7.0-lab.2",
-      "Mapsicle.Migrate.2.7.0-lab.3.nupkg sha256:806bb25d385c, package 2.7.0-lab.3",
       "Mapsicle.Migrate.3.0.0-lab.10.nupkg sha256:7434cabe1c6f, package 3.0.0-lab.10"
     ],
     "passedWithAnOlderVersionAndFailNow": [],
@@ -140,10 +139,10 @@
       "testsNoticed": 11
     },
     "partly green": {
-      "moved": 20,
-      "passed": 12,
+      "moved": 21,
+      "passed": 13,
       "failed": 8,
-      "notTriedYet": 40,
+      "notTriedYet": 39,
       "testsNoticed": 4
     },
     "mover": [
