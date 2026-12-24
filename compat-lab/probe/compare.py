@@ -12,6 +12,7 @@ SEVERITY = [THROWS, VALUE, ERROR, MESSAGE]
 IDENTICAL, OURS, VERSION, UNEXPLAINED, NOT_COMPARED = (
     "identical", "different", "different as in 14", "different, no 14 to compare with", "not comparable")
 HANGS = "does not come back"
+NOT_THERE = ("System.MissingMethodException", "System.MissingFieldException", "System.MissingMemberException", "System.TypeLoadException")
 
 
 class Run:
@@ -198,9 +199,17 @@ def example(case, kind, paths, first, fourteen, ours):
             "own": shown(first, case, paths), "14": shown(fourteen, case, paths), "dropIn": shown(ours, case, paths)}
 
 
+def cannot_load(run, case):
+    """Whether the build asked for a member the library does not have, which says nothing about what the library does."""
+    record = usable(run, case)
+    return record is not None and lines(record).get("throws.type") in NOT_THERE
+
+
 def one_configuration(index, first, second, fourteen, ours):
     """Whether the configuration builds, holds the same maps and is found valid or invalid for the same reasons."""
     case = "%d/build" % index
+    if cannot_load(fourteen, case) and not cannot_load(first, case):
+        fourteen = None
     verdict, reason, paths, _ = one_case(case, first, second, fourteen, ours)
     record = {"verdict": verdict, "reason": reason}
     if verdict not in (IDENTICAL, NOT_COMPARED):

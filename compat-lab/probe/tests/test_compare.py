@@ -156,6 +156,19 @@ class CompareTests(unittest.TestCase):
         found = compare.one_case(CASE, built("1"), built("1"), run("$.Y\t0"), built("2"))
         self.assertEqual((compare.OURS, "$.Z", 9), (found[0], found[2][0], len(found[2])))
 
+    def test_a_configuration_the_swapped_in_14_cannot_load_has_no_14_to_compare_with(self):
+        def built(*lines):
+            return compare.Run(json.dumps({"id": "0/build", "v": list(lines)}).encode())
+        own, ours = built("map A -> B\tP", "invalid\told words"), built("map A -> B\tP", "invalid\tnew words")
+        missing = built("throws.type\tSystem.MissingMethodException", "throws.message\tMethod not found")
+        for fourteen, expected in ((missing, compare.UNEXPLAINED), (built("throws.type\tSystem.ArgumentException"), compare.OURS), (ours, compare.VERSION)):
+            found = compare.one_configuration(0, own, own, fourteen, ours)
+            self.assertEqual(expected, found["verdict"])
+        found = compare.one_configuration(0, own, own, missing, ours)
+        self.assertEqual({"invalid": "new words"}, found["example"]["dropIn"])
+        self.assertEqual(compare.IDENTICAL, compare.one_configuration(0, missing, missing, missing, missing)["verdict"])
+        self.assertEqual(compare.OURS, compare.one_configuration(0, missing, missing, missing, ours)["verdict"])
+
     def test_a_project_without_a_moved_build_counts_the_maps_a_comparison_would_have(self):
         pair = {"name": "A -> B", "profile": "P", "from": "A", "to": "B"}
         first = {"name": "all profiles", "kind": "all profiles", "skipped": "", "maps": [pair, pair]}
