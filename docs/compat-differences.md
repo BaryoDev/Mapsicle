@@ -84,6 +84,7 @@ way, from its own upgrade guides and from running the same code on 9.0.0, 10.1.1
 | 10 | Source validation counts only simple members in `MapFrom`. |
 | 10 | `ProjectTo` maps an enum to another enum. It used to throw. |
 | 11 | When `MapFrom` is one chain of members and calls, a null met inside a call throws, such as a null line in `MapFrom(s => s.Lines.Max(l => l.Price))`. It used to give the default value. A null before a dot, such as `s.Lines` here, still does. |
+| 11 | A call on a null nullable at the end of `MapFrom` gives null or the default of the type. So `MapFrom(s => s.Active.GetValueOrDefault(true))` gives false for a null, where it gave true. `MapFrom(s => s.Active ?? true)` gives true in every version. `mapsicle-migrate` points at each such `GetValueOrDefault`. |
 | 11 | A read only collection already on the destination, such as `IEnumerable<T>`, is replaced through its setter. It used to be filled. |
 | 11 | A member whose type has a constructor with one parameter of the source type, such as `new Email(string)`, is built with it, without a map. It used to throw, and `AssertConfigurationIsValid()` reported it. |
 | 11 | Mapping onto an existing object that holds an array: where the member is declared as `ICollection<T>` or `IList<T>` and the source has a list, the call throws, because an array cannot be filled. The array used to be replaced. A member declared as an array is still replaced. |

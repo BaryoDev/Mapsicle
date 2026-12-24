@@ -15,7 +15,8 @@
   A package whose dependencies could not be read is noted once, with the projects that use it. A feed that
   fails for a moment is asked up to three times. Code from before AutoMapper 12 that maps onto an existing
   object gets a note, because `Map(null, existing)` no longer returns null. So does code of that age that
-  reads `PropertyMap.SourceMember`, which is now null for a longer path in `MapFrom`.
+  reads `PropertyMap.SourceMember`, which is now null for a longer path in `MapFrom`. Code from
+  before 11 gets one for each `MapFrom(s => s.Active.GetValueOrDefault(true))`, which now gives false for a null.
 - `mapsicle-migrate` also moves MediatR 13, MassTransit 9 and FluentAssertions 8 and later to free
   versions, and lists every line that uses EPPlus 5 and later. `docs/moving-off-paid-libraries.md` has
   the reasons and what to know first.

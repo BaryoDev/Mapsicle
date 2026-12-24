@@ -107,6 +107,31 @@ internal static class EarlierAutoMapper
         }
     }
 
+    /// <summary>Such code builds as before, and gives false or 0 where it gave the default it names.</summary>
+    public static void NoteDefaultForNull(MoveContext context, IEnumerable<Project> projects)
+    {
+        var places = context.Sources.Mentioning(projects, "GetValueOrDefault")
+            .SelectMany(f => f.Root.DescendantNodes().OfType<InvocationExpressionSyntax>()
+                .Where(call => call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "MapFrom" }
+                    && call.ArgumentList.Arguments is [{ Expression: LambdaExpressionSyntax { ExpressionBody: { } body } }] && NamesADefaultOnItsChain(body))
+                .Select(call => context.Sources.Where(f, ((MemberAccessExpressionSyntax)call.Expression).Name)));
+        foreach (var place in places.Distinct().Order(StringComparer.Ordinal))
+        {
+            context.Report.Add(Core, FindingKind.Note, place,
+                "since version 11, GetValueOrDefault with an argument at the end of MapFrom does not give that argument for a null. It gives false or 0. Write MapFrom(s => s.Active ?? true) for MapFrom(s => s.Active.GetValueOrDefault(true)): https://github.com/BaryoDev/Mapsicle/blob/main/docs/compat-differences.md#coming-from-9-to-13");
+        }
+    }
+
+    private static bool NamesADefaultOnItsChain(ExpressionSyntax? body) => body switch
+    {
+        ParenthesizedExpressionSyntax inner => NamesADefaultOnItsChain(inner.Expression),
+        CastExpressionSyntax cast => NamesADefaultOnItsChain(cast.Expression),
+        MemberAccessExpressionSyntax access => NamesADefaultOnItsChain(access.Expression),
+        InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax called } call =>
+            (called.Name.Identifier.ValueText == "GetValueOrDefault" && call.ArgumentList.Arguments.Count == 1) || NamesADefaultOnItsChain(called.Expression),
+        _ => false,
+    };
+
     private static bool IsRead(SimpleNameSyntax name)
         => name.Parent is MemberBindingExpressionSyntax || (name.Parent is MemberAccessExpressionSyntax access && access.Name == name);
 

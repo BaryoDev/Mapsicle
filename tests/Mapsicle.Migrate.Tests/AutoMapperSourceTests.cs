@@ -103,6 +103,24 @@ public sealed class AutoMapperSourceTests : IDisposable
     }
 
     [Theory]
+    [InlineData("10.1.1", "s => s.On.GetValueOrDefault(true)", true)]
+    [InlineData("9.0.0", "s => (object)s.Kid.On.GetValueOrDefault(true).ToString()", true)]
+    [InlineData("11.0.1", "s => s.On.GetValueOrDefault(true)", false)]
+    [InlineData("10.1.1", "s => s.On.GetValueOrDefault()", false)]
+    [InlineData("10.1.1", "s => !s.On.GetValueOrDefault(true)", false)]
+    [InlineData("10.1.1", "s => s.On ?? true", false)]
+    public async Task ADefaultForNullThatIsLostIsNotedAtEachPlace(string version, string source, bool noted)
+    {
+        _code.AddProject("App.csproj", Reference(version));
+        _code.Add("A.cs", $"class A {{ void M() {{\nx.ForMember(d => d.On, o => o.MapFrom({source}));\ny.MapFrom({source});\nother.Where({source}); }} }}\n");
+
+        var result = await _code.MoveAsync();
+
+        var notes = result.Findings.Where(f => f.What.Contains("GetValueOrDefault")).Select(f => (f.Kind, f.Where));
+        Assert.Equal(noted ? [("Note", "A.cs:2"), ("Note", "A.cs:3")] : [], notes);
+    }
+
+    [Theory]
     [InlineData("AutoMapper", "10.1.1", "cfg.Advanced.BeforeSeal(p => { });", "BeforeSeal at A.cs:1")]
     [InlineData("AutoMapper.Extensions.Microsoft.DependencyInjection", "8.1.1", "cfg.Advanced.BeforeSeal(p => { });", "BeforeSeal at A.cs:1")]
     [InlineData("AutoMapper", "9.0.0", "using AutoMapper.QueryableExtensions; class B : IExpressionBinder { }", "IExpressionBinder at A.cs:1")]

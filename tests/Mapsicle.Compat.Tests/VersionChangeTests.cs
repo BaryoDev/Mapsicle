@@ -211,6 +211,21 @@ public class VersionChangeTests
     public class JobCard(string state, List<InnerDto> steps) { public string State { get; } = state; public List<InnerDto> Steps { get; } = steps; }
 
     [Fact]
+    public void ADefaultGivenToGetValueOrDefaultIsNotUsedForANull()
+    {
+        var mapper = Mapper(cfg => cfg.CreateMap<Switches, SwitchesDto>()
+            .ForMember(d => d.First, o => o.MapFrom(s => s.First.GetValueOrDefault(true)))
+            .ForMember(d => d.Second, o => o.MapFrom(s => s.Second ?? true)));
+
+        var off = mapper.Map<SwitchesDto>(new Switches());
+        Assert.Equal((false, true), (off.First, off.Second));
+        Assert.True(mapper.Map<SwitchesDto>(new Switches { First = true }).First);
+    }
+
+    public class Switches { public bool? First { get; set; } public bool? Second { get; set; } }
+    public class SwitchesDto { public bool First { get; set; } public bool Second { get; set; } }
+
+    [Fact]
     public void AStringIsMappedToAnArrayOnlyWithAMapOfItsOwn()
     {
         var without = new MapperConfiguration(cfg => cfg.CreateMap<Rack, RackDto>());
