@@ -467,10 +467,10 @@ def merge(target, folders):
         raise SystemExit("%d projects had different answers on different machines" % len(conflicts))
 
 
-def baselines(folders, start=0, count=0):
-    """What the lab already built. A sealed project is never in these, and a project on 15 or later is not ours."""
-    with open(os.path.join(LAB, "open", "candidates.json")) as candidates:
-        listed = json.load(candidates)
+def baselines(folders, start=0, count=0, listed=os.path.join(LAB, "open", "candidates.json")):
+    """What the lab already built, of the projects in this list. A project on 15 or later is not ours."""
+    with open(listed) as candidates:
+        listed = json.load(candidates) if listed.endswith(".json") else [json.loads(line) for line in candidates]
     allowed = {(r["repo"], r["sha"]) for r in listed[start:start + count if count else None]}
     found = {}
     for folder in folders:
@@ -610,6 +610,7 @@ def main():
         command.add_argument("--noop", action="store_true", help="compare the project's own build with itself")
         command.add_argument("--apps", action="store_true", help="build applications whose profiles no test project reaches")
         command.add_argument("--baselines", nargs="+", default=[os.path.join(LAB, "results", "open")], help="result folders of the lab")
+        command.add_argument("--list", default=os.path.join(LAB, "open", "candidates.json"), help="the projects, in the order that --start counts")
     commands.add_parser("summary").add_argument("--results", default="open")
     command = commands.add_parser("merge", help="joins result folders from several machines")
     command.add_argument("--results", default="open")
@@ -632,9 +633,9 @@ def main():
         runner = Runner(shared, kept, build_runner())
         if arguments.action == "run":
             done = {r["repo"] for r in output.projects.load()}
-            records = [r for r in baselines(arguments.baselines, arguments.start, arguments.count) if r["repo"] not in done]
+            records = [r for r in baselines(arguments.baselines, arguments.start, arguments.count, arguments.list) if r["repo"] not in done]
         else:
-            records = [r for r in baselines(arguments.baselines, arguments.start, arguments.count) if kept.load(name_of(r, arguments))]
+            records = [r for r in baselines(arguments.baselines, arguments.start, arguments.count, arguments.list) if kept.load(name_of(r, arguments))]
         if arguments.apps:
             missed = missed_profiles(Output(arguments.results[:-len("-apps")]))
             records = [{**r, "apps": True} for r in records if r["repo"] in missed]

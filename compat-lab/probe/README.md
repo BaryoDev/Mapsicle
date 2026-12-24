@@ -49,6 +49,9 @@ python3 compat-lab/probe/probe.py run --feed /tmp/feed --package-version 3.0.0-l
     --start 0 --count 450 --workers 2 --results part-0 --apps
 ```
 
+The sealed projects that a final run has opened are probed the same way, with
+`--baselines compat-lab/results/sealed --list compat-lab/results/sealed/baseline.jsonl`.
+
 The next machine takes `--start 450 --count 450 --results part-450`. All must pack the same commit. Bring
 the folders `probe/results/part-*` together in one checkout, then:
 
