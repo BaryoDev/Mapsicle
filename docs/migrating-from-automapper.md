@@ -32,8 +32,8 @@ What it does, in order:
    `Microsoft.Extensions.Logging` with version 15, the project gets its own reference to it, on the
    version you had. The command compares the type names in that package with the ones in your code,
    and adds the reference as well when it cannot tell. The report says which of the two it was.
-   The drop-in also contains `AutoMapper.Collection` and `AutoMapper.Extensions.ExpressionMapping`,
-   so a reference to one of them is replaced in the same way.
+   The drop-in also contains `AutoMapper.Collection`, `AutoMapper.Extensions.ExpressionMapping` and
+   `AutoMapper.Extensions.EnumMapping`, so a reference to one of them is replaced in the same way.
    A string that names the assembly follows it, and so does one that names the file `AutoMapper.dll`,
    unless your repository has a file by that name. The report lists the strings it was not sure about.
 5. Runs your tests again and compares them by name. If a test that passed before does not pass now,

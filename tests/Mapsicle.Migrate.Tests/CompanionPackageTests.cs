@@ -12,6 +12,7 @@ public sealed class CompanionPackageTests : IDisposable
     [Theory]
     [InlineData("AutoMapper.Collection", "9.0.0")]
     [InlineData("AutoMapper.Extensions.ExpressionMapping", "6.0.4")]
+    [InlineData("AutoMapper.Extensions.EnumMapping", "3.2.0")]
     public async Task ACompanionNextToAutoMapperBecomesTheOneReference(string id, string version)
     {
         _code.AddPackage(id, version, "AutoMapper");
@@ -28,6 +29,7 @@ public sealed class CompanionPackageTests : IDisposable
     [Theory]
     [InlineData("AutoMapper.Collection", "7.0.1", "8.0.0")]
     [InlineData("AutoMapper.Extensions.ExpressionMapping", "4.1.5", "5.1.0")]
+    [InlineData("AutoMapper.Extensions.EnumMapping", "1.1.0", "2.0.1")]
     public async Task ACompanionAloneMovesAndItsVersionSaysWhatTheCodeNeeds(string id, string forVersion10, string forVersion11)
     {
         _code.AddPackage(id, forVersion10, "AutoMapper").AddPackage(id, forVersion11, "AutoMapper");

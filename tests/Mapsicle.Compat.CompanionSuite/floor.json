@@ -1,4 +1,4 @@
 {
-  "control": { "ExpressionMapping": 361, "Collection": 27 },
-  "dropIn": { "ExpressionMapping": 361, "Collection": 27 }
+  "control": { "EnumMapping": 73, "ExpressionMapping": 361, "Collection": 27 },
+  "dropIn": { "EnumMapping": 73, "ExpressionMapping": 361, "Collection": 27 }
 }

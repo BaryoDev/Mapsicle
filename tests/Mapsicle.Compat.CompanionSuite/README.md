@@ -8,6 +8,7 @@ packed or shipped.
 
 | Folder here | Tests of | Folder in its repository |
 |---|---|---|
+| `upstream/EnumMapping` | [AutoMapper.Extensions.EnumMapping](https://github.com/AutoMapper/AutoMapper.Extensions.EnumMapping) 4.1.0, commit `f4760a50e2fe5cc8fb8e7cdd1a06fe9fffd662a8` | `src/AutoMapper.Extensions.EnumMapping.Tests` |
 | `upstream/ExpressionMapping` | [AutoMapper.Extensions.ExpressionMapping](https://github.com/AutoMapper/AutoMapper.Extensions.ExpressionMapping) 8.0.0, commit `b8b4900d4331d2bb42487484621b42649094fcc4` | `tests/AutoMapper.Extensions.ExpressionMapping.UnitTests` |
 | `upstream/Collection` | [AutoMapper.Collection](https://github.com/AutoMapper/AutoMapper.Collection) 11.0.0, commit `eafbf005becf73f989e1b1c0d52e8699439f837c` | `src/AutoMapper.Collection.Tests` |
 

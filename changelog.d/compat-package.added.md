@@ -8,3 +8,5 @@
 - `Mapsicle.Compat` contains `AutoMapper.Extensions.ExpressionMapping`, following its version 8.0.0, which it
   passes the 361 tests of. An expression too deep for the stack raises `MappingTooDeepException`.
   `mapsicle-migrate` replaces a reference to that package too.
+- `Mapsicle.Compat` contains `AutoMapper.Extensions.EnumMapping`, following its version 4.1.0, which it passes
+  the 73 tests of. `mapsicle-migrate` replaces a reference to that package too.

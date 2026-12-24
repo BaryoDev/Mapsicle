@@ -47,6 +47,7 @@ keep the code. Each follows the last release made for AutoMapper 14 and passes t
 | Package | Follows | Its own tests |
 | :------ | :------ | :------------ |
 | `AutoMapper.Extensions.ExpressionMapping` | 8.0.0 | 361 of 361 |
+| `AutoMapper.Extensions.EnumMapping` | 4.1.0 | 73 of 73 |
 | `AutoMapper.Collection` | 11.0.0 | 27 of 27 |
 
 Different on purpose:

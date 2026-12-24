@@ -123,6 +123,33 @@ public sealed class EndToEndTests(Feed feed) : IClassFixture<Feed>, IDisposable
             """
         },
         {
+            "AutoMapper.Extensions.EnumMapping", "3.2.0",
+            """
+            using AutoMapper; using AutoMapper.Extensions.EnumMapping;
+            namespace App;
+            public enum Stored { New, Sent, Lost }
+            public enum Shown { Open, Sent }
+            public static class States
+            {
+                static readonly IMapper Mapper = new MapperConfiguration(c => c.CreateMap<Stored, Shown>()
+                    .ConvertUsingEnumMapping(o => o.MapByName().MapValue(Stored.New, Shown.Open).MapValue(Stored.Lost, Shown.Sent))).CreateMapper();
+                public static Shown Show(Stored stored) => Mapper.Map<Shown>(stored);
+            }
+            """,
+            """
+            using App; using Xunit;
+            public class StatesTests
+            {
+                [Fact] public void EachStateIsShownAsConfigured()
+                {
+                    Assert.Equal(Shown.Open, States.Show(Stored.New));
+                    Assert.Equal(Shown.Sent, States.Show(Stored.Sent));
+                    Assert.Equal(Shown.Sent, States.Show(Stored.Lost));
+                }
+            }
+            """
+        },
+        {
             "AutoMapper.Extensions.ExpressionMapping", "6.0.4",
             """
             using System; using System.Collections.Generic; using System.Linq; using System.Linq.Expressions;

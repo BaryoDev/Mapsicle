@@ -29,6 +29,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 COMPANIONS = {
+    "EnumMapping": "AutoMapper.Extensions.EnumMapping 4.1.0, commit f4760a50e2fe5cc8fb8e7cdd1a06fe9fffd662a8",
     "ExpressionMapping": "AutoMapper.Extensions.ExpressionMapping 8.0.0, commit b8b4900d4331d2bb42487484621b42649094fcc4",
     "Collection": "AutoMapper.Collection 11.0.0, commit eafbf005becf73f989e1b1c0d52e8699439f837c",
 }

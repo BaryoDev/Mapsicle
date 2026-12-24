@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Shouldly" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Mapper)' == 'AutoMapper14'">
+    <PackageReference Include="AutoMapper.Extensions.EnumMapping" />
+  </ItemGroup>
+
+</Project>

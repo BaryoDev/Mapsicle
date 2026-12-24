@@ -1,11 +1,26 @@
 {
-  "suite": "AutoMapper.Extensions.ExpressionMapping 8.0.0, commit b8b4900d4331d2bb42487484621b42649094fcc4; AutoMapper.Collection 11.0.0, commit eafbf005becf73f989e1b1c0d52e8699439f837c",
-  "generated": "2026-12-24T06:02:39Z",
+  "suite": "AutoMapper.Extensions.EnumMapping 4.1.0, commit f4760a50e2fe5cc8fb8e7cdd1a06fe9fffd662a8; AutoMapper.Extensions.ExpressionMapping 8.0.0, commit b8b4900d4331d2bb42487484621b42649094fcc4; AutoMapper.Collection 11.0.0, commit eafbf005becf73f989e1b1c0d52e8699439f837c",
+  "generated": "2026-12-24T06:16:27Z",
   "scored": "Compat",
   "targetFramework": "net10.0",
   "os": "Linux x86_64",
-  "upstreamFiles": 37,
+  "upstreamFiles": 55,
   "projects": {
+    "EnumMapping": {
+      "control": {
+        "total": 73,
+        "passed": 73,
+        "notPassing": []
+      },
+      "dropIn": {
+        "of": 73,
+        "passed": 73,
+        "failed": 0,
+        "failedToCompile": 0,
+        "hostCrash": null,
+        "failures": []
+      }
+    },
     "ExpressionMapping": {
       "control": {
         "total": 361,
@@ -38,12 +53,12 @@
     }
   },
   "control": {
-    "total": 388,
-    "passed": 388
+    "total": 461,
+    "passed": 461
   },
   "score": {
-    "passed": 388,
-    "of": 388,
+    "passed": 461,
+    "of": 461,
     "percent": 100.0
   }
 }
