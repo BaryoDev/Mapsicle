@@ -149,6 +149,13 @@ class CompareTests(unittest.TestCase):
         shown = compare.project(plan, own, own, fourteen, ours)[1][0]["examples"][0]
         self.assertEqual(({"$.C": "1"}, {"$.C": "1"}, {"$.C": "3"}), (shown["own"], shown["14"], shown["dropIn"]))
 
+    def test_what_differs_from_the_project_is_shown_before_what_only_differs_from_14(self):
+        # A 14 that cannot build a configuration lacks every line of it, which hid the one line that mattered.
+        def built(message):
+            return run(*("$.%s\tmap" % name for name in "ABCDEFG"), "$.Z\t" + message)
+        found = compare.one_case(CASE, built("1"), built("1"), run("$.Y\t0"), built("2"))
+        self.assertEqual((compare.OURS, "$.Z", 9), (found[0], found[2][0], len(found[2])))
+
     def test_a_project_without_a_moved_build_counts_the_maps_a_comparison_would_have(self):
         pair = {"name": "A -> B", "profile": "P", "from": "A", "to": "B"}
         first = {"name": "all profiles", "kind": "all profiles", "skipped": "", "maps": [pair, pair]}

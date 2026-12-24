@@ -177,6 +177,7 @@ def one_case(case, first, second, fourteen, ours):
     # Version 14 can run on a newer .NET than the project. Any other value has to be the one 14 gives, because
     # a result with some values of each version is one that neither of them gives.
     neither = [p for p in differing(theirs, there, ignore14) if own.get(p) != there.get(p) or not worded(p, own.get(p), theirs.get(p))]
+    neither.sort(key=lambda p: own.get(p) == there.get(p))
     return (OURS if neither else VERSION), kind, neither or paths, bool(ignore)
 
 
