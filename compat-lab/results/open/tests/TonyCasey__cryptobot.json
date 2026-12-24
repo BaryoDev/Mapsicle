@@ -1,0 +1,24 @@
+{
+"passedInBoth": {
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.GDaxTest.GetBTCTickerTest": 1,
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.GDaxTest.OpenWebSocketTest": 1,
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.Orders.ExchangeIntegrationTest.BittrexIntegrationBuyTest": 1,
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.Orders.ExchangeIntegrationTest.BittrexIntegrationSellTest": 1,
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.Orders.ExchangeIntegrationTest.GdaxIntegrationBuyTest": 1,
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.Orders.ExchangeIntegrationTest.GdaxIntegrationSellTest": 1,
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.Orders.OrderManagerTests.TestFilledBuy": 1,
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.Orders.OrderManagerTests.TestPartiallyFilledBuy": 1,
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.Orders.OrderManagerTests.Tet_SetCurrentPositionGrossProfit_Loss": 1,
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.Orders.OrderManagerTests.Tet_SetCurrentPositionGrossProfit_Profit": 1,
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.Orders.OrderManagerTests.Tet_SetCurrentPositionNetProfit_Loss": 1,
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.Orders.OrderManagerTests.Tet_SetCurrentPositionNetProfit_Profit": 1,
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.Scheduler.SchedulerTest.TestSchedulerStart": 1,
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.Scheduler.SchedulerTest.Test_GetScheduledEventMessageToLog": 1,
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.Scheduler.SchedulerTest.Test_GetTimeSpanToSleepFor": 1,
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.TradeBot.TradeBotTest.Test_Agreeing_Buy_Indicators_NO_Current_Position": 1,
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.TradeBot.TradeBotTest.Test_Agreeing_Sell_Indicators_WITH_Current_Position": 1,
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.TradeBot.TradeBotTest.Test_Disagreeing_Buy_Indicators_NO_Current_Position": 1,
+"CryptoBot.Tests/CryptoBot.Tests.csproj::CryptoBot.Tests.TradeBot.TradeBotTest.Test_Opposing_Indicators": 1
+},
+"casesWithChangingNames": {}
+}

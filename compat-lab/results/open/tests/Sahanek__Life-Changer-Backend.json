@@ -1,0 +1,26 @@
+{
+"passedInBoth": {
+"Tests/Tests.csproj::Tests.ActivitiesHelperTests.CheckIfWithinTimeSlot_IfNotReturnFalse": 1,
+"Tests/Tests.csproj::Tests.ActivitiesHelperTests.CheckIfWithinTimeSlot_IfYesReturnTrue": 1,
+"Tests/Tests.csproj::Tests.ActivitiesHelperTests.CheckNumberOfLifeChangerEvents_Test": 1,
+"Tests/Tests.csproj::Tests.ActivitiesHelperTests.CheckSearchForFreeSlot": 1,
+"Tests/Tests.csproj::Tests.ActivitiesServiceTests.ChooseActivityByScore_EmptyListReturnNull": 1,
+"Tests/Tests.csproj::Tests.ActivitiesServiceTests.ChooseActivityByScore_ReturnOnePreferencesNotNull": 1,
+"Tests/Tests.csproj::Tests.ActivitiesServiceTests.GetEarliestTimeIsDateTime": 1,
+"Tests/Tests.csproj::Tests.ActivitiesServiceTests.GetEarliestTimeIsTheSameDate": 1,
+"Tests/Tests.csproj::Tests.ActivitiesServiceTests.GetUserAvailableActivities_2NonSpontanousActionsAt17": 1,
+"Tests/Tests.csproj::Tests.ActivitiesServiceTests.GetUserAvailableActivities_SpontanousValueDoesntMatchResultEmpty": 1,
+"Tests/Tests.csproj::Tests.ActivitiesServiceTests.GetUserAvailableActivities_Time210OneObjectResult": 1,
+"Tests/Tests.csproj::Tests.ActivitiesServiceTests.GetUserAvailableActivities_Time210TooLateStartTimeNullResult": 1,
+"Tests/Tests.csproj::Tests.ActivitiesServiceTests.GetUserAvailableActivities_ZeroSpontanousActionsOneActioneIsForEvenings": 1,
+"Tests/Tests.csproj::Tests.ActivitiesServiceTests.GetUserNonSpontanousActions_ShouldContainsOnePreferences": 1,
+"Tests/Tests.csproj::Tests.ActivitiesServiceTests.GetUserNonSpontanousActivities_ThrowsNullException": 1,
+"Tests/Tests.csproj::Tests.PreferencesServiceTests.CheckGetAllPreferencesIfThereAreAll": 1,
+"Tests/Tests.csproj::Tests.PreferencesServiceTests.GetAppUserPreferces_AddingNewCategoryReturnTrueAndDeleteOthers": 1,
+"Tests/Tests.csproj::Tests.PreferencesServiceTests.GetPreferencesByCategory_CheckIfWorksFine": 1,
+"Tests/Tests.csproj::Tests.PreferencesServiceTests.GetPreferencesByCategory_ThrowNullIfErrors": 1,
+"Tests/Tests.csproj::Tests.PreferencesServiceTests.UpdateUserCategories_AddingExistingCategoryReturnFalses": 1,
+"Tests/Tests.csproj::Tests.PreferencesServiceTests.UpdateUserCategories_AddingNewCategoryReturnTrueAndDeleteOthers": 1
+},
+"casesWithChangingNames": {}
+}

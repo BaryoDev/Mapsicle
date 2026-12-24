@@ -1,0 +1,9 @@
+{
+"passedInBoth": {
+"AbpLearn/LearnAbp/test/LearnAbp.Application.Tests/LearnAbp.Application.Tests.csproj::LearnAbp.Samples.SampleAppServiceTests.Initial_Data_Should_Contain_Admin_User": 1,
+"AbpLearn/LearnAbp/test/LearnAbp.Domain.Tests/LearnAbp.Domain.Tests.csproj::LearnAbp.Samples.SampleDomainTests.Should_Set_Email_Of_A_User": 1,
+"AbpLearn/LearnAbp/test/LearnAbp.EntityFrameworkCore.Tests/LearnAbp.EntityFrameworkCore.Tests.csproj::LearnAbp.EntityFrameworkCore.Samples.SampleRepositoryTests.Should_Query_AppUser": 1,
+"AbpLearn/LearnAbp/test/LearnAbp.Web.Tests/LearnAbp.Web.Tests.csproj::LearnAbp.Pages.Index_Tests.Welcome_Page": 1
+},
+"casesWithChangingNames": {}
+}

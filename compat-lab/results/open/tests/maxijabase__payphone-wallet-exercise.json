@@ -1,0 +1,25 @@
+{
+"passedInBoth": {
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Repository.TransactionRepositoryTests.AddAsync_NewTransaction_SavesCorrectly": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Repository.TransactionRepositoryTests.GetByWalletIdAsync_ExistingWalletWithNoTransactions_ReturnsEmptyList": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Repository.TransactionRepositoryTests.GetByWalletIdAsync_ExistingWalletWithTransactions_ReturnsTransactions": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Repository.TransactionRepositoryTests.GetByWalletIdAsync_NonExistentWallet_ReturnsEmptyList": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Repository.WalletRepositoryTests.AddAsync_NewWallet_SavesCorrectly": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Repository.WalletRepositoryTests.DeleteAsync_ExistingWallet_DeletesCorrectly": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Repository.WalletRepositoryTests.GetAllAsync_ReturnsAllWallets": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Repository.WalletRepositoryTests.GetByDocumentAsync_ExistingDocument_ReturnsWallet": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Repository.WalletRepositoryTests.GetByDocumentAsync_NonExistentDocument_ReturnsNull": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Repository.WalletRepositoryTests.GetByIdAsync_ExistingId_ReturnsWallet": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Repository.WalletRepositoryTests.GetByIdAsync_NonExistentId_ReturnsNull": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Repository.WalletRepositoryTests.UpdateAsync_ExistingWallet_UpdatesCorrectly": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Service.TransactionServiceTest.GetTransactionsByDocumentId_ExistingWallet_ReturnsTransactionDtoList": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Service.TransactionServiceTest.GetTransactionsByDocumentId_NonExistentWallet_ThrowsKeyNotFoundException": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Service.WalletServiceTests.DeleteWalletAsync_ExistingWallet_ReturnsRepositoryResult": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Service.WalletServiceTests.DeleteWalletAsync_NonExistentWallet_ReturnsFalse": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Service.WalletServiceTests.GetWalletByDocumentIdAsync_ExistingWallet_ReturnsWalletDto": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Service.WalletServiceTests.UpdateWalletAsync_FailedUpdate_ThrowsInvalidOperationException": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Service.WalletServiceTests.UpdateWalletAsync_NonExistentWallet_ThrowsKeyNotFoundException": 1,
+"PayphoneWallet.Test/PayphoneWallet.Test.csproj::PayphoneWallet.Test.Unit.Service.WalletServiceTests.UpdateWalletAsync_ValidUpdate_ReturnsUpdatedWallet": 1
+},
+"casesWithChangingNames": {}
+}

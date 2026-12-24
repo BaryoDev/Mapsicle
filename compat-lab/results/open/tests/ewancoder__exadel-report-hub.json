@@ -1,0 +1,24 @@
+{
+"passedInBoth": {
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetOverduePaymentsQueryHandlerTests.Handle_ShouldCalculateTotalAmount_WhenAllInvoicesInClientCurrency": 1,
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetOverduePaymentsQueryHandlerTests.Handle_ShouldConvertCurrency_WhenInvoiceCurrencyDifferentFromClientCurrency": 1,
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetOverduePaymentsQueryHandlerTests.Handle_ShouldHandleMultipleCurrencyConversions": 1,
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetOverduePaymentsQueryHandlerTests.Handle_ShouldLogAppropriateMessages": 1,
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetOverduePaymentsQueryHandlerTests.Handle_ShouldReturnBadRequest_WhenCurrencyNotFound": 1,
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetOverduePaymentsQueryHandlerTests.Handle_ShouldReturnBadRequest_WhenNoOverdueInvoicesFound": 1,
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetTotalInvoicesHandlerTests.Handle_ShouldReturnCorrectCount_WhenInvoicesExist": 1,
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetTotalInvoicesHandlerTests.Handle_ShouldReturnErrorResult_WhenRepositoryThrowsException": 1,
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetTotalInvoicesHandlerTests.Handle_ShouldReturnZero_WhenNoInvoicesExist": 1,
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetTotalInvoicesHandlerTests.Handle_ShouldVerifyCorrectFilterParameters": 1,
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetTotalInvoicesHandlerTests.Handle_ShouldWorkWithEmptyClientId": 1,
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetTotalRevenueHandlerTests.Handle_ShouldCalculateTotalAmount_WhenAllInvoicesInClientCurrency": 1,
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetTotalRevenueHandlerTests.Handle_ShouldConvertFromEuroToClientCurrency": 1,
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetTotalRevenueHandlerTests.Handle_ShouldConvertFromNonEuroToClientCurrency": 1,
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetTotalRevenueHandlerTests.Handle_ShouldHandleNullAmounts": 1,
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetTotalRevenueHandlerTests.Handle_ShouldReturnBadRequest_WhenClientCurrencyNotSupportedByECB": 1,
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetTotalRevenueHandlerTests.Handle_ShouldReturnBadRequest_WhenCurrencyNotFound": 1,
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetTotalRevenueHandlerTests.Handle_ShouldReturnBadRequest_WhenInvoiceCurrencyNotSupportedByECB": 1,
+"src/ExportPro.StorageService/ExportPro.StorageService.Tests/ExportPro.StorageService.Tests.csproj::ExportPro.StorageService.Tests.GetTotalRevenueHandlerTests.Handle_ShouldReturnZero_WhenNoInvoicesFound": 1
+},
+"casesWithChangingNames": {}
+}

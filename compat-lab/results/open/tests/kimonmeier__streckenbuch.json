@@ -1,0 +1,24 @@
+{
+"passedInBoth": {
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.FahrenPositionServiceTest.ShouldMoveFourPositionAndAnnounce": 1,
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.FahrenPositionServiceTest.ShouldMoveOnePosition": 1,
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.FahrenPositionServiceTest.ShouldMoveOnePositionWithMultipleUpdatesInOneCycle": 1,
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.FahrenPositionServiceTest.ShouldMoveOnlyOnePositionWhenSpammedWithUpdates": 1,
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.FahrenPositionServiceTest.ShouldNotMoveAwayFromLastTimelineEntry": 1,
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.FahrenPositionServiceTest.ShouldRecordPositions(takePositions: 10)": 1,
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.FahrenPositionServiceTest.ShouldRecordPositions(takePositions: 3)": 1,
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.FahrenPositionServiceTest.ShouldRecordPositions(takePositions: 5)": 1,
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.FahrenPositionServiceTest.ShouldRecordPositionsButNotWithBadAccuracy(takePositions: 10, failPositions: 2)": 1,
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.FahrenPositionServiceTest.ShouldRecordPositionsButNotWithBadAccuracy(takePositions: 3, failPositions: 0)": 1,
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.FahrenPositionServiceTest.ShouldRecordPositionsButNotWithBadAccuracy(takePositions: 5, failPositions: 3)": 1,
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.FahrenPositionServiceTest.SouldNotMove": 1,
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.RecordingServicesTest.ShouldNotStartWorkTrip": 1,
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.RecordingServicesTest.ShouldStartWorkTrip(trainDriverNUmber: 1, trainNumber: 1)": 1,
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.RecordingServicesTest.ShouldStartWorkTrip(trainDriverNUmber: 100, trainNumber: 112)": 1,
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.RecordingServicesTest.ShouldStartWorkTrip(trainDriverNUmber: 100, trainNumber: 23242)": 1,
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.RecordingServicesTest.ShouldStartWorkTripAndNotSendRecordings(option: None)": 1,
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.RecordingServicesTest.ShouldStartWorkTripAndSendRecordings(option: Auto)": 1,
+"Streckenbuch.Client.Test/Streckenbuch.Client.Test.csproj::Streckenbuch.Client.Test.Services.RecordingServicesTest.ShouldStartWorkTripAndSendRecordings(option: Manual)": 1
+},
+"casesWithChangingNames": {}
+}

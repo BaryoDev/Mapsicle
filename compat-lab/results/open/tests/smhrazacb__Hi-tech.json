@@ -1,0 +1,30 @@
+{
+"passedInBoth": {
+"src/Tests/UnitTest/Basket.APITests/Basket.APITests.csproj::Basket.API.Controllers.Tests.BasketControllerTests.Checkout_Accepted_ReturnConflictMessage": 1,
+"src/Tests/UnitTest/Basket.APITests/Basket.APITests.csproj::Basket.API.Controllers.Tests.BasketControllerTests.Checkout_Null_ReturnsNoResult": 1,
+"src/Tests/UnitTest/Basket.APITests/Basket.APITests.csproj::Basket.API.Controllers.Tests.BasketControllerTests.Delete_Valid": 1,
+"src/Tests/UnitTest/Basket.APITests/Basket.APITests.csproj::Basket.API.Controllers.Tests.BasketControllerTests.Get_Null": 1,
+"src/Tests/UnitTest/Basket.APITests/Basket.APITests.csproj::Basket.API.Controllers.Tests.BasketControllerTests.Get_Valid": 1,
+"src/Tests/UnitTest/Basket.APITests/Basket.APITests.csproj::Basket.API.Controllers.Tests.BasketControllerTests.Update_Valid": 1,
+"src/Tests/UnitTest/Catalog.APITests/Catalog.APITests.csproj::Catalog.API.Controllers.Tests.AdminProductControllerTests.DeleteProductByIdTest_ReturnBadRequest": 1,
+"src/Tests/UnitTest/Catalog.APITests/Catalog.APITests.csproj::Catalog.API.Controllers.Tests.AdminProductControllerTests.DeleteProductByIdTest_ReturnNotFound": 1,
+"src/Tests/UnitTest/Catalog.APITests/Catalog.APITests.csproj::Catalog.API.Controllers.Tests.AdminProductControllerTests.DeleteProductByIdTest_ReturnOkResult": 1,
+"src/Tests/UnitTest/Catalog.APITests/Catalog.APITests.csproj::Catalog.API.Controllers.Tests.AdminProductControllerTests.UpdateProductTest": 1,
+"src/Tests/UnitTest/Catalog.APITests/Catalog.APITests.csproj::Catalog.API.Controllers.Tests.AdminProductControllerTests.UpdateProductTest_ReturnBadRequest": 1,
+"src/Tests/UnitTest/Catalog.APITests/Catalog.APITests.csproj::Catalog.API.Controllers.Tests.AdminProductControllerTests.UpdateProductTest_ReturnNotFound": 1,
+"src/Tests/UnitTest/Catalog.APITests/Catalog.APITests.csproj::Catalog.API.Controllers.Tests.AdminProductControllerTests.UplaodCSVProductsWhenNullFile_ReturnBadRequest": 1,
+"src/Tests/UnitTest/Catalog.APITests/Catalog.APITests.csproj::Catalog.API.Controllers.Tests.AdminProductControllerTests.UplaodCSVProducts_Valid": 1,
+"src/Tests/UnitTest/Catalog.APITests/Catalog.APITests.csproj::Catalog.API.Controllers.Tests.ProductsControllerTests.GetFileteredProducts": 1,
+"src/Tests/UnitTest/Catalog.APITests/Catalog.APITests.csproj::Catalog.API.Controllers.Tests.ProductsControllerTests.Product_GetById_NotFound": 1,
+"src/Tests/UnitTest/Catalog.APITests/Catalog.APITests.csproj::Catalog.API.Controllers.Tests.ProductsControllerTests.Product_GetById_Valid": 1,
+"src/Tests/UnitTest/Catalog.APITests/Catalog.APITests.csproj::Catalog.API.Controllers.Tests.ProductsControllerTests.Product_GetCountWitCategory_Valid": 1,
+"src/Tests/UnitTest/Order.APITests/Order.APITests.csproj::Order.APITests.Controllers.OrderControllerTests.DeleteOrder_WithOrderId_ReturnNoContent": 1,
+"src/Tests/UnitTest/Order.APITests/Order.APITests.csproj::Order.APITests.Controllers.OrderControllerTests.Order_IfOrdersNull_ReturnNotFound": 1,
+"src/Tests/UnitTest/Order.APITests/Order.APITests.csproj::Order.APITests.Controllers.OrderControllerTests.Order_WithOrderId_ReturnOrder": 1,
+"src/Tests/UnitTest/Order.APITests/Order.APITests.csproj::Order.APITests.Controllers.OrderControllerTests.Orders_IfEmpty_ReturnsNotFoundResponse": 1,
+"src/Tests/UnitTest/Order.APITests/Order.APITests.csproj::Order.APITests.Controllers.OrderControllerTests.Orders_WithUserName_ReturnOrder": 1,
+"src/Tests/UnitTest/Order.APITests/Order.APITests.csproj::Order.APITests.Controllers.OrderControllerTests.UpdateOrder_ReturnNoContent": 1,
+"src/Tests/UnitTest/Order.APITests/Order.APITests.csproj::Order.APITests.EventBusConsumer.BasketCheckoutConsumerTests.ConsumeCheckoutEvent_Sucessfy": 1
+},
+"casesWithChangingNames": {}
+}

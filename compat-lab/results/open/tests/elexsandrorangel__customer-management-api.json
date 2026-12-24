@@ -1,0 +1,33 @@
+{
+"passedInBoth": {
+"CustomerManagement.Business.Test/CustomerManagement.Business.Test.csproj::CustomerManagement.Business.Test.CustomerBusinessTest.CustomerBusiness_ClearPhones_Should_Clear_Phones_Successfull": 1,
+"CustomerManagement.Business.Test/CustomerManagement.Business.Test.csproj::CustomerManagement.Business.Test.CustomerBusinessTest.CustomerBusiness_ClearPhones_Should_ThrowArgumentNullException_When_CustomerIsNull": 1,
+"CustomerManagement.Business.Test/CustomerManagement.Business.Test.csproj::CustomerManagement.Business.Test.CustomerBusinessTest.CustomerBusiness_ClearPhones_Should_ThrowArgumentNullException_When_Phone_Or_DDD_IsNull": 1,
+"CustomerManagement.Business.Test/CustomerManagement.Business.Test.csproj::CustomerManagement.Business.Test.CustomerBusinessTest.CustomerBusiness_Create_Should_Throw_AppException_When_Model_Is_Null": 1,
+"CustomerManagement.Business.Test/CustomerManagement.Business.Test.csproj::CustomerManagement.Business.Test.CustomerBusinessTest.CustomerBusiness_Create_Should_Throw_InvalidOperationException_When_Name_Is_Empty": 1,
+"CustomerManagement.Business.Test/CustomerManagement.Business.Test.csproj::CustomerManagement.Business.Test.CustomerBusinessTest.CustomerBusiness_Delete_By_Email_Should_ThrowNotFoundException_When_CustomerDoesNotExist": 1,
+"CustomerManagement.Business.Test/CustomerManagement.Business.Test.csproj::CustomerManagement.Business.Test.CustomerBusinessTest.CustomerBusiness_Get_ByEmail_Should_Return_Data_When_Customer_Exists": 1,
+"CustomerManagement.Business.Test/CustomerManagement.Business.Test.csproj::CustomerManagement.Business.Test.CustomerBusinessTest.CustomerBusiness_Get_ByPhone_Should_Return_Data_When_Phone_Exists": 1,
+"CustomerManagement.Business.Test/CustomerManagement.Business.Test.csproj::CustomerManagement.Business.Test.CustomerBusinessTest.CustomerBusiness_Get_Customer_ThrowArgumentException_When_Email_Is_Empty": 1,
+"CustomerManagement.Business.Test/CustomerManagement.Business.Test.csproj::CustomerManagement.Business.Test.CustomerBusinessTest.CustomerBusiness_Get_Customer_ThrowArgumentException_When_Phone_Is_Empt": 1,
+"CustomerManagement.Infra.Core.Test/CustomerManagement.Infra.Core.Test.csproj::CustomerManagement.Infra.Core.Test.PhoneUtilsTest.PhoneUtils_Should_Parse_Phone_And_Ddd(phoneNumber: \"(041)3456-7890\", expectedDdd: \"41\", expectedNumber: \"34567890\")": 1,
+"CustomerManagement.Infra.Core.Test/CustomerManagement.Infra.Core.Test.csproj::CustomerManagement.Infra.Core.Test.PhoneUtilsTest.PhoneUtils_Should_Parse_Phone_And_Ddd(phoneNumber: \"(41)3456-7890\", expectedDdd: \"41\", expectedNumber: \"34567890\")": 1,
+"CustomerManagement.Infra.Core.Test/CustomerManagement.Infra.Core.Test.csproj::CustomerManagement.Infra.Core.Test.PhoneUtilsTest.PhoneUtils_Should_Parse_Phone_And_Ddd(phoneNumber: \"0(41)3456-7890\", expectedDdd: \"41\", expectedNumber: \"34567890\")": 1,
+"CustomerManagement.Infra.Core.Test/CustomerManagement.Infra.Core.Test.csproj::CustomerManagement.Infra.Core.Test.PhoneUtilsTest.PhoneUtils_Should_Parse_Phone_And_Ddd(phoneNumber: \"00123-456-7890\", expectedDdd: \"01\", expectedNumber: \"234567890\")": 1,
+"CustomerManagement.Infra.Core.Test/CustomerManagement.Infra.Core.Test.csproj::CustomerManagement.Infra.Core.Test.PhoneUtilsTest.PhoneUtils_Should_Parse_Phone_And_Ddd(phoneNumber: \"001234567890\", expectedDdd: \"01\", expectedNumber: \"234567890\")": 1,
+"CustomerManagement.Infra.Core.Test/CustomerManagement.Infra.Core.Test.csproj::CustomerManagement.Infra.Core.Test.PhoneUtilsTest.PhoneUtils_Should_Parse_Phone_And_Ddd(phoneNumber: \"04134567890\", expectedDdd: \"41\", expectedNumber: \"34567890\")": 1,
+"CustomerManagement.Infra.Core.Test/CustomerManagement.Infra.Core.Test.csproj::CustomerManagement.Infra.Core.Test.PhoneUtilsTest.PhoneUtils_Should_Parse_Phone_And_Ddd(phoneNumber: \"123-456-7890\", expectedDdd: \"12\", expectedNumber: \"34567890\")": 1,
+"CustomerManagement.Infra.Core.Test/CustomerManagement.Infra.Core.Test.csproj::CustomerManagement.Infra.Core.Test.PhoneUtilsTest.PhoneUtils_Should_Parse_Phone_And_Ddd(phoneNumber: \"4134567890\", expectedDdd: \"41\", expectedNumber: \"34567890\")": 1,
+"CustomerManagement.Test/CustomerManagement.Test.csproj::CustomerManagement.Test.CustomersControllerTest.CustomersController_Create_InvalidObjectPassed_Shoud_Return_BadRequest": 1,
+"CustomerManagement.Test/CustomerManagement.Test.csproj::CustomerManagement.Test.CustomersControllerTest.CustomersController_Create_NullObjectPassed_ShoudThrowException": 1,
+"CustomerManagement.Test/CustomerManagement.Test.csproj::CustomerManagement.Test.CustomersControllerTest.CustomersController_Delete_Customer_When_Email_Is_Valid": 1,
+"CustomerManagement.Test/CustomerManagement.Test.csproj::CustomerManagement.Test.CustomersControllerTest.CustomersController_Delete_Customer_When_NotFound_Error": 1,
+"CustomerManagement.Test/CustomerManagement.Test.csproj::CustomerManagement.Test.CustomersControllerTest.CustomersController_Delete_When_Email_Is_Empty_Returns_BadRequest": 1,
+"CustomerManagement.Test/CustomerManagement.Test.csproj::CustomerManagement.Test.CustomersControllerTest.CustomersController_Get_All_Customers": 1,
+"CustomerManagement.Test/CustomerManagement.Test.csproj::CustomerManagement.Test.CustomersControllerTest.CustomersController_Get_All_NoResult": 1,
+"CustomerManagement.Test/CustomerManagement.Test.csproj::CustomerManagement.Test.CustomersControllerTest.CustomersController_Get_All_NoResult_NullList": 1,
+"CustomerManagement.Test/CustomerManagement.Test.csproj::CustomerManagement.Test.CustomersControllerTest.CustomersController_Get_ById_ReturnsCustomer": 1,
+"CustomerManagement.Test/CustomerManagement.Test.csproj::CustomerManagement.Test.CustomersControllerTest.CustomersController_Get_ById_ReturnsNotFound": 1
+},
+"casesWithChangingNames": {}
+}

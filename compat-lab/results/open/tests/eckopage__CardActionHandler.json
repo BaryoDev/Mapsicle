@@ -1,0 +1,12 @@
+{
+"passedInBoth": {
+"Card.API.Tests/Card.API.Tests.csproj::Card.API.Tests.Controllers.CardControllerTests.GetCardDetails_ReturnsNotFound_WhenCardDoesNotExist": 1,
+"Card.API.Tests/Card.API.Tests.csproj::Card.API.Tests.Controllers.CardControllerTests.GetCardDetails_ReturnsOk_WhenCardExists": 1,
+"Card.Application.Tests/Card.Application.Tests.csproj::Card.Application.Tests.Handlers.GetCardDetailsQueryHandlerTests.Handle_ReturnsCardAllowedActionsDto_WhenCardExists": 1,
+"Card.Application.Tests/Card.Application.Tests.csproj::Card.Application.Tests.Handlers.GetCardDetailsQueryHandlerTests.Handle_ReturnsNull_WhenCardDoesNotBelongToUser": 1,
+"Card.Application.Tests/Card.Application.Tests.csproj::Card.Application.Tests.Handlers.GetCardDetailsQueryHandlerTests.Handle_ReturnsNull_WhenCardDoesNotExist": 1,
+"Card.Application.Tests/Card.Application.Tests.csproj::Card.Application.Tests.Handlers.GetCardDetailsQueryHandlerTests.Handle_ReturnsNull_WhenUserDoesNotExist": 1,
+"Card.Application.Tests/Card.Application.Tests.csproj::Card.Application.Tests.Handlers.GetCardDetailsQueryHandlerTests.Handle_ThrowsValidationException_WhenValidationFails": 1
+},
+"casesWithChangingNames": {}
+}

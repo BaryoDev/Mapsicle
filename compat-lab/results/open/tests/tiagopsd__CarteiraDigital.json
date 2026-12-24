@@ -1,0 +1,8 @@
+{
+"passedInBoth": {
+"CarteiraDigital.Test/CarteiraDigital.Test.csproj::CarteiraDigital.Test.AccountValidation.ValidateInvalidTransfer": 1,
+"CarteiraDigital.Test/CarteiraDigital.Test.csproj::CarteiraDigital.Test.AccountValidation.ValidateInvalidWithdraw": 1,
+"CarteiraDigital.Test/CarteiraDigital.Test.csproj::CarteiraDigital.Test.AccountValidation.ValidateInvalidWithdraw2": 1
+},
+"casesWithChangingNames": {}
+}

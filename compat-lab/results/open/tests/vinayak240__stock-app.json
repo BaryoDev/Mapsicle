@@ -1,0 +1,9 @@
+{
+"passedInBoth": {
+"AuthServiceTests/AuthServiceTests.csproj::AuthServiceTests.Tests.Test1": 1,
+"SectorServiceTests/SectorServiceTests.csproj::SectorServiceTests.Tests.Test1": 1,
+"StockExchangeServiceTests/StockExchangeServiceTests.csproj::StockExchangeServiceTests.StockExchangeControllerTests.GetStockExchangeCompaniesTest_ForSuccessStatusCode": 1,
+"StockExchangeServiceTests/StockExchangeServiceTests.csproj::StockExchangeServiceTests.Tests.Test1": 1
+},
+"casesWithChangingNames": {}
+}

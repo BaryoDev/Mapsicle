@@ -1,0 +1,9 @@
+{
+"passedInBoth": {
+"test/infrastructure/GtMotive.Estimate.Microservice.InfrastructureTests/GtMotive.Estimate.Microservice.InfrastructureTests.csproj::GtMotive.Estimate.Microservice.InfrastructureTests.Specs.CreateVehicleTest.CreateVehicle_ReturnsBadRequest_WhenModelIsInvalid": 1,
+"test/infrastructure/GtMotive.Estimate.Microservice.InfrastructureTests/GtMotive.Estimate.Microservice.InfrastructureTests.csproj::GtMotive.Estimate.Microservice.InfrastructureTests.Specs.RentVehicleTest.RentVehicle_ReturnsBadRequest_WhenModelIsInvalid": 1,
+"test/unit/GtMotive.Estimate.Microservice.UnitTests/GtMotive.Estimate.Microservice.UnitTests.csproj::GtMotive.Estimate.Microservice.UnitTests.ApplicationCore.UseCasesTests.RegisterVehicleUseCaseTests.ExecuteShouldRegisterVehicleWhenInputIsValid": 1,
+"test/unit/GtMotive.Estimate.Microservice.UnitTests/GtMotive.Estimate.Microservice.UnitTests.csproj::GtMotive.Estimate.Microservice.UnitTests.ApplicationCore.UseCasesTests.RegisterVehicleUseCaseTests.ExecuteShouldThrowDomainExceptionWhenManufactureDateIsInvalid": 1
+},
+"casesWithChangingNames": {}
+}

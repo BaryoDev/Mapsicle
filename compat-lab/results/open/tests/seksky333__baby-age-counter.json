@@ -1,0 +1,8 @@
+{
+"passedInBoth": {
+"BabyAgeCounterTests/BabyAgeCounterTests.csproj::BabyAgeCounterTests.Tests.TestFindAllBabies": 1,
+"BabyAgeCounterTests/BabyAgeCounterTests.csproj::BabyAgeCounterTests.Tests.TestFindBabyById": 1,
+"BabyAgeCounterTests/BabyAgeCounterTests.csproj::BabyAgeCounterTests.Tests.TestRemoveBaby": 1
+},
+"casesWithChangingNames": {}
+}

@@ -1,0 +1,12 @@
+{
+"passedInBoth": {
+"Tests/Tests.csproj::Testing.SchoolProject.Core.Tests.Students.Commands.StudentCommandHandlerTest.AddStudent_ShouldNotNullOrEmpty_ReturnStudent": 1,
+"Tests/Tests.csproj::Testing.SchoolProject.Core.Tests.Students.Commands.StudentCommandHandlerTest.DeleteStudent_ShouldNotNullOrEmpty_ReturnStudent": 1,
+"Tests/Tests.csproj::Testing.SchoolProject.Core.Tests.Students.Commands.StudentCommandHandlerTest.UpdateStudent_ShouldNotNullOrEmpty_ReturnStudent": 1,
+"Tests/Tests.csproj::Testing.SchoolProject.Core.Tests.Students.Queries.StudentQueryHandlerTest.GetStudentById_ShouldNotNullOrEmpty_Student(Id: \"85bb3f6a-00c2-4c28-aca6-93564ca56a2c\")": 1,
+"Tests/Tests.csproj::Testing.SchoolProject.Core.Tests.Students.Queries.StudentQueryHandlerTest.GetStudentById_ShouldNullOrEmpty_Student(Id: \"85bb3f6a-00c2-4c28-aca6-93564ca56a3c\")": 1,
+"Tests/Tests.csproj::Testing.SchoolProject.Core.Tests.Students.Queries.StudentQueryHandlerTest.GetStudentsList_ShouldNotNullOrEmpty_ReturnListOfStudents": 1,
+"Tests/Tests.csproj::Testing.SchoolProject.Core.Tests.Students.Queries.StudentQueryHandlerTest.GetStudentsPaginated_ShouldNotNullOrEmpty_ReturnListOfStudents": 1
+},
+"casesWithChangingNames": {}
+}

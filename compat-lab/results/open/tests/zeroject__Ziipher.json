@@ -1,0 +1,13 @@
+{
+"passedInBoth": {
+"Tests/Tests.csproj::Tests.PostTest.ServiceTest_CreatePost": 1,
+"Tests/Tests.csproj::Tests.PostTest.UnitTest_AddCommentToPost": 1,
+"Tests/Tests.csproj::Tests.PostTest.UnitTest_AddLikeToPost": 1,
+"Tests/Tests.csproj::Tests.PostTest.UnitTest_DeletePost": 1,
+"Tests/Tests.csproj::Tests.PostTest.UnitTest_GetAllPosts": 1,
+"Tests/Tests.csproj::Tests.PostTest.UnitTest_GetPost": 1,
+"Tests/Tests.csproj::Tests.PostTest.UnitTest_GetPostsByUser": 1,
+"Tests/Tests.csproj::Tests.PostTest.UnitTest_UpdatePost": 1
+},
+"casesWithChangingNames": {}
+}

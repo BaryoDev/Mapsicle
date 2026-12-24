@@ -1,0 +1,19 @@
+{
+"passedInBoth": {
+"NotebookStore.Business.Tests/NotebookStore.Business.Tests.csproj::NotebookStore.Business.Tests.BrandServiceTests.Create_ReturnsBrand": 1,
+"NotebookStore.Business.Tests/NotebookStore.Business.Tests.csproj::NotebookStore.Business.Tests.BrandServiceTests.Delete_ReturnsBrand": 1,
+"NotebookStore.Business.Tests/NotebookStore.Business.Tests.csproj::NotebookStore.Business.Tests.BrandServiceTests.Find_ReturnsBrand": 1,
+"NotebookStore.Business.Tests/NotebookStore.Business.Tests.csproj::NotebookStore.Business.Tests.BrandServiceTests.GetAll_ReturnsBrands": 1,
+"NotebookStore.Business.Tests/NotebookStore.Business.Tests.csproj::NotebookStore.Business.Tests.BrandServiceTests.Update_ReturnsBrand": 1,
+"NotebookStore.Business.Tests/NotebookStore.Business.Tests.csproj::NotebookStore.Business.Tests.NotebookServiceTests.Create_ReturnsNotebook": 1,
+"NotebookStore.Business.Tests/NotebookStore.Business.Tests.csproj::NotebookStore.Business.Tests.NotebookServiceTests.Delete_ReturnsNotebook": 1,
+"NotebookStore.Business.Tests/NotebookStore.Business.Tests.csproj::NotebookStore.Business.Tests.NotebookServiceTests.Find_ReturnsNotebook": 1,
+"NotebookStore.Business.Tests/NotebookStore.Business.Tests.csproj::NotebookStore.Business.Tests.NotebookServiceTests.GetAll_ReturnsNotebooks": 1,
+"NotebookStore.Business.Tests/NotebookStore.Business.Tests.csproj::NotebookStore.Business.Tests.NotebookServiceTests.Update_ReturnsNotebook": 1,
+"NotebookStore.Business.Tests/NotebookStore.Business.Tests.csproj::NotebookStore.Business.Tests.Serializer.JsonHandlerTests.Deserialize_ObjectIsNotNull_Works": 1,
+"NotebookStore.Business.Tests/NotebookStore.Business.Tests.csproj::NotebookStore.Business.Tests.Serializer.JsonHandlerTests.Deserialize_ObjectIsNull_Works": 1,
+"NotebookStore.Business.Tests/NotebookStore.Business.Tests.csproj::NotebookStore.Business.Tests.Serializer.JsonHandlerTests.Serialize_ObjectIsNotNull_Works": 1,
+"NotebookStore.Business.Tests/NotebookStore.Business.Tests.csproj::NotebookStore.Business.Tests.Serializer.JsonHandlerTests.Serialize_ObjectIsNull_Works": 1
+},
+"casesWithChangingNames": {}
+}

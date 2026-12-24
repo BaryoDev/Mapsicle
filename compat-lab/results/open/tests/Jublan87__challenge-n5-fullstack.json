@@ -1,0 +1,33 @@
+{
+"passedInBoth": {
+"backend/tests/N5.Permissions.IntegrationTests/N5.Permissions.IntegrationTests.csproj::N5.Permissions.IntegrationTests.Controllers.PermissionsControllerTests.GET_Permissions_ReturnsListOfPermissions": 1,
+"backend/tests/N5.Permissions.IntegrationTests/N5.Permissions.IntegrationTests.csproj::N5.Permissions.IntegrationTests.Controllers.PermissionsControllerTests.GET_Permissions_WhenNoPermissions_ReturnsEmptyList": 1,
+"backend/tests/N5.Permissions.IntegrationTests/N5.Permissions.IntegrationTests.csproj::N5.Permissions.IntegrationTests.Controllers.PermissionsControllerTests.POST_Permissions_WhenInvalidData_ReturnsBadRequest": 1,
+"backend/tests/N5.Permissions.IntegrationTests/N5.Permissions.IntegrationTests.csproj::N5.Permissions.IntegrationTests.Controllers.PermissionsControllerTests.POST_Permissions_WhenPermissionTypeDoesNotExist_ReturnsBadRequest": 1,
+"backend/tests/N5.Permissions.IntegrationTests/N5.Permissions.IntegrationTests.csproj::N5.Permissions.IntegrationTests.Controllers.PermissionsControllerTests.POST_Permissions_WhenValidData_ReturnsCreatedPermission": 1,
+"backend/tests/N5.Permissions.IntegrationTests/N5.Permissions.IntegrationTests.csproj::N5.Permissions.IntegrationTests.Controllers.PermissionsControllerTests.PUT_Permissions_WhenPermissionDoesNotExist_ReturnsNotFound": 1,
+"backend/tests/N5.Permissions.IntegrationTests/N5.Permissions.IntegrationTests.csproj::N5.Permissions.IntegrationTests.Controllers.PermissionsControllerTests.PUT_Permissions_WhenPermissionExists_ReturnsUpdatedPermission": 1,
+"backend/tests/N5.Permissions.IntegrationTests/N5.Permissions.IntegrationTests.csproj::N5.Permissions.IntegrationTests.Controllers.PermissionsControllerTests.PUT_Permissions_WhenUpdatingTipoPermiso_ValidatesPermissionTypeExists": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Commands.ModifyPermissionHandlerTests.Handle_WhenPermissionDoesNotExist_ReturnsNull": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Commands.ModifyPermissionHandlerTests.Handle_WhenPermissionExists_ReturnsUpdatedPermissionDto": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Commands.ModifyPermissionHandlerTests.Handle_WhenUpdatingTipoPermisoThatDoesNotExist_ThrowsArgumentException": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Commands.ModifyPermissionHandlerTests.Handle_WhenUpdatingTipoPermiso_ValidatesPermissionTypeExists": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Commands.RequestPermissionHandlerTests.Handle_WhenPermissionTypeDoesNotExist_ThrowsArgumentException": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Commands.RequestPermissionHandlerTests.Handle_WhenPermissionTypeExists_ReturnsPermissionDto": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Queries.GetPermissionsHandlerTests.Handle_ReturnsListOfPermissionDtos": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Queries.GetPermissionsHandlerTests.Handle_WhenNoPermissions_ReturnsEmptyList": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Repositories.PermissionRepositoryTests.AddAsync_AddsPermissionToContext": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Repositories.PermissionRepositoryTests.DeleteAsync_WhenPermissionDoesNotExist_ReturnsFalse": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Repositories.PermissionRepositoryTests.DeleteAsync_WhenPermissionExists_ReturnsTrue": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Repositories.PermissionRepositoryTests.GetAllAsync_ReturnsAllPermissionsWithPermissionTypes": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Repositories.PermissionRepositoryTests.GetByIdAsync_WhenPermissionDoesNotExist_ReturnsNull": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Repositories.PermissionRepositoryTests.GetByIdAsync_WhenPermissionExists_ReturnsPermissionWithPermissionType": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Repositories.PermissionRepositoryTests.UpdateAsync_UpdatesPermission": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Repositories.PermissionTypeRepositoryTests.ExistsAsync_WhenPermissionTypeDoesNotExist_ReturnsFalse": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Repositories.PermissionTypeRepositoryTests.ExistsAsync_WhenPermissionTypeExists_ReturnsTrue": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Repositories.PermissionTypeRepositoryTests.GetAllAsync_ReturnsAllPermissionTypes": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Repositories.PermissionTypeRepositoryTests.GetByIdAsync_WhenPermissionTypeDoesNotExist_ReturnsNull": 1,
+"backend/tests/N5.Permissions.UnitTests/N5.Permissions.UnitTests.csproj::N5.Permissions.UnitTests.Repositories.PermissionTypeRepositoryTests.GetByIdAsync_WhenPermissionTypeExists_ReturnsPermissionType": 1
+},
+"casesWithChangingNames": {}
+}

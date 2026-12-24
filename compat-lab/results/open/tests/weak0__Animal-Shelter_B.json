@@ -1,0 +1,26 @@
+{
+"passedInBoth": {
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.AnimalsServiceTests.AddAnimal_ShouldAddAnimalAndOk_WhenDataIsValid": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.AnimalsServiceTests.AddAnimal_ShouldThrowException_WhenAnimalNameIsEmpty": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.AnimalsServiceTests.AddAnimal_ShouldThrowException_WhenAnimalTypeIsInvalid": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.AnimalsServiceTests.AddAnimal_ShouldThrowException_WhenShelterDoesNotExist": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.AnimalsServiceTests.DeleteAnimal_ShouldThrowException_WhenAnimalIdDoesNotExist": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.AnimalsServiceTests.GetAnimalById_ShouldReturnAnimal_WhenDataIsValid": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.AuthServiceTests.CreateUser_ShouldThrowException_WhenDataIsInvalid(name: \"\", email: \"test1@gmail.com\", password: \"test123\")": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.AuthServiceTests.CreateUser_ShouldThrowException_WhenDataIsInvalid(name: \"test\", email: \"\", password: \"test123\")": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.AuthServiceTests.CreateUser_ShouldThrowException_WhenDataIsInvalid(name: \"test\", email: \"test2@gmail.com\", password: \"\")": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.AuthServiceTests.CreateUser_ShouldThrowException_WhenUserAlreadyExist": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.AuthServiceTests.Login_ShouldThrowException_WhenDataIsInvalid(email: \"\", password: \"test123\")": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.AuthServiceTests.Login_ShouldThrowException_WhenDataIsInvalid(email: \"test5@gmail.com\", password: \"test123\")": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.AuthServiceTests.Login_ShouldThrowException_WhenDataIsInvalid(email: \"test@gmail.com\", password: \"\")": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.AuthServiceTests.Login_ShouldThrowException_WhenPasswordIsInvalid": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.CostServiceTests.AddCost_ShouldAddCostAndOk_WhenDataIsValid": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.CostServiceTests.AddCost_ShouldThrowException_WhenDataIsInvalid(costName: \"\", category: 1, shelterConfigId: 1, cost: 100, paymentPeriod: 1)": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.CostServiceTests.AddCost_ShouldThrowException_WhenDataIsInvalid(costName: \"test2\", category: 1, shelterConfigId: 1, cost: -2, paymentPeriod: 1)": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.CostServiceTests.AddCost_ShouldThrowException_WhenDataIsInvalid(costName: \"test2\", category: 1, shelterConfigId: 1, cost: 70000000, paymentPeriod: 1)": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.CostServiceTests.AddCost_ShouldThrowException_WhenDataIsInvalid(costName: \"test2\", category: 99, shelterConfigId: 1, cost: 100, paymentPeriod: 1)": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.CostServiceTests.DeleteCost_ShouldDeleteCostAndOk_WhenDataIsValid": 1,
+"AnimalShelterTests/AnimalShelterTests.csproj::AnimalShelterTests.Services.CostServiceTests.UpdateCost_ShouldUpdateCostAndOk_WhenDataIsValid": 1
+},
+"casesWithChangingNames": {}
+}

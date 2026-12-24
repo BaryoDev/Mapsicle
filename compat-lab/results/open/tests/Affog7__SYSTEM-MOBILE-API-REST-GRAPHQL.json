@@ -1,0 +1,17 @@
+{
+"passedInBoth": {
+"Sources/Tests/TestsREST.csproj::Tests.ProductsControllerTests.Delete_ReturnsNoContent_WhenProductExists": 1,
+"Sources/Tests/TestsREST.csproj::Tests.ProductsControllerTests.Delete_ReturnsNotFound_WhenProductNotExists": 1,
+"Sources/Tests/TestsREST.csproj::Tests.ProductsControllerTests.GetByName_ReturnsNotFound_WhenProductDoesNotExist": 1,
+"Sources/Tests/TestsREST.csproj::Tests.ProductsControllerTests.TestGetAll": 1,
+"Sources/Tests/TestsREST.csproj::Tests.ProductsControllerTests.TestGetById": 1,
+"Sources/Tests/TestsREST.csproj::Tests.ProductsControllerTests.TestGetById_NotFound": 1,
+"Sources/Tests/TestsREST.csproj::Tests.ProductsControllerTests.TestUpdate": 1,
+"Sources/Tests/TestsREST.csproj::Tests.ProductsControllerTests.TestUpdate_NotFound": 1,
+"Sources/Tests/TestsREST.csproj::Tests.StocksControllerTests.GetAll_Returns_OkResult_WhenStocksExist": 1,
+"Sources/Tests/TestsREST.csproj::Tests.StocksControllerTests.GetById_Returns_NotFoundResult_WhenStockDoesNotExist": 1,
+"Sources/Tests/TestsREST.csproj::Tests.StocksControllerTests.GetById_Returns_OkResult_WhenStockExists": 1,
+"Sources/Tests/TestsREST.csproj::Tests.StocksControllerTests.Update_Returns_NoContentResult_WhenStockUpdated": 1
+},
+"casesWithChangingNames": {}
+}

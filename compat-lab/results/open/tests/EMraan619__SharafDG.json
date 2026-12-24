@@ -1,0 +1,17 @@
+{
+"passedInBoth": {
+"SharafDG/test/SharafDG.Application.UnitTests/SharafDG.Application.UnitTests.csproj::SharafDG.Application.UnitTests.Categories.Commands.CreateCategoryTests.Handle_InValidCategory_AddedToCategoriesRepo": 1,
+"SharafDG/test/SharafDG.Application.UnitTests/SharafDG.Application.UnitTests.csproj::SharafDG.Application.UnitTests.Categories.Commands.CreateCategoryTests.Handle_ValidCategory_AddedToCategoriesRepo": 1,
+"SharafDG/test/SharafDG.Application.UnitTests/SharafDG.Application.UnitTests.csproj::SharafDG.Application.UnitTests.Categories.Queries.GetCategoriesListQueryHandlerTests.GetCategoriesListTest": 1,
+"SharafDG/test/SharafDG.Application.UnitTests/SharafDG.Application.UnitTests.csproj::SharafDG.Application.UnitTests.Categories.Queries.GetCategoriesListWithEventsQueryHandlerTests.Get_CategoriesList_WithEvents_DoNotIncludeHistory": 1,
+"SharafDG/test/SharafDG.Application.UnitTests/SharafDG.Application.UnitTests.csproj::SharafDG.Application.UnitTests.Categories.Queries.GetCategoriesListWithEventsQueryHandlerTests.Get_CategoriesList_WithEvents_IncludeHistory": 1,
+"SharafDG/test/SharafDG.Application.UnitTests/SharafDG.Application.UnitTests.csproj::SharafDG.Application.UnitTests.Event.Commands.CreateEventTests.Handle_ValidEvent_AddedToEventRepo": 1,
+"SharafDG/test/SharafDG.Application.UnitTests/SharafDG.Application.UnitTests.csproj::SharafDG.Application.UnitTests.Events.Commands.DeleteEventTests.Handle_Deleted_FromEventsRepo": 1,
+"SharafDG/test/SharafDG.Application.UnitTests/SharafDG.Application.UnitTests.csproj::SharafDG.Application.UnitTests.Events.Commands.UpdateEventTests.Handle_ValidEvent_UpdatedEvent": 1,
+"SharafDG/test/SharafDG.Application.UnitTests/SharafDG.Application.UnitTests.csproj::SharafDG.Application.UnitTests.Events.Queries.GetEventDetailQueryHandlerTests.Handle_GetEventDetail_FromEventsRepo": 1,
+"SharafDG/test/SharafDG.Application.UnitTests/SharafDG.Application.UnitTests.csproj::SharafDG.Application.UnitTests.Events.Queries.GetEventsExportQueryHandlerTests.Handle_GetEventsExport_FromEventsRepo": 1,
+"SharafDG/test/SharafDG.Application.UnitTests/SharafDG.Application.UnitTests.csproj::SharafDG.Application.UnitTests.Helpers.EncryptionDecryptionTests.EncryptDecrypt": 1,
+"SharafDG/test/SharafDG.Application.UnitTests/SharafDG.Application.UnitTests.csproj::SharafDG.Application.UnitTests.Orders.Queries.GetOrdersForMonthQueryHandlerTests.Get_Orders_For_Month_Test": 1
+},
+"casesWithChangingNames": {}
+}

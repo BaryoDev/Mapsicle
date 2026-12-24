@@ -1,0 +1,31 @@
+{
+"passedInBoth": {
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.AdditionTest.Add_ShouldBeInfinity(firstNumber: -1.7976931348623157E+308, secondNumber: -1.7976931348623157E+308, expected: -∞)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.AdditionTest.Add_ShouldBeInfinity(firstNumber: 1.7976931348623157E+308, secondNumber: 1.7976931348623157E+308, expected: ∞)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.AdditionTest.Add_TwoNumbersShouldAdd(firstNumber: -23, secondNumber: -1.3, expected: -24.3)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.AdditionTest.Add_TwoNumbersShouldAdd(firstNumber: 1.7976931348623157E+308, secondNumber: 3, expected: 1.7976931348623157E+308)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.AdditionTest.Add_TwoNumbersShouldAdd(firstNumber: 19, secondNumber: 0, expected: 19)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.AdditionTest.Add_TwoNumbersShouldAdd(firstNumber: 4, secondNumber: 3, expected: 7)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.AdditionTest.Add_TwoNumbersShouldAdd(firstNumber: 5.5, secondNumber: 3, expected: 8.5)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.CalculationService_Tests.CalculatorApiServiceTest.GetCalculatorResponse_ShouldReturnCorrectResponsesUsingPageNoAndPageSize": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.CalculationService_Tests.CalculatorApiServiceTest.GetCalculatorResponse_ShouldThrowAnException": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.DivisionTest.Divide_ShouldNotBeNumeric(firstNumber: -10, secondNumber: 0, expected: -∞)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.DivisionTest.Divide_ShouldNotBeNumeric(firstNumber: 0, secondNumber: 0, expected: NaN)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.DivisionTest.Divide_ShouldNotBeNumeric(firstNumber: 12, secondNumber: 0, expected: ∞)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.DivisionTest.Divide_TwoNumbersShouldDivide(firstNumber: -1, secondNumber: 0.5, expected: -2)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.DivisionTest.Divide_TwoNumbersShouldDivide(firstNumber: 1.5, secondNumber: 0.5, expected: 3)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.DivisionTest.Divide_TwoNumbersShouldDivide(firstNumber: 3, secondNumber: 3, expected: 1)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.MockTest.CalculationServiceTests.AddToDbService_Should_Save_Entities": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.MultiplicationTest.Multiply_ShouldBeInfinity(firstNumber: 1.7976931348623157E+308, secondNumber: -100, expected: -∞)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.MultiplicationTest.Multiply_ShouldBeInfinity(firstNumber: 1.7976931348623157E+308, secondNumber: 100, expected: ∞)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.MultiplicationTest.Multiply_TwoNumbersShouldMultiply(firstNumber: -1.5, secondNumber: 0.5, expected: -0.75)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.MultiplicationTest.Multiply_TwoNumbersShouldMultiply(firstNumber: 10, secondNumber: 9.2, expected: 92)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.MultiplicationTest.Multiply_TwoNumbersShouldMultiply(firstNumber: 3, secondNumber: 0, expected: 0)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.MultiplicationTest.Multiply_TwoNumbersShouldMultiply(firstNumber: 3, secondNumber: 3, expected: 9)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.SubtractionTest.Subtract_TwoNumbersShouldSubtract(firstNumber: -1.5, secondNumber: 3, expected: -4.5)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.SubtractionTest.Subtract_TwoNumbersShouldSubtract(firstNumber: 1.7976931348623157E+308, secondNumber: 1, expected: 1.7976931348623157E+308)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.SubtractionTest.Subtract_TwoNumbersShouldSubtract(firstNumber: 10, secondNumber: 9, expected: 1)": 1,
+"src/SimpleCalculator.Test/SimpleCalculator.Test.csproj::SimpleCalculator.Test.SubtractionTest.Subtract_TwoNumbersShouldSubtract(firstNumber: 3, secondNumber: 3, expected: 0)": 1
+},
+"casesWithChangingNames": {}
+}

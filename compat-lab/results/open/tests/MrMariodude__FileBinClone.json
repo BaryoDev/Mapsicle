@@ -1,0 +1,6 @@
+{
+"passedInBoth": {
+"tests/FileBinClone.Tests/FileBinClone.Tests.csproj::FileBinClone.Tests.UnitTest1.Test1": 1
+},
+"casesWithChangingNames": {}
+}

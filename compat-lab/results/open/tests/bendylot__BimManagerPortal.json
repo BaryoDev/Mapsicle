@@ -1,0 +1,29 @@
+{
+"passedInBoth": {
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Handlers.GetPluginBigDataQueryHandlerTests.Handle_ShouldCallDecompressOnEntityData": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Handlers.GetPluginBigDataQueryHandlerTests.Handle_ShouldReturnDecompressedJson": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Handlers.GetPluginBigDataQueryHandlerTests.Handle_WhenDecompressThrows_ShouldRethrow": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Handlers.GetPluginBigDatasQueryHandlerTests.Handle_ShouldFormatCreatedAtCorrectly": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Handlers.GetPluginBigDatasQueryHandlerTests.Handle_ShouldIncludeEntityId": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Handlers.GetPluginBigDatasQueryHandlerTests.Handle_ShouldReturnDtoForEachEntity": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Handlers.GetPluginBigDatasQueryHandlerTests.Handle_WhenNoEntities_ShouldReturnEmptyList": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Handlers.PostPluginBigDataCommandHandlerTests.Handle_ShouldCompressJsonAndSaveEntity": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Handlers.PostPluginBigDataCommandHandlerTests.Handle_ShouldSerializeJsonBeforeCompressing": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Repositories.GenericRepositoryTests.AddAsync_ShouldPersistEntity": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Repositories.GenericRepositoryTests.DeleteAsync_ShouldRemoveEntity": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Repositories.GenericRepositoryTests.Entities_ShouldExposeQueryableSet": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Repositories.GenericRepositoryTests.GetAllAsync_ShouldReturnAllEntities": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Repositories.GenericRepositoryTests.GetByIdAsync_WhenEntityExists_ShouldReturnIt": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Repositories.GenericRepositoryTests.GetByIdAsync_WhenIdIsNotGuid_ShouldReturnDefault": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Repositories.GenericRepositoryTests.GetByIdAsync_WhenNotFound_ShouldReturnNull": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Repositories.GenericRepositoryTests.UpdateAsync_ShouldModifyExistingEntity": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Services.GzipCompressionServiceTests.CompressDecompress_RoundTrip_ShouldBeIdempotent": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Services.GzipCompressionServiceTests.Compress_ShouldReduceSize_ForLargeInput": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Services.GzipCompressionServiceTests.Compress_ShouldReturnGzipMagicBytes": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Services.GzipCompressionServiceTests.Decompress_ShouldRestoreOriginalData": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Services.GzipCompressionServiceTests.Decompress_WhenDataIsNotGzip_ShouldReturnAsIs": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Services.GzipCompressionServiceTests.Decompress_WhenEmpty_ShouldReturnEmpty": 1,
+"tests/BimManagerPortal.Tests/BimManagerPortal.Tests.csproj::BimManagerPortal.Tests.Services.GzipCompressionServiceTests.Decompress_WhenNull_ShouldReturnNull": 1
+},
+"casesWithChangingNames": {}
+}

@@ -1,0 +1,13 @@
+{
+"passedInBoth": {
+"tests/ProductsService.Tests/ProductsService.Tests.csproj::ProductsService.Tests.CreateProductHandlerTests.Create_Should_Add_And_Return_Dto": 1,
+"tests/ProductsService.Tests/ProductsService.Tests.csproj::ProductsService.Tests.ListProductsHandlerTests.List_Should_Return_Dtos": 1,
+"tests/ProductsService.Tests/ProductsService.Tests.csproj::ProductsService.Tests.UpdateProductHandlerTests.Update_Should_Fail_When_Not_Found": 1,
+"tests/ProductsService.Tests/ProductsService.Tests.csproj::ProductsService.Tests.UpdateProductHandlerTests.Update_Should_Save_Changes_And_Return_Dto": 1,
+"tests/UsersService.Tests/UsersService.Tests.csproj::UsersService.Tests.LoginUserCommandHandlerTests.Login_Should_Fail_When_Invalid_Credentials": 1,
+"tests/UsersService.Tests/UsersService.Tests.csproj::UsersService.Tests.LoginUserCommandHandlerTests.Login_Should_Return_Token_And_UserDto": 1,
+"tests/UsersService.Tests/UsersService.Tests.csproj::UsersService.Tests.RegisterUserCommandHandlerTests.Register_Should_Create_User_And_Return_Dto": 1,
+"tests/UsersService.Tests/UsersService.Tests.csproj::UsersService.Tests.RegisterUserCommandHandlerTests.Register_Should_Fail_When_Email_Exists": 1
+},
+"casesWithChangingNames": {}
+}

@@ -1,0 +1,6 @@
+{
+"passedInBoth": {
+"Test/Test.csproj::Test.OrderServiceTests.CreateOrder_ShouldCalculateSumAndCreateOrder": 1
+},
+"casesWithChangingNames": {}
+}

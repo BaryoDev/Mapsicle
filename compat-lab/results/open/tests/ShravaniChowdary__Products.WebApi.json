@@ -1,0 +1,17 @@
+{
+"passedInBoth": {
+"Products.Tests/Products.Tests.csproj::Products.Tests.Controllers.ProductControllerTests.Create_ShouldReturnBadRequest_IfCreationFails": 1,
+"Products.Tests/Products.Tests.csproj::Products.Tests.Controllers.ProductControllerTests.Create_ShouldReturnOk_IfCreated": 1,
+"Products.Tests/Products.Tests.csproj::Products.Tests.Controllers.ProductControllerTests.DecrementStock_ShouldReturnOk": 1,
+"Products.Tests/Products.Tests.csproj::Products.Tests.Controllers.ProductControllerTests.Delete_ShouldReturnBadRequest_IfDeleteFails": 1,
+"Products.Tests/Products.Tests.csproj::Products.Tests.Controllers.ProductControllerTests.Delete_ShouldReturnOk_IfDeleted": 1,
+"Products.Tests/Products.Tests.csproj::Products.Tests.Controllers.ProductControllerTests.GetAll_ReturnsInternalServerError": 1,
+"Products.Tests/Products.Tests.csproj::Products.Tests.Controllers.ProductControllerTests.GetAll_ReturnsProductsSuccessfully": 1,
+"Products.Tests/Products.Tests.csproj::Products.Tests.Controllers.ProductControllerTests.GetById_ReturnNotFound_IfNotFound": 1,
+"Products.Tests/Products.Tests.csproj::Products.Tests.Controllers.ProductControllerTests.GetById_ReturnProductSuccessfully_IfFound": 1,
+"Products.Tests/Products.Tests.csproj::Products.Tests.Controllers.ProductControllerTests.IncrementStock_ShouldReturnOk": 1,
+"Products.Tests/Products.Tests.csproj::Products.Tests.Controllers.ProductControllerTests.Update_ShouldReturnBadRequest_IfUpdateFails": 1,
+"Products.Tests/Products.Tests.csproj::Products.Tests.Controllers.ProductControllerTests.Update_ShouldReturnOk_IfUpdated": 1
+},
+"casesWithChangingNames": {}
+}

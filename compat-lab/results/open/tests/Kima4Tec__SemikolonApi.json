@@ -1,0 +1,12 @@
+{
+"passedInBoth": {
+"TestBogforlag/TestBogforlag.csproj::TestBogforlag.TestBogforlagMoq.CreateArtistAsync_ValidDto_CreatesArtist": 1,
+"TestBogforlag/TestBogforlag.csproj::TestBogforlag.TestBogforlagMoq.CreateArtistDto_WhenMissingFirstName_ShouldFailValidation": 1,
+"TestBogforlag/TestBogforlag.csproj::TestBogforlag.TestBogforlagMoq.CreateArtistDto_WhenValid_ShouldPassValidation": 1,
+"TestBogforlag/TestBogforlag.csproj::TestBogforlag.TestBogforlagMoq.CreateAuthorAsync_InvalidDto_ThrowsValidationException": 1,
+"TestBogforlag/TestBogforlag.csproj::TestBogforlag.TestBogforlagMoq.CreateAuthorAsync_ValidDto_ReturnsCreatedAuthor": 1,
+"TestBogforlag/TestBogforlag.csproj::TestBogforlag.TestBogforlagMoq.CreateBookAsync_ValidDto_AddsBookAndReturnsBook": 1,
+"TestBogforlag/TestBogforlag.csproj::TestBogforlagInMemory.CreateArtistAsync_WithValidDto_SavesArtistToDatabase": 1
+},
+"casesWithChangingNames": {}
+}

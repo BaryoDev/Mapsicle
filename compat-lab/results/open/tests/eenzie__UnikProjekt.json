@@ -1,0 +1,16 @@
+{
+"passedInBoth": {
+"UnikProjekt.Domain.Test/UnikProjekt.Domain.Test.csproj::UnikProjekt.Domain.Test.ArchitectureTest.ProjectReferenceTests.Api_ShouldNotReference_Web": 1,
+"UnikProjekt.Domain.Test/UnikProjekt.Domain.Test.csproj::UnikProjekt.Domain.Test.ArchitectureTest.ProjectReferenceTests.Application_ShouldNotReference_Infrastructure_or_Api": 1,
+"UnikProjekt.Domain.Test/UnikProjekt.Domain.Test.csproj::UnikProjekt.Domain.Test.ArchitectureTest.ProjectReferenceTests.Domain_ShouldNotReference_Infrastructure_or_Application_or_Api": 1,
+"UnikProjekt.Domain.Test/UnikProjekt.Domain.Test.csproj::UnikProjekt.Domain.Test.ArchitectureTest.ProjectReferenceTests.Infrastructure_ShouldNotReference_Api": 1,
+"UnikProjekt.Domain.Test/UnikProjekt.Domain.Test.csproj::UnikProjekt.Domain.Test.BookingTests.BookingCreateTest.Given__BookingLine_Is_Not_Overlapping_With_Other_BookingLines__When_Creating_BookingLine__Then_BookingLine_Is_Created(startDate: \"2021-01-01\", endDate: \"2021-01-02\", otherStartDate: \"2021-01-01\", otherEndDate: \"2021-01-02\", shouldOverlap: True)": 1,
+"UnikProjekt.Domain.Test/UnikProjekt.Domain.Test.csproj::UnikProjekt.Domain.Test.BookingTests.BookingCreateTest.Given__BookingLine_Is_Not_Overlapping_With_Other_BookingLines__When_Creating_BookingLine__Then_BookingLine_Is_Created(startDate: \"2021-01-01\", endDate: \"2021-01-02\", otherStartDate: \"2021-01-03\", otherEndDate: \"2021-01-04\", shouldOverlap: False)": 1,
+"UnikProjekt.Domain.Test/UnikProjekt.Domain.Test.csproj::UnikProjekt.Domain.Test.UserTest.UserCreateTests.Given__Address_Is_Validated__When_Creating_User__Then_User_Is_Created_Or_Exception_Thrown(street: \"Bolevarden\", streetNumber: \"25\", postCode: \"7100\", city: \"Vejle\", isValidAddress: False)": 1,
+"UnikProjekt.Domain.Test/UnikProjekt.Domain.Test.csproj::UnikProjekt.Domain.Test.UserTest.UserCreateTests.Given__Address_Is_Validated__When_Creating_User__Then_User_Is_Created_Or_Exception_Thrown(street: \"Boulevarden\", streetNumber: \"25\", postCode: \"7100\", city: \"Vejle\", isValidAddress: True)": 1,
+"UnikProjekt.Domain.Test/UnikProjekt.Domain.Test.csproj::UnikProjekt.Domain.Test.UserTest.UserCreateTests.Given__Address_Is_Validated__When_Creating_User__Then_User_Is_Created_Or_Exception_Thrown(street: \"Boulevarden\", streetNumber: \"45\", postCode: \"7100\", city: \"Vejle\", isValidAddress: False)": 1,
+"UnikProjekt.Domain.Test/UnikProjekt.Domain.Test.csproj::UnikProjekt.Domain.Test.UserTest.UserCreateTests.Given__Email_Is_Validated__When_Creating_User__Then_User_Is_Created_Or_Exception_Thrown(email: \"duplicate@example.com\", emailExists: True)": 1,
+"UnikProjekt.Domain.Test/UnikProjekt.Domain.Test.csproj::UnikProjekt.Domain.Test.UserTest.UserCreateTests.Given__Email_Is_Validated__When_Creating_User__Then_User_Is_Created_Or_Exception_Thrown(email: \"unique@example.com\", emailExists: False)": 1
+},
+"casesWithChangingNames": {}
+}

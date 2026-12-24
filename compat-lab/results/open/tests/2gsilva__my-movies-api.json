@@ -1,0 +1,6 @@
+{
+"passedInBoth": {
+"my-movies-api-tests/my-movies-api-tests.csproj::my_movies_api_tests.MovieQueryHandlerTest.GetMovies_SemCacheBuscandoDoServico_RetornaColecaoDeFilmes": 1
+},
+"casesWithChangingNames": {}
+}

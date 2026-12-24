@@ -1,0 +1,12 @@
+{
+"passedInBoth": {
+"EcommerceAPI.Tests/EcommerceAPI.Tests.csproj::EcommerceAPI.Tests.UnitTest1.Test1": 1,
+"EcommerceAPI.Tests/EcommerceAPI.Tests.csproj::EcommerceAPI.Tests.UnitTests.Services.OrderServiceTests.CreateOrder_WithExceedingQuantity_ShouldThrowBadRequestException": 1,
+"EcommerceAPI.Tests/EcommerceAPI.Tests.csproj::EcommerceAPI.Tests.UnitTests.Services.OrderServiceTests.CreateOrder_WithValidData_ShouldCreateOrder": 1,
+"EcommerceAPI.Tests/EcommerceAPI.Tests.csproj::EcommerceAPI.Tests.UnitTests.Services.OrderServiceTests.GetOrderById_WithExistingId_ShouldReturnOrder": 1,
+"EcommerceAPI.Tests/EcommerceAPI.Tests.csproj::EcommerceAPI.Tests.UnitTests.Services.ProductServiceTests.CreateProduct_WithNegativePrice_ShouldThrowException": 1,
+"EcommerceAPI.Tests/EcommerceAPI.Tests.csproj::EcommerceAPI.Tests.UnitTests.Services.ProductServiceTests.DeleteProduct_WithValidId_ShouldReturnTrue": 1,
+"EcommerceAPI.Tests/EcommerceAPI.Tests.csproj::EcommerceAPI.Tests.UnitTests.Services.ProductServiceTests.GetProductById_WithInvalidId_ShouldReturnNull": 1
+},
+"casesWithChangingNames": {}
+}

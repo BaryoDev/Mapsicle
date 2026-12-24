@@ -1,0 +1,12 @@
+{
+"passedInBoth": {
+"PetFriendsUnitTest/PetFriendsUnitTest.csproj::PetFriendsUnitTest.Services.UserServiceTests.GetUserProfile_InvalidUserIdFormat_ReturnsBadRequest": 1,
+"PetFriendsUnitTest/PetFriendsUnitTest.csproj::PetFriendsUnitTest.Services.UserServiceTests.GetUserProfile_MissingUserId_ReturnsBadRequest": 1,
+"PetFriendsUnitTest/PetFriendsUnitTest.csproj::PetFriendsUnitTest.Services.UserServiceTests.GetUserProfile_UserNotFound_ReturnsNotFound": 1,
+"PetFriendsUnitTest/PetFriendsUnitTest.csproj::PetFriendsUnitTest.Services.UserServiceTests.GetUserProfile_ValidUserId_ReturnsSuccess": 1,
+"PetFriendsUnitTest/PetFriendsUnitTest.csproj::PetFriendsUnitTest.Services.UserServiceTests.Login_UserNotRegistered_ReturnsNotFound": 1,
+"PetFriendsUnitTest/PetFriendsUnitTest.csproj::PetFriendsUnitTest.Services.UserServiceTests.Register_EmailAlreadyExists_ReturnsBadRequest": 1,
+"PetFriendsUnitTest/PetFriendsUnitTest.csproj::PetFriendsUnitTest.Services.UserServiceTests.Register_PhoneNumberAlreadyExists_ReturnsBadRequest": 1
+},
+"casesWithChangingNames": {}
+}

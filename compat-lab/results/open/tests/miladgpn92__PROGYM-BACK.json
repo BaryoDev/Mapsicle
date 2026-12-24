@@ -1,0 +1,16 @@
+{
+"passedInBoth": {
+"Tests/Services.Tests/Services.Tests.csproj::Services.Tests.ProgramServiceTests.CreateAsync_AttachesOwnerAsUserProgram": 1,
+"Tests/Services.Tests/Services.Tests.csproj::Services.Tests.ProgramServiceTests.CreateAsync_CreatesPaperProgramWithFiles": 1,
+"Tests/Services.Tests/Services.Tests.csproj::Services.Tests.ProgramServiceTests.CreateAsync_CreatesSupersetAndSingleRoutineItems": 1,
+"Tests/Services.Tests/Services.Tests.csproj::Services.Tests.ProgramServiceTests.CreateAsync_ReturnsErrorWhenSetPracticeMissingMovementCount": 1,
+"Tests/Services.Tests/Services.Tests.csproj::Services.Tests.ProgramServiceTests.CreateAsync_ReturnsErrorWhenSupersetHasSingleMovement": 1,
+"Tests/Services.Tests/Services.Tests.csproj::Services.Tests.ProgramServiceTests.GetByIdAsync_ReturnsPaperFileMetadata": 1,
+"Tests/Services.Tests/Services.Tests.csproj::Services.Tests.ProgramServiceTests.ReorderRoutineItemsAsync_ReordersDisplayOrder": 1,
+"Tests/Services.Tests/Services.Tests.csproj::Services.Tests.ProgramServiceTests.ReorderSupersetPracticesAsync_ReassignsInternalOrder": 1,
+"Tests/Services.Tests/Services.Tests.csproj::Services.Tests.ProgramServiceTests.UpdateAsync_SyncsOwnerUserProgram": 1,
+"Tests/Services.Tests/Services.Tests.csproj::Services.Tests.ProgramServiceTests.UpdateRoutineItemMetadataAsync_UpdatesSupersetFields": 1,
+"Tests/Services.Tests/Services.Tests.csproj::Services.Tests.UnitTest1.Test1": 1
+},
+"casesWithChangingNames": {}
+}

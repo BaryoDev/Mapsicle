@@ -1,0 +1,20 @@
+{
+"passedInBoth": {
+"Assessment/Week15_Assessment/NorthwindCatalog.Tests/NorthwindCatalog.Tests.csproj::ProductTests.InventoryValue_ShouldCalculateCorrectly": 1,
+"Assessment/Week8Assessment/EmployeeBonusSolution/EmployeeBonusTests/EmployeeBonusTests.csproj::EmployeeBonusTests.EmployeeBonusTests.NetAnnualBonus_AttendanceBelow85_AppliesPenalty": 1,
+"Assessment/Week8Assessment/EmployeeBonusSolution/EmployeeBonusTests/EmployeeBonusTests.csproj::EmployeeBonusTests.EmployeeBonusTests.NetAnnualBonus_BaseSalaryZero_ReturnsZero": 1,
+"Assessment/Week8Assessment/EmployeeBonusSolution/EmployeeBonusTests/EmployeeBonusTests.csproj::EmployeeBonusTests.EmployeeBonusTests.NetAnnualBonus_Exact150kTaxBoundary_Applies10PercentTax": 1,
+"Assessment/Week8Assessment/EmployeeBonusSolution/EmployeeBonusTests/EmployeeBonusTests.csproj::EmployeeBonusTests.EmployeeBonusTests.NetAnnualBonus_ExceedsCap_Applies40PercentCap": 1,
+"Assessment/Week8Assessment/EmployeeBonusSolution/EmployeeBonusTests/EmployeeBonusTests.csproj::EmployeeBonusTests.EmployeeBonusTests.NetAnnualBonus_HighTaxSlab_ReturnsExpected": 1,
+"Assessment/Week8Assessment/EmployeeBonusSolution/EmployeeBonusTests/EmployeeBonusTests.csproj::EmployeeBonusTests.EmployeeBonusTests.NetAnnualBonus_InvalidRating_ThrowsException": 1,
+"Assessment/Week8Assessment/EmployeeBonusSolution/EmployeeBonusTests/EmployeeBonusTests.csproj::EmployeeBonusTests.EmployeeBonusTests.NetAnnualBonus_LowPerformerRating2_ReturnsExpected": 1,
+"Assessment/Week8Assessment/EmployeeBonusSolution/EmployeeBonusTests/EmployeeBonusTests.csproj::EmployeeBonusTests.EmployeeBonusTests.NetAnnualBonus_NormalHighPerformer_ReturnsExpected": 1,
+"Assessment/Week8Assessment/EmployeeBonusSolution/EmployeeBonusTests/EmployeeBonusTests.csproj::EmployeeBonusTests.EmployeeBonusTests.NetAnnualBonus_RoundingPrecision_ReturnsTwoDecimals": 1,
+"Assignment/Day35/Unit_testing/Unit_testing.csproj::MyLibraryTest.Tests.Test1": 1,
+"Assignment/Day35/Unit_testing/Unit_testing.csproj::MyLibraryTest.Tests.Test2": 1,
+"Assignment/Day35/Unit_testing/Unit_testing.csproj::MyLibraryTest.Tests.TestMultiply(1,3,3)": 1,
+"Assignment/Day35/Unit_testing/Unit_testing.csproj::MyLibraryTest.Tests.TestMultiply(2,3,6)": 1,
+"Assignment/Day35/Unit_testing/Unit_testing.csproj::MyLibraryTest.Tests.TestMultiply(4,5,20)": 1
+},
+"casesWithChangingNames": {}
+}

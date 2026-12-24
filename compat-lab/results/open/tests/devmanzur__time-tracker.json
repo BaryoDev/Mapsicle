@@ -1,0 +1,29 @@
+{
+"passedInBoth": {
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.Shared.Models.SegmentTests.ShouldFallbackToDefaultValuesWhenInvalidParametersArePassed": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.Shared.Models.SegmentTests.ShouldRetainExactSegmentValuesWhenValidParametersArePassed": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.Shared.Utils.ValidationUtilsTests.ShouldReturnErrorsInProblemDetailFormatWhenValidSerializedMessageIsPassed": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.Shared.Utils.ValidationUtilsTests.ShouldReturnErrorsInSerializedFormatForListOfValidationFailures": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Rules.DateMustBeValidRuleTest.ShouldBreakDateMustBeValidRuleWhenDateIsDefault": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Rules.DateMustBeValidRuleTest.ShouldBreakDateMustBeValidRuleWhenDateIsInFuture": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Rules.DateMustBeValidRuleTest.ShouldBreakDateMustBeValidRuleWhenDateIsMoreThanOneYearInPast": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Rules.DateMustBeValidRuleTest.ShouldPassDateMustBeValidRuleWhenDateIsInValidRange": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Rules.DurationMustBeAtLeastFiveMinutesRuleTest.ShouldBreakDurationMustBeAtLeastFiveMinutesRuleWhenDurationIsLessThanFiveMinutes": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Rules.DurationMustBeAtLeastFiveMinutesRuleTest.ShouldPassDurationMustBeAtLeastFiveMinutesRuleWhenDurationIsMoreThanFiveMinutes": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Rules.EntityMustHaveValidIdRuleTest.ShouldBreakEntityMustHaveValidIdRuleWhenEntityHasNonPositiveId": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Rules.EntityMustHaveValidIdRuleTest.ShouldBreakEntityMustHaveValidIdRuleWhenEntityIsNull": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Rules.EntityMustHaveValidIdRuleTest.ShouldPassEntityMustHaveValidIdRuleWhenEntityPositiveId": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Utils.TimeConverterTest.ShouldReturnTheSameDurationWhenConvertedToSecondsAndBack": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Utils.TimeConverterTest.ShouldReturnTheSameSecondsWhenConvertedToDurationAndBack": 1
+},
+"casesWithChangingNames": {
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Models.ActivityLabelTests.ShouldInitializeActivityLabelWhenPropertiesAreValid": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Models.ActivityLabelTests.ShouldUpdateActivityLabelWhenPropertiesAreValid": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Models.ActivityTests.ShouldFailToInitializeActivityWhenOneOrMorePropertiesAreInvalid": 10,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Models.ActivityTests.ShouldInitializeActivityWhenAllPropertiesAreValid": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Models.CategoryTests.ShouldInitializeCategoryWhenPropertiesAreValid": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Models.CategoryTests.ShouldUpdateCategoryWhenPropertiesAreValid": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Models.MandateTests.ShouldInitializeMandateWhenPropertiesAreValid": 1,
+"test/Test.TimeTracker.Core/Test.TimeTracker.Core.csproj::Test.TimeTracker.Core.TimeTracking.Models.MandateTests.ShouldUpdateMandateWhenPropertiesAreValid": 1
+}
+}

@@ -1,0 +1,28 @@
+{
+"passedInBoth": {
+"Assessments/Week15Assessment/NorthwindCatalog/NorthwindCatalog.Tests/NorthwindCatalog.Tests.csproj::NorthwindCatalog.Tests.ProductTests.InventoryValue_Should_Calculate_Correctly_For_Multiple_Inputs(price: 0, stock: 100, expected: 0)": 1,
+"Assessments/Week15Assessment/NorthwindCatalog/NorthwindCatalog.Tests/NorthwindCatalog.Tests.csproj::NorthwindCatalog.Tests.ProductTests.InventoryValue_Should_Calculate_Correctly_For_Multiple_Inputs(price: 10, stock: 5, expected: 50)": 1,
+"Assessments/Week15Assessment/NorthwindCatalog/NorthwindCatalog.Tests/NorthwindCatalog.Tests.csproj::NorthwindCatalog.Tests.ProductTests.InventoryValue_Should_Calculate_Correctly_For_Multiple_Inputs(price: 25.5, stock: 4, expected: 102)": 1,
+"Assessments/Week15Assessment/NorthwindCatalog/NorthwindCatalog.Tests/NorthwindCatalog.Tests.csproj::NorthwindCatalog.Tests.ProductTests.InventoryValue_Should_Calculate_Correctly_For_Multiple_Inputs(price: 50, stock: 0, expected: 0)": 1,
+"Assessments/Week15Assessment/NorthwindCatalog/NorthwindCatalog.Tests/NorthwindCatalog.Tests.csproj::NorthwindCatalog.Tests.ProductTests.InventoryValue_Should_Calculate_Correctly_For_Multiple_Inputs(price: 99.99, stock: 10, expected: 999.9)": 1,
+"Assessments/Week15Assessment/NorthwindCatalog/NorthwindCatalog.Tests/NorthwindCatalog.Tests.csproj::NorthwindCatalog.Tests.ProductTests.InventoryValue_Should_Handle_Precision": 1,
+"Assessments/Week15Assessment/NorthwindCatalog/NorthwindCatalog.Tests/NorthwindCatalog.Tests.csproj::NorthwindCatalog.Tests.ProductTests.InventoryValue_Should_Return_Correct_Value": 1,
+"Assessments/Week15Assessment/NorthwindCatalog/NorthwindCatalog.Tests/NorthwindCatalog.Tests.csproj::NorthwindCatalog.Tests.UnitTest1.Test1": 1,
+"Assessments/Week8Assessment/TestProject/TestProject.csproj::TestProject.Tests.AttendancePenaltyApplied": 1,
+"Assessments/Week8Assessment/TestProject/TestProject.csproj::TestProject.Tests.CapTriggered": 1,
+"Assessments/Week8Assessment/TestProject/TestProject.csproj::TestProject.Tests.HighTaxSlab": 1,
+"Assessments/Week8Assessment/TestProject/TestProject.csproj::TestProject.Tests.LowPerformer": 1,
+"Assessments/Week8Assessment/TestProject/TestProject.csproj::TestProject.Tests.NormalHighPerformer": 1,
+"Assessments/Week8Assessment/TestProject/TestProject.csproj::TestProject.Tests.RoundingPrecision": 1,
+"Assessments/Week8Assessment/TestProject/TestProject.csproj::TestProject.Tests.TaxBoundary": 1,
+"Daily Exercises/Day 88 Exercises/NorthwindCatalog/NorthwindCatalog.Tests/NorthwindCatalog.Tests.csproj::NorthwindCatalog.Tests.ProductTests.InventoryValue_Should_Calculate_Correctly_For_Multiple_Inputs(price: 0, stock: 100, expected: 0)": 1,
+"Daily Exercises/Day 88 Exercises/NorthwindCatalog/NorthwindCatalog.Tests/NorthwindCatalog.Tests.csproj::NorthwindCatalog.Tests.ProductTests.InventoryValue_Should_Calculate_Correctly_For_Multiple_Inputs(price: 10, stock: 5, expected: 50)": 1,
+"Daily Exercises/Day 88 Exercises/NorthwindCatalog/NorthwindCatalog.Tests/NorthwindCatalog.Tests.csproj::NorthwindCatalog.Tests.ProductTests.InventoryValue_Should_Calculate_Correctly_For_Multiple_Inputs(price: 25.5, stock: 4, expected: 102)": 1,
+"Daily Exercises/Day 88 Exercises/NorthwindCatalog/NorthwindCatalog.Tests/NorthwindCatalog.Tests.csproj::NorthwindCatalog.Tests.ProductTests.InventoryValue_Should_Calculate_Correctly_For_Multiple_Inputs(price: 50, stock: 0, expected: 0)": 1,
+"Daily Exercises/Day 88 Exercises/NorthwindCatalog/NorthwindCatalog.Tests/NorthwindCatalog.Tests.csproj::NorthwindCatalog.Tests.ProductTests.InventoryValue_Should_Calculate_Correctly_For_Multiple_Inputs(price: 99.99, stock: 10, expected: 999.9)": 1,
+"Daily Exercises/Day 88 Exercises/NorthwindCatalog/NorthwindCatalog.Tests/NorthwindCatalog.Tests.csproj::NorthwindCatalog.Tests.ProductTests.InventoryValue_Should_Handle_Precision": 1,
+"Daily Exercises/Day 88 Exercises/NorthwindCatalog/NorthwindCatalog.Tests/NorthwindCatalog.Tests.csproj::NorthwindCatalog.Tests.ProductTests.InventoryValue_Should_Return_Correct_Value": 1,
+"Daily Exercises/Day 88 Exercises/NorthwindCatalog/NorthwindCatalog.Tests/NorthwindCatalog.Tests.csproj::NorthwindCatalog.Tests.UnitTest1.Test1": 1
+},
+"casesWithChangingNames": {}
+}

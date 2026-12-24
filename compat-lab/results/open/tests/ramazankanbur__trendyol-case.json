@@ -1,0 +1,21 @@
+{
+"passedInBoth": {
+"TY.Hiring.Fleet.Management.UnitTest/TY.Hiring.Fleet.Management.UnitTest.csproj::TY.Hiring.Fleet.Management.UnitTest.Services.DeliveryPointTypeTest.GetDeliveryPointTypeAsnyc_ShouldReturnDeliveryPointType_WhenGetDeliveryPointType": 1,
+"TY.Hiring.Fleet.Management.UnitTest/TY.Hiring.Fleet.Management.UnitTest.csproj::TY.Hiring.Fleet.Management.UnitTest.Services.LogServiceTest.CreateList_ShouldReturnTrue_WhenLogCreate": 1,
+"TY.Hiring.Fleet.Management.UnitTest/TY.Hiring.Fleet.Management.UnitTest.csproj::TY.Hiring.Fleet.Management.UnitTest.Services.LogServiceTest.GetLogsAsnyc_ShouldReturnLogs_WhenGetLogs": 1,
+"TY.Hiring.Fleet.Management.UnitTest/TY.Hiring.Fleet.Management.UnitTest.csproj::TY.Hiring.Fleet.Management.UnitTest.Services.PackageServiceTest.GetPackagesAsnyc_ShouldReturnPackages_WhenGetPackages": 1,
+"TY.Hiring.Fleet.Management.UnitTest/TY.Hiring.Fleet.Management.UnitTest.csproj::TY.Hiring.Fleet.Management.UnitTest.Services.PackageStatusTypeServiceTest.GetPackageStatusTypesById_ShouldReturnNull_WhenPackageStatusTypeIdNotExistsInDb": 1,
+"TY.Hiring.Fleet.Management.UnitTest/TY.Hiring.Fleet.Management.UnitTest.csproj::TY.Hiring.Fleet.Management.UnitTest.Services.SackServiceTest.GetSacksAsnyc_ShouldReturnSacks_WhenGetSacks": 1,
+"TY.Hiring.Fleet.Management.UnitTest/TY.Hiring.Fleet.Management.UnitTest.csproj::TY.Hiring.Fleet.Management.UnitTest.Services.SackStatusTypeServiceTest.GetSackStatusTypesAsnyc_ShouldReturnSackStatusTypes_WhenGetSackStatusTypes": 1,
+"TY.Hiring.Fleet.Management.UnitTest/TY.Hiring.Fleet.Management.UnitTest.csproj::TY.Hiring.Fleet.Management.UnitTest.Services.VehicleServiceTest.DistributeDeliveries_ShouldReturnLoaded_WhenTryingToUnloadIndividualPackageAtTheTransferCentre": 1,
+"TY.Hiring.Fleet.Management.UnitTest/TY.Hiring.Fleet.Management.UnitTest.csproj::TY.Hiring.Fleet.Management.UnitTest.Services.VehicleServiceTest.DistributeDeliveries_ShouldReturnLoaded_WhenTryingToUnloadPackageInSackAtTheBranch": 1,
+"TY.Hiring.Fleet.Management.UnitTest/TY.Hiring.Fleet.Management.UnitTest.csproj::TY.Hiring.Fleet.Management.UnitTest.Services.VehicleServiceTest.DistributeDeliveries_ShouldReturnLoaded_WhenTryingToUnloadSackAtTheBranch": 1,
+"TY.Hiring.Fleet.Management.UnitTest/TY.Hiring.Fleet.Management.UnitTest.csproj::TY.Hiring.Fleet.Management.UnitTest.Services.VehicleServiceTest.DistributeDeliveries_ShouldReturnUnLoaded_WhenTryingToUnloadIndividualPackageAtTheBranch": 1,
+"TY.Hiring.Fleet.Management.UnitTest/TY.Hiring.Fleet.Management.UnitTest.csproj::TY.Hiring.Fleet.Management.UnitTest.Services.VehicleServiceTest.DistributeDeliveries_ShouldReturnUnLoaded_WhenTryingToUnloadIndividualPackageAtTheDistributionCentre": 1,
+"TY.Hiring.Fleet.Management.UnitTest/TY.Hiring.Fleet.Management.UnitTest.csproj::TY.Hiring.Fleet.Management.UnitTest.Services.VehicleServiceTest.DistributeDeliveries_ShouldReturnUnLoaded_WhenTryingToUnloadPackageInSackAtTheDistributionCentre": 1,
+"TY.Hiring.Fleet.Management.UnitTest/TY.Hiring.Fleet.Management.UnitTest.csproj::TY.Hiring.Fleet.Management.UnitTest.Services.VehicleServiceTest.DistributeDeliveries_ShouldReturnUnLoaded_WhenTryingToUnloadPackageInSackAtTheTransferCentre": 1,
+"TY.Hiring.Fleet.Management.UnitTest/TY.Hiring.Fleet.Management.UnitTest.csproj::TY.Hiring.Fleet.Management.UnitTest.Services.VehicleServiceTest.DistributeDeliveries_ShouldReturnUnLoaded_WhenTryingToUnloadSackAtTheDistributionCentre": 1,
+"TY.Hiring.Fleet.Management.UnitTest/TY.Hiring.Fleet.Management.UnitTest.csproj::TY.Hiring.Fleet.Management.UnitTest.Services.VehicleServiceTest.DistributeDeliveries_ShouldReturnUnLoaded_WhenTryingToUnloadSackAtTheTransferCentre": 1
+},
+"casesWithChangingNames": {}
+}

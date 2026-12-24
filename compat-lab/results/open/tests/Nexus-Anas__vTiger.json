@@ -1,0 +1,8 @@
+{
+"passedInBoth": {
+"APIntegro.API.UnitTests/APIntegro.API.UnitTests.csproj::APIntegro.API.UnitTests.Controllers.AuthenticationControllerTests.Login_ValidCredentials_ReturnsOkResponse": 1,
+"APIntegro.Infrastructure.UnitTests/APIntegro.Infrastructure.UnitTests.csproj::APIntegro.Infrastructure.UnitTests.Handlers.AuthHandlerTests.GetMd5Hash_EmptyInput_ReturnsEmptyString": 1,
+"APIntegro.Infrastructure.UnitTests/APIntegro.Infrastructure.UnitTests.csproj::APIntegro.Infrastructure.UnitTests.Handlers.AuthHandlerTests.GetMd5Hash_ValidInput_ReturnsCorrectHash": 1
+},
+"casesWithChangingNames": {}
+}

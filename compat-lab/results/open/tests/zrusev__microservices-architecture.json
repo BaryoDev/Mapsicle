@@ -1,0 +1,7 @@
+{
+"passedInBoth": {
+"Server/Order.Web/Order.Web.csproj::Order.Web.Controllers.OrdersControllerSpec.Create_ReturnsBadRequest_GivenInvalidModel": 1,
+"Server/Order.Web/Order.Web.csproj::Order.Web.Controllers.OrdersControllerSpec.Create_ReturnsOK_GivenValidModel": 1
+},
+"casesWithChangingNames": {}
+}

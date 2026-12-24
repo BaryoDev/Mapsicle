@@ -1,0 +1,10 @@
+{
+"passedInBoth": {
+"NPaperless/NPaperless.BusinessLogic.Tests/NPaperless.BusinessLogic.Tests.csproj::NPaperless.BusinessLogic.Tests.DocumentServiceTests.CreateDocument_WhenCalledWithInvalidDocument_ReturnsBadRequestResult": 1,
+"NPaperless/NPaperless.BusinessLogic.Tests/NPaperless.BusinessLogic.Tests.csproj::NPaperless.BusinessLogic.Tests.DocumentServiceTests.CreateDocument_WhenCalledWithValidDocument_ReturnsOkResult": 1,
+"NPaperless/NPaperless.DataAccess.Tests/NPaperless.DataAccess.Tests.csproj::NPaperless.DataAccess.Tests.DocumentDALRepositoryTest.CreateDocument_WhenCalled_CreatesDocumentInDatabase": 1,
+"NPaperless/NPaperless.DataAccess.Tests/NPaperless.DataAccess.Tests.csproj::NPaperless.DataAccess.Tests.DocumentDALRepositoryTest.GetAllDocuments_WhenCalled_ReturnsListOfAllDocuments": 1,
+"NPaperless/NPaperless.DataAccess.Tests/NPaperless.DataAccess.Tests.csproj::NPaperless.DataAccess.Tests.DocumentDALRepositoryTest.UpdateDocuments_WhenCalled_UpdatesDocuments": 1
+},
+"casesWithChangingNames": {}
+}

@@ -1,0 +1,13 @@
+{
+"passedInBoth": {
+"Tests/Tests.csproj::Tests.Tests.Test1": 1,
+"Tests/Tests.csproj::Tests.Unit.ArticleTest.ArticleServiceTests.CreateArticle_NullDto_ThrowsArgumentNullException": 1,
+"Tests/Tests.csproj::Tests.Unit.ArticleTest.ArticleServiceTests.CreateArticle_ValidData_ShouldReturnArticleDto": 1,
+"Tests/Tests.csproj::Tests.Unit.ArticleTest.ArticleServiceTests.DeleteArticle_ExistingArticle_ReturnsDeletedArticle": 1,
+"Tests/Tests.csproj::Tests.Unit.ArticleTest.ArticleServiceTests.FilterByCategory_ValidCategory_ReturnsFilteredArticles": 1,
+"Tests/Tests.csproj::Tests.Unit.ArticleTest.ArticleServiceTests.GetAllArticles_ReturnsOnlyPublishedArticles": 1,
+"Tests/Tests.csproj::Tests.Unit.ArticleTest.ArticleServiceTests.GetArticleById_ExistingArticle_ReturnArticleDto": 1,
+"Tests/Tests.csproj::Tests.Unit.ArticleTest.ArticleServiceTests.UpdateArticle_ValidData_ReturnsUpdatedArticle": 1
+},
+"casesWithChangingNames": {}
+}

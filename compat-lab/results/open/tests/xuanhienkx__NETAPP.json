@@ -1,0 +1,12 @@
+{
+"passedInBoth": {
+"D-SOFT/xUnitTest/DSoft.Core.MarketParserTest/xUnit.DSoft.Core.MarketParserTest.csproj::xUnit.DSoft.Core.MarketParserTest.MarketSettingParserTest.ParseSecurityMessage": 1,
+"D-SOFT/xUnitTest/xUnit.DSoft.CommonTest/xUnit.DSoft.CommonTest.csproj::xUnit.DSoft.CommonTest.CommonTest.TestLookup": 1,
+"DegitalOffice/test/xUnit.DOCommon/xUnit.DO.CommonTest.csproj::xUnit.DO.CommonTest.CommonTest.CircuitFullTest": 1,
+"DegitalOffice/test/xUnit.DOCommon/xUnit.DO.CommonTest.csproj::xUnit.DO.CommonTest.CommonTest.CircuitThrowsException": 1,
+"DegitalOffice/test/xUnit.DOCommon/xUnit.DO.CommonTest.csproj::xUnit.DO.CommonTest.CommonTest.CircuitTimeout": 1,
+"DegitalOffice/test/xUnit.DOCommon/xUnit.DO.CommonTest.csproj::xUnit.DO.CommonTest.CommonTest.TestLookup": 1,
+"DegitalOffice/test/xUnit.DOCommon/xUnit.DO.CommonTest.csproj::xUnit.DO.CommonTest.IocTest.RegisterTest": 1
+},
+"casesWithChangingNames": {}
+}

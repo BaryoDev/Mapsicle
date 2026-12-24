@@ -1,0 +1,10 @@
+{
+"passedInBoth": {
+"src/Tests/TestPlatform.Tests.UnitTest/TestPlatform.Tests.UnitTest.csproj::TestPlatform.Tests.UnitTest.Controllers.Areas.Account.UserControllerUnit.Login_Post_With_Invalid_Data(\"\",\"\")": 1,
+"src/Tests/TestPlatform.Tests.UnitTest/TestPlatform.Tests.UnitTest.csproj::TestPlatform.Tests.UnitTest.Controllers.Areas.Account.UserControllerUnit.Login_Post_With_Invalid_Data(\"administrator@email.mail\",\"1234\")": 1,
+"src/Tests/TestPlatform.Tests.UnitTest/TestPlatform.Tests.UnitTest.csproj::TestPlatform.Tests.UnitTest.Controllers.Areas.Account.UserControllerUnit.Login_Post_With_Invalid_Data(\"test@email.mail\",\"12345678\")": 1,
+"src/Tests/TestPlatform.Tests.UnitTest/TestPlatform.Tests.UnitTest.csproj::TestPlatform.Tests.UnitTest.Controllers.Areas.Account.UserControllerUnit.Login_Post_With_Valid_Data(\"administrator@email.mail\",\"12msHZ&!srd\")": 1,
+"src/Tests/TestPlatform.Tests.UnitTest/TestPlatform.Tests.UnitTest.csproj::TestPlatform.Tests.UnitTest.Controllers.Areas.Account.UserControllerUnit.Login_Post_With_Valid_Data(\"teacher1@email.mail\",\"12msHZ&!srd\")": 1
+},
+"casesWithChangingNames": {}
+}

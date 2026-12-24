@@ -1,0 +1,13 @@
+{
+"passedInBoth": {
+"api/Tests/Dta.OneAps.Api.Tests.csproj::Dta.OneAps.Api.Tests.Controllers.UsersControllerTests.Encrypt.Can_Encrypt(value: \"barfoo\", expected: \"PqT6cAfYK7rIq+3Mh8say/g0/7OXbKQqwSPLY6T0o7g=\")": 1,
+"api/Tests/Dta.OneAps.Api.Tests.csproj::Dta.OneAps.Api.Tests.Controllers.UsersControllerTests.Encrypt.Can_Encrypt(value: \"foobar\", expected: \"ZFL10I69XCjk5iImBDBz+vDTVH3kBx8piuLqIE3G/FY=\")": 1,
+"api/Tests/Dta.OneAps.Api.Tests.csproj::Dta.OneAps.Api.Tests.Controllers.UsersControllerTests.Encrypt.Can_Encrypt_With_Random_Salt(value: \"barfoo\", expected: \"PqT6cAfYK7rIq+3Mh8say/g0/7OXbKQqwSPLY6T0o7g=\")": 1,
+"api/Tests/Dta.OneAps.Api.Tests.csproj::Dta.OneAps.Api.Tests.Controllers.UsersControllerTests.Encrypt.Can_Encrypt_With_Random_Salt(value: \"foobar\", expected: \"ZFL10I69XCjk5iImBDBz+vDTVH3kBx8piuLqIE3G/FY=\")": 1,
+"api/Tests/Dta.OneAps.Api.Tests.csproj::Dta.OneAps.Api.Tests.Controllers.UsersControllerTests.GetById.Can_Get_User(userInAdminRole: False, userTheSame: True)": 1,
+"api/Tests/Dta.OneAps.Api.Tests.csproj::Dta.OneAps.Api.Tests.Controllers.UsersControllerTests.GetById.Can_Get_User(userInAdminRole: True, userTheSame: False)": 1,
+"api/Tests/Dta.OneAps.Api.Tests.csproj::Dta.OneAps.Api.Tests.Controllers.UsersControllerTests.GetById.Can_Get_User(userInAdminRole: True, userTheSame: True)": 1,
+"api/Tests/Dta.OneAps.Api.Tests.csproj::Dta.OneAps.Api.Tests.Controllers.UsersControllerTests.GetById.Cannot_Get_User(userInAdminRole: False, userTheSame: False)": 1
+},
+"casesWithChangingNames": {}
+}

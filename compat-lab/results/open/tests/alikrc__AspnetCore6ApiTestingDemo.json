@@ -1,0 +1,6 @@
+{
+"passedInBoth": {
+"AspnetCore6ApiTestingDemo.Test/AspnetCore6ApiTestingDemo.Test.csproj::AspnetCore6ApiTestingDemo.Test.GetUsersTest.Get_User_Should_return_valid_data": 1
+},
+"casesWithChangingNames": {}
+}

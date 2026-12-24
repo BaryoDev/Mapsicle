@@ -1,0 +1,11 @@
+{
+"passedInBoth": {
+"CatsAndPies.Tests/CatsAndPies.Tests.csproj::CatsAndPies.Tests.Domain.Models.WalletTest.Deposit_ShouldIncreaseBalance_WhenAmountIsPositive": 1,
+"CatsAndPies.Tests/CatsAndPies.Tests.csproj::CatsAndPies.Tests.Domain.Models.WalletTest.Deposit_ShouldThrowArgumentException_WhenAmountIsNonPositive": 1,
+"CatsAndPies.Tests/CatsAndPies.Tests.csproj::CatsAndPies.Tests.Domain.Models.WalletTest.Withdraw_ShouldDecreaseBalance_WhenBalanceIsSufficient": 1,
+"CatsAndPies.Tests/CatsAndPies.Tests.csproj::CatsAndPies.Tests.Domain.Models.WalletTest.Withdraw_ShouldThrowInvalidOperationException_WhenBalanceIsInsufficient": 1,
+"CatsAndPies.Tests/CatsAndPies.Tests.csproj::CatsAndPies.Tests.Domain.Models.WalletTest.Withdraw_ShouldThrowInvalidOperationException_WhenBalanceIsZero": 1,
+"CatsAndPies.Tests/CatsAndPies.Tests.csproj::CatsAndPies.Tests.Services.Implementations.CatServiceTests.CreateCat_ShouldReturnError_WhenUserAlreadyHasCat": 1
+},
+"casesWithChangingNames": {}
+}

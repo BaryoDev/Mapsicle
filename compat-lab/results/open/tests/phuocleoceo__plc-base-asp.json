@@ -1,0 +1,6 @@
+{
+"passedInBoth": {
+"test/plctest.csproj::PlcTest.Helpers.AuthSecure.PasswordSecureTest.Test1": 1
+},
+"casesWithChangingNames": {}
+}

@@ -1,0 +1,22 @@
+{
+"passedInBoth": {
+"LennonProjeto.TestesDeUnidade/Projeto.TestesDeUnidade.csproj::Projeto.TestesDeUnidade.Aplicacao.AlteraFamiliaTest.Deve_alterar_uma_familia": 1,
+"LennonProjeto.TestesDeUnidade/Projeto.TestesDeUnidade.csproj::Projeto.TestesDeUnidade.Aplicacao.CadastraFamiliaTeste.Deve_cadastrar_uma_familia": 1,
+"LennonProjeto.TestesDeUnidade/Projeto.TestesDeUnidade.csproj::Projeto.TestesDeUnidade.Aplicacao.CalculaPontosPorCriteriosTeste.Deve_calcular_a_quantidade_de_pontos_obtidos_por_uma_familia": 1,
+"LennonProjeto.TestesDeUnidade/Projeto.TestesDeUnidade.csproj::Projeto.TestesDeUnidade.Aplicacao.ListaFamiliaTeste.Deve_obter_uma_lista_de_familia_ordenada_por_pontos": 1,
+"LennonProjeto.TestesDeUnidade/Projeto.TestesDeUnidade.csproj::Projeto.TestesDeUnidade.Aplicacao.ObtemFamiliaTeste.Deve_obter_uma_familia": 1,
+"LennonProjeto.TestesDeUnidade/Projeto.TestesDeUnidade.csproj::Projeto.TestesDeUnidade.Dominio.FamiliaTeste.Deve_adicionar_pontos_a_familia": 1,
+"LennonProjeto.TestesDeUnidade/Projeto.TestesDeUnidade.csproj::Projeto.TestesDeUnidade.Dominio.FamiliaTeste.Deve_alterar_uma_familia": 1,
+"LennonProjeto.TestesDeUnidade/Projeto.TestesDeUnidade.csproj::Projeto.TestesDeUnidade.Dominio.FamiliaTeste.Deve_criar_uma_familia": 1,
+"LennonProjeto.TestesDeUnidade/Projeto.TestesDeUnidade.csproj::Projeto.TestesDeUnidade.Dominio.FamiliaTeste.Nao_deve_criar_uma_familia_sem_contato_do_responsavel(\" \")": 1,
+"LennonProjeto.TestesDeUnidade/Projeto.TestesDeUnidade.csproj::Projeto.TestesDeUnidade.Dominio.FamiliaTeste.Nao_deve_criar_uma_familia_sem_contato_do_responsavel(\"\")": 1,
+"LennonProjeto.TestesDeUnidade/Projeto.TestesDeUnidade.csproj::Projeto.TestesDeUnidade.Dominio.FamiliaTeste.Nao_deve_criar_uma_familia_sem_contato_do_responsavel(null)": 1,
+"LennonProjeto.TestesDeUnidade/Projeto.TestesDeUnidade.csproj::Projeto.TestesDeUnidade.Dominio.FamiliaTeste.Nao_deve_criar_uma_familia_sem_cpf_do_reponsavel(\" \")": 1,
+"LennonProjeto.TestesDeUnidade/Projeto.TestesDeUnidade.csproj::Projeto.TestesDeUnidade.Dominio.FamiliaTeste.Nao_deve_criar_uma_familia_sem_cpf_do_reponsavel(\"\")": 1,
+"LennonProjeto.TestesDeUnidade/Projeto.TestesDeUnidade.csproj::Projeto.TestesDeUnidade.Dominio.FamiliaTeste.Nao_deve_criar_uma_familia_sem_cpf_do_reponsavel(null)": 1,
+"LennonProjeto.TestesDeUnidade/Projeto.TestesDeUnidade.csproj::Projeto.TestesDeUnidade.Dominio.FamiliaTeste.Nao_deve_criar_uma_familia_sem_nome_do_responsavel(\" \")": 1,
+"LennonProjeto.TestesDeUnidade/Projeto.TestesDeUnidade.csproj::Projeto.TestesDeUnidade.Dominio.FamiliaTeste.Nao_deve_criar_uma_familia_sem_nome_do_responsavel(\"\")": 1,
+"LennonProjeto.TestesDeUnidade/Projeto.TestesDeUnidade.csproj::Projeto.TestesDeUnidade.Dominio.FamiliaTeste.Nao_deve_criar_uma_familia_sem_nome_do_responsavel(null)": 1
+},
+"casesWithChangingNames": {}
+}

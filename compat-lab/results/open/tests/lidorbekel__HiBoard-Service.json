@@ -1,0 +1,15 @@
+{
+"passedInBoth": {
+"tests/HiBoard.Service.Tests/HiBoard.Service.Tests.csproj::HiBoard.Service.Tests.ActivitiesServiceTests.CreateActivity_HappyFlow": 1,
+"tests/HiBoard.Service.Tests/HiBoard.Service.Tests.csproj::HiBoard.Service.Tests.ActivitiesServiceTests.GetById_HappyFlow": 1,
+"tests/HiBoard.Service.Tests/HiBoard.Service.Tests.csproj::HiBoard.Service.Tests.ActivitiesServiceTests.GetList_HappyFlow": 1,
+"tests/HiBoard.Service.Tests/HiBoard.Service.Tests.csproj::HiBoard.Service.Tests.ActivitiesServiceTests.UpdateActivity_HappyFlow": 1,
+"tests/HiBoard.Service.Tests/HiBoard.Service.Tests.csproj::HiBoard.Service.Tests.CompaniesServiceTests.CreateCompany_HappyFlow": 1,
+"tests/HiBoard.Service.Tests/HiBoard.Service.Tests.csproj::HiBoard.Service.Tests.CompaniesServiceTests.GetCompanyById_HappyFlow": 1,
+"tests/HiBoard.Service.Tests/HiBoard.Service.Tests.csproj::HiBoard.Service.Tests.CompaniesServiceTests.UpdateCompany_HappyFlow": 1,
+"tests/HiBoard.Service.Tests/HiBoard.Service.Tests.csproj::HiBoard.Service.Tests.TemplatesServiceTests.GetAllTemplates_HappyFlow": 1,
+"tests/HiBoard.Service.Tests/HiBoard.Service.Tests.csproj::HiBoard.Service.Tests.UsersServiceTests.GetByIdAsync_HappyFlow": 1,
+"tests/HiBoard.Service.Tests/HiBoard.Service.Tests.csproj::HiBoard.Service.Tests.UsersServiceTests.GetUserEmployeesAsync_HappyFlow": 1
+},
+"casesWithChangingNames": {}
+}

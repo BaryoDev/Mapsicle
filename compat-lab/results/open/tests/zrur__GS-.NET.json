@@ -1,0 +1,15 @@
+{
+"passedInBoth": {
+"HelpLink.Tests/HelpLink.Tests.csproj::HelpLink.Tests.Simple.SimpleAPITests.API_Root_ReturnsResponse": 1,
+"HelpLink.Tests/HelpLink.Tests.csproj::HelpLink.Tests.Simple.SimpleAPITests.AuthLogin_ReturnsResponse": 1,
+"HelpLink.Tests/HelpLink.Tests.csproj::HelpLink.Tests.Simple.SimpleAPITests.DoacoesEndpoint_ExistsAndResponds": 1,
+"HelpLink.Tests/HelpLink.Tests.csproj::HelpLink.Tests.Simple.SimpleAPITests.InstituicoesEndpoint_ExistsAndResponds": 1,
+"HelpLink.Tests/HelpLink.Tests.csproj::HelpLink.Tests.Simple.SimpleAPITests.Swagger_IsAccessible": 1,
+"HelpLink.Tests/HelpLink.Tests.csproj::HelpLink.Tests.Simple.SimpleHealthCheckTests.HealthCheckLive_ReturnsOk": 1,
+"HelpLink.Tests/HelpLink.Tests.csproj::HelpLink.Tests.Simple.SimpleHealthCheckTests.HealthCheckReady_ReturnsOk": 1,
+"HelpLink.Tests/HelpLink.Tests.csproj::HelpLink.Tests.Simple.SimpleHealthCheckTests.HealthCheck_ContainsHealthyStatus": 1,
+"HelpLink.Tests/HelpLink.Tests.csproj::HelpLink.Tests.Simple.SimpleHealthCheckTests.HealthCheck_ReturnsJsonContent": 1,
+"HelpLink.Tests/HelpLink.Tests.csproj::HelpLink.Tests.Simple.SimpleHealthCheckTests.HealthCheck_ReturnsOk": 1
+},
+"casesWithChangingNames": {}
+}

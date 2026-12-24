@@ -1,0 +1,9 @@
+{
+"passedInBoth": {
+"server/test/FootballSubscriber.Test/FootballSubscriber.Test.csproj::FootballSubscriber.Test.Core.CompetitionMergerTest.MergeAsync_Should_Merge_Competitions_Correctly": 1,
+"server/test/FootballSubscriber.Test/FootballSubscriber.Test.csproj::FootballSubscriber.Test.Core.FixtureChangeNotificationServiceTest.NotifySubscribersAsync_Should_SendEmailNotifications": 1,
+"server/test/FootballSubscriber.Test/FootballSubscriber.Test.csproj::FootballSubscriber.Test.Core.FixtureMergerTest.MergerAsync_Should_Merge_Fixtures_Correctly": 1,
+"server/test/FootballSubscriber.Test/FootballSubscriber.Test.csproj::FootballSubscriber.Test.Core.RefreshFixtureServiceTest.RefreshFixturesAsync_Should_Request_Data_Correctly": 1
+},
+"casesWithChangingNames": {}
+}

@@ -1,0 +1,11 @@
+{
+"passedInBoth": {
+"sales-date-prediction-backend/tests/SalesDatePrediction.Application.Tests/SalesDatePrediction.Application.Tests.csproj::SalesDatePrediction.Application.Tests.Services.EmployeeServiceTests.GetAllAsync_ShouldReturnMappedEmployees": 1,
+"sales-date-prediction-backend/tests/SalesDatePrediction.Application.Tests/SalesDatePrediction.Application.Tests.csproj::SalesDatePrediction.Application.Tests.Services.OrderServiceTests.CreateOrderWithDetails_ShouldCallRepository": 1,
+"sales-date-prediction-backend/tests/SalesDatePrediction.Application.Tests/SalesDatePrediction.Application.Tests.csproj::SalesDatePrediction.Application.Tests.Services.OrderServiceTests.GetOrderPredictionsAsync_ShouldReturnPaginatedPredictions": 1,
+"sales-date-prediction-backend/tests/SalesDatePrediction.Application.Tests/SalesDatePrediction.Application.Tests.csproj::SalesDatePrediction.Application.Tests.Services.OrderServiceTests.GetOrdersByCustomerAsync_ShouldReturnPaginatedOrders": 1,
+"sales-date-prediction-backend/tests/SalesDatePrediction.Application.Tests/SalesDatePrediction.Application.Tests.csproj::SalesDatePrediction.Application.Tests.Services.ProductServiceTests.GetAllAsync_ShouldReturnMappedProducts": 1,
+"sales-date-prediction-backend/tests/SalesDatePrediction.Application.Tests/SalesDatePrediction.Application.Tests.csproj::SalesDatePrediction.Application.Tests.Services.ShipperServiceTests.GetAllAsync_ShouldReturnMappedShippers": 1
+},
+"casesWithChangingNames": {}
+}

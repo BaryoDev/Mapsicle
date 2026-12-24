@@ -1,0 +1,11 @@
+{
+"passedInBoth": {
+"SubscriptionManagement.Services.Test/SubscriptionManagement.Test.csproj::SubscriptionManagement.Test.Services.Presentation.BookService.CheckIfOwnerOfBook_WhenBookIdHasValueAndSubscriptionIdIsNull_ShouldReturnTrue": 1,
+"SubscriptionManagement.Services.Test/SubscriptionManagement.Test.csproj::SubscriptionManagement.Test.Services.Presentation.BookService.CheckIfOwnerOfBook_When_ResultIsNull_ShouldReturnFalse": 1,
+"SubscriptionManagement.Services.Test/SubscriptionManagement.Test.csproj::SubscriptionManagement.Test.Services.Presentation.SubscriptionControllerTests.BuySubscription_IfUserHasSubscription_ShouldReturnBadRequest": 1,
+"SubscriptionManagement.Services.Test/SubscriptionManagement.Test.csproj::SubscriptionManagement.Test.Services.Presentation.SubscriptionControllerTests.GetSubscribedBooks_IfUserHasNoSubscription_ShouldReturnBadRequest": 1,
+"SubscriptionManagement.Services.Test/SubscriptionManagement.Test.csproj::SubscriptionManagement.Test.Services.Presentation.SubscriptionControllerTests.SubscribeToBok_IfUserAlreadySubscribedToBook_ShouldReturnBadRequest": 1,
+"SubscriptionManagement.Services.Test/SubscriptionManagement.Test.csproj::SubscriptionManagement.Test.Services.Presentation.SubscriptionControllerTests.SubscribeToBok_IfUserHasNoSubscription_ShouldReturnBadRequest": 1
+},
+"casesWithChangingNames": {}
+}

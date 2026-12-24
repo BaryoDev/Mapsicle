@@ -1,0 +1,14 @@
+{
+"passedInBoth": {
+"workpoint.Test/workpoint.Test.csproj::workpoint.Test.Unit.AuthServiceTests.LoginAsync_ShouldReturnAuthResponseDto_WhenCredentialsAreCorrect": 1,
+"workpoint.Test/workpoint.Test.csproj::workpoint.Test.Unit.AuthServiceTests.LoginAsync_ShouldThrowSecurityException_WhenCredentialsAreIncorrect(email: \"nonexistent@test.com\", password: \"anypassword\")": 1,
+"workpoint.Test/workpoint.Test.csproj::workpoint.Test.Unit.AuthServiceTests.LoginAsync_ShouldThrowSecurityException_WhenCredentialsAreIncorrect(email: \"user@test.com\", password: \"WrongPassword123\")": 1,
+"workpoint.Test/workpoint.Test.csproj::workpoint.Test.Unit.AuthServiceTests.RegisterAsync_ShouldReturnUserResponseDto_WhenRegistrationIsSuccessful": 1,
+"workpoint.Test/workpoint.Test.csproj::workpoint.Test.Unit.AuthServiceTests.RegisterAsync_ShouldThrowArgumentException_WhenUserAlreadyExists": 1,
+"workpoint.Test/workpoint.Test.csproj::workpoint.Test.Unit.AuthServiceTests.RevokeAsync_ShouldReturnFalse_WhenUserDoesNotExist": 1,
+"workpoint.Test/workpoint.Test.csproj::workpoint.Test.Unit.AuthServiceTests.RevokeAsync_ShouldReturnTrueAndClearToken_WhenUserExists": 1,
+"workpoint.Test/workpoint.Test.csproj::workpoint.Test.Unit.AuthServiceTests.RevokeAsync_ShouldThrowArgumentException_WhenDtoIsInvalid": 1,
+"workpoint.Test/workpoint.Test.csproj::workpoint.Test.UnitTest1.Test1": 1
+},
+"casesWithChangingNames": {}
+}

@@ -1,0 +1,8 @@
+{
+"passedInBoth": {
+"Ecommerce.API.Tests/Ecommerce.API.Tests.csproj::Ecommerce.API.Tests.UnitTest1.GetProductsReturnsAllproducts": 1,
+"Ecommerce.API.Tests/Ecommerce.API.Tests.csproj::Ecommerce.API.Tests.UnitTest1.GetProductsReturnsProductUsingInvalidId": 1,
+"Ecommerce.API.Tests/Ecommerce.API.Tests.csproj::Ecommerce.API.Tests.UnitTest1.GetProductsReturnsProductUsingValidId": 1
+},
+"casesWithChangingNames": {}
+}

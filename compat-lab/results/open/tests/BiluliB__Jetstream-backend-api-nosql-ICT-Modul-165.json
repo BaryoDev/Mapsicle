@@ -1,0 +1,7 @@
+{
+"passedInBoth": {
+"JetStreamApiMongoDb.Tests/JetStreamApiMongoDb.Tests.csproj::JetStreamApiMongoDb.Tests.UsersControllerTests.LoginFailureReturnsUnauthorized": 1,
+"JetStreamApiMongoDb.Tests/JetStreamApiMongoDb.Tests.csproj::JetStreamApiMongoDb.Tests.UsersControllerTests.LoginSuccessReturnsOkWithToken": 1
+},
+"casesWithChangingNames": {}
+}

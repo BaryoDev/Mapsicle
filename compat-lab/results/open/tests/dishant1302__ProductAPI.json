@@ -1,0 +1,17 @@
+{
+"passedInBoth": {
+"tests/API.Tests/API.Tests.csproj::API.Tests.UnitTest1.Test1": 1,
+"tests/Application.Tests/Application.Tests.csproj::Application.Tests.Services.ProductServiceTests.CreateProductAsync_ShouldSetCreatedByAndCreatedOn": 1,
+"tests/Application.Tests/Application.Tests.csproj::Application.Tests.Services.ProductServiceTests.CreateProductAsync_WithValidDto_ShouldAddAndReturnProduct": 1,
+"tests/Application.Tests/Application.Tests.csproj::Application.Tests.Services.ProductServiceTests.DeleteProductAsync_WhenProductExists_ShouldDeleteAndSave": 1,
+"tests/Application.Tests/Application.Tests.csproj::Application.Tests.Services.ProductServiceTests.DeleteProductAsync_WhenProductNotFound_ShouldThrowNotFoundException": 1,
+"tests/Application.Tests/Application.Tests.csproj::Application.Tests.Services.ProductServiceTests.GetAllProductsAsync_ShouldReturnPagedDtoResult": 1,
+"tests/Application.Tests/Application.Tests.csproj::Application.Tests.Services.ProductServiceTests.GetProductByIdAsync_WhenProductExists_ShouldReturnMappedDto": 1,
+"tests/Application.Tests/Application.Tests.csproj::Application.Tests.Services.ProductServiceTests.GetProductByIdAsync_WhenProductNotFound_ShouldThrowNotFoundException": 1,
+"tests/Application.Tests/Application.Tests.csproj::Application.Tests.Services.ProductServiceTests.UpdateProductAsync_WhenProductExists_ShouldReturnUpdatedDto": 1,
+"tests/Application.Tests/Application.Tests.csproj::Application.Tests.Services.ProductServiceTests.UpdateProductAsync_WhenProductNotFound_ShouldThrowNotFoundException": 1,
+"tests/Application.Tests/Application.Tests.csproj::Application.Tests.UnitTest1.Test1": 1,
+"tests/Infrastructure.Tests/Infrastructure.Tests.csproj::Infrastructure.Tests.UnitTest1.Test1": 1
+},
+"casesWithChangingNames": {}
+}

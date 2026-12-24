@@ -1,0 +1,28 @@
+{
+"passedInBoth": {
+"tests/Application.UnitTests/Application.UnitTests.csproj::StonkNotes.Application.UnitTests.Common.Behaviours.RequestLoggerTests.ShouldCallGetUserNameAsyncOnceIfAuthenticated": 1,
+"tests/Application.UnitTests/Application.UnitTests.csproj::StonkNotes.Application.UnitTests.Common.Behaviours.RequestLoggerTests.ShouldNotCallGetUserNameAsyncOnceIfUnauthenticated": 1,
+"tests/Application.UnitTests/Application.UnitTests.csproj::StonkNotes.Application.UnitTests.Common.Exceptions.ValidationExceptionTests.DefaultConstructorCreatesAnEmptyErrorDictionary": 1,
+"tests/Application.UnitTests/Application.UnitTests.csproj::StonkNotes.Application.UnitTests.Common.Exceptions.ValidationExceptionTests.MulitpleValidationFailureForMultiplePropertiesCreatesAMultipleElementErrorDictionaryEachWithMultipleValues": 1,
+"tests/Application.UnitTests/Application.UnitTests.csproj::StonkNotes.Application.UnitTests.Common.Exceptions.ValidationExceptionTests.SingleValidationFailureCreatesASingleElementErrorDictionary": 1,
+"tests/Application.UnitTests/Application.UnitTests.csproj::StonkNotes.Application.UnitTests.Common.Mappings.MappingTests.ShouldHaveValidConfiguration": 1,
+"tests/Application.UnitTests/Application.UnitTests.csproj::StonkNotes.Application.UnitTests.Common.Mappings.MappingTests.ShouldSupportMappingFromSourceToDestination(StonkNotes.Domain.Entities.DayNote,StonkNotes.Application.DayNotes.Queries.GetDayNoteById.DayNoteDto)": 1,
+"tests/Application.UnitTests/Application.UnitTests.csproj::StonkNotes.Application.UnitTests.Common.Mappings.MappingTests.ShouldSupportMappingFromSourceToDestination(StonkNotes.Domain.Entities.TodoItem,StonkNotes.Application.Common.Models.LookupDto)": 1,
+"tests/Application.UnitTests/Application.UnitTests.csproj::StonkNotes.Application.UnitTests.Common.Mappings.MappingTests.ShouldSupportMappingFromSourceToDestination(StonkNotes.Domain.Entities.TodoItem,StonkNotes.Application.TodoItems.Queries.GetTodoItemsWithPagination.TodoItemBriefDto)": 1,
+"tests/Application.UnitTests/Application.UnitTests.csproj::StonkNotes.Application.UnitTests.Common.Mappings.MappingTests.ShouldSupportMappingFromSourceToDestination(StonkNotes.Domain.Entities.TodoList,StonkNotes.Application.Common.Models.LookupDto)": 1,
+"tests/Domain.UnitTests/Domain.UnitTests.csproj::StonkNotes.Domain.UnitTests.ValueObjects.ColourTests.ShouldPerformExplicitConversionGivenSupportedColourCode": 1,
+"tests/Domain.UnitTests/Domain.UnitTests.csproj::StonkNotes.Domain.UnitTests.ValueObjects.ColourTests.ShouldPerformImplicitConversionToColourCodeString": 1,
+"tests/Domain.UnitTests/Domain.UnitTests.csproj::StonkNotes.Domain.UnitTests.ValueObjects.ColourTests.ShouldReturnCorrectColourCode": 1,
+"tests/Domain.UnitTests/Domain.UnitTests.csproj::StonkNotes.Domain.UnitTests.ValueObjects.ColourTests.ShouldThrowUnsupportedColourExceptionGivenNotSupportedColourCode": 1,
+"tests/Domain.UnitTests/Domain.UnitTests.csproj::StonkNotes.Domain.UnitTests.ValueObjects.ColourTests.ToStringReturnsCode": 1,
+"tests/Domain.UnitTests/Domain.UnitTests.csproj::StonkNotes.Domain.UnitTests.ValueObjects.LongTextTests.From_StringExactMaxLength_ShouldReturnValueObject": 1,
+"tests/Domain.UnitTests/Domain.UnitTests.csproj::StonkNotes.Domain.UnitTests.ValueObjects.LongTextTests.From_StringTooLong_ShouldThrow": 1,
+"tests/Domain.UnitTests/Domain.UnitTests.csproj::StonkNotes.Domain.UnitTests.ValueObjects.LongTextTests.From_ValidString_ShouldReturnValueObject": 1,
+"tests/Domain.UnitTests/Domain.UnitTests.csproj::StonkNotes.Domain.UnitTests.ValueObjects.LongTextTests.ToString_ShouldReturnValue": 1,
+"tests/Domain.UnitTests/Domain.UnitTests.csproj::StonkNotes.Domain.UnitTests.ValueObjects.ShortTextTests.From_StringExactMaxLength_ShouldReturnValueObject": 1,
+"tests/Domain.UnitTests/Domain.UnitTests.csproj::StonkNotes.Domain.UnitTests.ValueObjects.ShortTextTests.From_StringTooLong_ShouldThrow": 1,
+"tests/Domain.UnitTests/Domain.UnitTests.csproj::StonkNotes.Domain.UnitTests.ValueObjects.ShortTextTests.From_ValidString_ShouldReturnValueObject": 1,
+"tests/Domain.UnitTests/Domain.UnitTests.csproj::StonkNotes.Domain.UnitTests.ValueObjects.ShortTextTests.ToString_ShouldReturnValue": 1
+},
+"casesWithChangingNames": {}
+}

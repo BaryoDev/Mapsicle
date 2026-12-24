@@ -1,0 +1,9 @@
+{
+"passedInBoth": {
+"src/Benefits.Administration.Application.Tests/Benefits.Administration.Application.Tests.csproj::Benefits.Administration.Application.Tests.UseCases.CalculateAnnualDeductionsUseCaseTests.Returns_Expected_Total_When_PayPeriods_Are_Provided": 1,
+"src/Benefits.Administration.Application.Tests/Benefits.Administration.Application.Tests.csproj::Benefits.Administration.Application.Tests.UseCases.CalculateAnnualDeductionsUseCaseTests.Returns_Expected_Totals_When_Employee_Discount_Is_Applied": 1,
+"src/Benefits.Administration.Application.Tests/Benefits.Administration.Application.Tests.csproj::Benefits.Administration.Application.Tests.UseCases.CalculateAnnualDeductionsUseCaseTests.Throws_ArgumentException_When_Employee_Is_Not_Found": 1,
+"src/Benefits.Administration.Application.Tests/Benefits.Administration.Application.Tests.csproj::Benefits.Administration.Application.Tests.UseCases.CalculateAnnualDeductionsUseCaseTests.Throws_Exception_When_Benefit_Is_Not_Found": 1
+},
+"casesWithChangingNames": {}
+}

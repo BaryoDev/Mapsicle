@@ -1,27 +1,31 @@
 {
-  "candidatesTried": 250,
+  "candidatesTried": 550,
   "triedFromTheTopWithoutAGap": 250,
   "baseline": {
-    "not usable": 96,
-    "green": 94,
-    "partly green": 60
+    "not usable": 222,
+    "green": 202,
+    "partly green": 126
   },
   "notUsableReasons": {
-    "test: AutoMapper is not in any test project that ran": 31,
-    "build: code does not compile": 24,
-    "test: no test ran": 16,
-    "test: no test passes": 14,
-    "build: other": 3,
-    "restore: package needs a private or missing feed": 2,
+    "test: AutoMapper is not in any test project that ran": 84,
+    "build: code does not compile": 52,
+    "test: no test passes": 31,
+    "test: no test ran": 29,
+    "build: other": 5,
+    "test: the two runs disagreed": 5,
+    "restore: package needs a private or missing feed": 4,
+    "restore: needs a workload": 3,
     "test: windows only": 2,
+    "restore: package conflict": 2,
     "build: package needs a private or missing feed": 1,
     "build: a build command failed": 1,
-    "restore: package conflict": 1,
-    "test: the two runs disagreed": 1
+    "restore: other": 1,
+    "restore: missing project file": 1,
+    "build: restores more packages while building": 1
   },
   "testsPassingBefore": {
-    "green": 4873,
-    "partly green": 7234
+    "green": 11475,
+    "partly green": 14060
   },
   "headline": {
     "green": {
@@ -43,13 +47,13 @@
     "green": {
       "moved": 94,
       "passed": 94,
-      "notTriedYet": 0
+      "notTriedYet": 108
     },
     "partly green": {
       "moved": 60,
       "passed": 49,
       "failed": 11,
-      "notTriedYet": 0
+      "notTriedYet": 66
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1",
@@ -135,14 +139,14 @@
       "moved": 28,
       "failed": 11,
       "passed": 17,
-      "notTriedYet": 66,
+      "notTriedYet": 174,
       "testsNoticed": 11
     },
     "partly green": {
       "moved": 21,
       "passed": 13,
       "failed": 8,
-      "notTriedYet": 39,
+      "notTriedYet": 105,
       "testsNoticed": 4
     },
     "mover": [

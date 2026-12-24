@@ -1,0 +1,33 @@
+{
+"passedInBoth": {
+"EFCoreFirstAPI/EFCoreTest/EFCoreTest.csproj::EFCoreTest.ProductControllerTest.AddProductTest": 1,
+"EFCoreFirstAPI/EFCoreTest/EFCoreTest.csproj::EFCoreTest.ProductRepositoryTest.TestAddException(\"TestAdd1\",120,4,\"\",\"Test description for Product\",1)": 1,
+"EFCoreFirstAPI/EFCoreTest/EFCoreTest.csproj::EFCoreTest.ProductServiceTest.AddNewProductTest": 1,
+"EFCoreFirstAPI/EFCoreTest/EFCoreTest.csproj::EFCoreTest.Tests.AddTest(10,20,30)": 1,
+"EFCoreFirstAPI/EFCoreTest/EFCoreTest.csproj::EFCoreTest.Tests.AddTest(int.MaxValue,0,int.MaxValue)": 1,
+"EFCoreFirstAPI/EFCoreTest/EFCoreTest.csproj::EFCoreTest.UserControllerTest.TestRegister(\"sandeep\",\"common\",Admin)": 1,
+"EFCoreFirstAPI/EFCoreTest/EFCoreTest.csproj::EFCoreTest.UserRepositoryTest.TesGet": 1,
+"EFCoreFirstAPI/EFCoreTest/EFCoreTest.csproj::EFCoreTest.UserServiceTest.TestAdd(\"TestUser2\",\"TestPassword2\",\"TestHashKey\",Admin)": 1,
+"EFCoreFirstAPI/EFCoreTest/EFCoreTest.csproj::EFCoreTest.UserServiceTest.TestAuthenticate(\"TestUser1\",\"TestPassword1\",\"TestHashKey1\")": 1,
+"EShoppingApp/EShoppingTest/EShoppingTest.csproj::EShoppingTest.OrderRepositoryTest.TestAddOrder": 1,
+"EShoppingApp/EShoppingTest/EShoppingTest.csproj::EShoppingTest.OrderRepositoryTest.TestDeleteOrder": 1,
+"EShoppingApp/EShoppingTest/EShoppingTest.csproj::EShoppingTest.OrderRepositoryTest.TestDeleteOrder_NotFound": 1,
+"EShoppingApp/EShoppingTest/EShoppingTest.csproj::EShoppingTest.OrderRepositoryTest.TestGetOrder": 1,
+"EShoppingApp/EShoppingTest/EShoppingTest.csproj::EShoppingTest.OrderRepositoryTest.TestGetOrder_NotFound": 1,
+"EShoppingApp/EShoppingTest/EShoppingTest.csproj::EShoppingTest.ProductControllerTest.AddProductTest": 1,
+"EShoppingApp/EShoppingTest/EShoppingTest.csproj::EShoppingTest.ProductRepositoryTest.TestAddException(\"TestAdd1\",120,4,\"\",\"Test description for Product\",1)": 1,
+"EShoppingApp/EShoppingTest/EShoppingTest.csproj::EShoppingTest.ProductServiceTest.AddNewProductTest": 1,
+"EShoppingApp/EShoppingTest/EShoppingTest.csproj::EShoppingTest.Tests.Test1": 1,
+"LifeInsuranceApplication/LifeInsuranceTests/LifeInsuranceTests.csproj::LifeInsuranceTests.ClaimControllerTest.AddClaimTest": 1,
+"LifeInsuranceApplication/LifeInsuranceTests/LifeInsuranceTests.csproj::LifeInsuranceTests.ClaimRepositoryTest.TestAdd(1,1,\"rohit@gmail.com\",\"9876543210\")": 1,
+"LifeInsuranceApplication/LifeInsuranceTests/LifeInsuranceTests.csproj::LifeInsuranceTests.ClaimServiceTest.AddNewClaimTest": 1,
+"LifeInsuranceApplication/LifeInsuranceTests/LifeInsuranceTests.csproj::LifeInsuranceTests.ClaimTypeControllerTest.AddClaimTypeTest": 1,
+"LifeInsuranceApplication/LifeInsuranceTests/LifeInsuranceTests.csproj::LifeInsuranceTests.ClaimTypeRepositoryTest.TestAdd(\"Test ClaimName \")": 1,
+"LifeInsuranceApplication/LifeInsuranceTests/LifeInsuranceTests.csproj::LifeInsuranceTests.ClaimTypeSeviceTest.AddNewClaimTypeTest": 1,
+"LifeInsuranceApplication/LifeInsuranceTests/LifeInsuranceTests.csproj::LifeInsuranceTests.PolicyControllerTest.AddPolicyTest": 1,
+"LifeInsuranceApplication/LifeInsuranceTests/LifeInsuranceTests.csproj::LifeInsuranceTests.PolicyRepositoryTest.TestAdd(\"Test PolicyNumber \")": 1,
+"LifeInsuranceApplication/LifeInsuranceTests/LifeInsuranceTests.csproj::LifeInsuranceTests.PolicyServiceTest.AddNewPolicyTest": 1,
+"LifeInsuranceApplication/LifeInsuranceTests/LifeInsuranceTests.csproj::LifeInsuranceTests.Tests.Test1": 1
+},
+"casesWithChangingNames": {}
+}

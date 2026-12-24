@@ -1,0 +1,9 @@
+{
+"passedInBoth": {
+"CleanArchitecture.Application.UnitTests/CleanArchitecture.Application.UnitTests.csproj::CleanArchitecture.Application.UnitTests.Features.Streamers.CreateStreamer.CreateStreamerCommandHandlerXUnitTests.CreateStreamerCommand_InputStreamer_ReturnsNumber": 1,
+"CleanArchitecture.Application.UnitTests/CleanArchitecture.Application.UnitTests.csproj::CleanArchitecture.Application.UnitTests.Features.Streamers.CreateStreamer.DeleteStreamerCommandHandlerXUnitTests.DeleteStreamerCommand_InputStreamerById_ReturnsUnit": 1,
+"CleanArchitecture.Application.UnitTests/CleanArchitecture.Application.UnitTests.csproj::CleanArchitecture.Application.UnitTests.Features.Streamers.CreateStreamer.UpdateStreamerCommandHandlerXUnitTests.UpdateStreamerCommand_InputStreamer_ReturnsUnit": 1,
+"CleanArchitecture.Application.UnitTests/CleanArchitecture.Application.UnitTests.csproj::CleanArchitecture.Application.UnitTests.Features.Video.Queries.GetVideosListQueryHandlerXUnitTests.GetVideoListTest": 1
+},
+"casesWithChangingNames": {}
+}

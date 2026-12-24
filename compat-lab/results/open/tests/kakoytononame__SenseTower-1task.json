@@ -1,0 +1,9 @@
+{
+"passedInBoth": {
+"SenseWebApi1/Event.XUnitTest/Event.XUnitTest.csproj::Event.XUnitTest.EvenMappingToEventDtoTest.EventMappingToEventDtoTest": 1,
+"SenseWebApi1/Event.XUnitTest/Event.XUnitTest.csproj::Event.XUnitTest.EventValidationTest.EventCreateValidatorTest.EventCreateValidationTest": 1,
+"SenseWebApi1/Event.XUnitTest/Event.XUnitTest.csproj::Event.XUnitTest.TicketMappingTest.TicketToTicketDtoMappingTest": 1,
+"SenseWebApi1/EventControllerTest/EventControllerTest.csproj::EventControllerTest.UnitTest1.Test1": 1
+},
+"casesWithChangingNames": {}
+}

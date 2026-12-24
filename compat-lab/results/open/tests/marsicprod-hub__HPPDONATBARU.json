@@ -1,0 +1,27 @@
+{
+"passedInBoth": {
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingEngineTests.CalculateBatchCost_AdvancedPricingMetrics_ArePopulated": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingEngineTests.CalculateBatchCost_BasicIngredients_CalculatesCorrectly": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingEngineTests.CalculateBatchCost_BatchMultiplier_ScalesCostsProportionally": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingEngineTests.CalculateBatchCost_CachingWorks_OnSubsequentCalls": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingEngineTests.CalculateBatchCost_LaborCosts_AreCalculatedCorrectly": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingEngineTests.CalculateBatchCost_MarginCalculation_IsAccurate": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingEngineTests.CalculateBatchCost_ModalDonatWorkbook_ParsesFormulaCorrectly": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingEngineTests.CalculateBatchCost_MonetaryPrecision_MaintainedToTwoDecimals": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingEngineTests.CalculateBatchCost_NoItems_ThrowsInvalidOperationException": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingEngineTests.CalculateBatchCost_NullRequest_ThrowsArgumentNullException": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingEngineTests.CalculateBatchCost_RoundingRule_AppliesCorrectly": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingEngineTests.CalculateBatchCost_TargetProfitAndBreakEven_AreCalculated": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingEngineTests.CalculateBatchCost_VAT_AppliesToSuggestedPrice": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingEngineTests.CalculateBatchCost_WastePercentage_ReducesSellableUnits": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingEngineTests.CalculateBatchCost_WithOilCosts_IncludesAmortization": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingEngineTests.GetDiagnostics_ReturnsEngineStats": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingStrategyTests.CostPlusStrategy_ApplieBothComponents": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingStrategyTests.FixedMarkupStrategy_CalculatesPrice_Correctly": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.PricingStrategyTests.TargetMarginStrategy_AchievesTargetMargin": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.RoundingEngineTests.ApplyRounding_RoundsToNearestInterval": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.RoundingEngineTests.RoundDown_AlwaysRoundsDown": 1,
+"HppDonatApp.Tests/HppDonatApp.Tests.csproj::HppDonatApp.Tests.RoundingEngineTests.RoundUp_AlwaysRoundsUp": 1
+},
+"casesWithChangingNames": {}
+}

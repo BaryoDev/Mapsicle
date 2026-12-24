@@ -1,0 +1,8 @@
+{
+"passedInBoth": {
+"TaskEngine.Tests/TaskEngine.Tests.csproj::TaskEngine.Tests.JwtServiceTests.JwtConfig_Key_ShouldNotBeNull": 1,
+"TaskEngine.Tests/TaskEngine.Tests.csproj::TaskEngine.Tests.Tasks.Commands.DeleteTaskHandlerTests.Delete_Correctamente_CuandoExiste": 1,
+"TaskEngine.Tests/TaskEngine.Tests.csproj::TaskEngine.Tests.Tasks.Commands.UpdateTaskHandlerTests.Update_ShouldReturnTaskDto_WhenEverythingIsOk": 1
+},
+"casesWithChangingNames": {}
+}

@@ -1,0 +1,16 @@
+{
+"passedInBoth": {
+"tests/CookBook.IntegrationTests/CookBook.IntegrationTests.csproj::CookBook.IntegrationTests.Login.LoginTest.Error_Login_Invalid(culture: \"en\")": 1,
+"tests/CookBook.IntegrationTests/CookBook.IntegrationTests.csproj::CookBook.IntegrationTests.Login.LoginTest.Error_Login_Invalid(culture: \"pt-BR\")": 1,
+"tests/CookBook.IntegrationTests/CookBook.IntegrationTests.csproj::CookBook.IntegrationTests.Login.LoginTest.Success": 1,
+"tests/CookBook.IntegrationTests/CookBook.IntegrationTests.csproj::CookBook.IntegrationTests.Recipe.GenerateRecipeInvalidTokenTest.Error_Token_Invalid": 1,
+"tests/CookBook.IntegrationTests/CookBook.IntegrationTests.csproj::CookBook.IntegrationTests.Recipe.RegisterRecipeTest.Success": 1,
+"tests/CookBook.IntegrationTests/CookBook.IntegrationTests.csproj::CookBook.IntegrationTests.User.ChangePassword.ChangePasswordTest.Success": 1,
+"tests/CookBook.IntegrationTests/CookBook.IntegrationTests.csproj::CookBook.IntegrationTests.User.Profile.UserProfileTest.Success": 1,
+"tests/CookBook.IntegrationTests/CookBook.IntegrationTests.csproj::CookBook.IntegrationTests.User.Register.RegisterUserTest.Error_Name_Empty(culture: \"en\")": 1,
+"tests/CookBook.IntegrationTests/CookBook.IntegrationTests.csproj::CookBook.IntegrationTests.User.Register.RegisterUserTest.Error_Name_Empty(culture: \"pt-BR\")": 1,
+"tests/CookBook.IntegrationTests/CookBook.IntegrationTests.csproj::CookBook.IntegrationTests.User.Register.RegisterUserTest.Success": 1,
+"tests/CookBook.IntegrationTests/CookBook.IntegrationTests.csproj::CookBook.IntegrationTests.User.Update.UpdateUserTest.Success": 1
+},
+"casesWithChangingNames": {}
+}

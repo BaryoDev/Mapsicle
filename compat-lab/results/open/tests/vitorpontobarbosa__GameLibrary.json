@@ -1,0 +1,27 @@
+{
+"passedInBoth": {
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.AuthServiceTests.LoginAsync_ShouldThrow_WhenEmailEmpty": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.AuthServiceTests.LoginAsync_ShouldThrow_WhenPasswordEmpty": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.AuthServiceTests.RegisterAsync_ShouldThrow_WhenEmailInvalid": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.AuthServiceTests.RegisterAsync_ShouldThrow_WhenPasswordInvalid": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.GameServiceTests.AddToCollectionAsync_ShouldAddOwnership_WhenNotOwned": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.GameServiceTests.AddToCollectionAsync_ShouldThrow_WhenAlreadyOwned": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.GameServiceTests.AddToCollectionAsync_ShouldThrow_WhenGameDoesNotExist": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.GameServiceTests.CreateAsync_ShouldCreateOwnership_ForCreator": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.GameServiceTests.CreateAsync_ShouldThrow_WhenCoverImageUrlIsNullOrEmpty": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.GameServiceTests.CreateAsync_ShouldThrow_WhenDescriptionIsNullOrShort": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.GameServiceTests.CreateAsync_ShouldThrow_WhenNameIsNullOrShort": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.GameServiceTests.DeleteAsync_ShouldAlsoDeleteGame_WhenLastOwnerRemoved": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.GameServiceTests.DeleteAsync_ShouldOnlyRemoveOwnership_WhenOtherOwnersRemain": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.GameServiceTests.DeleteAsync_ShouldReturnFalse_WhenCallerDoesNotOwnGame": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.GameServiceTests.GetAllAsync_ShouldReturnAllGames": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.GameServiceTests.GetByIdAsync_ShouldReturnGameWithOwners_WhenGameExists": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.GameServiceTests.GetByIdAsync_ShouldReturnNull_WhenGameDoesNotExist": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.GameServiceTests.GetMyGamesAsync_ShouldReturnOwnedGames_WithPricePaid": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.GameServiceTests.UpdateAsync_ShouldReturnFalse_WhenCallerIsNotCreator": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.GameServiceTests.UpdateAsync_ShouldThrow_WhenCoverImageUrlIsEmpty": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.GameServiceTests.UpdateAsync_ShouldThrow_WhenDescriptionIsShort": 1,
+"GameLibrary.Tests/GameLibrary.Tests.csproj::GameLibrary.Tests.Services.GameServiceTests.UpdateAsync_ShouldThrow_WhenNameIsShort": 1
+},
+"casesWithChangingNames": {}
+}

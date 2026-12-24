@@ -1,0 +1,10 @@
+{
+"passedInBoth": {
+"Ecommerce.Tests/Ecommerce.Tests.csproj::Ecommerce.Tests.src.Service.ReviewServiceTests.CreateReviewAsync_WithInvalidProductId_ShouldThrowArgumentException": 1,
+"Ecommerce.Tests/Ecommerce.Tests.csproj::Ecommerce.Tests.src.Service.ReviewServiceTests.CreateReviewAsync_WithInvalidUserId_ShouldThrowArgumentException": 1,
+"Ecommerce.Tests/Ecommerce.Tests.csproj::Ecommerce.Tests.src.Service.ReviewServiceTests.DeleteReviewByIdAsync_WithInvalidId_ShouldThrowArgumentException": 1,
+"Ecommerce.Tests/Ecommerce.Tests.csproj::Ecommerce.Tests.src.Service.ReviewServiceTests.UpdateReviewByIdAsync_WithInvalidId_ShouldThrowArgumentException": 1,
+"Ecommerce.Tests/Ecommerce.Tests.csproj::Ecommerce.Tests.src.Service.TokenServiceTests.RefreshToken_With_InValid_Token_ShouldThrowError": 1
+},
+"casesWithChangingNames": {}
+}

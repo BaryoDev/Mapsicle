@@ -1,0 +1,18 @@
+{
+"passedInBoth": {
+"backend/test/Financas.Test/Financas.Test.csproj::Financas.Test.IntegrationTests.Services.TokenServiceTests.GerarToken_DeveConterClaims_CorretosNoToken": 1,
+"backend/test/Financas.Test/Financas.Test.csproj::Financas.Test.IntegrationTests.Services.TokenServiceTests.GerarToken_DeveRetornarToken_QuandoUsuarioValido": 1,
+"backend/test/Financas.Test/Financas.Test.csproj::Financas.Test.UnitTests.Domain.NaturezaDeLancamentoTests.NaturezaDeLancamento_DeveSerInvalida_QuandoDescricaoNaoForInformada": 1,
+"backend/test/Financas.Test/Financas.Test.csproj::Financas.Test.UnitTests.Domain.NaturezaDeLancamentoTests.NaturezaDeLancamento_DeveSerInvalida_QuandoIdUsuarioForZero": 1,
+"backend/test/Financas.Test/Financas.Test.csproj::Financas.Test.UnitTests.Domain.NaturezaDeLancamentoTests.NaturezaDeLancamento_DeveSerValida_QuandoTodosOsCamposObrigatoriosEstiveremPreenchidos": 1,
+"backend/test/Financas.Test/Financas.Test.csproj::Financas.Test.UnitTests.Domain.TituloTests.Titulo_DeveSerInvalido_QuandoDescricaoNaoForInformada": 1,
+"backend/test/Financas.Test/Financas.Test.csproj::Financas.Test.UnitTests.Domain.TituloTests.Titulo_DeveSerInvalido_QuandoIdNaturezaDeLancamentoNaoForInformado": 1,
+"backend/test/Financas.Test/Financas.Test.csproj::Financas.Test.UnitTests.Domain.TituloTests.Titulo_DeveSerInvalido_QuandoIdUsuarioNaoForInformado": 1,
+"backend/test/Financas.Test/Financas.Test.csproj::Financas.Test.UnitTests.Domain.TituloTests.Titulo_DeveSerInvalido_QuandoTipoTituloNaoForInformado": 1,
+"backend/test/Financas.Test/Financas.Test.csproj::Financas.Test.UnitTests.Domain.TituloTests.Titulo_DeveSerInvalido_QuandoValorOriginalNaoForInformado": 1,
+"backend/test/Financas.Test/Financas.Test.csproj::Financas.Test.UnitTests.Domain.TituloTests.Titulo_DeveSerValido_QuandoTodosOsCamposObrigatoriosEstiveremPreenchidos": 1,
+"backend/test/Financas.Test/Financas.Test.csproj::Financas.Test.UnitTests.Domain.UsuarioTests.Usuario_DeveSerInvalido_QuandoEmailNaoForInformado": 1,
+"backend/test/Financas.Test/Financas.Test.csproj::Financas.Test.UnitTests.Domain.UsuarioTests.Usuario_DeveSerInvalido_QuandoSenhaNaoForInformada": 1
+},
+"casesWithChangingNames": {}
+}

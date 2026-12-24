@@ -1,0 +1,8 @@
+{
+"passedInBoth": {
+"MyTicket.TicketManagement.Application.UnitTests/MyTicket.TicketManagement.Application.UnitTests.csproj::MyTicket.TicketManagement.Application.UnitTests.Categories.Commands.CreateCategoryTests.Handle_ValidCategory_AddedToCategoriesRepo": 1,
+"MyTicket.TicketManagement.Application.UnitTests/MyTicket.TicketManagement.Application.UnitTests.csproj::MyTicket.TicketManagement.Application.UnitTests.Categories.Queries.GetCategoriesListQueryHandlerTests.GetCategoriesListTest": 1,
+"MyTicket.TicketManagement.Persistence.IntegrationTests/MyTicket.TicketManagement.Persistence.IntegrationTests.csproj::MyTicket.TicketManagement.Persistence.IntegrationTests.MyTicketDbContextTests.Save_SetCreatedByProperty": 1
+},
+"casesWithChangingNames": {}
+}

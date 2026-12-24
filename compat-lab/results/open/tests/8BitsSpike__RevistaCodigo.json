@@ -1,0 +1,32 @@
+{
+"passedInBoth": {
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.AlterarStatusArtigoAsync_ShouldExecuteDirectly_WhenUserIsEditorChefe": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.AtualizarMetadadosArtigoAsync_ShouldCreatePendingRequest_WhenUserIsEditorBolsista": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.AtualizarMetadadosArtigoAsync_ShouldSucceed_WhenUserIsOnEditorialTeam": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.AtualizarMetadadosArtigoAsync_ShouldThrowUnauthorizedException_WhenUserIsNotStaffOrAuthor": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.AtualizarMetadadosArtigoAsync_ShouldUpdatePosition_WhenUserIsAdmin": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.AtualizarStaffAsync_ShouldCreatePendingRequest_WhenUserIsEditorBolsista": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.AtualizarStaffAsync_ShouldExecuteDirectly_WhenUserIsAdmin": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.AtualizarStaffAsync_ShouldThrowKeyNotFound_WhenTargetNotFound": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.CriarNovoStaffAsync_ShouldCreatePendingRequest_WhenUserIsEditorBolsista": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.CriarNovoStaffAsync_ShouldExecuteDirectly_WhenAdmin": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.CriarNovoStaffAsync_ShouldThrowInvalidOperationException_WhenStaffAlreadyExists_AndUserIsAdmin": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.ObterArtigosCardListPorNomeAutorAsync_ShouldCallBothRepositories": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.ObterArtigosEditorialPorTipoAsync_ShouldCallRepository_WhenUserIsStaff": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.ObterArtigosEditorialPorTipoAsync_ShouldThrowUnauthorized_WhenUserIsNotStaff": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.ObterAutorPorIdAsync_ShouldSucceed_WhenUserIsOwner": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.ObterAutorPorIdAsync_ShouldSucceed_WhenUserIsStaff": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.ObterAutorPorIdAsync_ShouldThrowUnauthorized_WhenUserIsNotStaffOrOwner": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.ObterMeusArtigosCardListAsync_ShouldReturnArticles_WhenUserIsAutor": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.ObterMeusArtigosCardListAsync_ShouldReturnEmptyList_WhenUserIsNotAutor": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.ResolverRequisicaoPendenteAsync_ShouldUpdateEditorialTeam_WhenCommandIsValid": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.ResolverRequisicaoPendenteAsync_ShouldUpdatePosition_WhenCommandIsUpdateArtigoMetadata": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.ResolverRequisicaoPendenteAsync_ShouldUpdateStaff_WhenCommandIsValid": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.SearchArtigosEditorialByAutorIdsAsync_ShouldCallRepository_WhenUserIsStaff": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.SearchArtigosEditorialByTitleAsync_ShouldCallRepository_WhenUserIsStaff": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.VerificarStaffAsync_ShouldReturnFalse_WhenUserIsInactiveStaff": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.VerificarStaffAsync_ShouldReturnFalse_WhenUserIsNotStaff": 1,
+"src/backend/microservices/Artigo/Artigo.API/Artigo.Testes/Artigo.Testes.csproj::Artigo.Testes.Unit.ArtigoServiceUnitTests.VerificarStaffAsync_ShouldReturnTrue_WhenUserIsActiveStaff": 1
+},
+"casesWithChangingNames": {}
+}

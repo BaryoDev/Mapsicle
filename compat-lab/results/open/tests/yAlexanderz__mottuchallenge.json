@@ -1,0 +1,14 @@
+{
+"passedInBoth": {
+"tests/Mottu.UnitTests/Mottu.UnitTests.csproj::Mottu.UnitTests.Services.CourierServiceTests.CreateCourier_ShouldThrowException_WhenCnhNumberAlreadyExists": 1,
+"tests/Mottu.UnitTests/Mottu.UnitTests.csproj::Mottu.UnitTests.Services.CourierServiceTests.CreateCourier_ShouldThrowException_WhenCnpjAlreadyExists": 1,
+"tests/Mottu.UnitTests/Mottu.UnitTests.csproj::Mottu.UnitTests.Services.CourierServiceTests.UpdateCnhImage_ShouldUpdateCourierCnhImageUrl": 1,
+"tests/Mottu.UnitTests/Mottu.UnitTests.csproj::Mottu.UnitTests.Services.MotorcycleServiceTests.CreateMotorcycle_ShouldThrowException_WhenPlateAlreadyExists": 1,
+"tests/Mottu.UnitTests/Mottu.UnitTests.csproj::Mottu.UnitTests.Services.MotorcycleServiceTests.DeleteMotorcycle_ShouldThrowException_WhenMotorcycleHasRentals": 1,
+"tests/Mottu.UnitTests/Mottu.UnitTests.csproj::Mottu.UnitTests.Services.MotorcycleServiceTests.UpdateMotorcyclePlate_ShouldSucceed_WhenPlateDoesNotExist": 1,
+"tests/Mottu.UnitTests/Mottu.UnitTests.csproj::Mottu.UnitTests.Services.RentalServiceTests.CreateRental_ShouldReject_WhenCourierCannotDriveMotorcycle": 1,
+"tests/Mottu.UnitTests/Mottu.UnitTests.csproj::Mottu.UnitTests.Services.RentalServiceTests.UpdateRentalReturnDate_ShouldCalculateTotalCharge_WhenReturningEarly": 1,
+"tests/Mottu.UnitTests/Mottu.UnitTests.csproj::Mottu.UnitTests.Services.RentalServiceTests.UpdateRentalReturnDate_ShouldCalculateTotalCharge_WhenReturningLate": 1
+},
+"casesWithChangingNames": {}
+}

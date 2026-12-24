@@ -1,0 +1,6 @@
+{
+"passedInBoth": {
+"Tests/Tests.csproj::Tests.orders.OrdersTests.GetOrders_Returns_Ok_And_Orders": 1
+},
+"casesWithChangingNames": {}
+}

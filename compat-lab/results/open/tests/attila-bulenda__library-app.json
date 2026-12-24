@@ -1,0 +1,16 @@
+{
+"passedInBoth": {
+"library-app/library-app.Tests/library-app.Tests.csproj::library_app.Tests.BookServiceTest.ShouldAddBook": 1,
+"library-app/library-app.Tests/library-app.Tests.csproj::library_app.Tests.BookServiceTest.ShouldReturnAllBooks": 1,
+"library-app/library-app.Tests/library-app.Tests.csproj::library_app.Tests.BookServiceTest.ShouldUpdateBook": 1,
+"library-app/library-app.Tests/library-app.Tests.csproj::library_app.Tests.MembersServiceTest.ShouldLoanBookToMember(book: Book { Author = \"Mr. Tester\", AvailableForLoan = True, Id = 1, ISBN = \"123-456-789\", Member = null, ··· }, member: Member { BooksLoaned = null, DOB = 1990-06-01T00:00:00.0000000, Email = \"anonym.tester@gmail.com\", FirstName = \"Anonym\", Id = 1, ··· })": 1,
+"library-app/library-app.Tests/library-app.Tests.csproj::library_app.Tests.MembersServiceTest.ShouldLoanBookToMember(book: Book { Author = \"Mr. Tester\", AvailableForLoan = True, Id = 1, ISBN = \"123-456-789\", Member = null, ··· }, member: null)": 1,
+"library-app/library-app.Tests/library-app.Tests.csproj::library_app.Tests.MembersServiceTest.ShouldLoanBookToMember(book: null, member: Member { BooksLoaned = null, DOB = 1990-06-01T00:00:00.0000000, Email = \"anonym.tester@gmail.com\", FirstName = \"Anonym\", Id = 1, ··· })": 1,
+"library-app/library-app.Tests/library-app.Tests.csproj::library_app.Tests.MembersServiceTest.ShouldReturnAllMembers": 1,
+"library-app/library-app.Tests/library-app.Tests.csproj::library_app.Tests.MembersServiceTest.ShouldReturnBookToLibrary(book: Book { Author = \"Mrs. Tester\", AvailableForLoan = False, Id = 2, ISBN = \"987-654-321\", Member = null, ··· }, member: Member { BooksLoaned = null, DOB = 1990-06-01T00:00:00.0000000, Email = \"anonym.tester@gmail.com\", FirstName = \"Anonym\", Id = 1, ··· })": 1,
+"library-app/library-app.Tests/library-app.Tests.csproj::library_app.Tests.MembersServiceTest.ShouldReturnBookToLibrary(book: Book { Author = \"Mrs. Tester\", AvailableForLoan = False, Id = 2, ISBN = \"987-654-321\", Member = null, ··· }, member: null)": 1,
+"library-app/library-app.Tests/library-app.Tests.csproj::library_app.Tests.MembersServiceTest.ShouldReturnBookToLibrary(book: null, member: Member { BooksLoaned = null, DOB = 1990-06-01T00:00:00.0000000, Email = \"anonym.tester@gmail.com\", FirstName = \"Anonym\", Id = 1, ··· })": 1,
+"library-app/library-app.Tests/library-app.Tests.csproj::library_app.Tests.MembersServiceTest.ShouldReturnOneMember": 1
+},
+"casesWithChangingNames": {}
+}

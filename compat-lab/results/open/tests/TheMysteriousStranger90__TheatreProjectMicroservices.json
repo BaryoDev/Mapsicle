@@ -1,0 +1,25 @@
+{
+"passedInBoth": {
+"TheatreProject.CouponAPI.Tests/TheatreProject.CouponAPI.Tests.csproj::TheatreProject.CouponAPI.Tests.CouponControllerTests.Create_ReturnsCoupon_WhenValidData": 1,
+"TheatreProject.CouponAPI.Tests/TheatreProject.CouponAPI.Tests.csproj::TheatreProject.CouponAPI.Tests.CouponControllerTests.GetAll_ReturnsAllCoupons_WhenCouponsExist": 1,
+"TheatreProject.CouponAPI.Tests/TheatreProject.CouponAPI.Tests.csproj::TheatreProject.CouponAPI.Tests.CouponControllerTests.GetByCode_ReturnsCoupon_WhenCouponExists": 1,
+"TheatreProject.EmailAPI.Tests/TheatreProject.EmailAPI.Tests.csproj::TheatreProject.EmailAPI.Tests.EmailControllerTests.GetEmailLogs_ReturnsAllLogs": 1,
+"TheatreProject.EmailAPI.Tests/TheatreProject.EmailAPI.Tests.csproj::TheatreProject.EmailAPI.Tests.EmailControllerTests.SendOrderConfirmation_EmailServiceThrows_Returns500": 1,
+"TheatreProject.EmailAPI.Tests/TheatreProject.EmailAPI.Tests.csproj::TheatreProject.EmailAPI.Tests.EmailControllerTests.SendOrderConfirmation_ValidRequest_ReturnsOk": 1,
+"TheatreProject.Identity.Tests/TheatreProject.Identity.Tests.csproj::TheatreProject.Identity.Tests.AccountControllerTests.Login_WithBlockedIp_ReturnsForbidden": 1,
+"TheatreProject.Identity.Tests/TheatreProject.Identity.Tests.csproj::TheatreProject.Identity.Tests.AccountControllerTests.Login_WithValidCredentials_LogsSuccessAndRedirects": 1,
+"TheatreProject.Identity.Tests/TheatreProject.Identity.Tests.csproj::TheatreProject.Identity.Tests.AccountControllerTests.Register_WithValidModel_CreatesUserAndAssignsRole": 1,
+"TheatreProject.PerformanceAPI.Tests/TheatreProject.PerformanceAPI.Tests.csproj::TheatreProject.PerformanceAPI.Tests.PerformanceControllerTests.CreatePerformance_WithValidData_ReturnsCreatedPerformance": 1,
+"TheatreProject.PerformanceAPI.Tests/TheatreProject.PerformanceAPI.Tests.csproj::TheatreProject.PerformanceAPI.Tests.PerformanceControllerTests.DeletePerformance_WithValidId_ReturnsSuccess": 1,
+"TheatreProject.PerformanceAPI.Tests/TheatreProject.PerformanceAPI.Tests.csproj::TheatreProject.PerformanceAPI.Tests.PerformanceControllerTests.GetPerformanceById_WithValidId_ReturnsPerformance": 1,
+"TheatreProject.PerformanceAPI.Tests/TheatreProject.PerformanceAPI.Tests.csproj::TheatreProject.PerformanceAPI.Tests.PerformanceControllerTests.GetPerformances_ReturnsAllPerformances": 1,
+"TheatreProject.PerformanceAPI.Tests/TheatreProject.PerformanceAPI.Tests.csproj::TheatreProject.PerformanceAPI.Tests.PerformanceControllerTests.UpdatePerformanceStatus_WithValidData_UpdatesStatus": 1,
+"TheatreProject.ShoppingCartAPI.Tests/TheatreProject.ShoppingCartAPI.Tests.csproj::TheatreProject.ShoppingCartAPI.Tests.CartControllerTests.CalculateTotal_ReturnsTotal": 1,
+"TheatreProject.ShoppingCartAPI.Tests/TheatreProject.ShoppingCartAPI.Tests.csproj::TheatreProject.ShoppingCartAPI.Tests.CartControllerTests.GetCartDetail_ReturnsCartDetail_WhenExists": 1,
+"TheatreProject.ShoppingCartAPI.Tests/TheatreProject.ShoppingCartAPI.Tests.csproj::TheatreProject.ShoppingCartAPI.Tests.CartControllerTests.GetCart_ReturnsCartDto_WhenCartExists": 1,
+"TheatreProject.ShoppingCartAPI.Tests/TheatreProject.ShoppingCartAPI.Tests.csproj::TheatreProject.ShoppingCartAPI.Tests.CartControllerTests.GetCart_ReturnsError_WhenExceptionOccurs": 1,
+"TheatreProject.ShoppingCartAPI.Tests/TheatreProject.ShoppingCartAPI.Tests.csproj::TheatreProject.ShoppingCartAPI.Tests.CartControllerTests.ValidateCart_ReturnsValidationResult": 1,
+"TheatreProject.ShoppingCartAPI.Tests/TheatreProject.ShoppingCartAPI.Tests.csproj::TheatreProject.ShoppingCartAPI.Tests.CartControllerTests.ValidateSeats_ReturnsValidationResult": 1
+},
+"casesWithChangingNames": {}
+}

@@ -1,0 +1,21 @@
+{
+"passedInBoth": {
+"gym-buddy-backend/TestProject/TestProject.csproj::TestProject.IntegrationTests.FullProgramControllerIntegrationTests.Test_FullProgram_Selection_For_New_User": 1,
+"gym-buddy-backend/TestProject/TestProject.csproj::TestProject.UnitTests.BaseServiceUnitTests.Test_Add__Returns_Correct_Object_And_Object_Is_Saved": 1,
+"gym-buddy-backend/TestProject/TestProject.csproj::TestProject.UnitTests.BaseServiceUnitTests.Test_ExistsAsync__Returns_Correct_Boolean": 1,
+"gym-buddy-backend/TestProject/TestProject.csproj::TestProject.UnitTests.BaseServiceUnitTests.Test_FirstOrDefaultAsync__Returns_Correct_Object_With_Type(count: 5)": 1,
+"gym-buddy-backend/TestProject/TestProject.csproj::TestProject.UnitTests.BaseServiceUnitTests.Test_GetAllAsync__Returns_Correct_List_And_Type_With_No_Data_Loss(count: 0)": 1,
+"gym-buddy-backend/TestProject/TestProject.csproj::TestProject.UnitTests.BaseServiceUnitTests.Test_GetAllAsync__Returns_Correct_List_And_Type_With_No_Data_Loss(count: 5)": 1,
+"gym-buddy-backend/TestProject/TestProject.csproj::TestProject.UnitTests.BaseServiceUnitTests.Test_GetUpdatedEntityAfterSaveChanges__Returns_Correct_Entity": 1,
+"gym-buddy-backend/TestProject/TestProject.csproj::TestProject.UnitTests.BaseServiceUnitTests.Test_RemoveAsync__Throws_If_Bad_Id": 1,
+"gym-buddy-backend/TestProject/TestProject.csproj::TestProject.UnitTests.BaseServiceUnitTests.Test_Update__Returns_Correct_Entity": 1,
+"gym-buddy-backend/TestProject/TestProject.csproj::TestProject.UnitTests.BaseServiceUnitTests.Test_Update__Returns_Correct_Error_When_Wrong_Id": 1,
+"gym-buddy-backend/TestProject/TestProject.csproj::TestProject.UnitTests.ExerciseServiceAndBaseServiceUnitTests.Test_FirstOrDefaultWithMusclesAsync__Returns_Exercise_With_Muscles_And_Difficulty(count: 1)": 1,
+"gym-buddy-backend/TestProject/TestProject.csproj::TestProject.UnitTests.ExerciseServiceAndBaseServiceUnitTests.Test_FirstOrDefaultWithMusclesAsync__Returns_Exercise_With_Muscles_And_Difficulty(count: 5)": 1,
+"gym-buddy-backend/TestProject/TestProject.csproj::TestProject.UnitTests.ExerciseServiceAndBaseServiceUnitTests.Test_FirstOrDefaultWithMusclesAsync__Returns_Null_If_Not_Found(count: 1)": 1,
+"gym-buddy-backend/TestProject/TestProject.csproj::TestProject.UnitTests.ExerciseServiceAndBaseServiceUnitTests.Test_FirstOrDefaultWithMusclesAsync__Returns_Null_If_Not_Found(count: 5)": 1,
+"gym-buddy-backend/TestProject/TestProject.csproj::TestProject.UnitTests.ExerciseServiceAndBaseServiceUnitTests.Test_GetAllWithTrainedMuscles__Returns_Exercises_With_Muscles_And_Difficulty(count: 0)": 1,
+"gym-buddy-backend/TestProject/TestProject.csproj::TestProject.UnitTests.ExerciseServiceAndBaseServiceUnitTests.Test_GetAllWithTrainedMuscles__Returns_Exercises_With_Muscles_And_Difficulty(count: 5)": 1
+},
+"casesWithChangingNames": {}
+}

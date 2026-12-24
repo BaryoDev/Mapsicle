@@ -1,0 +1,17 @@
+{
+"passedInBoth": {
+"tests/ProductOrderApi.Application.UnitTests/ProductOrderApi.Application.UnitTests.csproj::ProductOrderApi.Application.UnitTests.Handlers.PlaceOrderCommandHandlerTests.Handle_WithInsufficientStock_ShouldFail": 1,
+"tests/ProductOrderApi.Application.UnitTests/ProductOrderApi.Application.UnitTests.csproj::ProductOrderApi.Application.UnitTests.Handlers.PlaceOrderCommandHandlerTests.Handle_WithValidRequest_ShouldPlaceOrder": 1,
+"tests/ProductOrderApi.Domain.UnitTests/ProductOrderApi.Domain.UnitTests.csproj::ProductOrderApi.Domain.UnitTests.OrderTests.CancelOrder_FromCompleted_ShouldThrowException": 1,
+"tests/ProductOrderApi.Domain.UnitTests/ProductOrderApi.Domain.UnitTests.csproj::ProductOrderApi.Domain.UnitTests.OrderTests.CancelOrder_FromPending_ShouldUpdateStatus": 1,
+"tests/ProductOrderApi.Domain.UnitTests/ProductOrderApi.Domain.UnitTests.csproj::ProductOrderApi.Domain.UnitTests.OrderTests.CompleteOrder_FromPending_ShouldUpdateStatus": 1,
+"tests/ProductOrderApi.Domain.UnitTests/ProductOrderApi.Domain.UnitTests.csproj::ProductOrderApi.Domain.UnitTests.OrderTests.CreateOrder_WithValidItems_ShouldCalculateTotal": 1,
+"tests/ProductOrderApi.Domain.UnitTests/ProductOrderApi.Domain.UnitTests.csproj::ProductOrderApi.Domain.UnitTests.ProductTests.CreateProduct_WithInvalidName_ShouldThrowException(name: \"\")": 1,
+"tests/ProductOrderApi.Domain.UnitTests/ProductOrderApi.Domain.UnitTests.csproj::ProductOrderApi.Domain.UnitTests.ProductTests.CreateProduct_WithInvalidName_ShouldThrowException(name: null)": 1,
+"tests/ProductOrderApi.Domain.UnitTests/ProductOrderApi.Domain.UnitTests.csproj::ProductOrderApi.Domain.UnitTests.ProductTests.CreateProduct_WithValidData_ShouldSucceed": 1,
+"tests/ProductOrderApi.Domain.UnitTests/ProductOrderApi.Domain.UnitTests.csproj::ProductOrderApi.Domain.UnitTests.ProductTests.DecreaseStock_WithInsufficientStock_ShouldThrowException": 1,
+"tests/ProductOrderApi.Domain.UnitTests/ProductOrderApi.Domain.UnitTests.csproj::ProductOrderApi.Domain.UnitTests.ProductTests.DecreaseStock_WithValidQuantity_ShouldUpdateStock": 1,
+"tests/ProductOrderApi.Domain.UnitTests/ProductOrderApi.Domain.UnitTests.csproj::ProductOrderApi.Domain.UnitTests.ProductTests.IncreaseStock_WithValidQuantity_ShouldUpdateStock": 1
+},
+"casesWithChangingNames": {}
+}

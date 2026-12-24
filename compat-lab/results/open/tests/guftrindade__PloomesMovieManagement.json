@@ -1,0 +1,14 @@
+{
+"passedInBoth": {
+"Movie.Management.Unit.Test/Movie.Management.Unit.Test.csproj::Movie.Management.Unit.Test.Controller.MoviesControllerTest.Create new movie": 1,
+"Movie.Management.Unit.Test/Movie.Management.Unit.Test.csproj::Movie.Management.Unit.Test.Controller.MoviesControllerTest.Create new movie with invalid data": 1,
+"Movie.Management.Unit.Test/Movie.Management.Unit.Test.csproj::Movie.Management.Unit.Test.Controller.MoviesControllerTest.Get all movies": 1,
+"Movie.Management.Unit.Test/Movie.Management.Unit.Test.csproj::Movie.Management.Unit.Test.Controller.MoviesControllerTest.Get movie by Id": 1,
+"Movie.Management.Unit.Test/Movie.Management.Unit.Test.csproj::Movie.Management.Unit.Test.Controller.MoviesControllerTest.Get movie by non-existent MovieId": 1,
+"Movie.Management.Unit.Test/Movie.Management.Unit.Test.csproj::Movie.Management.Unit.Test.Service.MoviesServiceTest.Create new movie in repository": 1,
+"Movie.Management.Unit.Test/Movie.Management.Unit.Test.csproj::Movie.Management.Unit.Test.Service.MoviesServiceTest.Create new movie in repository with invalid year": 1,
+"Movie.Management.Unit.Test/Movie.Management.Unit.Test.csproj::Movie.Management.Unit.Test.Service.MoviesServiceTest.Get movie by Id from repository": 1,
+"Movie.Management.Unit.Test/Movie.Management.Unit.Test.csproj::Movie.Management.Unit.Test.Service.MoviesServiceTest.Get movie by non-existent movieId in repository": 1
+},
+"casesWithChangingNames": {}
+}

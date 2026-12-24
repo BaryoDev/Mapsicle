@@ -1,0 +1,8 @@
+{
+"passedInBoth": {
+"src/Gb.GamerProfileService/Gb.Gps.UnitTests/Gb.Gps.UnitTests.csproj::Gb.Gps.UnitTests.WebHost.Controllers.Gamer.GetGamerByIdTests.GetAsync_GamerIsFoundInCache_ReturnsOk": 1,
+"src/Gb.GamerProfileService/Gb.Gps.UnitTests/Gb.Gps.UnitTests.csproj::Gb.Gps.UnitTests.WebHost.Controllers.Gamer.GetGamerByIdTests.GetAsync_GamerIsNotFoundInCacheFoundInDB_ReturnsOk": 1,
+"src/Gb.GamerProfileService/Gb.Gps.UnitTests/Gb.Gps.UnitTests.csproj::Gb.Gps.UnitTests.WebHost.Controllers.Gamer.GetGamerByIdTests.GetAsync_GamerIsNotFound_ReturnsNotFound": 1
+},
+"casesWithChangingNames": {}
+}

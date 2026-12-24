@@ -1,0 +1,23 @@
+{
+"passedInBoth": {
+"StoreVisitTracking.Tests/StoreVisitTracking.Tests.csproj::StoreVisitTracking.Tests.Services.AuthServiceTests.LoginAsync_CurrentCredentials_TokenDone": 1,
+"StoreVisitTracking.Tests/StoreVisitTracking.Tests.csproj::StoreVisitTracking.Tests.Services.AuthServiceTests.LoginAsync_Invalid_Credentials_ThrowError": 1,
+"StoreVisitTracking.Tests/StoreVisitTracking.Tests.csproj::StoreVisitTracking.Tests.Services.JwtServiceTests.Generate_Token_ValidUser_ValidToken_Returns": 1,
+"StoreVisitTracking.Tests/StoreVisitTracking.Tests.csproj::StoreVisitTracking.Tests.Services.JwtServiceTests.GetRoleFromToken_ValidToken_RoleFrom": 1,
+"StoreVisitTracking.Tests/StoreVisitTracking.Tests.csproj::StoreVisitTracking.Tests.Services.JwtServiceTests.GetUsernameFromToken_ValidToken_UsernameFrom": 1,
+"StoreVisitTracking.Tests/StoreVisitTracking.Tests.csproj::StoreVisitTracking.Tests.Services.JwtServiceTests.ValidateToken_InvalidToken_FalseDone": 1,
+"StoreVisitTracking.Tests/StoreVisitTracking.Tests.csproj::StoreVisitTracking.Tests.Services.RedisCacheServiceTests.ExistsAsync_ShouldCallKeyExistsAsync": 1,
+"StoreVisitTracking.Tests/StoreVisitTracking.Tests.csproj::StoreVisitTracking.Tests.Services.RedisCacheServiceTests.GetAsync_WhenKeyDoesNotExist_ShouldReturnDefault": 1,
+"StoreVisitTracking.Tests/StoreVisitTracking.Tests.csproj::StoreVisitTracking.Tests.Services.RedisCacheServiceTests.GetAsync_WhenKeyExists_ShouldReturnValue": 1,
+"StoreVisitTracking.Tests/StoreVisitTracking.Tests.csproj::StoreVisitTracking.Tests.Services.RedisCacheServiceTests.RemoveAsync_ShouldCallKeyDeleteAsync": 1,
+"StoreVisitTracking.Tests/StoreVisitTracking.Tests.csproj::StoreVisitTracking.Tests.Services.RedisCacheServiceTests.RemoveByPrefixAsync_ShouldDeleteAllKeysWithPrefix": 1,
+"StoreVisitTracking.Tests/StoreVisitTracking.Tests.csproj::StoreVisitTracking.Tests.Services.RedisCacheServiceTests.SetAsync_ShouldCallStringSetAsync": 1,
+"StoreVisitTracking.Tests/StoreVisitTracking.Tests.csproj::StoreVisitTracking.Tests.Services.StoreServiceTests.CreateAsync_ValidStore_ShouldAddStore": 1,
+"StoreVisitTracking.Tests/StoreVisitTracking.Tests.csproj::StoreVisitTracking.Tests.Services.StoreServiceTests.DeleteAsync_ExistingStore_ShouldRemoveStore": 1,
+"StoreVisitTracking.Tests/StoreVisitTracking.Tests.csproj::StoreVisitTracking.Tests.Services.StoreServiceTests.GetAllAsync_ShouldReturnPaginatedStores": 1,
+"StoreVisitTracking.Tests/StoreVisitTracking.Tests.csproj::StoreVisitTracking.Tests.Services.StoreServiceTests.UpdateAsync_ValidStore_ShouldUpdateStore": 1,
+"StoreVisitTracking.Tests/StoreVisitTracking.Tests.csproj::StoreVisitTracking.Tests.Services.VisitServiceTests.GetAllAsync_AdminUser_ShouldReturnAllVisits": 1,
+"StoreVisitTracking.Tests/StoreVisitTracking.Tests.csproj::StoreVisitTracking.Tests.Services.VisitServiceTests.GetByIdAsync_ValidVisit_ShouldReturnVisit": 1
+},
+"casesWithChangingNames": {}
+}

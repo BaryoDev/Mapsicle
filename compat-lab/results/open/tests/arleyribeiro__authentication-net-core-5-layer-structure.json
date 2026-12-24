@@ -1,0 +1,7 @@
+{
+"passedInBoth": {
+"Tests/Tests.csproj::Tests.CoreTests.CreateUserTests.ValidateRole": 1,
+"Tests/Tests.csproj::Tests.CoreTests.CreateUserTests.ValidateRoleRequiredParameters": 1
+},
+"casesWithChangingNames": {}
+}

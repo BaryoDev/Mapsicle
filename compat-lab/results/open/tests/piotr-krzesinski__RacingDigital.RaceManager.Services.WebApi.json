@@ -1,0 +1,12 @@
+{
+"passedInBoth": {
+"RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit/RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit.csproj::RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit.RaceNotesServiceTests.AddRaceNoteAsync_ShouldCallRepository": 1,
+"RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit/RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit.csproj::RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit.RaceNotesServiceTests.DeleteRaceNoteAsync_WhenEntityFound_ShouldCallRepository": 1,
+"RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit/RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit.csproj::RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit.RaceNotesServiceTests.DeleteRaceNoteAsync_WhenEntityNotFound_ShouldNotCallRepositoryAndThrow": 1,
+"RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit/RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit.csproj::RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit.RaceNotesServiceTests.GetRaceNotesAsync_ShouldReturnExpected": 1,
+"RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit/RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit.csproj::RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit.RaceServiceTests.GetJockeyRacesAsync_ShouldReturnExpected": 1,
+"RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit/RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit.csproj::RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit.RaceServiceTests.GetRaceWithResultsAsync_ShouldReturnExpected": 1,
+"RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit/RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit.csproj::RacingDigital.RaceManager.Services.WebApi.Business.Tests.Unit.RaceServiceTests.GetRecentRacesAsync_ShouldReturnExpected": 1
+},
+"casesWithChangingNames": {}
+}

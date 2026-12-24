@@ -1,0 +1,18 @@
+{
+"passedInBoth": {
+"tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionEntityTests.HasReservePrice_ReservePriceGtZero_True": 1,
+"tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionEntityTests.HasReservePrice_ReservePriceIsZero_False": 1,
+"tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionsControllerTests.CreateAuction_FailedSave_Returns400BadRequest": 1,
+"tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionsControllerTests.CreateAuction_WithInValidCreateAuctionDto_ReturnsCreatedAtAction": 1,
+"tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionsControllerTests.DeleteAuction_WithInvalidGuid_Returns404Response": 1,
+"tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionsControllerTests.DeleteAuction_WithInvalidUser_Returns403Response": 1,
+"tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionsControllerTests.DeleteAuction_WithValidUser_ReturnsOkResponse": 1,
+"tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionsControllerTests.GetAuctionById_WithInValidGuid_ReturnsNotFound": 1,
+"tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionsControllerTests.GetAuctionById_WithValidGuid_ReturnsAuction": 1,
+"tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionsControllerTests.GetAuctions_WithNoParams_Returns10Auctions": 1,
+"tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionsControllerTests.UpdateAuction_WithInvalidGuid_ReturnsNotFound": 1,
+"tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionsControllerTests.UpdateAuction_WithInvalidUser_Returns403Forbid": 1,
+"tests/AuctionService.UnitTests/AuctionService.UnitTests.csproj::AuctionService.UnitTests.AuctionsControllerTests.UpdateAuction_WithUpdateAuctionDto_ReturnsOkResponse": 1
+},
+"casesWithChangingNames": {}
+}

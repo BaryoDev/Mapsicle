@@ -1,0 +1,13 @@
+{
+"passedInBoth": {
+"Api/webApi.Test/webApi.Test.csproj::PasswordServiceTests.CreatePasswordHash_ShouldGenerateHashAndSalt": 1,
+"Api/webApi.Test/webApi.Test.csproj::PasswordServiceTests.VerifyPasswordHash_ShouldReturnFalse_ForIncorrectPassword": 1,
+"Api/webApi.Test/webApi.Test.csproj::PasswordServiceTests.VerifyPasswordHash_ShouldReturnFalse_WhenSaltIsIncorrect": 1,
+"Api/webApi.Test/webApi.Test.csproj::PasswordServiceTests.VerifyPasswordHash_ShouldReturnTrue_ForCorrectPassword": 1,
+"Api/webApi.Test/webApi.Test.csproj::webApi.Test.PaymentServiceTests.Construtor_DeveLancarExcecao_SeBaseUrlNaoConfigurada": 1,
+"Api/webApi.Test/webApi.Test.csproj::webApi.Test.PaymentServiceTests.CreateChargeAsync_DeveRetornarErroEmCasoDeFalhaNoPSP": 1,
+"Api/webApi.Test/webApi.Test.csproj::webApi.Test.PaymentServiceTests.CreateChargeAsync_DeveRetornarErroInterno_EmCasoDeExcecao": 1,
+"Api/webApi.Test/webApi.Test.csproj::webApi.Test.PaymentServiceTests.CreateChargeAsync_DeveRetornarSucesso": 1
+},
+"casesWithChangingNames": {}
+}

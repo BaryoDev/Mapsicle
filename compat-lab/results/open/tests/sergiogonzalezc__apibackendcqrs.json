@@ -1,0 +1,7 @@
+{
+"passedInBoth": {
+"BackEndProducts.Test/BackEndProducts.Test.csproj::BackEndProducts.Api.Endpoints.Tests.ProductsEndpointTests.Handle_Sholuld_Return_FailureResult_When_Name_Is_greatest": 1,
+"BackEndProducts.Test/BackEndProducts.Test.csproj::BackEndProducts.Api.Endpoints.Tests.ProductsEndpointTests.Handle_Sholuld_Return_FailureResult_When_ProductId_Is_negative_or_Zero": 1
+},
+"casesWithChangingNames": {}
+}

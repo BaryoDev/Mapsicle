@@ -1,0 +1,15 @@
+{
+"passedInBoth": {
+"test/tdd.resource/tdd.resource.csproj::ApiResource.TDD.ResourceServiceTestsBufferOverflow.Post_SendingBufferOverflow": 1,
+"test/tdd.resource/tdd.resource.csproj::ApiResource.TDD.ResourceServiceTestsBufferOverflow.Put_SendingBufferOverflow": 1,
+"test/tdd.resource/tdd.resource.csproj::ApiResource.TDD.ResourceServiceTestsEmpty.Delete_SendingEmptyID": 1,
+"test/tdd.resource/tdd.resource.csproj::ApiResource.TDD.ResourceServiceTestsEmpty.Get_SendingEmptyResourceID": 1,
+"test/tdd.resource/tdd.resource.csproj::ApiResource.TDD.ResourceServiceTestsEmpty.Post_SendingEmptyResource": 1,
+"test/tdd.resource/tdd.resource.csproj::ApiResource.TDD.ResourceServiceTestsEmpty.Put_SendingEmptyResource": 1,
+"test/tdd.resource/tdd.resource.csproj::ApiResource.TDD.ResourceServiceTestsValues.Delete_SendingIdResourceNotExist": 1,
+"test/tdd.resource/tdd.resource.csproj::ApiResource.TDD.ResourceServiceTestsValues.Get_SendingIdResourceNotExist": 1,
+"test/tdd.resource/tdd.resource.csproj::ApiResource.TDD.ResourceServiceTestsValues.Post_SendingIdResource": 1,
+"test/tdd.resource/tdd.resource.csproj::ApiResource.TDD.ResourceServiceTestsValues.Put_SendingIdResourceNotExist": 1
+},
+"casesWithChangingNames": {}
+}

@@ -1,0 +1,18 @@
+{
+"passedInBoth": {
+"BlazorBoilerplate.Server.Tests/BlazorBoilerplate.Server.Tests.csproj::BlazorBoilerplate.Server.Tests.Managers.AccountMangerTests.ConfirmEmail_WithInvaildParameters_Returns404": 1,
+"BlazorBoilerplate.Server.Tests/BlazorBoilerplate.Server.Tests.csproj::BlazorBoilerplate.Server.Tests.Managers.AccountMangerTests.SetupWorked": 1,
+"BlazorBoilerplate.Server.Tests/BlazorBoilerplate.Server.Tests.csproj::BlazorBoilerplate.Server.Tests.Managers.AdminManagerTests.SetupWorked": 1,
+"BlazorBoilerplate.Server.Tests/BlazorBoilerplate.Server.Tests.csproj::BlazorBoilerplate.Server.Tests.Managers.ApiLogManagerTests.SetupWorked": 1,
+"BlazorBoilerplate.Server.Tests/BlazorBoilerplate.Server.Tests.csproj::BlazorBoilerplate.Server.Tests.Managers.EmailManagerTests.SetupWorked": 1,
+"BlazorBoilerplate.Server.Tests/BlazorBoilerplate.Server.Tests.csproj::BlazorBoilerplate.Server.Tests.Managers.ExternalAuthManagerTests.SetupWorked": 1,
+"BlazorBoilerplate.Server.Tests/BlazorBoilerplate.Server.Tests.csproj::BlazorBoilerplate.Server.Tests.Managers.MessageManagerTests.SetupWorked": 1,
+"BlazorBoilerplate.Server.Tests/BlazorBoilerplate.Server.Tests.csproj::BlazorBoilerplate.Server.Tests.Managers.ToDoManagerTests.SetupWorked": 1,
+"BlazorBoilerplate.Server.Tests/BlazorBoilerplate.Server.Tests.csproj::BlazorBoilerplate.Server.Tests.Managers.UserProfileMangerTests.SetupWorked": 1,
+"BlazorBoilerplate.Storage.Tests/BlazorBoilerplate.Storage.Tests.csproj::BlazorBoilerplate.Storage.Tests.Stores.ApiLogStoreTests.SetupWorked": 1,
+"BlazorBoilerplate.Storage.Tests/BlazorBoilerplate.Storage.Tests.csproj::BlazorBoilerplate.Storage.Tests.Stores.MessageStoreTests.SetupWorked": 1,
+"BlazorBoilerplate.Storage.Tests/BlazorBoilerplate.Storage.Tests.csproj::BlazorBoilerplate.Storage.Tests.Stores.ToDoStoreTests.SetupWorked": 1,
+"BlazorBoilerplate.Storage.Tests/BlazorBoilerplate.Storage.Tests.csproj::BlazorBoilerplate.Storage.Tests.Stores.UserProfileStoreTests.SetUpWorked": 1
+},
+"casesWithChangingNames": {}
+}

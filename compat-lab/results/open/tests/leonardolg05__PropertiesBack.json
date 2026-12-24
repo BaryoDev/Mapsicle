@@ -1,0 +1,10 @@
+{
+"passedInBoth": {
+"tests/PropertyManager.UnitTests/PropertyManager.UnitTests.csproj::OwnerServiceTests.GetAllAsync_ReturnsMappedOwnerDtos": 1,
+"tests/PropertyManager.UnitTests/PropertyManager.UnitTests.csproj::OwnerServiceTests.GetByIdAsync_WhenOwnerDoesNotExist_ReturnsNull": 1,
+"tests/PropertyManager.UnitTests/PropertyManager.UnitTests.csproj::OwnerServiceTests.GetByIdAsync_WhenOwnerExists_ReturnsMappedDto": 1,
+"tests/PropertyManager.UnitTests/PropertyManager.UnitTests.csproj::PropertyManager.IntegrationTests.Domain.PropertyTests.Should_Create_Property_Successfully": 1,
+"tests/PropertyManager.UnitTests/PropertyManager.UnitTests.csproj::PropertyServiceTests.GetByIdAsync_ReturnsMappedPropertyDto": 1
+},
+"casesWithChangingNames": {}
+}

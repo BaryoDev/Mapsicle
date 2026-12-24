@@ -1,0 +1,9 @@
+{
+"passedInBoth": {
+"SDK/DataAccess/BigScreen.SDK.DataAccess.Test/BigScreen.SDK.DataAccess.Test.csproj::BigScreen.SDK.DataAccess.Test.DbContainerExtensionsTests.Should_Retrieve_Partition_Key_Value_If_Case_Match": 1,
+"SDK/DataAccess/BigScreen.SDK.DataAccess.Test/BigScreen.SDK.DataAccess.Test.csproj::BigScreen.SDK.DataAccess.Test.DbContainerExtensionsTests.Should_Retrieve_Partition_Key_Value_If_Case_Not_Match": 1,
+"SDK/DataAccess/BigScreen.SDK.DataAccess.Test/BigScreen.SDK.DataAccess.Test.csproj::BigScreen.SDK.DataAccess.Test.DbContainerExtensionsTests.Should_Throw_Exception_If_Partition_Key_Is_Not_String": 1,
+"SDK/WebAPI/BigScreen.SDK.WebAPI.Test/BigScreen.SDK.WebAPI.Test.csproj::BigScreen.SDK.WebAPI.Test.DataAccessBuilderTests.Should_Add_IDataAccessBuilder": 1
+},
+"casesWithChangingNames": {}
+}

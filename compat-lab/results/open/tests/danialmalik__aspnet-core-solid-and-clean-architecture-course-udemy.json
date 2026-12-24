@@ -1,0 +1,8 @@
+{
+"passedInBoth": {
+"test/HR.LeaveManagement.Application.UnitTests/HR.LeaveManagement.Application.UnitTests.csproj::HR.LeaveManagement.Application.UnitTests.Features.LeaveTypes.Queries.GetLeaveTypeListQueryHandlerTests.GetLeaveTypeListTest": 1,
+"test/HR.LeaveManagement.Persistence.IntegrationTests/HR.LeaveManagement.Persistence.IntegrationTests.csproj::HR.LeaveManagement.Persistence.IntegrationTests.HrDatabaseContextTests.Save_SetDateCreatedValue": 1,
+"test/HR.LeaveManagement.Persistence.IntegrationTests/HR.LeaveManagement.Persistence.IntegrationTests.csproj::HR.LeaveManagement.Persistence.IntegrationTests.HrDatabaseContextTests.Save_SetDateModifiedValue": 1
+},
+"casesWithChangingNames": {}
+}

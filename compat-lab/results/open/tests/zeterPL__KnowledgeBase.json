@@ -1,0 +1,30 @@
+{
+"passedInBoth": {
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ProjectServiceTest.GetAllReadableByUser_WithoutProjectsReturnNull": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ProjectServiceTest.Poject_ReturnsExistedProject_FromDatabase": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ProjectServiceTest.SoftDelete_RturnTrue": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ProjectServiceTest.UpdaingWithoutUserId_ReturnEmptyGuidIfProjectWasDeleted": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ProjectServiceTest.UpdaingWithoutUserId_ReturnEmptyProjectGuid": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ProjectServiceTest.UpdaingWithoutUserId_ReturnIdOfProjectDto": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ResourceServiceTests.AddAsync_ProjectDoesntExistInDatabase_ThrowsArgumentException": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ResourceServiceTests.DownloadAsync_ResourceDoesntExist_ReturnsNull": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ResourceServiceTests.DownloadAsync_ValidResourceButAzureServiceThrows_ReturnsNull<FileNotFoundException>(exceptionType: System.IO.FileNotFoundException: Unable to find the specified file.)": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ResourceServiceTests.DownloadAsync_ValidResourceButAzureServiceThrows_ReturnsNull<RequestFailedException>(exceptionType: Azure.RequestFailedException)": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ResourceServiceTests.DownloadAsync_ValidResource_ReturnsResourceWithStream": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ResourceServiceTests.GetAll_DeletedResourcesExistInDatabse_ReturnsOnlyNotDeletedResources": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ResourceServiceTests.GetAll_NoDeletedResourcesExistInDatabse_ReturnsEveryResource": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ResourceServiceTests.GetAll_NoResourceExistsInDatabase_ReturnsEmptyEnumerable": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ResourceServiceTests.Get_ResourceDoesntExistInDatabase_ReturnsNull": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ResourceServiceTests.Get_ResourceExistsInDatabase_ReturnsNotNull": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ResourceServiceTests.SoftDelete_InvalidGuid_Returns": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ResourceServiceTests.SoftDelete_ResourceDoesntExistInDatabase_Returns": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ResourceServiceTests.SoftDelete_ResourceExistsInDatabase_CallsRepositorySoftDelete": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.ResourceServiceTests.UpdateAsync_ResourceDoesntExistInDatabase_Returns": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.UserServiceTests.Delete_UserExists": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.UserServiceTests.GetAll_UsersExists_ReturnsUserDtoList": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.UserServiceTests.GetAll_UsersNotExists_ReturnsNull": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.UserServiceTests.GetPermissions_PermissionsNotExists_ReturnsNull": 1,
+"KnowledgeBase.Tests/KnowledgeBase.Tests.csproj::KnowledgeBase.Tests.Services.UserServiceTests.Get_UserNotExists_ReturnsNull": 1
+},
+"casesWithChangingNames": {}
+}

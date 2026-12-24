@@ -1,0 +1,22 @@
+{
+"passedInBoth": {
+"tests/SSTHub.IntegrationTests/SSTHub.IntegrationTests.csproj::SSTHub.IntegrationTests.RepositoryTests.CustomerRepositoryTests.ShouldAddCustomerToCustomersTable": 1,
+"tests/SSTHub.IntegrationTests/SSTHub.IntegrationTests.csproj::SSTHub.IntegrationTests.RepositoryTests.CustomerRepositoryTests.ShouldGetCustomersOfSettedHub": 1,
+"tests/SSTHub.IntegrationTests/SSTHub.IntegrationTests.csproj::SSTHub.IntegrationTests.RepositoryTests.CustomerRepositoryTests.ShouldGetCustomersOfSettedOrganization": 1,
+"tests/SSTHub.IntegrationTests/SSTHub.IntegrationTests.csproj::SSTHub.IntegrationTests.RepositoryTests.EmployeeRepositoryTests.ShouldAddEmployeeToEmployeesTable": 1,
+"tests/SSTHub.IntegrationTests/SSTHub.IntegrationTests.csproj::SSTHub.IntegrationTests.RepositoryTests.EmployeeRepositoryTests.ShouldGetEmployeesOfSettedOrganization": 1,
+"tests/SSTHub.IntegrationTests/SSTHub.IntegrationTests.csproj::SSTHub.IntegrationTests.RepositoryTests.EventRepositoryTests.ShouldAddEventToEventsTable": 1,
+"tests/SSTHub.IntegrationTests/SSTHub.IntegrationTests.csproj::SSTHub.IntegrationTests.RepositoryTests.EventRepositoryTests.ShouldGetEventsOfSettedHub": 1,
+"tests/SSTHub.IntegrationTests/SSTHub.IntegrationTests.csproj::SSTHub.IntegrationTests.RepositoryTests.EventRepositoryTests.ShouldGetEventsOfSettedOrganization": 1,
+"tests/SSTHub.IntegrationTests/SSTHub.IntegrationTests.csproj::SSTHub.IntegrationTests.RepositoryTests.HubRepositoryTests.ShouldAddHubToHubsTable": 1,
+"tests/SSTHub.IntegrationTests/SSTHub.IntegrationTests.csproj::SSTHub.IntegrationTests.RepositoryTests.HubRepositoryTests.ShouldGetHubsOfSettedOrganization": 1,
+"tests/SSTHub.IntegrationTests/SSTHub.IntegrationTests.csproj::SSTHub.IntegrationTests.RepositoryTests.OrganizationRepositoryTests.ShouldAddOrganizationToOrganizationsTable": 1,
+"tests/SSTHub.IntegrationTests/SSTHub.IntegrationTests.csproj::SSTHub.IntegrationTests.RepositoryTests.ServiceRepositoryTests.ShouldAddServiceToServicesTable": 1,
+"tests/SSTHub.IntegrationTests/SSTHub.IntegrationTests.csproj::SSTHub.IntegrationTests.RepositoryTests.ServiceRepositoryTests.ShouldGetServicesOfSettedEmployee": 1,
+"tests/SSTHub.IntegrationTests/SSTHub.IntegrationTests.csproj::SSTHub.IntegrationTests.RepositoryTests.ServiceRepositoryTests.ShouldGetServicesOfSettedOrganization": 1,
+"tests/SSTHub.UnitTests/SSTHub.UnitTests.csproj::SSTHub.UnitTests.Application.ServiceTests.EmployeeServiceTests.ChangeActiveStatusAsync_ForInactiveService_ChangesStatusToActive": 1,
+"tests/SSTHub.UnitTests/SSTHub.UnitTests.csproj::SSTHub.UnitTests.Application.ServiceTests.HubServiceTests.ChangeActiveStatusAsync_ForInactiveService_ChangesStatusToActive": 1,
+"tests/SSTHub.UnitTests/SSTHub.UnitTests.csproj::SSTHub.UnitTests.Application.ServiceTests.ServiceServiceTests.ChangeActiveStatusAsync_ForInactiveService_ChangesStatusToActive": 1
+},
+"casesWithChangingNames": {}
+}

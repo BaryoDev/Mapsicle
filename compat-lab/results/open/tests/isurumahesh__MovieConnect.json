@@ -1,0 +1,13 @@
+{
+"passedInBoth": {
+"MovieConnect.UnitTests/MovieConnect.UnitTests.csproj::MovieConnect.UnitTests.Application.GetMoviesByNameQueryHandlerTests.Handle_ShouldFetchFromServices_WhenCacheMiss": 1,
+"MovieConnect.UnitTests/MovieConnect.UnitTests.csproj::MovieConnect.UnitTests.Application.GetMoviesByNameQueryHandlerTests.Handle_ShouldReturnFromCache_IfCacheExists": 1,
+"MovieConnect.UnitTests/MovieConnect.UnitTests.csproj::MovieConnect.UnitTests.Application.MovieDetailServiceSelectorTests.GetService_ReturnsCorrectService_WhenProviderIsDefined": 1,
+"MovieConnect.UnitTests/MovieConnect.UnitTests.csproj::MovieConnect.UnitTests.Application.MovieDetailServiceSelectorTests.GetService_ThrowsInvalidOperationException_WhenProviderNotFound": 1,
+"MovieConnect.UnitTests/MovieConnect.UnitTests.csproj::MovieConnect.UnitTests.Application.MovieDetailServiceSelectorTests.GetService_ThrowsInvalidOperationException_WhenSelectedProviderIsNullOrEmpty": 1,
+"MovieConnect.UnitTests/MovieConnect.UnitTests.csproj::MovieConnect.UnitTests.Application.MovieVideoServiceSelectorTests.GetService_ReturnsCorrectService_WhenProviderIsDefined": 1,
+"MovieConnect.UnitTests/MovieConnect.UnitTests.csproj::MovieConnect.UnitTests.Application.MovieVideoServiceSelectorTests.GetService_ThrowsInvalidOperationException_WhenProviderNotFound": 1,
+"MovieConnect.UnitTests/MovieConnect.UnitTests.csproj::MovieConnect.UnitTests.Application.MovieVideoServiceSelectorTests.GetService_ThrowsInvalidOperationException_WhenSelectedProviderIsNullOrEmpty": 1
+},
+"casesWithChangingNames": {}
+}

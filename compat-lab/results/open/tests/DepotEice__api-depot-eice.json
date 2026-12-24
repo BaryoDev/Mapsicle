@@ -1,0 +1,6 @@
+{
+"passedInBoth": {
+"API.DepotEice.Test/API.DepotEice.Test.csproj::API.DepotEice.Test.Repositories.AppointmentRepositoryTest.SetAppointmentAccepted": 1
+},
+"casesWithChangingNames": {}
+}

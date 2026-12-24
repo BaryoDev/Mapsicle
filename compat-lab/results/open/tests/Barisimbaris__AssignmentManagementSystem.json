@@ -1,0 +1,7 @@
+{
+"passedInBoth": {
+"test/AMS.IntegrationTests/AMS.IntegrationTests.csproj::AMS.IntegrationTests.UnitTest1.Test1": 1,
+"tests/AMS.UnitTests/AMS.UnitTests.csproj::AMS.UnitTests.UnitTest1.Test1": 1
+},
+"casesWithChangingNames": {}
+}
