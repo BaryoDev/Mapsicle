@@ -1,0 +1,11 @@
+{
+"passedInBoth": {
+"tests/Application.Tests/Application.Tests.csproj::Application.Tests.Features.Users.Commands.Create.CreateUserTests.CreateShouldSuccessfully": 1,
+"tests/Application.Tests/Application.Tests.csproj::Application.Tests.Features.Users.Commands.Create.CreateUserTests.UserEmailEmptyShouldReturnError": 1,
+"tests/Application.Tests/Application.Tests.csproj::Application.Tests.Features.Users.Commands.Create.CreateUserTests.UserEmailNotMatchEmailRuleShouldReturnError": 1,
+"tests/Application.Tests/Application.Tests.csproj::Application.Tests.Features.Users.Commands.Update.UpdateUserTests.UserEmailEmptyShouldReturnError": 1,
+"tests/Application.Tests/Application.Tests.csproj::Application.Tests.Features.Users.Commands.Update.UpdateUserTests.UserEmailNotMatchEmailRuleShouldReturnError": 1,
+"tests/Application.Tests/Application.Tests.csproj::Application.Tests.Features.Users.Queries.GetList.GetListUserTests.GetAllUsersShouldSuccessfuly": 1
+},
+"casesWithChangingNames": {}
+}

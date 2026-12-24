@@ -260,6 +260,18 @@ def baseline_one(shared, record, results):
     return result
 
 
+def why_unfinished(run):
+    if run["killed"]:
+        return "stopped by the " + run["killed"]
+    if run["summary"] not in ("Completed", "Failed", "no result file"):
+        return "the run did not complete"
+    if run["summary"] == "Failed" and not run["failed"]:
+        return "the run failed without a failing test"
+    if run["summary"] == "no result file" and run["exit"]:
+        return "no result file"
+    return ""
+
+
 def keep_finished(result, built, tests, runs):
     """Sets aside a test project that hung or crashed, as one waiting for a database does.
 
@@ -268,15 +280,7 @@ def keep_finished(result, built, tests, runs):
     kept = []
     for item in built:
         run = runs[item["project"]]
-        why = ""
-        if run["killed"]:
-            why = "stopped by the " + run["killed"]
-        elif run["summary"] not in ("Completed", "Failed", "no result file"):
-            why = "the run did not complete"
-        elif run["summary"] == "Failed" and not run["failed"]:
-            why = "the run failed without a failing test"
-        elif run["summary"] == "no result file" and run["exit"]:
-            why = "no result file"
+        why = why_unfinished(run)
         if why:
             result.setdefault("testProjectsNotFinished", []).append(
                 "%s: %s. %s" % (item["project"], why, run["line"]))
@@ -346,7 +350,7 @@ def move_one(shared, record, before, names, mover, control):
     started = time.monotonic()
     with Attempt(shared, record, "sabotage" if mover.version.endswith("-sabotage") else "move") as project:
         try:
-            move_steps(shared, record, before, names, mover, control, project, result)
+            move_steps(record, before, names, mover, control, project, result)
         except Unusable as failure:
             result["reason"], result["error"] = failure.reason, failure.error
         except Exception as error:
@@ -357,7 +361,8 @@ def move_one(shared, record, before, names, mover, control):
     return result
 
 
-def move_steps(shared, record, before, names, mover, control, project, result):
+def move_and_build(record, before, mover, project, result):
+    """Fetches the project, moves it and builds its tests. Returns the built test projects, or raises why not."""
     fetch(project, record)
     tests = [t["project"] for t in before["testProjects"]]
     project.prepare(tests, before["sdk"])
@@ -396,7 +401,12 @@ def move_steps(shared, record, before, names, mover, control, project, result):
     built, output, killed = project.build(ready, before["configuration"])
     if len(built) < len(tests):
         raise Unusable("build", *verdict.classify("build", output, killed))
-    after, runs = project.test(built, "after")
+    return built
+
+
+def move_steps(record, before, names, mover, control, project, result):
+    ready = move_and_build(record, before, mover, project, result)
+    after, runs = project.test(ready, "after")
     result["counts"] = {k: after.count(k) for k in (verdict.PASSED, verdict.FAILED, verdict.SKIPPED)}
     failed, gone = verdict.compare_after(Counter(names["passedInBoth"]), names["casesWithChangingNames"], after)
     result["testsNowFailing"], result["testsGone"] = len(failed), len(gone)
@@ -412,6 +422,64 @@ def move_steps(shared, record, before, names, mover, control, project, result):
     if not control and mover.version not in result["dropIn"]:
         raise Unusable("move", "move: the tests do not use the drop-in", ", ".join(result["dropIn"]) or "it is not a dependency")
     result["status"] = "passed"
+
+
+TESTS_NOW_FAIL = "test: tests that passed now fail"
+
+
+def to_recheck(moves, rechecks, runs):
+    """The newest moves that failed for nothing but failing tests, and were not yet repeated with that version."""
+    done = {(r["repo"], r["sha"], r["packageVersion"], r["commit"]) for r in rechecks.load() if r["runs"] == runs}
+    return [r for r in moves.latest().values() if r["reason"] == TESTS_NOW_FAIL and not r.get("testsGone")
+            and (r["repo"], r["sha"], r["packageVersion"], r["commit"]) not in done]
+
+
+def failed_in(project, built, names, runs, label):
+    """Runs the tests again and again. Returns in how many runs each test failed, and how many runs finished."""
+    failures, finished = Counter(), 0
+    for number in range(1, runs + 1):
+        tests, results = project.test(built, "%s%d" % (label, number))
+        if any(why_unfinished(run) for run in results.values()):
+            continue
+        finished += 1
+        failures.update(verdict.compare_after(Counter(names["passedInBoth"]), names["casesWithChangingNames"], tests)[0])
+    return failures, finished
+
+
+def recheck_one(shared, move, before, names, mover, runs):
+    """Runs the same tests of the project as it was, and of the project as moved. The move's own verdict stays."""
+    result = {"index": move["index"], "repo": move["repo"], "sha": move["sha"], "status": "not rechecked", "cause": "",
+              "reason": "", "error": "", "tests": [], "runs": runs, "finished": "", "packageVersion": move["packageVersion"],
+              "commit": move["commit"]}
+    started = time.monotonic()
+    wanted = [t["project"] for t in before["testProjects"]]
+    try:
+        with Attempt(shared, move, "recheck-before") as project:
+            fetch(project, move)
+            project.prepare(wanted, before["sdk"])
+            built, output, killed = project.build(project.restore(wanted), before["configuration"])
+            if len(built) < len(wanted):
+                raise Unusable("build", *verdict.classify("build", output, killed))
+            failed_before, result["runsFinishedBefore"] = failed_in(project, built, names, runs, "before")
+        with Attempt(shared, move, "recheck-after") as project:
+            built = move_and_build(move, before, mover, project, {})
+            failed_after, result["runsFinishedAfter"] = failed_in(project, built, names, runs, "after")
+        watched = set(move["firstTests"])
+        if move["testsNowFailing"] > len(watched):
+            # The move's record names only the first of them, so what fails in the repeats is added.
+            watched |= set(failed_after)
+        cause, result["tests"] = verdict.recheck(sorted(watched), failed_before, failed_after)
+        if cause == verdict.ONLY_AFTER_IT and result["runsFinishedBefore"] < runs:
+            raise Unusable("test", "recheck: only %d of %d runs without the move finished" % (result["runsFinishedBefore"], runs))
+        result["status"], result["cause"] = "rechecked", cause
+    except Unusable as failure:
+        result["reason"], result["error"] = failure.reason, failure.error
+    except Exception as error:
+        traceback.print_exc()
+        result["reason"], result["error"] = "harness: failed", "%s: %s" % (type(error).__name__, str(error)[:250])
+    result["seconds"] = {"total": round(time.monotonic() - started, 1)}
+    result["finished"] = now()
+    return result
 
 
 def failure_line(project, name):
@@ -503,12 +571,14 @@ def baseline(arguments):
         shared.close()
 
 
-def already_moved(results, version, resample):
-    """With a new version, what failed is tried again, and so are the passes that were checked longest ago."""
+def already_moved(results, version, resample, wanted, sabotage=False):
+    """With a new version, what failed is tried again, and so are the wanted passes that were checked longest ago."""
     latest = results.latest()
-    old_passes = sorted((k for k, r in latest.items() if r["status"] == "passed" and r["packageVersion"] != version),
+    old_passes = sorted((k for k, r in latest.items() if k in wanted and r["status"] == "passed" and r["packageVersion"] != version),
                         key=lambda k: latest[k]["finished"])
-    again = {k for k, r in latest.items() if r["status"] != "passed" and r["packageVersion"] != version}
+    # Tests that notice a sabotaged drop-in are that run's answer, not a failure to try again.
+    again = {k for k, r in latest.items() if r["status"] != "passed" and r["packageVersion"] != version
+             and not (sabotage and "testsNowFailing" in r)}
     return set(latest) - again - set(old_passes[:resample])
 
 
@@ -518,10 +588,11 @@ def move(arguments):
     results = Results(arguments.results, kind if not arguments.label else "%s-%s" % (kind, arguments.label))
     forget_failures(results, arguments.retry)
     before = {(r["repo"], r["sha"]): r for r in Results(arguments.results, "baseline").load()}
-    done = already_moved(results, mover.version, arguments.resample)
     wanted = (GREEN,) if arguments.green_only else (GREEN, PARTLY)
-    records = [r for r in slice_of(load_list(arguments.list), arguments) if (r["repo"], r["sha"]) not in done
-               and before.get((r["repo"], r["sha"]), {}).get("status") in wanted]
+    records = [r for r in slice_of(load_list(arguments.list), arguments)
+               if before.get((r["repo"], r["sha"]), {}).get("status") in wanted]
+    done = already_moved(results, mover.version, arguments.resample, {(r["repo"], r["sha"]) for r in records}, arguments.sabotage)
+    records = [r for r in records if (r["repo"], r["sha"]) not in done]
     if arguments.limit:
         records = records[:arguments.limit]
     shared = Shared(arguments.feed)
@@ -537,6 +608,46 @@ def move(arguments):
     def finished(result):
         results.add(result)
         say(result)
+
+    try:
+        drive(shared, records, arguments.workers, one, finished)
+    finally:
+        shared.close()
+
+
+def recheck(arguments):
+    """Says why moves failed. It changes no status and no total."""
+    mover = Mover(arguments)
+    moves, results = Results(arguments.results, "move"), Results(arguments.results, "recheck")
+    before = Results(arguments.results, "baseline").latest()
+    listed = {(r["repo"], r["sha"]) for r in slice_of(load_list(arguments.list), arguments)}
+    records = []
+    for record in to_recheck(moves, results, arguments.runs):
+        if (record["repo"], record["sha"]) not in listed:
+            continue
+        if (record["packageVersion"], record["commit"]) != (mover.version, mover.commit):
+            print("#%d %s failed with %s (%s), move it with this version first" % (
+                record["index"], record["repo"], record["packageVersion"], record["commit"]))
+            continue
+        records.append(record)
+    if arguments.limit:
+        records = records[:arguments.limit]
+    shared = Shared(arguments.feed)
+
+    def one(record):
+        with open(moves.names_file(record)) as names:
+            result = recheck_one(shared, record, before[record["repo"], record["sha"]], json.load(names), mover, arguments.runs)
+        result["mover"] = mover.name
+        return result
+
+    def finished(result):
+        results.add(result)
+        print("%s #%d %s: %s [%ss]" % (result["finished"][11:19], result["index"], result["repo"],
+                                       result["cause"] or "%s (%s) %s" % (result["status"], result["reason"], result["error"][:140]),
+                                       result["seconds"]["total"]), flush=True)
+        for row in result["tests"]:
+            print("  failed in %d runs before and %d after, of %d each: %s" % (
+                row["failedBefore"], row["failedAfter"], result["runs"], row["test"]), flush=True)
 
     try:
         drive(shared, records, arguments.workers, one, finished)
@@ -577,21 +688,49 @@ def merge(arguments):
         raise SystemExit("%d projects had different answers on different machines, listed above" % conflicts)
 
 
-def headline(folder):
+def headline(folder, stop_at_green):
     """How many passed, and of those, how many have tests that would have noticed a broken map.
 
     A project whose tests never call a map passes whatever the drop-in does, so the two belong together.
+    The list ends for the headline at the last green project the rule counts. Everything after it is extra.
     """
+    before = sorted(Results(folder, "baseline").latest().values(), key=lambda r: r["index"])
+    greens = [r["index"] for r in before if r["status"] == GREEN]
+    stop = greens[stop_at_green - 1] if stop_at_green and len(greens) >= stop_at_green else None
+    counted = [r for r in before if stop is None or r["index"] <= stop]
+    last = counted[-1]["index"] if counted else -1
+    counts = {"stopsAtGreen": stop_at_green, "stopsAtPosition": stop, "positionsNotTriedBefore": last + 1 - len(counted)}
     moves, broken = Results(folder, "move").latest(), Results(folder, "sabotage").latest()
-    counts = {}
-    for status in (GREEN, PARTLY):
-        group = {k: r for k, r in moves.items() if r["before"] == status}
-        passed = [k for k, r in group.items() if r["status"] == "passed"]
-        ran = [broken[k] for k in passed if k in broken and "testsNowFailing" in broken[k]]
-        noticed = sum(bool(r["testsNowFailing"] or r["testsGone"]) for r in ran)
-        counts[status] = {"moved": len(group), "passed": len(passed), "passedAndNoticeWhenEveryMapThrows": noticed,
-                          "passedAndDoNotNotice": len(ran) - noticed, "passedAndNotCheckedYet": len(passed) - len(ran)}
+    for prefix, rows in (("", counted), ("extra ", before[len(counted):])):
+        for status in (GREEN, PARTLY):
+            group = [(r["repo"], r["sha"]) for r in rows if r["status"] == status]
+            moved = [k for k in group if k in moves]
+            passed = [k for k in moved if moves[k]["status"] == "passed"]
+            ran = [broken[k] for k in passed if k in broken and "testsNowFailing" in broken[k]]
+            noticed = sum(bool(r["testsNowFailing"] or r["testsGone"]) for r in ran)
+            counts[prefix + status] = {
+                "projects": len(group), "moved": len(moved), "passed": len(passed),
+                "passedAndNoticeWhenEveryMapThrows": noticed, "passedAndDoNotNotice": len(ran) - noticed,
+                "passedAndNotCheckedYet": len(passed) - len(ran)}
     return counts
+
+
+def failures(rows, rechecks):
+    """The failed moves. A recheck of that same move stands next to it, and it stays a failure."""
+    known = {(r["repo"], r["sha"], r["packageVersion"], r["commit"]): r for r in rechecks}
+    listed = []
+    for row in rows:
+        if row["status"] == "passed":
+            continue
+        entry = {k: row[k] for k in ("repo", "before", "reason", "error")}
+        again = known.get((row["repo"], row["sha"], row["packageVersion"], row["commit"]))
+        if again:
+            entry["recheck"] = again["cause"] or again["reason"]
+            entry["recheckedTests"] = ["%s failed in %d of %d runs before the move and %d of %d after" % (
+                t["test"], t["failedBefore"], again["runsFinishedBefore"], t["failedAfter"], again["runsFinishedAfter"])
+                for t in again["tests"]]
+        listed.append(entry)
+    return listed
 
 
 def summary(arguments):
@@ -603,7 +742,7 @@ def summary(arguments):
     if not arguments.totals_only:
         text["notUsableReasons"] = dict(Counter(r["reason"] for r in before if r["status"] == NOT_USABLE).most_common())
     text["testsPassingBefore"] = {s: sum(r.get("passedInBoth", 0) for r in before if r["status"] == s) for s in (GREEN, PARTLY)}
-    text["headline"] = headline(arguments.results)
+    text["headline"] = headline(arguments.results, arguments.stop_at_green)
     for name in sorted(os.listdir(arguments.results)):
         match = re.fullmatch(r"((move|control|sabotage)(-.*)?)\.jsonl", name)
         if not match:
@@ -623,7 +762,8 @@ def summary(arguments):
         section["passedWithAnOlderVersionAndFailNow"] = len(worse) if arguments.totals_only else worse
         if not arguments.totals_only:
             section["failureReasons"] = dict(Counter(r["reason"] for r in rows if r["status"] != "passed").most_common())
-            section["failures"] = [{k: r[k] for k in ("repo", "before", "reason", "error")} for r in rows if r["status"] != "passed"]
+            section["failures"] = failures(
+                rows, Results(arguments.results, "recheck").load() if match.group(1) == "move" else [])
         text[match.group(1)] = section
     if arguments.totals_only:
         print(json.dumps(text, indent=2))
@@ -645,14 +785,15 @@ def main():
         command.add_argument("--results", default=os.path.join(HERE, "results", "open"))
         return command
 
-    for name, action in (("baseline", baseline), ("move", move)):
+    for name, action in (("baseline", baseline), ("move", move), ("recheck", recheck)):
         command = add(name, action)
         command.add_argument("--list", default=os.path.join(HERE, "open", "candidates.json"))
         command.add_argument("--workers", type=int, default=2)
         command.add_argument("--limit", type=int, default=0, help="stop after this many projects")
         command.add_argument("--start", type=int, default=0, help="first position in the list, from 0")
         command.add_argument("--count", type=int, default=0, help="how many positions from there, 0 for the rest")
-        command.add_argument("--retry", help="forget projects that failed for a reason matching this, and try them again")
+        if name != "recheck":
+            command.add_argument("--retry", help="forget projects that failed for a reason matching this, and try them again")
         if name == "baseline":
             command.add_argument("--stop-at-green", type=int, default=0)
             continue
@@ -661,6 +802,10 @@ def main():
         command.add_argument("--package-version", default="0.0.0")
         command.add_argument("--mover", help="another command to run instead, with {path} {version} {report}")
         command.add_argument("--mover-dir", help="folder that command needs, mounted at /mover")
+        if name == "recheck":
+            command.add_argument("--runs", type=int, default=10, help="how often to run the tests of each version")
+            command.set_defaults(sabotage=False)
+            continue
         command.add_argument("--control", action="store_true", help="the mover changes nothing, so AutoMapper may stay")
         command.add_argument("--sabotage", action="store_true", help="use the <version>-sabotage packages, whose maps throw")
         command.add_argument("--resample", type=int, default=0,
@@ -668,11 +813,14 @@ def main():
         command.add_argument("--green-only", action="store_true")
         command.add_argument("--label", default="", help="keeps this run's results apart")
     add("merge", merge).add_argument("folders", nargs="+", help="result folders from other machines")
-    add("summary", summary).add_argument("--totals-only", action="store_true")
+    command = add("summary", summary)
+    command.add_argument("--totals-only", action="store_true")
+    command.add_argument("--stop-at-green", type=int, default=350,
+                         help="green projects the headline counts, in list order, 0 for all")
 
     arguments = parser.parse_args()
-    if arguments.action is move and not (arguments.tool or arguments.mover):
-        parser.error("move needs --tool or --mover")
+    if arguments.action in (move, recheck) and not (arguments.tool or arguments.mover):
+        parser.error("this needs --tool or --mover")
     arguments.action(arguments)
 
 

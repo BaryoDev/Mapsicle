@@ -90,5 +90,33 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual("build stopped by the time limit", verdict.classify("build", "x", "time limit")[0])
 
 
+class RecheckTests(unittest.TestCase):
+    """What ten more runs of both versions say about a project whose tests fail after the move."""
+
+    def cause(self, watched, before, after):
+        return verdict.recheck(watched, Counter(before), Counter(after))
+
+    def test_a_test_the_original_failed_even_once_also_fails_without_the_move(self):
+        cause, rows = self.cause(["a"], {"a": 1}, {"a": 6})
+        self.assertEqual("also fails without the move", cause)
+        self.assertEqual([{"test": "a", "failedBefore": 1, "failedAfter": 6, "cause": "also fails without the move"}], rows)
+
+    def test_a_test_the_original_never_failed_only_fails_after_the_move(self):
+        cause, rows = self.cause(["a"], {}, {"a": 10})
+        self.assertEqual("only fails after the move", cause)
+        self.assertEqual([{"test": "a", "failedBefore": 0, "failedAfter": 10, "cause": "only fails after the move"}], rows)
+
+    def test_one_test_that_only_fails_after_the_move_decides_for_the_project(self):
+        cause, rows = self.cause(["a", "b"], {"a": 4}, {"a": 5, "b": 10})
+        self.assertEqual("only fails after the move", cause)
+        self.assertEqual(["also fails without the move", "only fails after the move"], [r["cause"] for r in rows])
+
+    def test_an_original_that_fails_some_other_test_excuses_nothing(self):
+        self.assertEqual("only fails after the move", self.cause(["a"], {"b": 10}, {"a": 1})[0])
+
+    def test_nothing_to_look_at_is_not_an_excuse(self):
+        self.assertEqual("only fails after the move", self.cause([], {}, {})[0])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -100,6 +100,15 @@ class PipelineTests(unittest.TestCase):
                 result = self.bad(how)
                 self.assertEqual(("failed", reason), (result["status"], result["reason"]), result)
 
+    def test_a_recheck_does_not_excuse_a_move_that_broke_the_mapping(self):
+        move = self.bad("break the mapping")
+        mover = run.Mover(argparse.Namespace(package_version="1.0.0", sabotage=False, feed=None, mover="x", mover_dir=HERE))
+        mover.command = ["/usr/bin/python3.12", "-I", "/mover/fixture_mover.py", "break the mapping"]
+        result = run.recheck_one(self.shared, {**move, "packageVersion": "1.0.0", "commit": ""}, self.before, self.names, mover, 2)
+        self.assertEqual(("rechecked", "only fails after the move"), (result["status"], result["cause"]), result)
+        self.assertEqual((2, 2), (result["runsFinishedBefore"], result["runsFinishedAfter"]))
+        self.assertEqual({(0, 2)}, {(t["failedBefore"], t["failedAfter"]) for t in result["tests"]})
+
     TEST = "App.Tests/MappingTests.cs"
     FACT = "    [Fact]\n    public void Extra() "
 

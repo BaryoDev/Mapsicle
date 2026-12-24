@@ -2,9 +2,9 @@
   "candidatesTried": 1450,
   "triedFromTheTopWithoutAGap": 1450,
   "baseline": {
-    "not usable": 577,
+    "not usable": 575,
     "green": 534,
-    "partly green": 339
+    "partly green": 341
   },
   "notUsableReasons": {
     "test: AutoMapper is not in any test project that ran": 229,
@@ -22,7 +22,6 @@
     "build: a build command failed": 3,
     "restore: needs a newer sdk": 2,
     "restore: other": 2,
-    "fetch: could not be cloned": 2,
     "build: package needs a private or missing feed": 1,
     "restore: missing project file": 1,
     "build: restores more packages while building": 1,
@@ -30,22 +29,43 @@
   },
   "testsPassingBefore": {
     "green": 29980,
-    "partly green": 44798
+    "partly green": 44817
   },
   "headline": {
+    "stopsAtGreen": 350,
+    "stopsAtPosition": 939,
+    "positionsNotTriedBefore": 0,
     "green": {
-      "moved": 302,
-      "passed": 294,
+      "projects": 350,
+      "moved": 251,
+      "passed": 245,
       "passedAndNoticeWhenEveryMapThrows": 47,
       "passedAndDoNotNotice": 47,
-      "passedAndNotCheckedYet": 200
+      "passedAndNotCheckedYet": 151
     },
     "partly green": {
-      "moved": 188,
-      "passed": 160,
-      "passedAndNoticeWhenEveryMapThrows": 17,
+      "projects": 220,
+      "moved": 159,
+      "passed": 137,
+      "passedAndNoticeWhenEveryMapThrows": 19,
       "passedAndDoNotNotice": 32,
-      "passedAndNotCheckedYet": 111
+      "passedAndNotCheckedYet": 86
+    },
+    "extra green": {
+      "projects": 184,
+      "moved": 51,
+      "passed": 49,
+      "passedAndNoticeWhenEveryMapThrows": 0,
+      "passedAndDoNotNotice": 0,
+      "passedAndNotCheckedYet": 49
+    },
+    "extra partly green": {
+      "projects": 121,
+      "moved": 31,
+      "passed": 24,
+      "passedAndNoticeWhenEveryMapThrows": 0,
+      "passedAndDoNotNotice": 0,
+      "passedAndNotCheckedYet": 24
     }
   },
   "move": {
@@ -56,9 +76,9 @@
       "notTriedYet": 232
     },
     "partly green": {
-      "moved": 188,
-      "passed": 160,
-      "failed": 28,
+      "moved": 190,
+      "passed": 161,
+      "failed": 29,
       "notTriedYet": 151
     },
     "mover": [
@@ -74,7 +94,7 @@
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "move: refused part of it": 30,
+      "move: refused part of it": 31,
       "move: AutoMapper is still a dependency": 2,
       "test: tests that passed now fail": 2,
       "build: code does not compile": 2
@@ -192,7 +212,11 @@
         "repo": "mts-the-encoder/Health-Med_Hackathon_FIAP",
         "before": "green",
         "reason": "test: tests that passed now fail",
-        "error": "src/tests/Validators.Tests/Validators.Tests.csproj::Validators.Tests.Apontamento.CreateApontamentoValidatorTest.Success"
+        "error": "src/tests/Validators.Tests/Validators.Tests.csproj::Validators.Tests.Apontamento.CreateApontamentoValidatorTest.Success",
+        "recheck": "also fails without the move",
+        "recheckedTests": [
+          "src/tests/Validators.Tests/Validators.Tests.csproj::Validators.Tests.Apontamento.CreateApontamentoValidatorTest.Success failed in 6 of 10 runs before the move and 5 of 10 after"
+        ]
       },
       {
         "repo": "natuurlijkmondkapje/Secon",
@@ -295,6 +319,12 @@
         "before": "green",
         "reason": "move: refused part of it",
         "error": "Articlib/Core/Source/Articlib.Core.Api/Articlib.Core.Api.csproj: AutoMapperBuilder depends on it (AutoMapperBuilder -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapperBuilder first."
+      },
+      {
+        "repo": "MaxV-Share/Store-Management-DotNet-Angular",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "App/App.csproj: AutoMapper.Collection depends on it (AutoMapper.Collection -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Collection first."
       }
     ]
   },
@@ -310,19 +340,19 @@
       "moved": 60,
       "passed": 32,
       "failed": 28,
-      "notTriedYet": 279,
-      "testsNoticed": 17
+      "notTriedYet": 281,
+      "testsNoticed": 19
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1-sabotage",
       "Mapsicle.Migrate.2.7.0-lab.2.nupkg sha256:52d5cb82a56f, package 2.7.0-lab.2-sabotage",
-      "Mapsicle.Migrate.3.0.0-lab.10.nupkg sha256:7434cabe1c6f, package 3.0.0-lab.10-sabotage"
+      "Mapsicle.Migrate.3.0.0-lab.10.nupkg sha256:7434cabe1c6f, package 3.0.0-lab.10-sabotage",
+      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0f14f3062ced, package 3.0.0-lab.12-sabotage"
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "test: tests that passed now fail": 64,
-      "move: refused part of it": 9,
-      "build: code does not compile": 2
+      "test: tests that passed now fail": 66,
+      "move: refused part of it": 9
     },
     "failures": [
       {
@@ -334,8 +364,8 @@
       {
         "repo": "vimalshan/erpService",
         "before": "partly green",
-        "reason": "build: code does not compile",
-        "error": "src/Services/adminServices/stationeryServices/src/Stationery.Application/Common/Behaviors/LoggingBehavior.cs(2,28): error CS0234: The type or namespace name 'Logging' does not exist in the namespace 'Microsoft.Extensions' (are you missing an assembly reference?)"
+        "reason": "test: tests that passed now fail",
+        "error": "src/Services/adminServices/vendorServices/tests/VendorService.IntegrationTests/VendorService.IntegrationTests.csproj::VendorService.IntegrationTests.VendorsApiIntegrationTests.GetAllVendors_ReturnsOk"
       },
       {
         "repo": "sryldrm2/focus-app-frontend",
@@ -376,8 +406,8 @@
       {
         "repo": "URIS-2025/uris-2025-26-project-assignment-treningcentar_tim_3",
         "before": "partly green",
-        "reason": "build: code does not compile",
-        "error": "LoggerService/LoggerService.Tests/Integration/LoggerIntegrationTests.cs(139,36): error CS1729: 'MapperConfiguration' does not contain a constructor that takes 2 arguments"
+        "reason": "test: tests that passed now fail",
+        "error": "LoggerService/LoggerService.Tests/LoggerService.Tests.csproj::LoggerService.Tests.Integration.LoggerIntegrationTests.CreateLog_ThenDelete_ThenGetById_ReturnsNotFound"
       },
       {
         "repo": "iath-dev/RealEstateProject",

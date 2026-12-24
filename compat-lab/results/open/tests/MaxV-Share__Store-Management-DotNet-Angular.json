@@ -1,0 +1,18 @@
+{
+"passedInBoth": {
+"App.Services.XUnitTest/App.Services.XUnitTest.csproj::App.Services.XUnitTest.AuthenticationServicesTest.AuthenticationServices_LoginAsync_UserNameNull_ThrowException": 1,
+"App.Services.XUnitTest/App.Services.XUnitTest.csproj::App.Services.XUnitTest.AuthenticationServicesTest.AuthenticationServices_LoginAsync_UserNotNull_Status404NotFound": 1,
+"App.Services.XUnitTest/App.Services.XUnitTest.csproj::App.Services.XUnitTest.AuthenticationServicesTest.AuthenticationServices_LoginAsync_UserNull_Status404NotFound": 1,
+"App.Services.XUnitTest/App.Services.XUnitTest.csproj::App.Services.XUnitTest.AuthenticationServicesTest.AuthenticationServices_LoginAsync_UserRolesNull_ThrowException": 1,
+"App.Services.XUnitTest/App.Services.XUnitTest.csproj::App.Services.XUnitTest.BillDetailServiceTest.AuthenticationService_GetByBillIdAsync_IdExist_Success": 1,
+"App.Services.XUnitTest/App.Services.XUnitTest.csproj::App.Services.XUnitTest.BillDetailServiceTest.AuthenticationService_GetByBillIdAsync_IdNotExist_Empty(id: 1)": 1,
+"App.Services.XUnitTest/App.Services.XUnitTest.csproj::App.Services.XUnitTest.BillDetailServiceTest.AuthenticationService_GetByBillIdAsync_IdNotZeroOrNull_SuccessAny(id: 1)": 1,
+"App.Services.XUnitTest/App.Services.XUnitTest.csproj::App.Services.XUnitTest.BillDetailServiceTest.AuthenticationService_GetByBillIdAsync_IdNotZeroOrNull_SuccessAny(id: 2)": 1,
+"App.Services.XUnitTest/App.Services.XUnitTest.csproj::App.Services.XUnitTest.BillDetailServiceTest.AuthenticationService_GetByBillIdAsync_IdNotZeroOrNull_ThrowException(id: 1)": 1,
+"App.Services.XUnitTest/App.Services.XUnitTest.csproj::App.Services.XUnitTest.BillDetailServiceTest.AuthenticationService_GetByBillIdAsync_IdNotZeroOrNull_ThrowException(id: 123)": 1,
+"App.Services.XUnitTest/App.Services.XUnitTest.csproj::App.Services.XUnitTest.BillDetailServiceTest.AuthenticationService_GetByBillIdAsync_IdNotZeroOrNull_ThrowException(id: 4)": 1,
+"App.Services.XUnitTest/App.Services.XUnitTest.csproj::App.Services.XUnitTest.BillDetailServiceTest.AuthenticationService_GetByBillIdAsync_IdZeroOrNull_Empty(id: 0)": 1,
+"App.Services.XUnitTest/App.Services.XUnitTest.csproj::App.Services.XUnitTest.BillDetailServiceTest.AuthenticationService_GetByBillIdAsync_IdZeroOrNull_Empty(id: null)": 1
+},
+"casesWithChangingNames": {}
+}

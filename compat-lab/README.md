@@ -44,6 +44,18 @@ Several machines can share the list. Each takes `--start <position> --count <n>`
 With a new version of the drop-in or the command, `move` tries again what failed, and `--resample <n>` also
 repeats the passes that were checked longest ago. `move.jsonl` keeps the answer for every version tried, with
 the commits it was built from. The summary counts the newest one and names any project that used to pass.
+`--resample` picks from the slice given by `--start` and `--count`.
+
+The headline in the summary counts the first 350 green projects in list order, as DRAW-RULE.md says, and the
+partly green ones up to the same position. What was tested past it is under `extra green` and `extra partly
+green`. `--stop-at-green` changes the number.
+
+`run.py recheck --tool <package> --feed <folder> --package-version <v>` looks for the cause when a move failed
+only because tests that passed now fail. It runs the tests of the original 10 more times, and those of the
+moved project 10 more times, and writes `recheck.jsonl` with how often each test failed in both. A test the
+original also failed at least once is marked "also fails without the move", any other "only fails after the
+move". The project gets the first cause only when all its failing tests do. The summary shows it next to the
+failure. The move stays a failure in every total.
 
 Raw logs, clones and packages are kept in `/var/tmp/compat-lab` (`COMPAT_LAB_SCRATCH` changes that). The
 sandbox account must be able to walk to it, so it cannot be under a private folder such as `/root`. The same

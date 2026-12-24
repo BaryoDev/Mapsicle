@@ -98,6 +98,22 @@ def compare_after(stable, varying, after):
     return sorted(failed), sorted(gone)
 
 
+WITHOUT_IT_TOO = "also fails without the move"
+ONLY_AFTER_IT = "only fails after the move"
+
+
+def recheck(watched, failed_before, failed_after):
+    """Returns (cause for the project, one row per watched test) from how many repeated runs each test failed in.
+
+    One failure without the move is enough to say so for that test. The project only gets that cause when it
+    holds for every watched test.
+    """
+    rows = [{"test": test, "failedBefore": failed_before[test], "failedAfter": failed_after[test],
+             "cause": WITHOUT_IT_TOO if failed_before[test] else ONLY_AFTER_IT} for test in watched]
+    explained = rows and all(row["cause"] == WITHOUT_IT_TOO for row in rows)
+    return WITHOUT_IT_TOO if explained else ONLY_AFTER_IT, rows
+
+
 ERROR = re.compile(r"error\s*(?:[A-Za-z]+[0-9]+)?\s*:.*", re.I)
 
 # First match wins, so the specific causes come before the general ones.
