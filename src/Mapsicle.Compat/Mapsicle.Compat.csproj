@@ -1,0 +1,61 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net8.0;net10.0</TargetFrameworks>
+    <AssemblyName>Mapsicle.Compat</AssemblyName>
+    <PackageId>Mapsicle.Compat</PackageId>
+    <Title>Mapsicle.Compat</Title>
+    <Description>Runs code written against the AutoMapper 9 to 14 API on Mapsicle, without changing that code. MIT licensed. A source graph nested too deeply raises an exception you can catch instead of ending the process. This is an independent project: it is not affiliated with, endorsed by or supported by AutoMapper or its owners, and it does not contain or depend on their package. Parts are adapted from AutoMapper 14.0.0 under the MIT licence: see THIRD-PARTY-NOTICES.md in this package.</Description>
+    <PackageTags>mapper;mapping;object-mapper;migration;automapper-alternative</PackageTags>
+    <RootNamespace>AutoMapper</RootNamespace>
+    <!-- Oblivious on purpose. The API this package stands in for has no nullable annotations, so
+         annotating it here would raise new warnings in code that compiles cleanly today, and fail
+         the build of anyone who treats warnings as errors. -->
+    <Nullable>disable</Nullable>
+    <!-- The members a caller reaches for are documented. The plumbing types that are public only
+         because the replaced API made them public are not. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Mapsicle\Mapsicle.csproj" />
+  </ItemGroup>
+
+  <!-- The early Microsoft.Extensions assemblies are not marked CLS compliant. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <NoWarn>$(NoWarn);CS3001;CS3002</NoWarn>
+  </PropertyGroup>
+
+  <!-- The lowest versions that work, so that a project pinning its own Microsoft.Extensions version
+       centrally does not fail to restore on a downgrade. NuGet takes the higher of the two. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="Microsoft.CSharp" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" VersionOverride="2.1.0" />
+    <PackageReference Include="Microsoft.Extensions.Options" VersionOverride="2.1.0" />
+    <PackageReference Include="System.Reflection.Emit" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' != 'netstandard2.0'">
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" VersionOverride="6.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Options" VersionOverride="6.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
+    <InternalsVisibleTo Include="Mapsicle.Compat.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="System" />
+    <Using Include="System.Collections.Generic" />
+    <Using Include="System.ComponentModel" />
+    <Using Include="System.Diagnostics" />
+    <Using Include="System.Linq" />
+    <Using Include="System.Linq.Expressions" />
+    <Using Include="System.Reflection" />
+    <Using Include="AutoMapper.Configuration" />
+    <Using Include="AutoMapper.Execution" />
+    <Using Include="AutoMapper.Internal" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,4 @@
+{
+  "control": { "UnitTests": 1183, "DI.Tests": 45, "IntegrationTests": 128 },
+  "dropIn": { "UnitTests": 1183, "DI.Tests": 45, "IntegrationTests": 128 }
+}

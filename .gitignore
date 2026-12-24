@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 .claude/settings.local.json
+
+# Local runs of compat-lab/advisories.py against libraries other than AutoMapper 14 and the drop-in
+compat-lab/results/private/

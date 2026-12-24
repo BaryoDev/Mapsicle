@@ -1,0 +1,13 @@
+<Project>
+
+  <!-- Versions for this program only. AutoMapper 14.0.0 has published advisories, which the repository's
+       audit rejects, so it stays out of that list. A package is referenced only when -p:Mapper names it. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageVersion Include="AutoMapper" Version="14.0.0" />
+  </ItemGroup>
+
+</Project>

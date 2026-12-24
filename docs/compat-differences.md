@@ -1,0 +1,59 @@
+# How Mapsicle.Compat differs from AutoMapper
+
+`Mapsicle.Compat` runs code written against AutoMapper 9 to 14. It follows version 14.0.0. This page
+lists where it does not, and what changes for code that comes from an earlier version.
+
+It is an independent project, not affiliated with AutoMapper. What it adapted from AutoMapper 14.0.0
+is listed in `THIRD-PARTY-NOTICES.md`.
+
+## Different from 14 on purpose
+
+| What | AutoMapper 14.0.0 | Mapsicle.Compat |
+| :--- | :---------------- | :-------------- |
+| A graph too deep for the thread's stack | The process ends. Nothing can catch it. | `MappingTooDeepException`, an `AutoMapperMappingException`, before the stack runs out. No result is returned. A destination you passed in may be partly filled. |
+| A cycle only a resolver, converter or constructor function follows | The process ends. | The same exception. |
+| `RecursiveQueriesMaxDepth` too high for the stack in ProjectTo | The process ends. | The same exception. |
+| An error a long way down | Wrapped once for every level. | The innermost 32 levels are wrapped and the rest pass it on, because wrapping at every level can itself exhaust the stack. |
+| `[IgnoreMap]` | Does not exist. | Ignores the member, as versions 9 and 10 did. |
+| `[MapTo]` | Does not exist. | Names the destination member, as versions 9 and 10 did. |
+| `System.ComponentModel.TypeConverter` | Not used. | Used last, where 14 would report a missing map. Such a pair no longer fails validation. |
+| Members removed between 9 and 14 | Do not compile. | The common ones are there. See below. |
+| Assembly name | `AutoMapper` | `Mapsicle.Compat`. A package compiled against `AutoMapper.dll` cannot use it. |
+
+## Coming from 9 to 13
+
+Where an earlier version behaved differently, 14 wins. These are the changes AutoMapper made on the
+way, from its own upgrade guides:
+
+| Since | What changes |
+| :---- | :----------- |
+| 10 | A collection without a setter is filled. Ignore it to keep the old behaviour. |
+| 10 | An optional constructor parameter is filled when the source has a match. |
+| 10 | `UseDestinationValue` is inherited. |
+| 10 | `AllowNull` applies to `Map`, not only to ProjectTo. |
+| 10 | At `MaxDepth`, a collection is empty or null. It used to hold nulls. |
+| 10 | `ReverseMap` also reverses `MapFrom` given as text, and the naming conventions. |
+| 10 | Source validation counts only simple members in `MapFrom`. |
+| 11 | A read only collection already on the destination, such as `IEnumerable<T>`, is replaced through its setter. It used to be filled. |
+| 11 | An interface destination needs `AsProxy()`. |
+| 11 | Prefixes and postfixes set globally apply in every profile. |
+| 11 | An indexer counts as a property named `Item`. |
+| 12 | A later setting of the same kind replaces the earlier one: one converter for a map, one resolver for a member. |
+| 12 | Naming conventions split names in a simpler way. |
+| 13 | Source objects are compared by reference, not with `Equals`, when references are preserved. |
+
+Members of earlier versions that work without a source change: `ForAllMaps`, `ForAllPropertyMaps`,
+`Advanced` and `Mappers` without `Internal()`, `ForAllOtherMembers`, `AllowAdditiveTypeMapCreation`,
+`ResolutionContext.Options` with `CreateInstance<T>()`, `GetAllTypeMaps`, `FindTypeMapFor` and
+`ResolveTypeMap` on `IConfigurationProvider`, and `IMapper.ServiceCtor` (on .NET 8 and later).
+
+Not provided, so the code has to change:
+
+- Types 14 moved are only where 14 has them: `TypePair` in `AutoMapper.Internal`, `IObjectMapper` and
+  `ObjectMapper<,>` in `AutoMapper.Internal.Mappers`, `ValidationContext` in
+  `AutoMapper.Configuration`, `MapperConfigurationExpression` in `AutoMapper`.
+- `IObjectMapper.MapExpression` with six parameters. It has the five of 14.
+- `INamingConvention.SplittingExpression`, `AddMemberConfiguration` and the builder it returns.
+- `BeforeSeal`, `QueryableBinders`, `QueryableResultConverters` and the interfaces they take.
+- Public constructors of `ResolutionContext`, and classes that inherit `Mapper` or
+  `MapperConfiguration`.

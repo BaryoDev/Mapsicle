@@ -1,0 +1,14 @@
+<Project>
+
+  <!-- AutoMapper 14.0.0 has published advisories, so it stays out of the repository's own list. This
+       project is not in Mapsicle.sln. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageVersion Include="AutoMapper" Version="14.0.0" />
+  </ItemGroup>
+
+</Project>

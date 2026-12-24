@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <Compile Include="$(Suite)upstream/UnitTests/**/*.cs" LinkBase="upstream" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Shouldly" />
+    <Using Include="System.Collections" />
+    <Using Include="System.Collections.ObjectModel" />
+  </ItemGroup>
+
+</Project>

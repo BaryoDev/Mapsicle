@@ -36,6 +36,7 @@ namespace Mapsicle.ApiSurface.Tests
                 "Mapsicle.AspNetCore",
                 "Mapsicle.Audit",
                 "Mapsicle.Caching",
+                "Mapsicle.Compat",
                 "Mapsicle.Dapper",
                 "Mapsicle.DataAnnotations",
                 "Mapsicle.DependencyInjection",

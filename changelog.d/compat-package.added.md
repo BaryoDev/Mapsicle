@@ -1,0 +1,5 @@
+- `Mapsicle.Compat`, a package that runs code written against the AutoMapper 9 to 14 API on Mapsicle.
+  `using AutoMapper;` keeps compiling. AutoMapper 14.0.0's own 1,356 tests pass against it. A source
+  graph nested too deeply for the stack raises `MappingTooDeepException` instead of ending the
+  process. It is an independent project, not affiliated with AutoMapper, and parts of it are adapted
+  from AutoMapper 14.0.0 under the MIT licence. `docs/compat-differences.md` lists what differs.

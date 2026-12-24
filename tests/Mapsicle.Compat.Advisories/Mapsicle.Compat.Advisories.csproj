@@ -1,0 +1,52 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- Compat, or the id of a package listed in Directory.Packages.props. -->
+    <Mapper Condition="'$(Mapper)' == ''">Compat</Mapper>
+    <BaseIntermediateOutputPath>obj/$(Mapper)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin/$(Mapper)/</BaseOutputPath>
+  </PropertyGroup>
+
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- The drop-in runs on both runtimes in the normal test run. The comparison needs only one. -->
+    <TargetFrameworks Condition="'$(Mapper)' == 'Compat'">net8.0;net10.0</TargetFrameworks>
+    <TargetFramework Condition="'$(Mapper)' != 'Compat'">net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Mapsicle.Compat.Advisories</RootNamespace>
+    <!-- Tiering would change how much stack a level costs part way through a run. -->
+    <TieredCompilation>false</TieredCompilation>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Mapper)' != 'Compat'">
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <Library>AutoMapperApi</Library>
+    <ApiNamespace>AutoMapper</ApiNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs;Shapes.cs;Libraries/$(Library).cs" />
+    <None Include="Libraries/*.cs" Exclude="Libraries/$(Library).cs" />
+    <Using Include="$(ApiNamespace)" Condition="'$(Library)' == 'AutoMapperApi'" />
+    <Using Include="$(ApiNamespace).QueryableExtensions" Condition="'$(Library)' == 'AutoMapperApi'" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Mapper)' != 'Compat'">
+    <PackageReference Include="$(Mapper)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Mapper)' == 'Compat'">
+    <ProjectReference Include="../../src/Mapsicle.Compat/Mapsicle.Compat.csproj" />
+  </ItemGroup>
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+
+</Project>

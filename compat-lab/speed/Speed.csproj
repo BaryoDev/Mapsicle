@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <!-- Every method starts optimised, so no round measures the first tier. -->
+    <TieredPGO>false</TieredPGO>
+    <TieredCompilation>false</TieredCompilation>
+  </PropertyGroup>
+
+  <!-- The two declare the same namespaces, so each is reached through a name of its own. -->
+  <ItemGroup>
+    <PackageReference Include="AutoMapper" Aliases="genuine" />
+    <ProjectReference Include="../../src/Mapsicle.Compat/Mapsicle.Compat.csproj" Aliases="dropin" />
+    <ProjectReference Include="../../src/Mapsicle/Mapsicle.csproj" />
+    <Compile Include="../../tests/Mapsicle.Benchmarks/GeneratedAggregate.cs" Link="GeneratedAggregate.cs" />
+  </ItemGroup>
+
+</Project>

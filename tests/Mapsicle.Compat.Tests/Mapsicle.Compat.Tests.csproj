@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- Set to netstandard2.0 to run these tests against the build a project on .NET 6 or .NET
+         Framework gets. -->
+    <CompatAsset></CompatAsset>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="coverlet.collector">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(CompatAsset)' == ''">
+    <ProjectReference Include="..\..\src\Mapsicle.Compat\Mapsicle.Compat.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CompatAsset)' != ''">
+    <ProjectReference Include="..\..\src\Mapsicle.Compat\Mapsicle.Compat.csproj" SetTargetFramework="TargetFramework=$(CompatAsset)" />
+  </ItemGroup>
+
+</Project>

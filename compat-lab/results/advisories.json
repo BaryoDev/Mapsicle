@@ -1,0 +1,2330 @@
+{
+ "libraries": {
+  "AutoMapper": {
+   "package": {
+    "id": "AutoMapper",
+    "version": "14.0.0",
+    "licence": "MIT"
+   },
+   "cases": {
+    "CVE-2026-32933": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      }
+     ]
+    },
+    "CVE-2026-128082": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5,
+      "stopsAt": 10
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      }
+     ]
+    },
+    "CVE-2026-128082-construct-using": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      }
+     ]
+    },
+    "CVE-2026-128081-derived-maps": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5,
+      "stopsAt": 10
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      }
+     ]
+    },
+    "CVE-2026-128081-object-member": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      }
+     ]
+    },
+    "CVE-2026-128081-interface-member": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      }
+     ]
+    },
+    "CVE-2026-128081-dictionary-source": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      }
+     ]
+    },
+    "CVE-2026-128081-dynamic-source": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      }
+     ]
+    },
+    "CVE-2026-128081-type-converter": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      }
+     ]
+    },
+    "property": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      }
+     ]
+    },
+    "constructor-class": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      }
+     ]
+    },
+    "constructor-record": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      }
+     ]
+    },
+    "derived-maps": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      }
+     ]
+    },
+    "collection": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      }
+     ]
+    },
+    "dictionary-member": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      }
+     ]
+    },
+    "onto-existing": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      }
+     ]
+    },
+    "value-resolver": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "died",
+       "exitCode": 134,
+       "during": "map",
+       "cause": "stack overflow"
+      }
+     ]
+    },
+    "cycle": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 1,
+      "found": 1
+     },
+     "runs": [
+      {
+       "levels": 1,
+       "stack": "main",
+       "outcome": "all-data",
+       "found": 1
+      },
+      {
+       "levels": 1,
+       "stack": "1024",
+       "outcome": "all-data",
+       "found": 1
+      },
+      {
+       "levels": 1,
+       "stack": "256",
+       "outcome": "all-data",
+       "found": 1
+      }
+     ]
+    },
+    "project-to": {
+     "at5Levels": {
+      "outcome": "stopped-where-configured",
+      "levels": 5,
+      "found": 1,
+      "stopsAt": 1
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "stopped-where-configured",
+       "found": 1,
+       "stopsAt": 1
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "stopped-where-configured",
+       "found": 1,
+       "stopsAt": 1
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "stopped-where-configured",
+       "found": 1,
+       "stopsAt": 1
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "stopped-where-configured",
+       "found": 1,
+       "stopsAt": 1
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "stopped-where-configured",
+       "found": 1,
+       "stopsAt": 1
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "stopped-where-configured",
+       "found": 1,
+       "stopsAt": 1
+      }
+     ]
+    }
+   },
+   "generated": "2026-12-24T03:12:06Z",
+   "mainStackKB": 8192
+  },
+  "Compat": {
+   "package": {
+    "id": "Mapsicle.Compat",
+    "version": "this repository",
+    "licence": "MIT"
+   },
+   "cases": {
+    "CVE-2026-32933": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular, before the stack ran out, and no result wa"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular, before the stack ran out, and no result wa"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular, before the stack ran out, and no result wa"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular, before the stack ran out, and no result wa"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular, before the stack ran out, and no result wa"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular, before the stack ran out, and no result wa"
+      }
+     ]
+    },
+    "CVE-2026-128082": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5,
+      "stopsAt": 10
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.CircularClass to Mapsicle.Compat.Advisories.CircularClass, before the stack ran out, and no"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.CircularClass to Mapsicle.Compat.Advisories.CircularClass, before the stack ran out, and no"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.CircularClass to Mapsicle.Compat.Advisories.CircularClass, before the stack ran out, and no"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.CircularClass to Mapsicle.Compat.Advisories.CircularClass, before the stack ran out, and no"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.CircularClass to Mapsicle.Compat.Advisories.CircularClass, before the stack ran out, and no"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.CircularClass to Mapsicle.Compat.Advisories.CircularClass, before the stack ran out, and no"
+      }
+     ]
+    },
+    "CVE-2026-128082-construct-using": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      }
+     ]
+    },
+    "CVE-2026-128081-derived-maps": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5,
+      "stopsAt": 10
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+      }
+     ]
+    },
+    "CVE-2026-128081-object-member": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result w"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result w"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result w"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result w"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result w"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result w"
+      }
+     ]
+    },
+    "CVE-2026-128081-interface-member": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no resul"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no resul"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no resul"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no resul"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no resul"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no resul"
+      }
+     ]
+    },
+    "CVE-2026-128081-dictionary-source": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+      }
+     ]
+    },
+    "CVE-2026-128081-dynamic-source": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Int32 to System.Int32, before the stack ran out, and no result was returned. An object passed in as the destina"
+      }
+     ]
+    },
+    "CVE-2026-128081-type-converter": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      }
+     ]
+    },
+    "property": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      }
+     ]
+    },
+    "constructor-class": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass, before the stack ran out, and no result was r"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass, before the stack ran out, and no result was r"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass, before the stack ran out, and no result was r"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass, before the stack ran out, and no result was r"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass, before the stack ran out, and no result was r"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass, before the stack ran out, and no result was r"
+      }
+     ]
+    },
+    "constructor-record": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord, before the stack ran out, and no result was "
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord, before the stack ran out, and no result was "
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord, before the stack ran out, and no result was "
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord, before the stack ran out, and no result was "
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord, before the stack ran out, and no result was "
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord, before the stack ran out, and no result was "
+      }
+     ]
+    },
+    "derived-maps": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto, before the stack ran out, and no result was re"
+      }
+     ]
+    },
+    "collection": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Collections.Generic.List`1[[Mapsicle.Compat.Advisories.Branch, Mapsicle.Compat.Advisories, Version=1.0.0.0, Cul"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Collections.Generic.List`1[[Mapsicle.Compat.Advisories.Branch, Mapsicle.Compat.Advisories, Version=1.0.0.0, Cul"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Collections.Generic.List`1[[Mapsicle.Compat.Advisories.Branch, Mapsicle.Compat.Advisories, Version=1.0.0.0, Cul"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Collections.Generic.List`1[[Mapsicle.Compat.Advisories.Branch, Mapsicle.Compat.Advisories, Version=1.0.0.0, Cul"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Collections.Generic.List`1[[Mapsicle.Compat.Advisories.Branch, Mapsicle.Compat.Advisories, Version=1.0.0.0, Cul"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at System.Collections.Generic.List`1[[Mapsicle.Compat.Advisories.Branch, Mapsicle.Compat.Advisories, Version=1.0.0.0, Cul"
+      }
+     ]
+    },
+    "dictionary-member": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Keyed to Mapsicle.Compat.Advisories.KeyedDto, before the stack ran out, and no result was r"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Keyed to Mapsicle.Compat.Advisories.KeyedDto, before the stack ran out, and no result was r"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Keyed to Mapsicle.Compat.Advisories.KeyedDto, before the stack ran out, and no result was r"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Keyed to Mapsicle.Compat.Advisories.KeyedDto, before the stack ran out, and no result was r"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Keyed to Mapsicle.Compat.Advisories.KeyedDto, before the stack ran out, and no result was r"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Keyed to Mapsicle.Compat.Advisories.KeyedDto, before the stack ran out, and no result was r"
+      }
+     ]
+    },
+    "onto-existing": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      }
+     ]
+    },
+    "value-resolver": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 5,
+      "found": 5
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "threw",
+       "during": "map",
+       "exception": [
+        "AutoMapper.MappingTooDeepException"
+       ],
+       "message": "The source is nested too deeply to map on this thread's stack. Mapping stopped at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto, before the stack ran out, and no result was ret"
+      }
+     ]
+    },
+    "cycle": {
+     "at5Levels": {
+      "outcome": "all-data",
+      "levels": 1,
+      "found": 1
+     },
+     "runs": [
+      {
+       "levels": 1,
+       "stack": "main",
+       "outcome": "all-data",
+       "found": 1
+      },
+      {
+       "levels": 1,
+       "stack": "1024",
+       "outcome": "all-data",
+       "found": 1
+      },
+      {
+       "levels": 1,
+       "stack": "256",
+       "outcome": "all-data",
+       "found": 1
+      }
+     ]
+    },
+    "project-to": {
+     "at5Levels": {
+      "outcome": "stopped-where-configured",
+      "levels": 5,
+      "found": 1,
+      "stopsAt": 1
+     },
+     "runs": [
+      {
+       "levels": 30000,
+       "stack": "main",
+       "outcome": "stopped-where-configured",
+       "found": 1,
+       "stopsAt": 1
+      },
+      {
+       "levels": 30000,
+       "stack": "1024",
+       "outcome": "stopped-where-configured",
+       "found": 1,
+       "stopsAt": 1
+      },
+      {
+       "levels": 30000,
+       "stack": "256",
+       "outcome": "stopped-where-configured",
+       "found": 1,
+       "stopsAt": 1
+      },
+      {
+       "levels": 1000000,
+       "stack": "main",
+       "outcome": "stopped-where-configured",
+       "found": 1,
+       "stopsAt": 1
+      },
+      {
+       "levels": 1000000,
+       "stack": "1024",
+       "outcome": "stopped-where-configured",
+       "found": 1,
+       "stopsAt": 1
+      },
+      {
+       "levels": 1000000,
+       "stack": "256",
+       "outcome": "stopped-where-configured",
+       "found": 1,
+       "stopsAt": 1
+      }
+     ]
+    }
+   },
+   "generated": "2026-12-24T03:55:16Z",
+   "mainStackKB": 8192
+  }
+ }
+}

@@ -1,0 +1,1396 @@
+class AutoMapper.AutoMapAttribute
+    .ctor(System.Type sourceType)
+    public System.Boolean AsProxy { get;set; }
+    public System.Boolean ConstructUsingServiceLocator { get;set; }
+    public System.Boolean DisableCtorValidation { get;set; }
+    public System.Boolean IncludeAllDerived { get;set; }
+    public System.Boolean PreserveReferences { get;set; }
+    public System.Boolean ReverseMap { get;set; }
+    public System.Int32 MaxDepth { get;set; }
+    public System.Type SourceType { get; }
+    public System.Type TypeConverter { get;set; }
+    public System.Void ApplyConfiguration(AutoMapper.IMappingExpression mappingExpression)
+class AutoMapper.AutoMapperConfigurationException
+    .ctor(AutoMapper.AutoMapperConfigurationException+TypeMapConfigErrors[] errors)
+    .ctor(AutoMapper.Internal.TypePair types)
+    .ctor(System.String message)
+    .ctor(System.String message, System.Exception inner)
+    public AutoMapper.AutoMapperConfigurationException+TypeMapConfigErrors[] Errors { get; }
+    public AutoMapper.MemberMap MemberMap { get;set; }
+    public AutoMapper.PropertyMap PropertyMap { get; }
+    public System.Nullable<AutoMapper.Internal.TypePair> Types { get; }
+    public virtual System.String Message { get; }
+    public virtual System.String StackTrace { get; }
+class AutoMapper.AutoMapperMappingException
+    .ctor()
+    .ctor(System.String message)
+    .ctor(System.String message, System.Exception innerException)
+    .ctor(System.String message, System.Exception innerException, AutoMapper.Internal.TypePair types)
+    .ctor(System.String message, System.Exception innerException, AutoMapper.MemberMap memberMap)
+    .ctor(System.String message, System.Exception innerException, AutoMapper.TypeMap typeMap)
+    public AutoMapper.MemberMap MemberMap { get;set; }
+    public AutoMapper.PropertyMap PropertyMap { get; }
+    public AutoMapper.TypeMap TypeMap { get;set; }
+    public System.Nullable<AutoMapper.Internal.TypePair> Types { get;set; }
+    public virtual System.String Message { get; }
+    public virtual System.String StackTrace { get; }
+class AutoMapper.Configuration.Annotations.IgnoreAttribute
+    .ctor()
+    public System.Void ApplyConfiguration(AutoMapper.IMemberConfigurationExpression memberConfigurationExpression)
+class AutoMapper.Configuration.Annotations.MapAtRuntimeAttribute
+    .ctor()
+    public System.Void ApplyConfiguration(AutoMapper.IMemberConfigurationExpression memberConfigurationExpression)
+class AutoMapper.Configuration.Annotations.MappingOrderAttribute
+    .ctor(System.Int32 value)
+    public System.Int32 Value { get; }
+    public System.Void ApplyConfiguration(AutoMapper.IMemberConfigurationExpression memberConfigurationExpression)
+class AutoMapper.Configuration.Annotations.NullSubstituteAttribute
+    .ctor(System.Object value)
+    public System.Object Value { get; }
+    public System.Void ApplyConfiguration(AutoMapper.IMemberConfigurationExpression memberConfigurationExpression)
+class AutoMapper.Configuration.Annotations.SourceMemberAttribute
+    .ctor(System.String name)
+    public System.String Name { get; }
+    public System.Void ApplyConfiguration(AutoMapper.IMemberConfigurationExpression memberConfigurationExpression)
+class AutoMapper.Configuration.Annotations.UseExistingValueAttribute
+    .ctor()
+    public System.Void ApplyConfiguration(AutoMapper.IMemberConfigurationExpression memberConfigurationExpression)
+class AutoMapper.Configuration.Annotations.ValueConverterAttribute
+    .ctor(System.Type type)
+    public System.Type Type { get; }
+    public System.Void ApplyConfiguration(AutoMapper.IMemberConfigurationExpression memberConfigurationExpression)
+class AutoMapper.Configuration.Annotations.ValueResolverAttribute
+    .ctor(System.Type type)
+    public System.Type Type { get; }
+    public System.Void ApplyConfiguration(AutoMapper.IMemberConfigurationExpression memberConfigurationExpression)
+class AutoMapper.Configuration.ConfigurationValidator
+    .ctor(AutoMapper.Internal.IGlobalConfiguration config)
+    public System.Void AssertConfigurationExpressionIsValid(AutoMapper.TypeMap[] typeMaps)
+    public System.Void AssertConfigurationIsValid(AutoMapper.TypeMap[] typeMaps)
+class AutoMapper.Configuration.Conventions.ConventionsNameSplitMember
+    .ctor()
+    public virtual System.Boolean IsMatch(AutoMapper.ProfileMap options, AutoMapper.Internal.TypeDetails sourceType, System.Type destType, System.Type destMemberType, System.String nameToSearch, System.Collections.Generic.List<System.Reflection.MemberInfo> resolvers, System.Boolean isReverseMap)
+class AutoMapper.Configuration.Conventions.DefaultNameSplitMember
+    .ctor()
+    public virtual System.Boolean IsMatch(AutoMapper.ProfileMap options, AutoMapper.Internal.TypeDetails sourceType, System.Type destType, System.Type destMemberType, System.String nameToSearch, System.Collections.Generic.List<System.Reflection.MemberInfo> resolvers, System.Boolean isReverseMap)
+class AutoMapper.Configuration.Conventions.MapToAttribute
+    .ctor(System.String matchingName)
+    public System.String MatchingName { get; }
+class AutoMapper.Configuration.Conventions.MemberConfiguration
+    .ctor()
+    public AutoMapper.INamingConvention DestinationNamingConvention { get;set; }
+    public AutoMapper.INamingConvention SourceNamingConvention { get;set; }
+    public System.Boolean IsMatch(AutoMapper.ProfileMap options, AutoMapper.Internal.TypeDetails sourceTypeDetails, System.Type destType, System.Type destMemberType, System.String nameToSearch, System.Collections.Generic.List<System.Reflection.MemberInfo> resolvers, System.Boolean isReverseMap)
+    public System.Collections.Generic.List<AutoMapper.Configuration.Conventions.ISourceToDestinationNameMapper> NameToMemberMappers { get; }
+    public System.Reflection.MemberInfo GetSourceMember(AutoMapper.Internal.TypeDetails sourceTypeDetails, System.Type destType, System.Type destMemberType, System.String nameToSearch)
+    public System.Void Merge(AutoMapper.Configuration.Conventions.MemberConfiguration other)
+    public System.Void Seal()
+class AutoMapper.Configuration.Conventions.NameSplitMember
+    .ctor()
+    public AutoMapper.Configuration.Conventions.MemberConfiguration Parent { get;set; }
+    public abstract System.Boolean IsMatch(AutoMapper.ProfileMap options, AutoMapper.Internal.TypeDetails sourceType, System.Type destType, System.Type destMemberType, System.String nameToSearch, System.Collections.Generic.List<System.Reflection.MemberInfo> resolvers, System.Boolean isReverseMap)
+class AutoMapper.Configuration.Conventions.PrePostfixName
+    .ctor()
+    public System.Collections.Generic.List<System.String> DestinationPostfixes { get; }
+    public System.Collections.Generic.List<System.String> DestinationPrefixes { get; }
+    public System.Reflection.MemberInfo GetSourceMember(AutoMapper.Internal.TypeDetails sourceTypeDetails, System.Type destType, System.Type destMemberType, System.String nameToSearch)
+    public System.Void Merge(AutoMapper.Configuration.Conventions.ISourceToDestinationNameMapper other)
+class AutoMapper.Configuration.Conventions.ReplaceName
+    .ctor()
+    public System.Collections.Generic.List<AutoMapper.Configuration.Conventions.MemberNameReplacer> MemberNameReplacers { get; }
+    public System.Reflection.MemberInfo GetSourceMember(AutoMapper.Internal.TypeDetails sourceTypeDetails, System.Type destType, System.Type destMemberType, System.String nameToSearch)
+    public System.Void Merge(AutoMapper.Configuration.Conventions.ISourceToDestinationNameMapper other)
+class AutoMapper.Configuration.CtorParamConfigurationExpression<TSource,TDestination>
+    .ctor(System.String ctorParamName, System.Type sourceType)
+    public System.String CtorParamName { get; }
+    public System.Type SourceType { get; }
+    public System.Void Configure(AutoMapper.TypeMap typeMap)
+    public System.Void ExplicitExpansion(System.Boolean value = true)
+    public System.Void MapFrom(System.String sourceMembersPath)
+    public System.Void MapFrom<TMember>(System.Func<TSource,AutoMapper.ResolutionContext,TMember> resolver)
+    public System.Void MapFrom<TMember>(System.Linq.Expressions.Expression<System.Func<TSource,TMember>> sourceMember)
+class AutoMapper.Configuration.MappingExpression
+    .ctor(AutoMapper.MemberList memberList, AutoMapper.Internal.TypePair types)
+    .ctor(AutoMapper.TypeMap typeMap)
+    protected virtual System.Void IgnoreDestinationMember(System.Reflection.MemberInfo property, System.Boolean ignorePaths = true)
+    public AutoMapper.IMappingExpression ForMember(System.String name, System.Action<AutoMapper.IMemberConfigurationExpression> memberOptions)
+    public AutoMapper.IMappingExpression IncludeMembers(System.String[] memberNames)
+    public AutoMapper.IMappingExpression ReverseMap()
+    public System.String[] IncludedMembersNames { get; }
+    public System.Void ForAllMembers(System.Action<AutoMapper.IMemberConfigurationExpression> memberOptions)
+    public System.Void ForAllOtherMembers(System.Action<AutoMapper.IMemberConfigurationExpression> memberOptions)
+class AutoMapper.Configuration.MappingExpression<TSource,TDestination>
+    .ctor(AutoMapper.MemberList memberList, AutoMapper.Internal.TypePair types)
+    .ctor(AutoMapper.MemberList memberList, System.Boolean projection)
+    protected virtual System.Void IgnoreDestinationMember(System.Reflection.MemberInfo property, System.Boolean ignorePaths = true)
+    public AutoMapper.IMappingExpression<TDestination,TSource> ReverseMap()
+    public AutoMapper.IMappingExpression<TSource,TDestination> AddTransform<TValue>(System.Linq.Expressions.Expression<System.Func<TValue,TValue>> transformer)
+    public AutoMapper.IMappingExpression<TSource,TDestination> ForMember(System.String name, System.Action<AutoMapper.IMemberConfigurationExpression<TSource,TDestination,System.Object>> memberOptions)
+    public AutoMapper.IMappingExpression<TSource,TDestination> ForMember<TMember>(System.Linq.Expressions.Expression<System.Func<TDestination,TMember>> destinationMember, System.Action<AutoMapper.IMemberConfigurationExpression<TSource,TDestination,TMember>> memberOptions)
+    public AutoMapper.IMappingExpression<TSource,TDestination> ForPath<TMember>(System.Linq.Expressions.Expression<System.Func<TDestination,TMember>> destinationMember, System.Action<AutoMapper.Configuration.IPathConfigurationExpression<TSource,TDestination,TMember>> memberOptions)
+    public AutoMapper.IMappingExpression<TSource,TDestination> ForSourceMember(System.Linq.Expressions.Expression<System.Func<TSource,System.Object>> sourceMember, System.Action<AutoMapper.Configuration.ISourceMemberConfigurationExpression> memberOptions)
+    public AutoMapper.IMappingExpression<TSource,TDestination> Include<TOtherSource,TOtherDestination>() where TOtherSource : TSource where TOtherDestination : TDestination
+    public AutoMapper.IMappingExpression<TSource,TDestination> IncludeBase<TSourceBase,TDestinationBase>()
+    public AutoMapper.IMappingExpression<TSource,TDestination> IncludeMembers(System.Linq.Expressions.Expression<System.Func<TSource,System.Object>>[] memberExpressions)
+    public System.Void As<T>() where T : TDestination
+    public System.Void ForAllMembers(System.Action<AutoMapper.IMemberConfigurationExpression<TSource,TDestination,System.Object>> memberOptions)
+    public System.Void ForAllOtherMembers(System.Action<AutoMapper.IMemberConfigurationExpression<TSource,TDestination,System.Object>> memberOptions)
+class AutoMapper.Configuration.MappingExpressionBase<TSource,TDestination,TMappingExpression>
+    .ctor(AutoMapper.MemberList memberList)
+    .ctor(AutoMapper.MemberList memberList, AutoMapper.Internal.TypePair types)
+    public System.Void As(System.Type typeOverride)
+    public System.Void ConvertUsing(AutoMapper.ITypeConverter<TSource,TDestination> converter)
+    public System.Void ConvertUsing(System.Func<TSource,TDestination,AutoMapper.ResolutionContext,TDestination> mappingFunction)
+    public System.Void ConvertUsing(System.Func<TSource,TDestination,TDestination> mappingFunction)
+    public System.Void ConvertUsing(System.Linq.Expressions.Expression<System.Func<TSource,TDestination>> mappingFunction)
+    public System.Void ConvertUsing(System.Type typeConverterType)
+    public System.Void ConvertUsing<TTypeConverter>() where TTypeConverter : AutoMapper.ITypeConverter<TSource,TDestination>
+    public TMappingExpression AfterMap(System.Action<TSource,TDestination,AutoMapper.ResolutionContext> afterFunction)
+    public TMappingExpression AfterMap(System.Action<TSource,TDestination> afterFunction)
+    public TMappingExpression AfterMap<TMappingAction>() where TMappingAction : AutoMapper.IMappingAction<TSource,TDestination>
+    public TMappingExpression AsProxy()
+    public TMappingExpression BeforeMap(System.Action<TSource,TDestination,AutoMapper.ResolutionContext> beforeFunction)
+    public TMappingExpression BeforeMap(System.Action<TSource,TDestination> beforeFunction)
+    public TMappingExpression BeforeMap<TMappingAction>() where TMappingAction : AutoMapper.IMappingAction<TSource,TDestination>
+    public TMappingExpression ConstructUsing(System.Func<TSource,AutoMapper.ResolutionContext,TDestination> ctor)
+    public TMappingExpression ConstructUsing(System.Linq.Expressions.Expression<System.Func<TSource,TDestination>> ctor)
+    public TMappingExpression ConstructUsingServiceLocator()
+    public TMappingExpression DisableCtorValidation()
+    public TMappingExpression ForCtorParam(System.String ctorParamName, System.Action<AutoMapper.Configuration.ICtorParamConfigurationExpression<TSource>> paramOptions)
+    public TMappingExpression ForSourceMember(System.String sourceMemberName, System.Action<AutoMapper.Configuration.ISourceMemberConfigurationExpression> memberOptions)
+    public TMappingExpression IgnoreAllPropertiesWithAnInaccessibleSetter()
+    public TMappingExpression IgnoreAllSourcePropertiesWithAnInaccessibleSetter()
+    public TMappingExpression Include(System.Type derivedSourceType, System.Type derivedDestinationType)
+    public TMappingExpression IncludeAllDerived()
+    public TMappingExpression IncludeBase(System.Type sourceBase, System.Type destinationBase)
+    public TMappingExpression MaxDepth(System.Int32 depth)
+    public TMappingExpression PreserveReferences()
+    public TMappingExpression ValidateMemberList(AutoMapper.MemberList memberList)
+class AutoMapper.Configuration.MemberConfigurationExpression
+    .ctor(System.Reflection.MemberInfo destinationMember, System.Type sourceType)
+    public System.Void ConvertUsing(System.Type valueConverterType)
+    public System.Void ConvertUsing(System.Type valueConverterType, System.String sourceMemberName)
+    public System.Void ConvertUsing<TSourceMember,TDestinationMember>(AutoMapper.IValueConverter<TSourceMember,TDestinationMember> valueConverter, System.String sourceMemberName)
+    public System.Void MapFrom(System.Type valueResolverType)
+    public System.Void MapFrom(System.Type valueResolverType, System.String sourceMemberName)
+    public System.Void MapFrom<TSource,TDestination,TSourceMember,TDestMember>(AutoMapper.IMemberValueResolver<TSource,TDestination,TSourceMember,TDestMember> resolver, System.String sourceMemberName)
+class AutoMapper.Configuration.MemberConfigurationExpression<TSource,TDestination,TMember>
+    .ctor(System.Reflection.MemberInfo destinationMember, System.Type sourceType)
+    protected System.Collections.Generic.List<System.Action<AutoMapper.PropertyMap>> PropertyMapActions { get; }
+    protected System.Void SetResolver(AutoMapper.Execution.IValueResolver resolver)
+    public AutoMapper.Configuration.IPropertyMapConfiguration Reverse()
+    public System.Boolean Ignored { get; }
+    public System.Linq.Expressions.LambdaExpression GetDestinationExpression()
+    public System.Linq.Expressions.LambdaExpression SourceExpression { get; }
+    public System.Reflection.MemberInfo DestinationMember { get; }
+    public System.Void AddTransform(System.Linq.Expressions.Expression<System.Func<TMember,TMember>> transformer)
+    public System.Void AllowNull()
+    public System.Void Condition(System.Func<TSource,System.Boolean> condition)
+    public System.Void Condition(System.Func<TSource,TDestination,System.Boolean> condition)
+    public System.Void Condition(System.Func<TSource,TDestination,TMember,System.Boolean> condition)
+    public System.Void Condition(System.Func<TSource,TDestination,TMember,TMember,AutoMapper.ResolutionContext,System.Boolean> condition)
+    public System.Void Condition(System.Func<TSource,TDestination,TMember,TMember,System.Boolean> condition)
+    public System.Void Configure(AutoMapper.TypeMap typeMap)
+    public System.Void ConvertUsing<TSourceMember>(AutoMapper.IValueConverter<TSourceMember,TMember> valueConverter)
+    public System.Void ConvertUsing<TSourceMember>(AutoMapper.IValueConverter<TSourceMember,TMember> valueConverter, System.Linq.Expressions.Expression<System.Func<TSource,TSourceMember>> sourceMember)
+    public System.Void ConvertUsing<TSourceMember>(AutoMapper.IValueConverter<TSourceMember,TMember> valueConverter, System.String sourceMemberName)
+    public System.Void ConvertUsing<TValueConverter,TSourceMember>() where TValueConverter : AutoMapper.IValueConverter<TSourceMember,TMember>
+    public System.Void ConvertUsing<TValueConverter,TSourceMember>(System.Linq.Expressions.Expression<System.Func<TSource,TSourceMember>> sourceMember) where TValueConverter : AutoMapper.IValueConverter<TSourceMember,TMember>
+    public System.Void ConvertUsing<TValueConverter,TSourceMember>(System.String sourceMemberName) where TValueConverter : AutoMapper.IValueConverter<TSourceMember,TMember>
+    public System.Void DoNotAllowNull()
+    public System.Void DoNotUseDestinationValue()
+    public System.Void ExplicitExpansion(System.Boolean value = true)
+    public System.Void Ignore()
+    public System.Void Ignore(System.Boolean ignorePaths)
+    public System.Void MapAtRuntime()
+    public System.Void MapFrom(AutoMapper.IValueResolver<TSource,TDestination,TMember> valueResolver)
+    public System.Void MapFrom(System.String sourceMembersPath)
+    public System.Void MapFrom<TResult>(System.Func<TSource,TDestination,TMember,AutoMapper.ResolutionContext,TResult> mappingFunction)
+    public System.Void MapFrom<TResult>(System.Func<TSource,TDestination,TMember,TResult> mappingFunction)
+    public System.Void MapFrom<TResult>(System.Func<TSource,TDestination,TResult> mappingFunction)
+    public System.Void MapFrom<TSourceMember>(AutoMapper.IMemberValueResolver<TSource,TDestination,TSourceMember,TMember> valueResolver, System.Linq.Expressions.Expression<System.Func<TSource,TSourceMember>> sourceMember)
+    public System.Void MapFrom<TSourceMember>(System.Linq.Expressions.Expression<System.Func<TSource,TSourceMember>> mapExpression)
+    public System.Void MapFrom<TValueResolver,TSourceMember>(System.Linq.Expressions.Expression<System.Func<TSource,TSourceMember>> sourceMember) where TValueResolver : AutoMapper.IMemberValueResolver<TSource,TDestination,TSourceMember,TMember>
+    public System.Void MapFrom<TValueResolver,TSourceMember>(System.String sourceMemberName) where TValueResolver : AutoMapper.IMemberValueResolver<TSource,TDestination,TSourceMember,TMember>
+    public System.Void MapFrom<TValueResolver>() where TValueResolver : AutoMapper.IValueResolver<TSource,TDestination,TMember>
+    public System.Void NullSubstitute(System.Object nullSubstitute)
+    public System.Void PreCondition(System.Func<AutoMapper.ResolutionContext,System.Boolean> condition)
+    public System.Void PreCondition(System.Func<TSource,AutoMapper.ResolutionContext,System.Boolean> condition)
+    public System.Void PreCondition(System.Func<TSource,System.Boolean> condition)
+    public System.Void PreCondition(System.Func<TSource,TDestination,AutoMapper.ResolutionContext,System.Boolean> condition)
+    public System.Void SetMappingOrder(System.Int32 mappingOrder)
+    public System.Void UseDestinationValue()
+class AutoMapper.Configuration.PathConfigurationExpression<TSource,TDestination,TMember>
+    .ctor(System.Linq.Expressions.LambdaExpression destinationExpression, AutoMapper.Internal.MemberPath memberPath)
+    public AutoMapper.Configuration.IPropertyMapConfiguration Reverse()
+    public AutoMapper.Internal.MemberPath MemberPath { get; }
+    public System.Linq.Expressions.LambdaExpression GetDestinationExpression()
+    public System.Linq.Expressions.LambdaExpression SourceExpression { get; }
+    public System.Reflection.MemberInfo DestinationMember { get; }
+    public System.Void Condition(System.Func<AutoMapper.Configuration.ConditionParameters<TSource,TDestination,TMember>,System.Boolean> condition)
+    public System.Void Configure(AutoMapper.TypeMap typeMap)
+    public System.Void Ignore()
+    public System.Void MapFrom<TSourceMember>(System.Linq.Expressions.Expression<System.Func<TSource,TSourceMember>> sourceExpression)
+    public System.Void MapFromUntyped(System.Linq.Expressions.LambdaExpression sourceExpression)
+class AutoMapper.Configuration.SourceMappingExpression
+    .ctor(System.Reflection.MemberInfo sourceMember)
+    public System.Void Configure(AutoMapper.TypeMap typeMap)
+    public System.Void DoNotValidate()
+class AutoMapper.Configuration.SourceMemberConfig
+    .ctor(System.Reflection.MemberInfo sourceMember)
+    public System.Boolean Ignored { get;set; }
+    public System.Reflection.MemberInfo SourceMember { get; }
+class AutoMapper.Configuration.TypeMapConfiguration
+    .ctor(AutoMapper.MemberList memberList, AutoMapper.Internal.TypePair types)
+    protected AutoMapper.Configuration.TypeMapConfiguration ReverseMapExpression { get;set; }
+    protected System.Boolean Projection { get;set; }
+    protected System.Collections.Generic.IEnumerable<AutoMapper.Configuration.IPropertyMapConfiguration> MapToSourceMembers()
+    protected System.Collections.Generic.List<AutoMapper.Configuration.ICtorParameterConfiguration> CtorParamConfigurations { get; }
+    protected System.Collections.Generic.List<AutoMapper.Configuration.IPropertyMapConfiguration> MemberConfigurations { get; }
+    protected System.Collections.Generic.List<AutoMapper.Configuration.ISourceMemberConfiguration> SourceMemberConfigurations { get; }
+    protected System.Collections.Generic.List<System.Action<AutoMapper.TypeMap>> TypeMapActions { get; }
+    protected System.Void ForSourceMemberCore(System.Reflection.MemberInfo memberInfo, System.Action<AutoMapper.Configuration.ISourceMemberConfigurationExpression> memberOptions)
+    protected System.Void ForSourceMemberCore(System.String sourceMemberName, System.Action<AutoMapper.Configuration.ISourceMemberConfigurationExpression> memberOptions)
+    protected System.Void IncludeBaseCore(System.Type sourceBase, System.Type destinationBase)
+    protected System.Void IncludeCore(System.Type derivedSourceType, System.Type derivedDestinationType)
+    protected System.Void ReverseMapCore(AutoMapper.Configuration.TypeMapConfiguration reverseMap)
+    protected abstract System.Void IgnoreDestinationMember(System.Reflection.MemberInfo property, System.Boolean ignorePaths = true)
+    public AutoMapper.Configuration.IPropertyMapConfiguration GetDestinationMemberConfiguration(System.Reflection.MemberInfo destinationMember)
+    public AutoMapper.Configuration.TypeMapConfiguration ReverseTypeMap { get; }
+    public AutoMapper.Features.Features<AutoMapper.Features.IMappingFeature> Features { get; }
+    public AutoMapper.Internal.TypePair Types { get; }
+    public AutoMapper.TypeMap TypeMap { get; }
+    public System.Boolean HasTypeConverter { get;set; }
+    public System.Boolean IsReverseMap { get;set; }
+    public System.Collections.Generic.List<AutoMapper.ValueTransformerConfiguration> ValueTransformers { get; }
+    public System.Type DestinationType { get; }
+    public System.Type DestinationTypeOverride { get;set; }
+    public System.Type SourceType { get; }
+    public System.Void Configure(AutoMapper.TypeMap typeMap)
+class AutoMapper.ConstructorMap
+    .ctor()
+    public AutoMapper.ConstructorParameterMap Item { get; }
+    public System.Boolean ApplyMap(AutoMapper.TypeMap typeMap, AutoMapper.IncludedMember includedMember = null)
+    public System.Boolean CanResolve { get;set; }
+    public System.Collections.Generic.IReadOnlyCollection<AutoMapper.ConstructorParameterMap> CtorParams { get; }
+    public System.Reflection.ConstructorInfo Ctor { get; }
+    public System.Void AddParameter(System.Reflection.ParameterInfo parameter, System.Collections.Generic.IEnumerable<System.Reflection.MemberInfo> sourceMembers, AutoMapper.TypeMap typeMap)
+    public System.Void Reset(System.Reflection.ConstructorInfo ctor)
+class AutoMapper.ConstructorParameterMap
+    .ctor(AutoMapper.TypeMap typeMap, System.Reflection.ParameterInfo parameter, System.Reflection.MemberInfo[] sourceMembers)
+    public System.Boolean ApplyMap(AutoMapper.ConstructorParameterMap inheritedParameterMap, AutoMapper.IncludedMember includedMember)
+    public System.Linq.Expressions.Expression DefaultValue()
+    public System.Reflection.ParameterInfo Parameter { get; }
+    public virtual AutoMapper.IncludedMember IncludedMember { get;set; }
+    public virtual System.Nullable<System.Boolean> ExplicitExpansion { get;set; }
+    public virtual System.Reflection.MemberInfo[] SourceMembers { get;set; }
+    public virtual System.String DestinationName { get; }
+    public virtual System.String ToString()
+class AutoMapper.DuplicateTypeMapConfigurationException
+    .ctor(AutoMapper.DuplicateTypeMapConfigurationException+TypeMapConfigErrors[] errors)
+    public AutoMapper.DuplicateTypeMapConfigurationException+TypeMapConfigErrors[] Errors { get; }
+    public virtual System.String Message { get; }
+class AutoMapper.EarlierVersionExtensions
+    public static AutoMapper.TypeMap FindTypeMapFor(AutoMapper.IConfigurationProvider configuration, AutoMapper.Internal.TypePair typePair)
+    public static AutoMapper.TypeMap FindTypeMapFor(AutoMapper.IConfigurationProvider configuration, System.Type sourceType, System.Type destinationType)
+    public static AutoMapper.TypeMap FindTypeMapFor<TSource,TDestination>(AutoMapper.IConfigurationProvider configuration)
+    public static AutoMapper.TypeMap ResolveTypeMap(AutoMapper.IConfigurationProvider configuration, AutoMapper.Internal.TypePair typePair)
+    public static AutoMapper.TypeMap ResolveTypeMap(AutoMapper.IConfigurationProvider configuration, System.Type sourceType, System.Type destinationType)
+    public static AutoMapper.TypeMap[] GetAllTypeMaps(AutoMapper.IConfigurationProvider configuration)
+    public static System.Void AssertConfigurationIsValid(AutoMapper.IConfigurationProvider configuration, AutoMapper.TypeMap typeMap)
+    public static System.Void AssertConfigurationIsValid(AutoMapper.IConfigurationProvider configuration, System.String profileName)
+    public static System.Void AssertConfigurationIsValid<TProfile>(AutoMapper.IConfigurationProvider configuration) where TProfile : AutoMapper.Profile, new()
+    public static T CreateInstance<T>(AutoMapper.IMappingOperationOptions options)
+class AutoMapper.ExactMatchNamingConvention
+    .ctor()
+    public System.String SeparatorCharacter { get; }
+    public System.String[] Split(System.String input)
+    static AutoMapper.ExactMatchNamingConvention Instance
+class AutoMapper.Execution.ClassTypeConverter
+    .ctor(System.Type converterType, System.Type converterInterface)
+    public System.Type ConverterInterface { get; }
+    public System.Type ConverterType { get; }
+    public virtual System.Linq.Expressions.Expression GetExpression(AutoMapper.Internal.IGlobalConfiguration configuration, System.Linq.Expressions.ParameterExpression[] parameters)
+    public virtual System.Void CloseGenerics(AutoMapper.Configuration.TypeMapConfiguration openMapConfig, AutoMapper.Internal.TypePair closedTypes)
+class AutoMapper.Execution.ClassValueResolver
+    .ctor(System.Object instance, System.Type interfaceType, System.String sourceMemberName = null)
+    .ctor(System.Type concreteType, System.Type interfaceType, System.String sourceMemberName = null)
+    public System.Linq.Expressions.Expression GetExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression source, System.Linq.Expressions.Expression destination, System.Linq.Expressions.Expression destinationMember)
+    public System.Reflection.MemberInfo GetSourceMember(AutoMapper.MemberMap memberMap)
+class AutoMapper.Execution.ExpressionBuilder
+    public static System.Boolean IsMemberPath(System.Linq.Expressions.LambdaExpression lambda, out System.Collections.Generic.Stack<AutoMapper.Execution.Member>& members)
+    public static System.Linq.Expressions.Expression IfNullElse(System.Linq.Expressions.Expression expression, System.Linq.Expressions.Expression then, System.Linq.Expressions.Expression else)
+    public static System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.Internal.TypePair typePair, System.Linq.Expressions.Expression source, AutoMapper.MemberMap memberMap = null, System.Linq.Expressions.Expression destination = null)
+    public static System.Linq.Expressions.Expression NullCheck(System.Linq.Expressions.Expression expression, AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.MemberMap memberMap = null, System.Linq.Expressions.Expression defaultValue = null, AutoMapper.IncludedMember includedMember = null)
+    public static System.Linq.Expressions.Expression ReplaceParameters(System.Linq.Expressions.LambdaExpression lambda, System.Linq.Expressions.Expression newParameter)
+    public static System.Linq.Expressions.Expression ToObject(System.Linq.Expressions.Expression expression)
+    public static System.Linq.Expressions.Expression ToType(System.Linq.Expressions.Expression expression, System.Type type)
+    public static System.Reflection.MemberInfo GetMember(System.Linq.Expressions.LambdaExpression lambda)
+    public static System.Reflection.MemberInfo[] GetMembersChain(System.Linq.Expressions.LambdaExpression lambda)
+    static System.Linq.Expressions.ParameterExpression ContextParameter
+class AutoMapper.Execution.ExpressionResolver
+    .ctor(System.Linq.Expressions.LambdaExpression lambda)
+    public System.Linq.Expressions.Expression GetExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression source, System.Linq.Expressions.Expression destination, System.Linq.Expressions.Expression destinationMember)
+    public System.Linq.Expressions.LambdaExpression Lambda { get; }
+    public System.Linq.Expressions.LambdaExpression ProjectToExpression { get; }
+    public System.Reflection.MemberInfo GetSourceMember(AutoMapper.MemberMap memberMap)
+    public System.String SourceMemberName { get; }
+    public System.Type ResolvedType { get; }
+class AutoMapper.Execution.ExpressionTypeConverter
+    .ctor(System.Linq.Expressions.LambdaExpression lambda)
+    public virtual System.Linq.Expressions.LambdaExpression ProjectToExpression { get; }
+class AutoMapper.Execution.FuncResolver
+    .ctor(System.Linq.Expressions.LambdaExpression lambda)
+    public System.Linq.Expressions.Expression GetExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression source, System.Linq.Expressions.Expression destination, System.Linq.Expressions.Expression destinationMember)
+    public System.Linq.Expressions.LambdaExpression Lambda { get; }
+    public System.Linq.Expressions.LambdaExpression ProjectToExpression { get; }
+    public System.Reflection.MemberInfo GetSourceMember(AutoMapper.MemberMap memberMap)
+    public System.String SourceMemberName { get; }
+    public System.Type ResolvedType { get; }
+class AutoMapper.Execution.LambdaTypeConverter
+    .ctor(System.Linq.Expressions.LambdaExpression lambda)
+    public System.Linq.Expressions.LambdaExpression Lambda { get; }
+    public virtual System.Linq.Expressions.Expression GetExpression(AutoMapper.Internal.IGlobalConfiguration configuration, System.Linq.Expressions.ParameterExpression[] parameters)
+class AutoMapper.Execution.MemberPathResolver
+    .ctor(System.Reflection.MemberInfo[] members)
+    public AutoMapper.Execution.IValueResolver CloseGenerics(AutoMapper.TypeMap typeMap)
+    public System.Linq.Expressions.Expression GetExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression source, System.Linq.Expressions.Expression destination, System.Linq.Expressions.Expression destinationMember)
+    public System.Linq.Expressions.LambdaExpression ProjectToExpression { get; }
+    public System.Reflection.MemberInfo GetSourceMember(AutoMapper.MemberMap memberMap)
+    public System.String SourceMemberName { get; }
+    public System.Type ResolvedType { get; }
+class AutoMapper.Execution.ObjectFactory
+    public static System.Linq.Expressions.Expression GenerateConstructorExpression(System.Type type)
+    public static System.Object CreateInstance(System.Type type)
+    public static System.Object CreateInterfaceProxy(System.Type interfaceType)
+class AutoMapper.Execution.ProxyBase
+    .ctor()
+    protected System.Void NotifyPropertyChanged(System.ComponentModel.PropertyChangedEventHandler handler, System.String method)
+class AutoMapper.Execution.ProxyGenerator
+    public static System.Type GetProxyType(System.Type interfaceType)
+    public static System.Type GetSimilarType(System.Type sourceType, System.Collections.Generic.IEnumerable<AutoMapper.Execution.PropertyDescription> additionalProperties)
+class AutoMapper.Execution.TypeConverter
+    .ctor()
+    public abstract System.Linq.Expressions.Expression GetExpression(AutoMapper.Internal.IGlobalConfiguration configuration, System.Linq.Expressions.ParameterExpression[] parameters)
+    public virtual System.Linq.Expressions.LambdaExpression ProjectToExpression { get; }
+    public virtual System.Void CloseGenerics(AutoMapper.Configuration.TypeMapConfiguration openMapConfig, AutoMapper.Internal.TypePair closedTypes)
+class AutoMapper.Execution.ValueConverter
+    .ctor(System.Object instance, System.Type interfaceType, System.String sourceMemberName)
+    .ctor(System.Type concreteType, System.Type interfaceType, System.String sourceMemberName)
+    public System.Linq.Expressions.Expression GetExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression source, System.Linq.Expressions.Expression destination, System.Linq.Expressions.Expression destinationMember)
+    public System.Reflection.MemberInfo GetSourceMember(AutoMapper.MemberMap memberMap)
+class AutoMapper.Execution.ValueResolverConfig
+    public System.Linq.Expressions.LambdaExpression ProjectToExpression { get; }
+    public System.Linq.Expressions.LambdaExpression SourceMemberLambda { get;set; }
+    public System.String SourceMemberName { get; }
+    public System.Type ConcreteType { get; }
+    public System.Type InterfaceType { get; }
+    public System.Type ResolvedType { get; }
+class AutoMapper.Features.FeatureExtensions
+    public static AutoMapper.IMapperConfigurationExpression SetFeature(AutoMapper.IMapperConfigurationExpression configuration, AutoMapper.Features.IGlobalFeature feature)
+    public static AutoMapper.IMappingExpression<TSource,TDestination> SetFeature<TSource,TDestination>(AutoMapper.IMappingExpression<TSource,TDestination> mapping, AutoMapper.Features.IMappingFeature feature)
+    public static System.Void ReverseTo(AutoMapper.Features.Features<AutoMapper.Features.IMappingFeature> features, AutoMapper.Features.Features<AutoMapper.Features.IMappingFeature> reversedFeatures)
+class AutoMapper.Features.Features<TFeature>
+    .ctor()
+    public System.Collections.Generic.List<TFeature> GetEnumerator()
+    public System.Int32 Count { get; }
+    public System.Void Set(TFeature feature)
+    public TFeatureToFind Get<TFeatureToFind>() where TFeatureToFind : TFeature
+class AutoMapper.IgnoreMapAttribute
+    .ctor()
+class AutoMapper.IncludedMember
+    .ctor(AutoMapper.TypeMap TypeMap, System.Linq.Expressions.LambdaExpression MemberExpression, System.Linq.Expressions.ParameterExpression Variable, System.Linq.Expressions.LambdaExpression ProjectToCustomSource)
+    .ctor(AutoMapper.TypeMap typeMap, System.Linq.Expressions.LambdaExpression memberExpression)
+    public AutoMapper.IncludedMember <Clone>$()
+    public AutoMapper.IncludedMember Chain(AutoMapper.IncludedMember other, AutoMapper.Internal.IGlobalConfiguration configuration = null)
+    public AutoMapper.TypeMap TypeMap { get;set; }
+    public System.Boolean Equals(AutoMapper.IncludedMember other)
+    public System.Linq.Expressions.LambdaExpression Chain(System.Linq.Expressions.LambdaExpression lambda)
+    public System.Linq.Expressions.LambdaExpression MemberExpression { get;set; }
+    public System.Linq.Expressions.LambdaExpression ProjectToCustomSource { get;set; }
+    public System.Linq.Expressions.ParameterExpression Variable { get;set; }
+    public System.Void Deconstruct(out AutoMapper.TypeMap& TypeMap, out System.Linq.Expressions.LambdaExpression& MemberExpression, out System.Linq.Expressions.ParameterExpression& Variable, out System.Linq.Expressions.LambdaExpression& ProjectToCustomSource)
+    public static System.Linq.Expressions.LambdaExpression Chain(System.Linq.Expressions.LambdaExpression customSource, System.Linq.Expressions.LambdaExpression lambda)
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()
+class AutoMapper.Internal.InternalApi
+    public static AutoMapper.Internal.IGlobalConfiguration Internal(AutoMapper.IConfigurationProvider configuration)
+    public static AutoMapper.Internal.IGlobalConfigurationExpression Internal(AutoMapper.IMapperConfigurationExpression configuration)
+    public static AutoMapper.Internal.IProfileExpressionInternal Internal(AutoMapper.IProfileExpression profile)
+class AutoMapper.Internal.Mappers.AssignableMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+class AutoMapper.Internal.Mappers.CollectionMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+    public System.Nullable<AutoMapper.Internal.TypePair> GetAssociatedTypes(AutoMapper.Internal.TypePair context)
+class AutoMapper.Internal.Mappers.ConstructorMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+class AutoMapper.Internal.Mappers.ConversionOperatorMapper
+    .ctor(System.String operatorName)
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+class AutoMapper.Internal.Mappers.ConvertMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair types)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+    public static System.Boolean IsPrimitive(System.Type type)
+class AutoMapper.Internal.Mappers.EnumToEnumMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+class AutoMapper.Internal.Mappers.FromDynamicMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+class AutoMapper.Internal.Mappers.FromStringDictionaryMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+class AutoMapper.Internal.Mappers.KeyValueMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+    public static System.Boolean IsKeyValue(System.Type type)
+class AutoMapper.Internal.Mappers.NullableDestinationMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+    public System.Nullable<AutoMapper.Internal.TypePair> GetAssociatedTypes(AutoMapper.Internal.TypePair initialTypes)
+class AutoMapper.Internal.Mappers.NullableSourceMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+    public System.Nullable<AutoMapper.Internal.TypePair> GetAssociatedTypes(AutoMapper.Internal.TypePair initialTypes)
+class AutoMapper.Internal.Mappers.ObjectMapper<TSource,TDestination>
+    .ctor()
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+    public abstract TDestination Map(TSource source, TDestination destination, System.Type sourceType, System.Type destinationType, AutoMapper.ResolutionContext context)
+    public virtual System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+class AutoMapper.Internal.Mappers.ParseStringMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+class AutoMapper.Internal.Mappers.StringToEnumMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+class AutoMapper.Internal.Mappers.ToDynamicMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+class AutoMapper.Internal.Mappers.ToStringDictionaryMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+class AutoMapper.Internal.Mappers.ToStringMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+class AutoMapper.Internal.Mappers.TypeConverterMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+class AutoMapper.Internal.Mappers.UnderlyingTypeEnumMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+class AutoMapper.Internal.PrimitiveHelper
+    public static System.Boolean IsEnumToEnum(AutoMapper.Internal.TypePair types)
+    public static System.Boolean IsEnumToUnderlyingType(AutoMapper.Internal.TypePair types)
+    public static System.Boolean IsUnderlyingTypeToEnum(AutoMapper.Internal.TypePair types)
+    public static System.Boolean TryAdd<T>(System.Collections.Generic.List<T> list, T value)
+class AutoMapper.Internal.ReflectionHelper
+    public static System.Boolean CanBeSet(System.Reflection.MemberInfo member)
+    public static System.Boolean Has<TAttribute>(System.Reflection.MemberInfo member) where TAttribute : System.Attribute
+    public static System.Boolean IsPublic(System.Reflection.PropertyInfo property)
+    public static System.Object GetMemberValue(System.Reflection.MemberInfo member, System.Object target)
+    public static System.Reflection.MemberInfo FindProperty(System.Linq.Expressions.LambdaExpression lambdaExpression)
+    public static System.Reflection.MemberInfo[] GetMemberPath(System.Type type, System.String fullMemberName, AutoMapper.TypeMap typeMap = null)
+    public static System.Reflection.MemberInfo[] GetMemberPath(System.Type type, System.String[] memberNames, AutoMapper.TypeMap typeMap = null)
+    public static System.Type FirstParameterType(System.Reflection.MethodBase method)
+    public static System.Type GetElementType(System.Type type)
+    public static System.Type GetEnumerableElementType(System.Type type)
+    public static System.Type GetMemberType(System.Reflection.MemberInfo member)
+    public static System.Void SetMemberValue(System.Reflection.MemberInfo member, System.Object target, System.Object value)
+class AutoMapper.Internal.TypeDetails
+    .ctor(System.Type type, AutoMapper.ProfileMap config)
+    public AutoMapper.Internal.ConstructorParameters[] Constructors { get; }
+    public AutoMapper.ProfileMap Config { get; }
+    public System.Reflection.MemberInfo GetMember(System.String name)
+    public System.Reflection.MemberInfo[] ReadAccessors { get; }
+    public System.Reflection.MemberInfo[] WriteAccessors { get; }
+    public System.Type Type { get; }
+    public static System.Collections.Generic.IEnumerable<AutoMapper.Internal.ConstructorParameters> GetConstructors(System.Type type, AutoMapper.ProfileMap profileMap)
+    public static System.String[] PossibleNames(System.String memberName, System.Collections.Generic.List<System.String> prefixes, System.Collections.Generic.List<System.String> postfixes)
+class AutoMapper.Internal.TypeExtensions
+    public static System.Boolean IsCollection(System.Type type)
+    public static System.Boolean IsDynamic(System.Type type)
+    public static System.Boolean IsGenericType(System.Type type, System.Type genericType)
+    public static System.Boolean IsListType(System.Type type)
+    public static System.Boolean IsNullableType(System.Type type)
+    public static System.Collections.Generic.IEnumerable<System.Type> GetTypeInheritance(System.Type type)
+    public static System.Int32 GenericParametersCount(System.Type type)
+    public static System.Reflection.ConstructorInfo[] GetDeclaredConstructors(System.Type type)
+    public static System.Reflection.FieldInfo GetInheritedField(System.Type type, System.String name)
+    public static System.Reflection.MemberInfo GetFieldOrProperty(System.Type type, System.String name)
+    public static System.Reflection.MethodInfo GetInheritedMethod(System.Type type, System.String name)
+    public static System.Reflection.MethodInfo GetInstanceMethod(System.Type type, System.String name)
+    public static System.Reflection.MethodInfo GetStaticMethod(System.Type type, System.String name)
+    public static System.Reflection.MethodInfo StaticGenericMethod(System.Type type, System.String methodName, System.Int32 parametersCount)
+    public static System.Reflection.PropertyInfo GetInheritedProperty(System.Type type, System.String name)
+    public static System.Type GetGenericInterface(System.Type type, System.Type genericInterface)
+    public static System.Type GetICollectionType(System.Type type)
+    public static System.Type GetIEnumerableType(System.Type type)
+    public static System.Void CheckIsDerivedFrom(System.Type derivedType, System.Type baseType)
+    static System.Reflection.BindingFlags InstanceFlags
+    static System.Reflection.BindingFlags StaticFlags
+class AutoMapper.LowerUnderscoreNamingConvention
+    .ctor()
+    public System.String SeparatorCharacter { get; }
+    public System.String[] Split(System.String input)
+    static AutoMapper.LowerUnderscoreNamingConvention Instance
+class AutoMapper.Mapper
+    .ctor(AutoMapper.IConfigurationProvider configuration)
+    .ctor(AutoMapper.IConfigurationProvider configuration, System.Func<System.Type,System.Object> serviceCtor)
+    public AutoMapper.IConfigurationProvider ConfigurationProvider { get; }
+    public System.Func<System.Type,System.Object> ServiceCtor { get; }
+    public System.Linq.IQueryable ProjectTo(System.Linq.IQueryable source, System.Type destinationType, System.Collections.Generic.IDictionary<System.String,System.Object> parameters = null, System.String[] membersToExpand)
+    public System.Linq.IQueryable<TDestination> ProjectTo<TDestination>(System.Linq.IQueryable source, System.Collections.Generic.IDictionary<System.String,System.Object> parameters, System.String[] membersToExpand)
+    public System.Linq.IQueryable<TDestination> ProjectTo<TDestination>(System.Linq.IQueryable source, System.Object parameters = null, System.Linq.Expressions.Expression<System.Func<TDestination,System.Object>>[] membersToExpand)
+    public System.Object Map(System.Object source, System.Object destination, System.Type sourceType, System.Type destinationType)
+    public System.Object Map(System.Object source, System.Object destination, System.Type sourceType, System.Type destinationType, System.Action<AutoMapper.IMappingOperationOptions<System.Object,System.Object>> opts)
+    public System.Object Map(System.Object source, System.Type sourceType, System.Type destinationType)
+    public System.Object Map(System.Object source, System.Type sourceType, System.Type destinationType, System.Action<AutoMapper.IMappingOperationOptions<System.Object,System.Object>> opts)
+    public TDestination Map<TDestination>(System.Object source)
+    public TDestination Map<TDestination>(System.Object source, System.Action<AutoMapper.IMappingOperationOptions<System.Object,TDestination>> opts)
+    public TDestination Map<TSource,TDestination>(TSource source)
+    public TDestination Map<TSource,TDestination>(TSource source, System.Action<AutoMapper.IMappingOperationOptions<TSource,TDestination>> opts)
+    public TDestination Map<TSource,TDestination>(TSource source, TDestination destination)
+    public TDestination Map<TSource,TDestination>(TSource source, TDestination destination, System.Action<AutoMapper.IMappingOperationOptions<TSource,TDestination>> opts)
+class AutoMapper.MapperConfiguration
+    .ctor(AutoMapper.MapperConfigurationExpression configurationExpression)
+    .ctor(System.Action<AutoMapper.IMapperConfigurationExpression> configure)
+    public AutoMapper.IMapper CreateMapper()
+    public AutoMapper.IMapper CreateMapper(System.Func<System.Type,System.Object> serviceCtor)
+    public System.Linq.Expressions.LambdaExpression BuildExecutionPlan(System.Type sourceType, System.Type destinationType)
+    public System.Void AssertConfigurationIsValid()
+    public System.Void CompileMappings()
+class AutoMapper.MapperConfigurationExpression
+    .ctor()
+    public AutoMapper.Features.Features<AutoMapper.Features.IGlobalFeature> Features { get; }
+    public AutoMapper.Internal.IGlobalConfigurationExpression Advanced { get; }
+    public System.Boolean AllowAdditiveTypeMapCreation { get;set; }
+    public System.Collections.Generic.List<AutoMapper.Internal.Mappers.IObjectMapper> Mappers { get; }
+    public System.Void AddMaps(System.Collections.Generic.IEnumerable<System.Reflection.Assembly> assembliesToScan)
+    public System.Void AddMaps(System.Collections.Generic.IEnumerable<System.String> assemblyNamesToScan)
+    public System.Void AddMaps(System.Collections.Generic.IEnumerable<System.Type> typesFromAssembliesContainingMappingDefinitions)
+    public System.Void AddMaps(System.Reflection.Assembly[] assembliesToScan)
+    public System.Void AddMaps(System.String[] assemblyNamesToScan)
+    public System.Void AddMaps(System.Type[] typesFromAssembliesContainingMappingDefinitions)
+    public System.Void AddProfile(AutoMapper.Profile profile)
+    public System.Void AddProfile(System.Type profileType)
+    public System.Void AddProfile<TProfile>() where TProfile : AutoMapper.Profile, new()
+    public System.Void AddProfiles(System.Collections.Generic.IEnumerable<AutoMapper.Profile> enumerableOfProfiles)
+    public System.Void ConstructServicesUsing(System.Func<System.Type,System.Object> constructor)
+    public System.Void CreateProfile(System.String profileName, System.Action<AutoMapper.IProfileExpression> config)
+class AutoMapper.Mappers.MapperRegistry
+    public static System.Collections.Generic.List<AutoMapper.Internal.Mappers.IObjectMapper> Mappers()
+class AutoMapper.MappingOperationOptions<TSource,TDestination>
+    .ctor(System.Func<System.Type,System.Object> serviceCtor)
+    public System.Action<TSource,TDestination> AfterMapAction { get; }
+    public System.Action<TSource,TDestination> BeforeMapAction { get; }
+    public System.Collections.Generic.Dictionary<System.String,System.Object> Items { get; }
+    public System.Func<System.Type,System.Object> ServiceCtor { get; }
+    public System.Object State { get;set; }
+    public System.Void AfterMap(System.Action<TSource,TDestination> afterFunction)
+    public System.Void BeforeMap(System.Action<TSource,TDestination> beforeFunction)
+    public System.Void ConstructServicesUsing(System.Func<System.Type,System.Object> constructor)
+class AutoMapper.MappingTooDeepException
+class AutoMapper.MemberMap
+    .ctor(AutoMapper.TypeMap typeMap, System.Type destinationType)
+    protected System.Boolean ApplyInheritedMap(AutoMapper.MemberMap inheritedMap)
+    public AutoMapper.Execution.IValueResolver Resolver { get;set; }
+    public AutoMapper.ProfileMap Profile { get; }
+    public AutoMapper.TypeMap TypeMap { get;set; }
+    public System.Boolean AllowsNullDestinationValues { get; }
+    public System.Boolean CanResolveValue { get; }
+    public System.Boolean IsMapped { get; }
+    public System.Boolean IsResolveConfigured { get; }
+    public System.Boolean MustUseDestination { get; }
+    public System.Linq.Expressions.Expression ChainSourceMembers(System.Linq.Expressions.Expression source)
+    public System.Linq.Expressions.LambdaExpression CustomMapExpression { get; }
+    public System.Reflection.MemberInfo SourceMember { get; }
+    public System.String GetSourceMemberName()
+    public System.Type DestinationType { get;set; }
+    public System.Void MapByConvention(System.Reflection.MemberInfo[] sourceMembers)
+    public System.Void MapFrom(System.Linq.Expressions.LambdaExpression lambda)
+    public System.Void MapFrom(System.String sourceMembersPath, System.Reflection.MemberInfo[] members)
+    public System.Void SetResolver(AutoMapper.Execution.IValueResolver resolver)
+    public virtual AutoMapper.IncludedMember IncludedMember { get;set; }
+    public virtual AutoMapper.Internal.TypePair Types()
+    public virtual System.Boolean CanBeSet { get; }
+    public virtual System.Boolean Ignored { get;set; }
+    public virtual System.Boolean Inline { get;set; }
+    public virtual System.Collections.Generic.IReadOnlyCollection<AutoMapper.ValueTransformerConfiguration> ValueTransformers { get; }
+    public virtual System.Linq.Expressions.LambdaExpression Condition { get;set; }
+    public virtual System.Linq.Expressions.LambdaExpression PreCondition { get;set; }
+    public virtual System.Nullable<System.Boolean> AllowNull { get;set; }
+    public virtual System.Nullable<System.Boolean> ExplicitExpansion { get;set; }
+    public virtual System.Nullable<System.Boolean> UseDestinationValue { get;set; }
+    public virtual System.Object NullSubstitute { get;set; }
+    public virtual System.Reflection.MemberInfo[] SourceMembers { get;set; }
+    public virtual System.String DestinationName { get; }
+    public virtual System.String ToString()
+    public virtual System.Type SourceType { get; }
+class AutoMapper.PascalCaseNamingConvention
+    .ctor()
+    public System.String SeparatorCharacter { get; }
+    public System.String[] Split(System.String input)
+    static AutoMapper.PascalCaseNamingConvention Instance
+class AutoMapper.PathMap
+    .ctor(AutoMapper.PathMap pathMap, AutoMapper.TypeMap typeMap, AutoMapper.IncludedMember includedMember)
+    .ctor(System.Linq.Expressions.LambdaExpression destinationExpression, AutoMapper.Internal.MemberPath memberPath, AutoMapper.TypeMap typeMap)
+    public AutoMapper.Internal.MemberPath MemberPath { get; }
+    public System.Linq.Expressions.LambdaExpression DestinationExpression { get; }
+    public virtual AutoMapper.IncludedMember IncludedMember { get;set; }
+    public virtual System.Boolean CanBeSet { get; }
+    public virtual System.Boolean Ignored { get;set; }
+    public virtual System.Linq.Expressions.LambdaExpression Condition { get;set; }
+    public virtual System.String DestinationName { get; }
+    public virtual System.Type SourceType { get; }
+class AutoMapper.Profile
+    .ctor()
+    .ctor(System.String profileName)
+    .ctor(System.String profileName, System.Action<AutoMapper.IProfileExpression> configurationAction)
+    public AutoMapper.IMappingExpression CreateMap(System.Type sourceType, System.Type destinationType)
+    public AutoMapper.IMappingExpression CreateMap(System.Type sourceType, System.Type destinationType, AutoMapper.MemberList memberList)
+    public AutoMapper.IMappingExpression<TSource,TDestination> CreateMap<TSource,TDestination>()
+    public AutoMapper.IMappingExpression<TSource,TDestination> CreateMap<TSource,TDestination>(AutoMapper.MemberList memberList)
+    public AutoMapper.INamingConvention DestinationMemberNamingConvention { get;set; }
+    public AutoMapper.INamingConvention SourceMemberNamingConvention { get;set; }
+    public AutoMapper.IProjectionExpression<TSource,TDestination> CreateProjection<TSource,TDestination>()
+    public AutoMapper.IProjectionExpression<TSource,TDestination> CreateProjection<TSource,TDestination>(AutoMapper.MemberList memberList)
+    public System.Collections.Generic.List<AutoMapper.ValueTransformerConfiguration> ValueTransformers { get; }
+    public System.Func<System.Reflection.ConstructorInfo,System.Boolean> ShouldUseConstructor { get;set; }
+    public System.Func<System.Reflection.FieldInfo,System.Boolean> ShouldMapField { get;set; }
+    public System.Func<System.Reflection.MethodInfo,System.Boolean> ShouldMapMethod { get;set; }
+    public System.Func<System.Reflection.PropertyInfo,System.Boolean> ShouldMapProperty { get;set; }
+    public System.Nullable<System.Boolean> AllowNullCollections { get;set; }
+    public System.Nullable<System.Boolean> AllowNullDestinationValues { get;set; }
+    public System.Nullable<System.Boolean> EnableNullPropagationForQueryMapping { get;set; }
+    public System.Void AddGlobalIgnore(System.String propertyNameStartingWith)
+    public System.Void ClearPrefixes()
+    public System.Void DisableConstructorMapping()
+    public System.Void ForAllMaps(System.Action<AutoMapper.TypeMap,AutoMapper.IMappingExpression> configuration)
+    public System.Void ForAllPropertyMaps(System.Func<AutoMapper.PropertyMap,System.Boolean> condition, System.Action<AutoMapper.PropertyMap,AutoMapper.IMemberConfigurationExpression> memberOptions)
+    public System.Void IncludeSourceExtensionMethods(System.Type type)
+    public System.Void RecognizeAlias(System.String original, System.String alias)
+    public System.Void RecognizeDestinationPostfixes(System.String[] postfixes)
+    public System.Void RecognizeDestinationPrefixes(System.String[] prefixes)
+    public System.Void RecognizePostfixes(System.String[] postfixes)
+    public System.Void RecognizePrefixes(System.String[] prefixes)
+    public System.Void ReplaceMemberName(System.String original, System.String newValue)
+    public virtual System.String ProfileName { get; }
+class AutoMapper.ProfileMap
+    .ctor(AutoMapper.IProfileConfiguration profile, AutoMapper.Internal.IGlobalConfigurationExpression configuration = null)
+    public AutoMapper.Configuration.Conventions.MemberConfiguration MemberConfiguration { get; }
+    public AutoMapper.Configuration.TypeMapConfiguration GetGenericMap(AutoMapper.Internal.TypePair genericPair)
+    public AutoMapper.Internal.TypeDetails CreateTypeDetails(System.Type type)
+    public System.Boolean AllowNullCollections { get; }
+    public System.Boolean AllowNullDestinationValues { get; }
+    public System.Boolean AllowsNullCollectionsFor(AutoMapper.MemberMap memberMap = null)
+    public System.Boolean AllowsNullDestinationValuesFor(AutoMapper.MemberMap memberMap = null)
+    public System.Boolean ConstructorMappingEnabled { get; }
+    public System.Boolean EnableNullPropagationForQueryMapping { get; }
+    public System.Boolean FieldMappingEnabled { get; }
+    public System.Boolean MapDestinationPropertyToSource(AutoMapper.Internal.TypeDetails sourceTypeDetails, System.Type destType, System.Type destMemberType, System.String destMemberName, System.Collections.Generic.List<System.Reflection.MemberInfo> members, System.Boolean reverseNamingConventions)
+    public System.Boolean MethodMappingEnabled { get; }
+    public System.Collections.Generic.HashSet<System.String> GlobalIgnores { get; }
+    public System.Collections.Generic.IEnumerable<AutoMapper.PropertyMapAction> AllPropertyMapActions { get; }
+    public System.Collections.Generic.IEnumerable<System.Action<AutoMapper.TypeMap,AutoMapper.IMappingExpression>> AllTypeMapActions { get; }
+    public System.Collections.Generic.IReadOnlyCollection<AutoMapper.ValueTransformerConfiguration> ValueTransformers { get; }
+    public System.Collections.Generic.IReadOnlyCollection<System.Reflection.MethodInfo> SourceExtensionMethods { get; }
+    public System.Collections.Generic.List<System.String> Postfixes { get; }
+    public System.Collections.Generic.List<System.String> Prefixes { get; }
+    public System.Func<System.Reflection.ConstructorInfo,System.Boolean> ShouldUseConstructor { get; }
+    public System.Func<System.Reflection.FieldInfo,System.Boolean> ShouldMapField { get; }
+    public System.Func<System.Reflection.MethodInfo,System.Boolean> ShouldMapMethod { get; }
+    public System.Func<System.Reflection.PropertyInfo,System.Boolean> ShouldMapProperty { get; }
+    public System.Int32 OpenTypeMapsCount { get; }
+    public System.Int32 TypeMapsCount { get; }
+    public System.String Name { get; }
+class AutoMapper.PropertyMap
+    .ctor(AutoMapper.PropertyMap includedMemberMap, AutoMapper.TypeMap typeMap, AutoMapper.IncludedMember includedMember)
+    .ctor(AutoMapper.PropertyMap inheritedMappedProperty, AutoMapper.TypeMap typeMap)
+    .ctor(System.Reflection.MemberInfo destinationMember, System.Type destinationMemberType, AutoMapper.TypeMap typeMap)
+    public System.Nullable<System.Int32> MappingOrder { get;set; }
+    public System.Reflection.MemberInfo DestinationMember { get; }
+    public System.Void AddValueTransformation(AutoMapper.ValueTransformerConfiguration config)
+    public System.Void ApplyInheritedPropertyMap(AutoMapper.PropertyMap inheritedMap)
+    public virtual AutoMapper.IncludedMember IncludedMember { get;set; }
+    public virtual System.Boolean CanBeSet { get; }
+    public virtual System.Boolean Ignored { get;set; }
+    public virtual System.Collections.Generic.IReadOnlyCollection<AutoMapper.ValueTransformerConfiguration> ValueTransformers { get; }
+    public virtual System.Linq.Expressions.LambdaExpression Condition { get;set; }
+    public virtual System.Linq.Expressions.LambdaExpression PreCondition { get;set; }
+    public virtual System.Nullable<System.Boolean> AllowNull { get;set; }
+    public virtual System.Nullable<System.Boolean> ExplicitExpansion { get;set; }
+    public virtual System.Nullable<System.Boolean> UseDestinationValue { get;set; }
+    public virtual System.Object NullSubstitute { get;set; }
+    public virtual System.Reflection.MemberInfo[] SourceMembers { get;set; }
+    public virtual System.String DestinationName { get; }
+class AutoMapper.QueryableExtensions.Extensions
+    public static System.Linq.IQueryable ProjectTo(System.Linq.IQueryable source, System.Type destinationType, AutoMapper.IConfigurationProvider configuration)
+    public static System.Linq.IQueryable ProjectTo(System.Linq.IQueryable source, System.Type destinationType, AutoMapper.IConfigurationProvider configuration, System.Collections.Generic.IDictionary<System.String,System.Object> parameters, System.String[] membersToExpand)
+    public static System.Linq.IQueryable<TDestination> ProjectTo<TDestination>(System.Linq.IQueryable source, AutoMapper.IConfigurationProvider configuration, System.Collections.Generic.IDictionary<System.String,System.Object> parameters, System.String[] membersToExpand)
+    public static System.Linq.IQueryable<TDestination> ProjectTo<TDestination>(System.Linq.IQueryable source, AutoMapper.IConfigurationProvider configuration, System.Linq.Expressions.Expression<System.Func<TDestination,System.Object>>[] membersToExpand)
+    public static System.Linq.IQueryable<TDestination> ProjectTo<TDestination>(System.Linq.IQueryable source, AutoMapper.IConfigurationProvider configuration, System.Object parameters, System.Linq.Expressions.Expression<System.Func<TDestination,System.Object>>[] membersToExpand)
+class AutoMapper.QueryableExtensions.Impl.AssignableProjectionMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression Project(AutoMapper.Internal.IGlobalConfiguration configuration, in AutoMapper.QueryableExtensions.Impl.ProjectionRequest& request, System.Linq.Expressions.Expression resolvedSource, AutoMapper.QueryableExtensions.Impl.LetPropertyMaps letPropertyMaps)
+class AutoMapper.QueryableExtensions.Impl.EnumProjectionMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression Project(AutoMapper.Internal.IGlobalConfiguration configuration, in AutoMapper.QueryableExtensions.Impl.ProjectionRequest& request, System.Linq.Expressions.Expression resolvedSource, AutoMapper.QueryableExtensions.Impl.LetPropertyMaps letPropertyMaps)
+class AutoMapper.QueryableExtensions.Impl.EnumerableProjectionMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression Project(AutoMapper.Internal.IGlobalConfiguration configuration, in AutoMapper.QueryableExtensions.Impl.ProjectionRequest& request, System.Linq.Expressions.Expression resolvedSource, AutoMapper.QueryableExtensions.Impl.LetPropertyMaps letPropertyMaps)
+class AutoMapper.QueryableExtensions.Impl.LetPropertyMaps
+    .ctor(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.Internal.MemberPath parentPath, System.Collections.Generic.Dictionary<AutoMapper.QueryableExtensions.Impl.ProjectionRequest,System.Int32> builtProjections)
+    protected System.Collections.Generic.Dictionary<AutoMapper.QueryableExtensions.Impl.ProjectionRequest,System.Int32> BuiltProjections { get; }
+    public AutoMapper.Internal.IGlobalConfiguration Configuration { get; }
+    public AutoMapper.Internal.MemberPath GetCurrentPath()
+    public System.Int32 IncrementDepth(in AutoMapper.QueryableExtensions.Impl.ProjectionRequest& request)
+    public System.Void Pop()
+    public System.Void Push(AutoMapper.QueryableExtensions.Impl.MemberProjection memberProjection)
+    public virtual AutoMapper.QueryableExtensions.Impl.LetPropertyMaps New()
+    public virtual AutoMapper.QueryableExtensions.Impl.QueryExpressions GetSubQueryExpression(AutoMapper.QueryableExtensions.Impl.ProjectionBuilder builder, System.Linq.Expressions.Expression projection, AutoMapper.TypeMap typeMap, in AutoMapper.QueryableExtensions.Impl.ProjectionRequest& request, System.Linq.Expressions.ParameterExpression instanceParameter)
+    public virtual System.Boolean IsDefault { get; }
+    public virtual System.Int32 Count { get; }
+    public virtual System.Linq.Expressions.Expression GetSubQueryMarker(System.Linq.Expressions.LambdaExpression letExpression)
+class AutoMapper.QueryableExtensions.Impl.MemberProjection
+    .ctor(AutoMapper.MemberMap MemberMap)
+    public AutoMapper.MemberMap MemberMap { get;set; }
+    public AutoMapper.QueryableExtensions.Impl.MemberProjection <Clone>$()
+    public System.Boolean Equals(AutoMapper.QueryableExtensions.Impl.MemberProjection other)
+    public System.Linq.Expressions.Expression Expression { get;set; }
+    public System.Void Deconstruct(out AutoMapper.MemberMap& MemberMap)
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()
+class AutoMapper.QueryableExtensions.Impl.NullableSourceProjectionMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression Project(AutoMapper.Internal.IGlobalConfiguration configuration, in AutoMapper.QueryableExtensions.Impl.ProjectionRequest& request, System.Linq.Expressions.Expression resolvedSource, AutoMapper.QueryableExtensions.Impl.LetPropertyMaps letPropertyMaps)
+class AutoMapper.QueryableExtensions.Impl.ProjectionBuilder
+    .ctor(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.QueryableExtensions.Impl.IProjectionMapper[] projectionMappers)
+    public AutoMapper.QueryableExtensions.Impl.QueryExpressions CreateProjection(in AutoMapper.QueryableExtensions.Impl.ProjectionRequest& request, AutoMapper.QueryableExtensions.Impl.LetPropertyMaps letPropertyMaps)
+    public AutoMapper.QueryableExtensions.Impl.QueryExpressions GetProjection(System.Type sourceType, System.Type destinationType, System.Object parameters, AutoMapper.Internal.MemberPath[] membersToExpand)
+class AutoMapper.QueryableExtensions.Impl.StringProjectionMapper
+    .ctor()
+    public System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public System.Linq.Expressions.Expression Project(AutoMapper.Internal.IGlobalConfiguration configuration, in AutoMapper.QueryableExtensions.Impl.ProjectionRequest& request, System.Linq.Expressions.Expression resolvedSource, AutoMapper.QueryableExtensions.Impl.LetPropertyMaps letPropertyMaps)
+class AutoMapper.QueryableExtensions.MemberVisitor
+    .ctor()
+    protected virtual System.Linq.Expressions.Expression VisitMember(System.Linq.Expressions.MemberExpression node)
+    public static System.Reflection.MemberInfo[] GetMemberPath(System.Linq.Expressions.Expression expression)
+class AutoMapper.ResolutionContext
+    public AutoMapper.IConfigurationProvider ConfigurationProvider { get; }
+    public AutoMapper.IMappingOperationOptions Options { get; }
+    public AutoMapper.IRuntimeMapper Mapper { get; }
+    public System.Boolean TryGetItems(out System.Collections.Generic.Dictionary<System.String,System.Object>& items)
+    public System.Collections.Generic.Dictionary<AutoMapper.ContextCacheKey,System.Object> InstanceCache { get; }
+    public System.Collections.Generic.Dictionary<System.String,System.Object> Items { get; }
+    public System.Object State { get; }
+class AutoMapper.TypeMap
+    .ctor(System.Type sourceType, System.Type destinationType, AutoMapper.ProfileMap profile, AutoMapper.Configuration.TypeMapConfiguration typeMapConfiguration, System.Collections.Generic.List<System.Reflection.MemberInfo> sourceMembers = null)
+    public AutoMapper.Configuration.SourceMemberConfig FindOrCreateSourceMemberConfigFor(System.Reflection.MemberInfo sourceMember)
+    public AutoMapper.ConstructorMap ConstructorMap { get;set; }
+    public AutoMapper.Execution.TypeConverter TypeConverter { get;set; }
+    public AutoMapper.Features.Features<AutoMapper.Features.IRuntimeFeature> Features { get; }
+    public AutoMapper.Internal.ConstructorParameters[] DestinationConstructors { get; }
+    public AutoMapper.Internal.TypeDetails DestinationTypeDetails { get; }
+    public AutoMapper.Internal.TypeDetails SourceTypeDetails { get; }
+    public AutoMapper.Internal.TypePair Types { get; }
+    public AutoMapper.MemberList ConfiguredMemberList { get;set; }
+    public AutoMapper.PathMap FindOrCreatePathMapFor(System.Linq.Expressions.LambdaExpression destinationExpression, AutoMapper.Internal.MemberPath path, AutoMapper.TypeMap typeMap)
+    public AutoMapper.ProfileMap Profile { get; }
+    public AutoMapper.PropertyMap FindOrCreatePropertyMapFor(System.Reflection.MemberInfo destinationProperty, System.Type destinationPropertyType)
+    public System.Boolean AddMemberMap(AutoMapper.IncludedMember includedMember)
+    public System.Boolean ConstructorMapping { get; }
+    public System.Boolean ConstructorParameterMatches(System.String destinationPropertyName)
+    public System.Boolean CustomConstruction { get; }
+    public System.Boolean DisableConstructorValidation { get;set; }
+    public System.Boolean HasDerivedTypesToInclude { get; }
+    public System.Boolean HasDetails { get; }
+    public System.Boolean HasIncludedMembers { get; }
+    public System.Boolean HasTypeConverter { get; }
+    public System.Boolean IncludeAllDerivedTypes { get;set; }
+    public System.Boolean PassesCtorValidation { get; }
+    public System.Boolean PreserveReferences { get;set; }
+    public System.Boolean Projection { get;set; }
+    public System.Boolean ShouldCheckForValid { get; }
+    public System.Collections.Generic.IEnumerable<AutoMapper.MemberMap> MemberMaps { get; }
+    public System.Collections.Generic.IEnumerable<System.Linq.Expressions.LambdaExpression> GetAllIncludedMembers()
+    public System.Collections.Generic.IReadOnlyCollection<AutoMapper.IncludedMember> IncludedMembersTypeMaps { get; }
+    public System.Collections.Generic.IReadOnlyCollection<AutoMapper.Internal.TypePair> IncludedBaseTypes { get; }
+    public System.Collections.Generic.IReadOnlyCollection<AutoMapper.Internal.TypePair> IncludedDerivedTypes { get; }
+    public System.Collections.Generic.IReadOnlyCollection<AutoMapper.PathMap> PathMaps { get; }
+    public System.Collections.Generic.IReadOnlyCollection<AutoMapper.PropertyMap> PropertyMaps { get; }
+    public System.Collections.Generic.IReadOnlyCollection<AutoMapper.ValueTransformerConfiguration> ValueTransformers { get; }
+    public System.Collections.Generic.IReadOnlyCollection<System.Linq.Expressions.LambdaExpression> AfterMapActions { get; }
+    public System.Collections.Generic.IReadOnlyCollection<System.Linq.Expressions.LambdaExpression> BeforeMapActions { get; }
+    public System.Int32 MaxDepth { get;set; }
+    public System.Linq.Expressions.Expression Invoke(System.Linq.Expressions.Expression source, System.Linq.Expressions.Expression destination)
+    public System.Linq.Expressions.LambdaExpression CustomCtorExpression { get; }
+    public System.Linq.Expressions.LambdaExpression CustomCtorFunction { get;set; }
+    public System.Linq.Expressions.LambdaExpression CustomMapExpression { get; }
+    public System.Linq.Expressions.LambdaExpression MapExpression { get; }
+    public System.Linq.Expressions.LambdaExpression[] IncludedMembers { get;set; }
+    public System.Reflection.MemberInfo[] DestinationSetters { get; }
+    public System.String CheckRecord()
+    public System.String[] GetUnmappedPropertyNames()
+    public System.String[] IncludedMembersNames { get;set; }
+    public System.Type DestinationType { get; }
+    public System.Type MakeGenericType(System.Type type)
+    public System.Type SourceType { get; }
+    public System.Void AddAfterMapAction(System.Linq.Expressions.LambdaExpression afterMap)
+    public System.Void AddBeforeMapAction(System.Linq.Expressions.LambdaExpression beforeMap)
+    public System.Void AddInheritedMap(AutoMapper.TypeMap inheritedTypeMap)
+    public System.Void AddValueTransformation(AutoMapper.ValueTransformerConfiguration config)
+    public System.Void AsProxy()
+    public System.Void CheckProjection()
+    public System.Void CloseGenerics(AutoMapper.Configuration.TypeMapConfiguration openMapConfig, AutoMapper.Internal.TypePair closedTypes)
+    public System.Void ConstructUsingServiceLocator()
+    public System.Void IncludeBaseTypes(AutoMapper.Internal.TypePair baseTypes)
+    public System.Void IncludeDerivedTypes(AutoMapper.Internal.TypePair derivedTypes)
+    public System.Void Seal(AutoMapper.Internal.IGlobalConfiguration configuration)
+    public static System.Exception MissingMapException(AutoMapper.Internal.TypePair types)
+    public static System.Exception MissingMapException(System.Type sourceType, System.Type destinationType)
+class AutoMapper.ValueTransformerConfigurationExtensions
+    public static System.Void Add<TValue>(System.Collections.Generic.List<AutoMapper.ValueTransformerConfiguration> valueTransformers, System.Linq.Expressions.Expression<System.Func<TValue,TValue>> transformer)
+class Microsoft.Extensions.DependencyInjection.ServiceCollectionExtensions
+    public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddAutoMapper(Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<AutoMapper.IMapperConfigurationExpression> configAction)
+    public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddAutoMapper(Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<AutoMapper.IMapperConfigurationExpression> configAction, System.Collections.Generic.IEnumerable<System.Reflection.Assembly> assemblies, Microsoft.Extensions.DependencyInjection.ServiceLifetime serviceLifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Transient)
+    public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddAutoMapper(Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<AutoMapper.IMapperConfigurationExpression> configAction, System.Collections.Generic.IEnumerable<System.Type> profileAssemblyMarkerTypes, Microsoft.Extensions.DependencyInjection.ServiceLifetime serviceLifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Transient)
+    public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddAutoMapper(Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<AutoMapper.IMapperConfigurationExpression> configAction, System.Reflection.Assembly[] assemblies)
+    public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddAutoMapper(Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<AutoMapper.IMapperConfigurationExpression> configAction, System.Type[] profileAssemblyMarkerTypes)
+    public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddAutoMapper(Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<System.IServiceProvider,AutoMapper.IMapperConfigurationExpression> configAction, System.Collections.Generic.IEnumerable<System.Reflection.Assembly> assemblies, Microsoft.Extensions.DependencyInjection.ServiceLifetime serviceLifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Transient)
+    public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddAutoMapper(Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<System.IServiceProvider,AutoMapper.IMapperConfigurationExpression> configAction, System.Collections.Generic.IEnumerable<System.Type> profileAssemblyMarkerTypes, Microsoft.Extensions.DependencyInjection.ServiceLifetime serviceLifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Transient)
+    public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddAutoMapper(Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<System.IServiceProvider,AutoMapper.IMapperConfigurationExpression> configAction, System.Reflection.Assembly[] assemblies)
+    public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddAutoMapper(Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Action<System.IServiceProvider,AutoMapper.IMapperConfigurationExpression> configAction, System.Type[] profileAssemblyMarkerTypes)
+    public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddAutoMapper(Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Collections.Generic.IEnumerable<System.Reflection.Assembly> assemblies, Microsoft.Extensions.DependencyInjection.ServiceLifetime serviceLifetime = Microsoft.Extensions.DependencyInjection.ServiceLifetime.Transient)
+    public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddAutoMapper(Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Reflection.Assembly[] assemblies)
+    public static Microsoft.Extensions.DependencyInjection.IServiceCollection AddAutoMapper(Microsoft.Extensions.DependencyInjection.IServiceCollection services, System.Type[] profileAssemblyMarkerTypes)
+enum AutoMapper.MemberList
+    = Destination
+    = None
+    = Source
+    = value__
+interface AutoMapper.Configuration.Conventions.ISourceToDestinationNameMapper
+    public abstract System.Reflection.MemberInfo GetSourceMember(AutoMapper.Internal.TypeDetails sourceTypeDetails, System.Type destType, System.Type destMemberType, System.String nameToSearch)
+    public abstract System.Void Merge(AutoMapper.Configuration.Conventions.ISourceToDestinationNameMapper other)
+interface AutoMapper.Configuration.ICtorParamConfigurationExpression
+    public abstract System.Void ExplicitExpansion(System.Boolean value = true)
+    public abstract System.Void MapFrom(System.String sourceMembersPath)
+interface AutoMapper.Configuration.ICtorParamConfigurationExpression<TSource>
+    public abstract System.Void MapFrom<TMember>(System.Func<TSource,AutoMapper.ResolutionContext,TMember> resolver)
+    public abstract System.Void MapFrom<TMember>(System.Linq.Expressions.Expression<System.Func<TSource,TMember>> sourceMember)
+interface AutoMapper.Configuration.ICtorParameterConfiguration
+    public abstract System.String CtorParamName { get; }
+    public abstract System.Void Configure(AutoMapper.TypeMap typeMap)
+interface AutoMapper.Configuration.IMemberConfigurationProvider
+    public abstract System.Void ApplyConfiguration(AutoMapper.IMemberConfigurationExpression memberConfigurationExpression)
+interface AutoMapper.Configuration.IPathConfigurationExpression<TSource,TDestination,TMember>
+    public abstract System.Void Condition(System.Func<AutoMapper.Configuration.ConditionParameters<TSource,TDestination,TMember>,System.Boolean> condition)
+    public abstract System.Void Ignore()
+    public abstract System.Void MapFrom<TSourceMember>(System.Linq.Expressions.Expression<System.Func<TSource,TSourceMember>> sourceMember)
+interface AutoMapper.Configuration.IPropertyMapConfiguration
+    public abstract AutoMapper.Configuration.IPropertyMapConfiguration Reverse()
+    public abstract System.Linq.Expressions.LambdaExpression GetDestinationExpression()
+    public abstract System.Linq.Expressions.LambdaExpression SourceExpression { get; }
+    public abstract System.Reflection.MemberInfo DestinationMember { get; }
+    public abstract System.Void Configure(AutoMapper.TypeMap typeMap)
+    public virtual System.Boolean Ignored { get; }
+interface AutoMapper.Configuration.ISourceMemberConfiguration
+    public abstract System.Void Configure(AutoMapper.TypeMap typeMap)
+interface AutoMapper.Configuration.ISourceMemberConfigurationExpression
+    public abstract System.Void DoNotValidate()
+interface AutoMapper.Execution.IValueResolver
+    public abstract System.Linq.Expressions.Expression GetExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression source, System.Linq.Expressions.Expression destination, System.Linq.Expressions.Expression destinationMember)
+    public abstract System.Reflection.MemberInfo GetSourceMember(AutoMapper.MemberMap memberMap)
+    public abstract System.Type ResolvedType { get; }
+    public virtual System.Linq.Expressions.LambdaExpression ProjectToExpression { get; }
+    public virtual System.String SourceMemberName { get; }
+interface AutoMapper.Features.IGlobalFeature
+    public abstract System.Void Configure(AutoMapper.Internal.IGlobalConfiguration configuration)
+interface AutoMapper.Features.IMappingFeature
+    public abstract AutoMapper.Features.IMappingFeature Reverse()
+    public abstract System.Void Configure(AutoMapper.TypeMap typeMap)
+interface AutoMapper.Features.IRuntimeFeature
+    public abstract System.Void Seal(AutoMapper.Internal.IGlobalConfiguration configuration)
+interface AutoMapper.IConfigurationProvider
+    public abstract AutoMapper.IMapper CreateMapper()
+    public abstract AutoMapper.IMapper CreateMapper(System.Func<System.Type,System.Object> serviceCtor)
+    public abstract System.Linq.Expressions.LambdaExpression BuildExecutionPlan(System.Type sourceType, System.Type destinationType)
+    public abstract System.Void AssertConfigurationIsValid()
+    public abstract System.Void CompileMappings()
+interface AutoMapper.IMapper
+    public abstract AutoMapper.IConfigurationProvider ConfigurationProvider { get; }
+    public abstract System.Linq.IQueryable ProjectTo(System.Linq.IQueryable source, System.Type destinationType, System.Collections.Generic.IDictionary<System.String,System.Object> parameters = null, System.String[] membersToExpand)
+    public abstract System.Linq.IQueryable<TDestination> ProjectTo<TDestination>(System.Linq.IQueryable source, System.Collections.Generic.IDictionary<System.String,System.Object> parameters, System.String[] membersToExpand)
+    public abstract System.Linq.IQueryable<TDestination> ProjectTo<TDestination>(System.Linq.IQueryable source, System.Object parameters = null, System.Linq.Expressions.Expression<System.Func<TDestination,System.Object>>[] membersToExpand)
+    public abstract System.Object Map(System.Object source, System.Object destination, System.Type sourceType, System.Type destinationType, System.Action<AutoMapper.IMappingOperationOptions<System.Object,System.Object>> opts)
+    public abstract System.Object Map(System.Object source, System.Type sourceType, System.Type destinationType, System.Action<AutoMapper.IMappingOperationOptions<System.Object,System.Object>> opts)
+    public abstract TDestination Map<TDestination>(System.Object source, System.Action<AutoMapper.IMappingOperationOptions<System.Object,TDestination>> opts)
+    public abstract TDestination Map<TSource,TDestination>(TSource source, System.Action<AutoMapper.IMappingOperationOptions<TSource,TDestination>> opts)
+    public abstract TDestination Map<TSource,TDestination>(TSource source, TDestination destination, System.Action<AutoMapper.IMappingOperationOptions<TSource,TDestination>> opts)
+    public virtual System.Func<System.Type,System.Object> ServiceCtor { get; }
+interface AutoMapper.IMapperBase
+    public abstract System.Object Map(System.Object source, System.Object destination, System.Type sourceType, System.Type destinationType)
+    public abstract System.Object Map(System.Object source, System.Type sourceType, System.Type destinationType)
+    public abstract TDestination Map<TDestination>(System.Object source)
+    public abstract TDestination Map<TSource,TDestination>(TSource source)
+    public abstract TDestination Map<TSource,TDestination>(TSource source, TDestination destination)
+interface AutoMapper.IMapperConfigurationExpression
+    public abstract AutoMapper.Features.Features<AutoMapper.Features.IGlobalFeature> Features { get; }
+    public abstract AutoMapper.Internal.IGlobalConfigurationExpression Advanced { get; }
+    public abstract System.Collections.Generic.List<AutoMapper.Internal.Mappers.IObjectMapper> Mappers { get; }
+    public abstract System.Void AddMaps(System.Collections.Generic.IEnumerable<System.Reflection.Assembly> assembliesToScan)
+    public abstract System.Void AddMaps(System.Collections.Generic.IEnumerable<System.String> assemblyNamesToScan)
+    public abstract System.Void AddMaps(System.Collections.Generic.IEnumerable<System.Type> typesFromAssembliesContainingMappingDefinitions)
+    public abstract System.Void AddMaps(System.Reflection.Assembly[] assembliesToScan)
+    public abstract System.Void AddMaps(System.String[] assemblyNamesToScan)
+    public abstract System.Void AddMaps(System.Type[] typesFromAssembliesContainingMappingDefinitions)
+    public abstract System.Void AddProfile(AutoMapper.Profile profile)
+    public abstract System.Void AddProfile(System.Type profileType)
+    public abstract System.Void AddProfile<TProfile>() where TProfile : AutoMapper.Profile, new()
+    public abstract System.Void AddProfiles(System.Collections.Generic.IEnumerable<AutoMapper.Profile> enumerableOfProfiles)
+    public abstract System.Void ConstructServicesUsing(System.Func<System.Type,System.Object> constructor)
+    public abstract System.Void CreateProfile(System.String profileName, System.Action<AutoMapper.IProfileExpression> config)
+interface AutoMapper.IMappingAction<TSource,TDestination>
+    public abstract System.Void Process(TSource source, TDestination destination, AutoMapper.ResolutionContext context)
+interface AutoMapper.IMappingExpression
+    public abstract AutoMapper.IMappingExpression ForMember(System.String name, System.Action<AutoMapper.IMemberConfigurationExpression> memberOptions)
+    public abstract AutoMapper.IMappingExpression IncludeMembers(System.String[] memberNames)
+    public abstract AutoMapper.IMappingExpression ReverseMap()
+    public abstract System.Void ForAllMembers(System.Action<AutoMapper.IMemberConfigurationExpression> memberOptions)
+    public abstract System.Void ForAllOtherMembers(System.Action<AutoMapper.IMemberConfigurationExpression> memberOptions)
+interface AutoMapper.IMappingExpression<TSource,TDestination>
+    public abstract AutoMapper.IMappingExpression<TDestination,TSource> ReverseMap()
+    public abstract AutoMapper.IMappingExpression<TSource,TDestination> ForMember(System.String name, System.Action<AutoMapper.IMemberConfigurationExpression<TSource,TDestination,System.Object>> memberOptions)
+    public abstract AutoMapper.IMappingExpression<TSource,TDestination> ForMember<TMember>(System.Linq.Expressions.Expression<System.Func<TDestination,TMember>> destinationMember, System.Action<AutoMapper.IMemberConfigurationExpression<TSource,TDestination,TMember>> memberOptions)
+    public abstract AutoMapper.IMappingExpression<TSource,TDestination> ForPath<TMember>(System.Linq.Expressions.Expression<System.Func<TDestination,TMember>> destinationMember, System.Action<AutoMapper.Configuration.IPathConfigurationExpression<TSource,TDestination,TMember>> memberOptions)
+    public abstract AutoMapper.IMappingExpression<TSource,TDestination> ForSourceMember(System.Linq.Expressions.Expression<System.Func<TSource,System.Object>> sourceMember, System.Action<AutoMapper.Configuration.ISourceMemberConfigurationExpression> memberOptions)
+    public abstract AutoMapper.IMappingExpression<TSource,TDestination> Include<TOtherSource,TOtherDestination>() where TOtherSource : TSource where TOtherDestination : TDestination
+    public abstract AutoMapper.IMappingExpression<TSource,TDestination> IncludeBase<TSourceBase,TDestinationBase>()
+    public abstract System.Void As<T>() where T : TDestination
+    public abstract System.Void ForAllMembers(System.Action<AutoMapper.IMemberConfigurationExpression<TSource,TDestination,System.Object>> memberOptions)
+    public abstract System.Void ForAllOtherMembers(System.Action<AutoMapper.IMemberConfigurationExpression<TSource,TDestination,System.Object>> memberOptions)
+interface AutoMapper.IMappingExpressionBase<TSource,TDestination,TMappingExpression>
+    public abstract System.Void As(System.Type typeOverride)
+    public abstract System.Void ConvertUsing(AutoMapper.ITypeConverter<TSource,TDestination> converter)
+    public abstract System.Void ConvertUsing(System.Func<TSource,TDestination,AutoMapper.ResolutionContext,TDestination> mappingFunction)
+    public abstract System.Void ConvertUsing(System.Func<TSource,TDestination,TDestination> mappingFunction)
+    public abstract System.Void ConvertUsing(System.Type typeConverterType)
+    public abstract System.Void ConvertUsing<TTypeConverter>() where TTypeConverter : AutoMapper.ITypeConverter<TSource,TDestination>
+    public abstract TMappingExpression AfterMap(System.Action<TSource,TDestination,AutoMapper.ResolutionContext> afterFunction)
+    public abstract TMappingExpression AfterMap(System.Action<TSource,TDestination> afterFunction)
+    public abstract TMappingExpression AfterMap<TMappingAction>() where TMappingAction : AutoMapper.IMappingAction<TSource,TDestination>
+    public abstract TMappingExpression AsProxy()
+    public abstract TMappingExpression BeforeMap(System.Action<TSource,TDestination,AutoMapper.ResolutionContext> beforeFunction)
+    public abstract TMappingExpression BeforeMap(System.Action<TSource,TDestination> beforeFunction)
+    public abstract TMappingExpression BeforeMap<TMappingAction>() where TMappingAction : AutoMapper.IMappingAction<TSource,TDestination>
+    public abstract TMappingExpression ConstructUsing(System.Func<TSource,AutoMapper.ResolutionContext,TDestination> ctor)
+    public abstract TMappingExpression ConstructUsingServiceLocator()
+    public abstract TMappingExpression DisableCtorValidation()
+    public abstract TMappingExpression ForSourceMember(System.String sourceMemberName, System.Action<AutoMapper.Configuration.ISourceMemberConfigurationExpression> memberOptions)
+    public abstract TMappingExpression IgnoreAllPropertiesWithAnInaccessibleSetter()
+    public abstract TMappingExpression IgnoreAllSourcePropertiesWithAnInaccessibleSetter()
+    public abstract TMappingExpression Include(System.Type derivedSourceType, System.Type derivedDestinationType)
+    public abstract TMappingExpression IncludeAllDerived()
+    public abstract TMappingExpression IncludeBase(System.Type sourceBase, System.Type destinationBase)
+    public abstract TMappingExpression PreserveReferences()
+interface AutoMapper.IMappingOperationOptions
+    public abstract System.Collections.Generic.Dictionary<System.String,System.Object> Items { get; }
+    public abstract System.Func<System.Type,System.Object> ServiceCtor { get; }
+    public abstract System.Object State { get;set; }
+    public abstract System.Void AfterMap(System.Action<System.Object,System.Object> afterFunction)
+    public abstract System.Void BeforeMap(System.Action<System.Object,System.Object> beforeFunction)
+    public abstract System.Void ConstructServicesUsing(System.Func<System.Type,System.Object> constructor)
+interface AutoMapper.IMappingOperationOptions<TSource,TDestination>
+    public abstract System.Void AfterMap(System.Action<TSource,TDestination> afterFunction)
+    public abstract System.Void BeforeMap(System.Action<TSource,TDestination> beforeFunction)
+interface AutoMapper.IMemberConfigurationExpression
+    public abstract System.Void ConvertUsing(System.Type valueConverterType)
+    public abstract System.Void ConvertUsing(System.Type valueConverterType, System.String sourceMemberName)
+    public abstract System.Void ConvertUsing<TSourceMember,TDestinationMember>(AutoMapper.IValueConverter<TSourceMember,TDestinationMember> valueConverter, System.String sourceMemberName)
+    public abstract System.Void MapFrom(System.Type valueResolverType)
+    public abstract System.Void MapFrom(System.Type valueResolverType, System.String sourceMemberName)
+    public abstract System.Void MapFrom<TSource,TDestination,TSourceMember,TDestMember>(AutoMapper.IMemberValueResolver<TSource,TDestination,TSourceMember,TDestMember> valueResolver, System.String sourceMemberName)
+interface AutoMapper.IMemberConfigurationExpression<TSource,TDestination,TMember>
+    public abstract System.Reflection.MemberInfo DestinationMember { get; }
+    public abstract System.Void Condition(System.Func<TSource,System.Boolean> condition)
+    public abstract System.Void Condition(System.Func<TSource,TDestination,System.Boolean> condition)
+    public abstract System.Void Condition(System.Func<TSource,TDestination,TMember,System.Boolean> condition)
+    public abstract System.Void Condition(System.Func<TSource,TDestination,TMember,TMember,AutoMapper.ResolutionContext,System.Boolean> condition)
+    public abstract System.Void Condition(System.Func<TSource,TDestination,TMember,TMember,System.Boolean> condition)
+    public abstract System.Void ConvertUsing<TSourceMember>(AutoMapper.IValueConverter<TSourceMember,TMember> valueConverter)
+    public abstract System.Void ConvertUsing<TSourceMember>(AutoMapper.IValueConverter<TSourceMember,TMember> valueConverter, System.Linq.Expressions.Expression<System.Func<TSource,TSourceMember>> sourceMember)
+    public abstract System.Void ConvertUsing<TSourceMember>(AutoMapper.IValueConverter<TSourceMember,TMember> valueConverter, System.String sourceMemberName)
+    public abstract System.Void ConvertUsing<TValueConverter,TSourceMember>() where TValueConverter : AutoMapper.IValueConverter<TSourceMember,TMember>
+    public abstract System.Void ConvertUsing<TValueConverter,TSourceMember>(System.Linq.Expressions.Expression<System.Func<TSource,TSourceMember>> sourceMember) where TValueConverter : AutoMapper.IValueConverter<TSourceMember,TMember>
+    public abstract System.Void ConvertUsing<TValueConverter,TSourceMember>(System.String sourceMemberName) where TValueConverter : AutoMapper.IValueConverter<TSourceMember,TMember>
+    public abstract System.Void DoNotUseDestinationValue()
+    public abstract System.Void MapAtRuntime()
+    public abstract System.Void MapFrom(AutoMapper.IValueResolver<TSource,TDestination,TMember> valueResolver)
+    public abstract System.Void MapFrom(System.String sourceMembersPath)
+    public abstract System.Void MapFrom<TResult>(System.Func<TSource,TDestination,TMember,AutoMapper.ResolutionContext,TResult> mappingFunction)
+    public abstract System.Void MapFrom<TResult>(System.Func<TSource,TDestination,TMember,TResult> mappingFunction)
+    public abstract System.Void MapFrom<TResult>(System.Func<TSource,TDestination,TResult> mappingFunction)
+    public abstract System.Void MapFrom<TSourceMember>(AutoMapper.IMemberValueResolver<TSource,TDestination,TSourceMember,TMember> valueResolver, System.Linq.Expressions.Expression<System.Func<TSource,TSourceMember>> sourceMember)
+    public abstract System.Void MapFrom<TValueResolver,TSourceMember>(System.Linq.Expressions.Expression<System.Func<TSource,TSourceMember>> sourceMember) where TValueResolver : AutoMapper.IMemberValueResolver<TSource,TDestination,TSourceMember,TMember>
+    public abstract System.Void MapFrom<TValueResolver,TSourceMember>(System.String sourceMemberName) where TValueResolver : AutoMapper.IMemberValueResolver<TSource,TDestination,TSourceMember,TMember>
+    public abstract System.Void MapFrom<TValueResolver>() where TValueResolver : AutoMapper.IValueResolver<TSource,TDestination,TMember>
+    public abstract System.Void PreCondition(System.Func<AutoMapper.ResolutionContext,System.Boolean> condition)
+    public abstract System.Void PreCondition(System.Func<TSource,AutoMapper.ResolutionContext,System.Boolean> condition)
+    public abstract System.Void PreCondition(System.Func<TSource,System.Boolean> condition)
+    public abstract System.Void PreCondition(System.Func<TSource,TDestination,AutoMapper.ResolutionContext,System.Boolean> condition)
+    public abstract System.Void SetMappingOrder(System.Int32 mappingOrder)
+    public abstract System.Void UseDestinationValue()
+interface AutoMapper.IMemberValueResolver<TSource,TDestination,TSourceMember,TDestMember>
+    public abstract TDestMember Resolve(TSource source, TDestination destination, TSourceMember sourceMember, TDestMember destMember, AutoMapper.ResolutionContext context)
+interface AutoMapper.INamingConvention
+    public abstract System.String SeparatorCharacter { get; }
+    public abstract System.String[] Split(System.String input)
+interface AutoMapper.IProfileConfiguration
+    public abstract AutoMapper.INamingConvention DestinationMemberNamingConvention { get; }
+    public abstract AutoMapper.INamingConvention SourceMemberNamingConvention { get; }
+    public abstract System.Collections.Generic.IReadOnlyCollection<AutoMapper.Configuration.TypeMapConfiguration> OpenTypeMapConfigs { get; }
+    public abstract System.Collections.Generic.IReadOnlyCollection<AutoMapper.Configuration.TypeMapConfiguration> TypeMapConfigs { get; }
+    public abstract System.Collections.Generic.IReadOnlyCollection<AutoMapper.PropertyMapAction> AllPropertyMapActions { get; }
+    public abstract System.Collections.Generic.IReadOnlyCollection<AutoMapper.ValueTransformerConfiguration> ValueTransformers { get; }
+    public abstract System.Collections.Generic.IReadOnlyCollection<System.Action<AutoMapper.TypeMap,AutoMapper.IMappingExpression>> AllTypeMapActions { get; }
+    public abstract System.Collections.Generic.IReadOnlyCollection<System.Reflection.MethodInfo> SourceExtensionMethods { get; }
+    public abstract System.Collections.Generic.IReadOnlyCollection<System.String> GlobalIgnores { get; }
+    public abstract System.Func<System.Reflection.ConstructorInfo,System.Boolean> ShouldUseConstructor { get; }
+    public abstract System.Func<System.Reflection.FieldInfo,System.Boolean> ShouldMapField { get; }
+    public abstract System.Func<System.Reflection.MethodInfo,System.Boolean> ShouldMapMethod { get; }
+    public abstract System.Func<System.Reflection.PropertyInfo,System.Boolean> ShouldMapProperty { get; }
+    public abstract System.Nullable<System.Boolean> AllowNullCollections { get; }
+    public abstract System.Nullable<System.Boolean> AllowNullDestinationValues { get; }
+    public abstract System.Nullable<System.Boolean> ConstructorMappingEnabled { get; }
+    public abstract System.Nullable<System.Boolean> EnableNullPropagationForQueryMapping { get; }
+    public abstract System.Nullable<System.Boolean> FieldMappingEnabled { get; }
+    public abstract System.Nullable<System.Boolean> MethodMappingEnabled { get; }
+    public abstract System.String ProfileName { get; }
+interface AutoMapper.IProfileExpression
+    public abstract AutoMapper.IMappingExpression CreateMap(System.Type sourceType, System.Type destinationType)
+    public abstract AutoMapper.IMappingExpression CreateMap(System.Type sourceType, System.Type destinationType, AutoMapper.MemberList memberList)
+    public abstract AutoMapper.IMappingExpression<TSource,TDestination> CreateMap<TSource,TDestination>()
+    public abstract AutoMapper.IMappingExpression<TSource,TDestination> CreateMap<TSource,TDestination>(AutoMapper.MemberList memberList)
+    public abstract AutoMapper.INamingConvention DestinationMemberNamingConvention { get;set; }
+    public abstract AutoMapper.INamingConvention SourceMemberNamingConvention { get;set; }
+    public abstract AutoMapper.IProjectionExpression<TSource,TDestination> CreateProjection<TSource,TDestination>()
+    public abstract AutoMapper.IProjectionExpression<TSource,TDestination> CreateProjection<TSource,TDestination>(AutoMapper.MemberList memberList)
+    public abstract System.Collections.Generic.List<AutoMapper.ValueTransformerConfiguration> ValueTransformers { get; }
+    public abstract System.Func<System.Reflection.ConstructorInfo,System.Boolean> ShouldUseConstructor { get;set; }
+    public abstract System.Func<System.Reflection.FieldInfo,System.Boolean> ShouldMapField { get;set; }
+    public abstract System.Func<System.Reflection.MethodInfo,System.Boolean> ShouldMapMethod { get;set; }
+    public abstract System.Func<System.Reflection.PropertyInfo,System.Boolean> ShouldMapProperty { get;set; }
+    public abstract System.Nullable<System.Boolean> AllowNullCollections { get;set; }
+    public abstract System.Nullable<System.Boolean> AllowNullDestinationValues { get;set; }
+    public abstract System.Nullable<System.Boolean> EnableNullPropagationForQueryMapping { get;set; }
+    public abstract System.String ProfileName { get; }
+    public abstract System.Void AddGlobalIgnore(System.String propertyNameStartingWith)
+    public abstract System.Void ClearPrefixes()
+    public abstract System.Void DisableConstructorMapping()
+    public abstract System.Void ForAllMaps(System.Action<AutoMapper.TypeMap,AutoMapper.IMappingExpression> configuration)
+    public abstract System.Void ForAllPropertyMaps(System.Func<AutoMapper.PropertyMap,System.Boolean> condition, System.Action<AutoMapper.PropertyMap,AutoMapper.IMemberConfigurationExpression> memberOptions)
+    public abstract System.Void IncludeSourceExtensionMethods(System.Type type)
+    public abstract System.Void RecognizeAlias(System.String original, System.String alias)
+    public abstract System.Void RecognizeDestinationPostfixes(System.String[] postfixes)
+    public abstract System.Void RecognizeDestinationPrefixes(System.String[] prefixes)
+    public abstract System.Void RecognizePostfixes(System.String[] postfixes)
+    public abstract System.Void RecognizePrefixes(System.String[] prefixes)
+    public abstract System.Void ReplaceMemberName(System.String original, System.String newValue)
+interface AutoMapper.IProjectionExpression<TSource,TDestination,TMappingExpression>
+    public abstract TMappingExpression AddTransform<TValue>(System.Linq.Expressions.Expression<System.Func<TValue,TValue>> transformer)
+    public abstract TMappingExpression IncludeMembers(System.Linq.Expressions.Expression<System.Func<TSource,System.Object>>[] memberExpressions)
+interface AutoMapper.IProjectionExpression<TSource,TDestination>
+    public abstract AutoMapper.IProjectionExpression<TSource,TDestination> ForMember<TMember>(System.Linq.Expressions.Expression<System.Func<TDestination,TMember>> destinationMember, System.Action<AutoMapper.IProjectionMemberConfiguration<TSource,TDestination,TMember>> memberOptions)
+interface AutoMapper.IProjectionExpressionBase<TSource,TDestination,TMappingExpression>
+    public abstract AutoMapper.Features.Features<AutoMapper.Features.IMappingFeature> Features { get; }
+    public abstract System.Collections.Generic.List<AutoMapper.ValueTransformerConfiguration> ValueTransformers { get; }
+    public abstract System.Void ConvertUsing(System.Linq.Expressions.Expression<System.Func<TSource,TDestination>> mappingExpression)
+    public abstract TMappingExpression ConstructUsing(System.Linq.Expressions.Expression<System.Func<TSource,TDestination>> ctor)
+    public abstract TMappingExpression ForCtorParam(System.String ctorParamName, System.Action<AutoMapper.Configuration.ICtorParamConfigurationExpression<TSource>> paramOptions)
+    public abstract TMappingExpression MaxDepth(System.Int32 depth)
+    public abstract TMappingExpression ValidateMemberList(AutoMapper.MemberList memberList)
+interface AutoMapper.IProjectionMemberConfiguration<TSource,TDestination,TMember>
+    public abstract System.Void AddTransform(System.Linq.Expressions.Expression<System.Func<TMember,TMember>> transformer)
+    public abstract System.Void AllowNull()
+    public abstract System.Void DoNotAllowNull()
+    public abstract System.Void ExplicitExpansion(System.Boolean value = true)
+    public abstract System.Void Ignore()
+    public abstract System.Void MapFrom<TSourceMember>(System.Linq.Expressions.Expression<System.Func<TSource,TSourceMember>> mapExpression)
+    public abstract System.Void NullSubstitute(System.Object nullSubstitute)
+interface AutoMapper.IRuntimeMapper
+interface AutoMapper.ITypeConverter<TSource,TDestination>
+    public abstract TDestination Convert(TSource source, TDestination destination, AutoMapper.ResolutionContext context)
+interface AutoMapper.IValueConverter<TSourceMember,TDestinationMember>
+    public abstract TDestinationMember Convert(TSourceMember sourceMember, AutoMapper.ResolutionContext context)
+interface AutoMapper.IValueResolver<TSource,TDestination,TDestMember>
+    public abstract TDestMember Resolve(TSource source, TDestination destination, TDestMember destMember, AutoMapper.ResolutionContext context)
+interface AutoMapper.Internal.IGlobalConfiguration
+    public abstract AutoMapper.Features.Features<AutoMapper.Features.IRuntimeFeature> Features { get; }
+    public abstract AutoMapper.Internal.Mappers.IObjectMapper FindMapper(AutoMapper.Internal.TypePair types)
+    public abstract AutoMapper.ProfileMap[] Profiles { get; }
+    public abstract AutoMapper.QueryableExtensions.Impl.IProjectionBuilder ProjectionBuilder { get; }
+    public abstract AutoMapper.TypeMap FindTypeMapFor(AutoMapper.Internal.TypePair typePair)
+    public abstract AutoMapper.TypeMap FindTypeMapFor(System.Type sourceType, System.Type destinationType)
+    public abstract AutoMapper.TypeMap FindTypeMapFor<TSource,TDestination>()
+    public abstract AutoMapper.TypeMap GetIncludedTypeMap(AutoMapper.Internal.TypePair typePair)
+    public abstract AutoMapper.TypeMap GetIncludedTypeMap(System.Type sourceType, System.Type destinationType)
+    public abstract AutoMapper.TypeMap ResolveAssociatedTypeMap(AutoMapper.Internal.TypePair types)
+    public abstract AutoMapper.TypeMap ResolveTypeMap(AutoMapper.Internal.TypePair typePair)
+    public abstract AutoMapper.TypeMap ResolveTypeMap(System.Type sourceType, System.Type destinationType)
+    public abstract AutoMapper.TypeMap[] GetIncludedTypeMaps(System.Collections.Generic.IReadOnlyCollection<AutoMapper.Internal.TypePair> includedTypes)
+    public abstract System.Boolean EnableNullPropagationForQueryMapping { get; }
+    public abstract System.Collections.Generic.IEnumerable<AutoMapper.Internal.Mappers.IObjectMapper> GetMappers()
+    public abstract System.Collections.Generic.IReadOnlyCollection<AutoMapper.TypeMap> GetAllTypeMaps()
+    public abstract System.Func<System.Type,System.Object> ServiceCtor { get; }
+    public abstract System.Func<TSource,TDestination,AutoMapper.ResolutionContext,TDestination> GetExecutionPlan<TSource,TDestination>(in AutoMapper.Internal.MapRequest& mapRequest)
+    public abstract System.Int32 MaxExecutionPlanDepth { get; }
+    public abstract System.Int32 RecursiveQueriesMaxDepth { get; }
+    public abstract System.Linq.Expressions.LambdaExpression BuildExecutionPlan(in AutoMapper.Internal.MapRequest& mapRequest)
+    public abstract System.Void AssertConfigurationIsValid(AutoMapper.TypeMap typeMap)
+    public abstract System.Void AssertConfigurationIsValid(System.String profileName)
+    public abstract System.Void AssertConfigurationIsValid<TProfile>() where TProfile : AutoMapper.Profile, new()
+    public abstract System.Void RegisterAsMap(AutoMapper.Configuration.TypeMapConfiguration typeMapConfiguration)
+    public abstract System.Void RegisterTypeMap(AutoMapper.TypeMap typeMap)
+interface AutoMapper.Internal.IGlobalConfigurationExpression
+    public abstract System.Boolean AllowAdditiveTypeMapCreation { get;set; }
+    public abstract System.Collections.Generic.IReadOnlyCollection<AutoMapper.IProfileConfiguration> Profiles { get; }
+    public abstract System.Collections.Generic.List<AutoMapper.QueryableExtensions.Impl.IProjectionMapper> ProjectionMappers { get; }
+    public abstract System.Collections.Generic.List<System.Action<AutoMapper.Configuration.ValidationContext>> Validators { get; }
+    public abstract System.Func<System.Type,System.Object> ServiceCtor { get; }
+    public abstract System.Int32 MaxExecutionPlanDepth { get;set; }
+    public abstract System.Int32 RecursiveQueriesMaxDepth { get;set; }
+    public abstract System.Void Validator(System.Action<AutoMapper.Configuration.ValidationContext> validator)
+interface AutoMapper.Internal.IProfileExpressionInternal
+    public abstract AutoMapper.Configuration.Conventions.MemberConfiguration MemberConfiguration { get; }
+    public abstract System.Collections.Generic.List<System.String> Postfixes { get; }
+    public abstract System.Collections.Generic.List<System.String> Prefixes { get; }
+    public abstract System.Nullable<System.Boolean> FieldMappingEnabled { get;set; }
+    public abstract System.Nullable<System.Boolean> MethodMappingEnabled { get;set; }
+interface AutoMapper.Internal.Mappers.IObjectMapper
+    public abstract System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public abstract System.Linq.Expressions.Expression MapExpression(AutoMapper.Internal.IGlobalConfiguration configuration, AutoMapper.ProfileMap profileMap, AutoMapper.MemberMap memberMap, System.Linq.Expressions.Expression sourceExpression, System.Linq.Expressions.Expression destExpression)
+    public virtual System.Nullable<AutoMapper.Internal.TypePair> GetAssociatedTypes(AutoMapper.Internal.TypePair initialTypes)
+interface AutoMapper.Internal.Mappers.IObjectMapperInfo
+    public abstract AutoMapper.Internal.TypePair GetAssociatedTypes(AutoMapper.Internal.TypePair initialTypes)
+interface AutoMapper.QueryableExtensions.Impl.IProjectionBuilder
+    public abstract AutoMapper.QueryableExtensions.Impl.QueryExpressions CreateProjection(in AutoMapper.QueryableExtensions.Impl.ProjectionRequest& request, AutoMapper.QueryableExtensions.Impl.LetPropertyMaps letPropertyMaps)
+    public abstract AutoMapper.QueryableExtensions.Impl.QueryExpressions GetProjection(System.Type sourceType, System.Type destinationType, System.Object parameters, AutoMapper.Internal.MemberPath[] membersToExpand)
+interface AutoMapper.QueryableExtensions.Impl.IProjectionMapper
+    public abstract System.Boolean IsMatch(AutoMapper.Internal.TypePair context)
+    public abstract System.Linq.Expressions.Expression Project(AutoMapper.Internal.IGlobalConfiguration configuration, in AutoMapper.QueryableExtensions.Impl.ProjectionRequest& request, System.Linq.Expressions.Expression resolvedSource, AutoMapper.QueryableExtensions.Impl.LetPropertyMaps letPropertyMaps)
+struct AutoMapper.AutoMapperConfigurationException+TypeMapConfigErrors
+    .ctor(AutoMapper.TypeMap TypeMap, System.String[] UnmappedPropertyNames, System.Boolean CanConstruct)
+    public AutoMapper.TypeMap TypeMap { get;set; }
+    public System.Boolean CanConstruct { get;set; }
+    public System.Boolean Equals(AutoMapper.AutoMapperConfigurationException+TypeMapConfigErrors other)
+    public System.String[] UnmappedPropertyNames { get;set; }
+    public System.Void Deconstruct(out AutoMapper.TypeMap& TypeMap, out System.String[]& UnmappedPropertyNames, out System.Boolean& CanConstruct)
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()
+struct AutoMapper.Configuration.ConditionParameters<TSource,TDestination,TMember>
+    .ctor(TSource Source, TDestination Destination, TMember SourceMember, TMember DestinationMember, AutoMapper.ResolutionContext Context)
+    public AutoMapper.ResolutionContext Context { get;set; }
+    public System.Boolean Equals(AutoMapper.Configuration.ConditionParameters<TSource,TDestination,TMember> other)
+    public System.Void Deconstruct(out TSource& Source, out TDestination& Destination, out TMember& SourceMember, out TMember& DestinationMember, out AutoMapper.ResolutionContext& Context)
+    public TDestination Destination { get;set; }
+    public TMember DestinationMember { get;set; }
+    public TMember SourceMember { get;set; }
+    public TSource Source { get;set; }
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()
+struct AutoMapper.Configuration.Conventions.MemberNameReplacer
+    .ctor(System.String OriginalValue, System.String NewValue)
+    public System.Boolean Equals(AutoMapper.Configuration.Conventions.MemberNameReplacer other)
+    public System.String NewValue { get;set; }
+    public System.String OriginalValue { get;set; }
+    public System.Void Deconstruct(out System.String& OriginalValue, out System.String& NewValue)
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()
+struct AutoMapper.Configuration.ValidationContext
+    .ctor(AutoMapper.Internal.TypePair Types, AutoMapper.MemberMap MemberMap, System.Collections.Generic.List<System.Exception> Exceptions, AutoMapper.TypeMap TypeMap = null, AutoMapper.Internal.Mappers.IObjectMapper ObjectMapper = null)
+    public AutoMapper.Internal.Mappers.IObjectMapper ObjectMapper { get;set; }
+    public AutoMapper.Internal.TypePair Types { get;set; }
+    public AutoMapper.MemberMap MemberMap { get;set; }
+    public AutoMapper.TypeMap TypeMap { get;set; }
+    public System.Boolean Equals(AutoMapper.Configuration.ValidationContext other)
+    public System.Collections.Generic.List<System.Exception> Exceptions { get;set; }
+    public System.Void Deconstruct(out AutoMapper.Internal.TypePair& Types, out AutoMapper.MemberMap& MemberMap, out System.Collections.Generic.List<System.Exception>& Exceptions, out AutoMapper.TypeMap& TypeMap, out AutoMapper.Internal.Mappers.IObjectMapper& ObjectMapper)
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()
+struct AutoMapper.ContextCacheKey
+    .ctor(System.Object Source, System.Type DestinationType)
+    public System.Boolean Equals(AutoMapper.ContextCacheKey other)
+    public System.Object Source { get;set; }
+    public System.Type DestinationType { get;set; }
+    public System.Void Deconstruct(out System.Object& Source, out System.Type& DestinationType)
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()
+struct AutoMapper.DuplicateTypeMapConfigurationException+TypeMapConfigErrors
+    .ctor(AutoMapper.Internal.TypePair Types, System.String[] ProfileNames)
+    public AutoMapper.Internal.TypePair Types { get;set; }
+    public System.Boolean Equals(AutoMapper.DuplicateTypeMapConfigurationException+TypeMapConfigErrors other)
+    public System.String[] ProfileNames { get;set; }
+    public System.Void Deconstruct(out AutoMapper.Internal.TypePair& Types, out System.String[]& ProfileNames)
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()
+struct AutoMapper.Execution.Member
+    .ctor(System.Linq.Expressions.Expression Expression, System.Reflection.MemberInfo MemberInfo, System.Linq.Expressions.Expression Target)
+    public System.Boolean Equals(AutoMapper.Execution.Member other)
+    public System.Linq.Expressions.Expression Expression { get;set; }
+    public System.Linq.Expressions.Expression Target { get;set; }
+    public System.Reflection.MemberInfo MemberInfo { get;set; }
+    public System.Void Deconstruct(out System.Linq.Expressions.Expression& Expression, out System.Reflection.MemberInfo& MemberInfo, out System.Linq.Expressions.Expression& Target)
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()
+struct AutoMapper.Execution.PropertyDescription
+    .ctor(System.Reflection.PropertyInfo property)
+    .ctor(System.String Name, System.Type Type, System.Boolean CanWrite = true)
+    public System.Boolean CanWrite { get;set; }
+    public System.Boolean Equals(AutoMapper.Execution.PropertyDescription other)
+    public System.String Name { get;set; }
+    public System.Type Type { get;set; }
+    public System.Void Deconstruct(out System.String& Name, out System.Type& Type, out System.Boolean& CanWrite)
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()
+struct AutoMapper.Execution.TypeDescription
+    .ctor(System.Type Type, AutoMapper.Execution.PropertyDescription[] AdditionalProperties)
+    public AutoMapper.Execution.PropertyDescription[] AdditionalProperties { get;set; }
+    public System.Boolean Equals(AutoMapper.Execution.TypeDescription other)
+    public System.Type Type { get;set; }
+    public System.Void Deconstruct(out System.Type& Type, out AutoMapper.Execution.PropertyDescription[]& AdditionalProperties)
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()
+struct AutoMapper.Internal.ConstructorParameters
+    .ctor(System.Reflection.ConstructorInfo Constructor, System.Reflection.ParameterInfo[] Parameters)
+    .ctor(System.Reflection.ConstructorInfo constructor)
+    public System.Boolean AllParametersOptional()
+    public System.Boolean Equals(AutoMapper.Internal.ConstructorParameters other)
+    public System.Int32 ParametersCount { get; }
+    public System.Reflection.ConstructorInfo Constructor { get;set; }
+    public System.Reflection.ParameterInfo[] Parameters { get;set; }
+    public System.Void Deconstruct(out System.Reflection.ConstructorInfo& Constructor, out System.Reflection.ParameterInfo[]& Parameters)
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()
+struct AutoMapper.Internal.MapRequest
+    .ctor(AutoMapper.Internal.TypePair RequestedTypes, AutoMapper.Internal.TypePair RuntimeTypes, AutoMapper.MemberMap MemberMap)
+    .ctor(AutoMapper.Internal.TypePair types)
+    public AutoMapper.Internal.TypePair RequestedTypes { get;set; }
+    public AutoMapper.Internal.TypePair RuntimeTypes { get;set; }
+    public AutoMapper.MemberMap MemberMap { get;set; }
+    public System.Boolean Equals(AutoMapper.Internal.MapRequest other)
+    public System.Void Deconstruct(out AutoMapper.Internal.TypePair& RequestedTypes, out AutoMapper.Internal.TypePair& RuntimeTypes, out AutoMapper.MemberMap& MemberMap)
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()
+struct AutoMapper.Internal.Mappers.MultidimensionalArrayFiller
+    .ctor(System.Array destination)
+    public System.Void NewValue(System.Object value)
+struct AutoMapper.Internal.MemberPath
+    .ctor(System.Reflection.MemberInfo[] Members)
+    public AutoMapper.Internal.MemberPath Concat(System.Collections.Generic.IEnumerable<System.Reflection.MemberInfo> members)
+    public System.Boolean Equals(AutoMapper.Internal.MemberPath other)
+    public System.Boolean StartsWith(AutoMapper.Internal.MemberPath path)
+    public System.Int32 Length { get; }
+    public System.Reflection.MemberInfo First { get; }
+    public System.Reflection.MemberInfo Last { get; }
+    public System.Reflection.MemberInfo[] Members { get;set; }
+    public System.Void Deconstruct(out System.Reflection.MemberInfo[]& Members)
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()
+    static AutoMapper.Internal.MemberPath Empty
+struct AutoMapper.Internal.TypePair
+    .ctor(System.Type SourceType, System.Type DestinationType)
+    public AutoMapper.Internal.TypePair CloseGenericTypes(AutoMapper.Internal.TypePair closedTypes)
+    public AutoMapper.Internal.TypePair GetTypeDefinitionIfGeneric()
+    public AutoMapper.Internal.TypePair Reverse()
+    public System.Boolean ContainsGenericParameters { get; }
+    public System.Boolean Equals(AutoMapper.Internal.TypePair other)
+    public System.Boolean IsConstructedGenericType { get; }
+    public System.Type DestinationType { get;set; }
+    public System.Type SourceType { get;set; }
+    public System.Void Deconstruct(out System.Type& SourceType, out System.Type& DestinationType)
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()
+struct AutoMapper.PropertyMapAction
+    .ctor(System.Func<AutoMapper.PropertyMap,System.Boolean> Condition, System.Action<AutoMapper.PropertyMap,AutoMapper.IMemberConfigurationExpression> Action)
+    public System.Action<AutoMapper.PropertyMap,AutoMapper.IMemberConfigurationExpression> Action { get;set; }
+    public System.Boolean Equals(AutoMapper.PropertyMapAction other)
+    public System.Func<AutoMapper.PropertyMap,System.Boolean> Condition { get;set; }
+    public System.Void Deconstruct(out System.Func<AutoMapper.PropertyMap,System.Boolean>& Condition, out System.Action<AutoMapper.PropertyMap,AutoMapper.IMemberConfigurationExpression>& Action)
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()
+struct AutoMapper.QueryableExtensions.Impl.ProjectionRequest
+    .ctor(System.Type SourceType, System.Type DestinationType, AutoMapper.Internal.MemberPath[] MembersToExpand, System.Collections.Generic.ICollection<AutoMapper.QueryableExtensions.Impl.ProjectionRequest> PreviousRequests)
+    public AutoMapper.Internal.MemberPath[] MembersToExpand { get;set; }
+    public AutoMapper.QueryableExtensions.Impl.ProjectionRequest InnerRequest(System.Type sourceType, System.Type destinationType)
+    public System.Boolean AlreadyExists { get; }
+    public System.Boolean Equals(AutoMapper.QueryableExtensions.Impl.ProjectionRequest other)
+    public System.Boolean ShouldExpand(AutoMapper.Internal.MemberPath currentPath)
+    public System.Collections.Generic.ICollection<AutoMapper.QueryableExtensions.Impl.ProjectionRequest> PreviousRequests { get;set; }
+    public System.Type DestinationType { get;set; }
+    public System.Type SourceType { get;set; }
+    public System.Void Deconstruct(out System.Type& SourceType, out System.Type& DestinationType, out AutoMapper.Internal.MemberPath[]& MembersToExpand, out System.Collections.Generic.ICollection<AutoMapper.QueryableExtensions.Impl.ProjectionRequest>& PreviousRequests)
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()
+struct AutoMapper.QueryableExtensions.Impl.QueryExpressions
+    .ctor(System.Linq.Expressions.Expression projection, System.Linq.Expressions.ParameterExpression parameter)
+    .ctor(System.Linq.Expressions.LambdaExpression Projection, System.Linq.Expressions.LambdaExpression LetClause = null)
+    public System.Boolean Empty { get; }
+    public System.Boolean Equals(AutoMapper.QueryableExtensions.Impl.QueryExpressions other)
+    public System.Linq.Expressions.LambdaExpression LetClause { get;set; }
+    public System.Linq.Expressions.LambdaExpression Projection { get;set; }
+    public System.Void Deconstruct(out System.Linq.Expressions.LambdaExpression& Projection, out System.Linq.Expressions.LambdaExpression& LetClause)
+    public T Chain<T>(T source, System.Func<T,System.Linq.Expressions.LambdaExpression,T> select)
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()
+struct AutoMapper.ValueTransformerConfiguration
+    .ctor(System.Type ValueType, System.Linq.Expressions.LambdaExpression TransformerExpression)
+    public System.Boolean Equals(AutoMapper.ValueTransformerConfiguration other)
+    public System.Boolean IsMatch(AutoMapper.MemberMap memberMap)
+    public System.Linq.Expressions.LambdaExpression TransformerExpression { get;set; }
+    public System.Type ValueType { get;set; }
+    public System.Void Deconstruct(out System.Type& ValueType, out System.Linq.Expressions.LambdaExpression& TransformerExpression)
+    public virtual System.Boolean Equals(System.Object obj)
+    public virtual System.Int32 GetHashCode()
+    public virtual System.String ToString()

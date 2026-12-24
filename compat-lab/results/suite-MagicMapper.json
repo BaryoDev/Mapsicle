@@ -1,0 +1,64 @@
+{
+  "suite": "AutoMapper v14.0.0, commit bf76a5819e1bad7af7db5382bf0f3a0178048a15",
+  "generated": "2026-12-24T02:58:22Z",
+  "scored": "MagicMapper",
+  "targetFramework": "net10.0",
+  "os": "Linux x86_64",
+  "upstreamFiles": 411,
+  "projects": {
+    "UnitTests": {
+      "control": {
+        "total": 1183,
+        "passed": 1183,
+        "notPassing": []
+      },
+      "dropIn": {
+        "of": 1183,
+        "passed": 1183,
+        "failed": 0,
+        "failedToCompile": 0,
+        "hostCrash": null,
+        "failures": []
+      }
+    },
+    "DI.Tests": {
+      "control": {
+        "total": 45,
+        "passed": 45,
+        "notPassing": []
+      },
+      "dropIn": {
+        "of": 45,
+        "passed": 45,
+        "failed": 0,
+        "failedToCompile": 0,
+        "hostCrash": null,
+        "failures": []
+      }
+    },
+    "IntegrationTests": {
+      "control": {
+        "total": 128,
+        "passed": 128,
+        "notPassing": []
+      },
+      "dropIn": {
+        "of": 128,
+        "passed": 128,
+        "failed": 0,
+        "failedToCompile": 0,
+        "hostCrash": null,
+        "failures": []
+      }
+    }
+  },
+  "control": {
+    "total": 1356,
+    "passed": 1356
+  },
+  "score": {
+    "passed": 1356,
+    "of": 1356,
+    "percent": 100.0
+  }
+}

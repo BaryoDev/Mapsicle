@@ -1,0 +1,2 @@
+# The hash check compares these with the v14.0.0 tag, so git must not touch their line endings.
+*.cs -text

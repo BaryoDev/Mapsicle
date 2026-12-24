@@ -253,6 +253,36 @@ jobs:
       - name: Run the head to head and fail if Mapsicle is worse on any row
         run: dotnet test tests/Mapsicle.Parity.Tests/Mapsicle.Parity.Tests.csproj --configuration Release
 
+  # AutoMapper 14's own tests are run with AutoMapper 14.0.0 first, so a test that cannot pass on this
+  # runner is not held against the drop-in. The job fails below the floor, or on a failure nobody has
+  # explained in KNOWN-FAILURES.md.
+  compat-suite:
+    name: drop-in against AutoMapper 14's own tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Runs test code from the pull request and does no git operation afterwards.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Check that the score refuses to exist without a measurement
+        run: python3 -m unittest compat-lab/test_suite_score.py
+      - name: Score the drop-in
+        run: python3 compat-lab/suite-score.py --check
+      - name: Upload the score
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compat-suite
+          path: compat-lab/results/suite.json
+          retention-days: 14
+          if-no-files-found: ignore
+
   coverage:
     name: coverage holds its floor
     runs-on: ubuntu-latest

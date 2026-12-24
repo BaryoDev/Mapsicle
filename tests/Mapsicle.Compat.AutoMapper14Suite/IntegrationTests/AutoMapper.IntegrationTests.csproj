@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <Compile Include="$(Suite)upstream/IntegrationTests/**/*.cs" LinkBase="upstream" />
+    <Compile Include="$(Suite)upstream/UnitTests/AutoMapperSpecBase.cs" LinkBase="upstream" />
+    <!-- SQL Server LocalDB is Windows only. The only file replaced is the one that names the database. -->
+    <Compile Remove="$(Suite)upstream/IntegrationTests/IntegrationTest.cs" />
+    <Compile Include="$(Suite)overrides/IntegrationTests/IntegrationTest.cs" LinkBase="overrides" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Shouldly" />
+    <Using Include="Microsoft.EntityFrameworkCore" />
+    <Using Include="System.ComponentModel.DataAnnotations" />
+    <Using Include="System.ComponentModel.DataAnnotations.Schema" />
+    <Using Include="AutoMapper.UnitTests" />
+  </ItemGroup>
+
+</Project>

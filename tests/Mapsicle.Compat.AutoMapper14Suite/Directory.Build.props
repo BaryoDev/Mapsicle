@@ -1,0 +1,56 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- AutoMapper14 is the control: the genuine package. Compat is the drop-in. Any other value is the id
+         of a NuGet package listed in Directory.Packages.props, to score another library the same way. -->
+    <Mapper Condition="'$(Mapper)' == ''">Compat</Mapper>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- The two references never share an output, so one run cannot test the other's binaries. -->
+    <BaseIntermediateOutputPath>obj/$(Mapper)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin/$(Mapper)/</BaseOutputPath>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Suite>$(MSBuildThisFileDirectory)</Suite>
+    <!-- From the Directory.Build.props at the tag, minus TreatWarningsAsErrors: a newer compiler warns
+         about more, and that says nothing about the mapper. -->
+    <LangVersion>latest</LangVersion>
+    <Features>strict</Features>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <RunAnalyzers>false</RunAnalyzers>
+    <WarningLevel>0</WarningLevel>
+    <NoWarn>$(NoWarn);CS1701;CS1702;CS1591;649;618</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Mapper)' != 'Compat'">
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="System.Reflection" />
+    <Using Include="System.Diagnostics" />
+    <Using Include="System.ComponentModel" />
+    <Using Include="System.Linq.Expressions" />
+    <Using Include="AutoMapper.QueryableExtensions" />
+    <Using Include="AutoMapper.Internal" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="All" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Mapper)' == 'AutoMapper14'">
+    <PackageReference Include="AutoMapper" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Mapper)' != 'AutoMapper14' and '$(Mapper)' != 'Compat'">
+    <PackageReference Include="$(Mapper)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Mapper)' == 'Compat'">
+    <ProjectReference Include="$(Suite)../../src/Mapsicle.Compat/Mapsicle.Compat.csproj" />
+  </ItemGroup>
+
+</Project>

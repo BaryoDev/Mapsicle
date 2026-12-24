@@ -19,6 +19,7 @@
     <ProjectReference Include="../../src/Mapsicle.Fluent/Mapsicle.Fluent.csproj" />
     <ProjectReference Include="../../src/Mapsicle.Json/Mapsicle.Json.csproj" />
     <ProjectReference Include="../../src/Mapsicle.NamingConventions/Mapsicle.NamingConventions.csproj" />
+    <ProjectReference Include="../../src/Mapsicle.Compat/Mapsicle.Compat.csproj" />
     <ProjectReference Include="../../src/Mapsicle.Serilog/Mapsicle.Serilog.csproj" />
     <ProjectReference Include="../../src/Mapsicle.Validation/Mapsicle.Validation.csproj" />
   </ItemGroup>
