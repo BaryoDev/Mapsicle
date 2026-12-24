@@ -163,6 +163,31 @@ public class VersionChangeTests
     public class PathDto { public int Total { get; set; } public int Other { get; set; } }
 
     [Fact]
+    public void AnArrayOnAnExistingObjectIsReplacedOnlyWhereItIsDeclaredAsOne()
+    {
+        var mapper = Mapper(cfg =>
+        {
+            cfg.CreateMap<Inner, InnerDto>();
+            cfg.CreateMap<Crate, ArrayCrate>();
+            cfg.CreateMap<Crate, ListCrate>();
+            cfg.CreateMap<Crate, FixedCrate>();
+        });
+        var crate = new Crate { Items = [new Inner { X = 3 }] };
+        InnerDto[] two = [new(), new()];
+
+        Assert.Equal(3, Assert.Single(mapper.Map(crate, new ArrayCrate { Items = two }).Items!).X);
+        Assert.Throws<AutoMapperMappingException>(() => mapper.Map(crate, new ListCrate { Items = two }));
+        Assert.Equal(3, Assert.Single(mapper.Map(crate, new ListCrate { Items = [new(), new()] }).Items!).X);
+        Assert.Equal(two, mapper.Map(crate, new FixedCrate(two)).Items);
+        Assert.Equal([null, null], mapper.Map(new Crate(), new FixedCrate(two)).Items);
+    }
+
+    public class Crate { public List<Inner>? Items { get; set; } }
+    public class ArrayCrate { public InnerDto[]? Items { get; set; } }
+    public class ListCrate { public ICollection<InnerDto>? Items { get; set; } }
+    public class FixedCrate(InnerDto[] items) { public InnerDto[] Items { get; } = items; }
+
+    [Fact]
     public void AStringIsMappedToAnArrayOnlyWithAMapOfItsOwn()
     {
         var without = new MapperConfiguration(cfg => cfg.CreateMap<Rack, RackDto>());

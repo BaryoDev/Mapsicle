@@ -221,6 +221,46 @@ public class EarlierVersionTests
         configuration.AssertConfigurationIsValid();
     }
 
+    public class Texts { public string? Value { get; set; } }
+
+    public class Parsed<T> { public T? Value { get; set; } }
+
+    private static T? Parse<T>(string? text) =>
+        new MapperConfiguration(cfg => cfg.CreateMap<Texts, Parsed<T>>()).CreateMapper().Map<Parsed<T>>(new Texts { Value = text }).Value;
+
+    /// <summary>The converters of .NET make 0001-01-01, midnight or an empty color of blank text, and nothing said so.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void BlankTextIsNotMadeIntoADateNobodyWrote(string blank)
+    {
+        foreach (var parse in new Action[] { () => Parse<DateOnly>(blank), () => Parse<DateOnly?>(blank), () => Parse<TimeOnly>(blank), () => Parse<System.Drawing.Color>(blank), () => Parse<DateTime>(blank) })
+        {
+            Assert.IsType<FormatException>(Assert.Throws<AutoMapperMappingException>(parse).GetBaseException());
+        }
+    }
+
+    [Fact]
+    public void TextThatHoldsAValueIsStillConverted()
+    {
+        Assert.Equal(new DateOnly(2021, 3, 4), Parse<DateOnly>("2021-03-04"));
+        Assert.Equal(new TimeOnly(10, 20), Parse<TimeOnly?>("10:20"));
+        Assert.Equal(System.Drawing.Color.Red, Parse<System.Drawing.Color>("Red"));
+        Assert.Null(Parse<DateOnly?>(null));
+    }
+
+    [TypeConverter(typeof(TallyConverter))]
+    public readonly record struct Tally(int Count);
+
+    private class TallyConverter : TypeConverter
+    {
+        public override bool CanConvertFrom(ITypeDescriptorContext? context, Type sourceType) => sourceType == typeof(string);
+        public override object ConvertFrom(ITypeDescriptorContext? context, CultureInfo? culture, object value) => new Tally(((string)value).Length);
+    }
+
+    [Fact]
+    public void AConverterOfYourOwnDecidesAboutBlankText() => Assert.Equal(new Tally(0), Parse<Tally>(""));
+
     public class NoConverter { public Destination? Total { get; set; } }
 
     [Fact]

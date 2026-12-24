@@ -18,7 +18,7 @@ is listed in `THIRD-PARTY-NOTICES.md`.
 | The printed stack of an error in a deep graph | Every frame. | The first and last 20 when there are more than 200. |
 | `[IgnoreMap]` | Does not exist. | Ignores the member, as versions 9 and 10 did. |
 | `[MapTo]` | Does not exist. | Names the destination member, as versions 9 and 10 did. |
-| `System.ComponentModel.TypeConverter` | Not used. | Used last, where 14 would report a missing map. Such a pair no longer fails validation. |
+| `System.ComponentModel.TypeConverter` | Not used. | Used last, where 14 would report a missing map. Such a pair no longer fails validation. Blank text for a value type, such as `DateOnly`, throws a `FormatException` inside the mapping exception, as it does for a `DateTime` in 14. The converters of .NET would give 0001-01-01. |
 | Members removed between 9 and 14 | Do not compile. | The common ones are there. See below. |
 | Assembly name | `AutoMapper` | `Mapsicle.Compat`. A package compiled against `AutoMapper.dll` cannot use it. |
 
@@ -85,6 +85,8 @@ way, from its own upgrade guides and from running the same code on 9.0.0, 10.1.1
 | 11 | When `MapFrom` is one chain of members and calls, a null met inside a call throws, such as a null line in `MapFrom(s => s.Lines.Max(l => l.Price))`. It used to give the default value. A null before a dot, such as `s.Lines` here, still does. |
 | 11 | A read only collection already on the destination, such as `IEnumerable<T>`, is replaced through its setter. It used to be filled. |
 | 11 | A member whose type has a constructor with one parameter of the source type, such as `new Email(string)`, is built with it, without a map. It used to throw, and `AssertConfigurationIsValid()` reported it. |
+| 11 | Mapping onto an existing object that holds an array: where the member is declared as `ICollection<T>` or `IList<T>` and the source has a list, the call throws, because an array cannot be filled. The array used to be replaced. A member declared as an array is still replaced. |
+| 11 | An array member without a setter, on an existing object, has its elements set to null when the source list is null. It used to be left alone. |
 | 11 | A string is no longer mapped to an array letter by letter, only to a list such as `List<char>`. A `string` to `char[]` throws, and `AssertConfigurationIsValid()` reports it. `cfg.CreateMap<string, char[]>().ConvertUsing(s => s == null ? new char[0] : s.ToCharArray())` brings it back. |
 | 11 | An interface destination needs `AsProxy()`. |
 | 11 | A dictionary whose key and value types stay the same, such as `Dictionary<string, List<Line>>`, is a new dictionary with the values of the source in it. Before, a value that is a list was copied, and one with a map of its own was mapped. A change to such a value now shows on both sides. |

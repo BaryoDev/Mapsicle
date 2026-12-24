@@ -209,7 +209,16 @@ public sealed class TypeConverterMapper : IObjectMapper
     }
 
     private static object ConvertValue(System.ComponentModel.TypeConverter converter, object source, Type destinationType, bool isForSource) =>
-        isForSource ? converter.ConvertTo(source, destinationType) : converter.ConvertFrom(source);
+        isForSource ? converter.ConvertTo(source, destinationType)
+        : IsBlankForDotNet(converter, source, destinationType) ? throw new FormatException($"Blank text is not a valid value for {destinationType.Name}.")
+        : converter.ConvertFrom(source);
+
+    // The converters of .NET make 0001-01-01, midnight or an empty color of blank text, a value nobody
+    // wrote. Blank text for a DateTime throws in version 14, so it does here for the others as well.
+    // A converter somebody wrote decides for itself.
+    private static bool IsBlankForDotNet(System.ComponentModel.TypeConverter converter, object source, Type destinationType) =>
+        source is string text && string.IsNullOrWhiteSpace(text) && destinationType.IsValueType
+        && converter.GetType().Assembly == typeof(System.ComponentModel.TypeConverter).Assembly;
 
     // Only a converter somebody declared. The one every type gets by default converts to string,
     // which has been handled long before.
