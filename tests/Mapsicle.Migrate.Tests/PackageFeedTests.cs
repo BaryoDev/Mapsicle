@@ -116,6 +116,24 @@ public sealed class PackageFeedTests : IDisposable
         Assert.Contains("Mapsicle.Tests.OnlyInThisFeed 3.0.0 no longer needs it, so upgrade Mapsicle.Tests.OnlyInThisFeed first.", Assert.Single(result.Refusals).What);
     }
 
+    /// <summary>The report said the old package "would come back beside the new one", in a project that never gets the new one.</summary>
+    [Fact]
+    public async Task AProjectThatOnlyGetsTheOldPackageFromAnotherOneIsReportedAndTheRestMoves()
+    {
+        Publish("mapsicle.tests.onlyinthisfeed", "2.0.0", OnAutoMapper);
+        _code.AddProject("Identity/Identity.csproj", "<PackageReference Include=\"Mapsicle.Tests.OnlyInThisFeed\" Version=\"2.0.0\" />");
+        _code.AddProject("Posts/Posts.csproj", "<PackageReference Include=\"AutoMapper\" Version=\"12.0.1\" />");
+
+        var result = await _code.MoveOnlineAsync("--source", _address + "v3/index.json");
+
+        Assert.Equal(ExitCodes.Refused, result.ExitCode);
+        Assert.Contains("Mapsicle.Compat", _code.Read("Posts/Posts.csproj"));
+        var refusal = Assert.Single(result.Refusals);
+        Assert.Equal("Identity/Identity.csproj", refusal.Where);
+        Assert.StartsWith("still gets AutoMapper after the move.", refusal.What);
+        Assert.Contains("so this project would still get the old package.", refusal.What);
+    }
+
     [Fact]
     public async Task APackageOnTheFeedThatDoesNotNeedTheOldOneIsNoObstacle()
     {

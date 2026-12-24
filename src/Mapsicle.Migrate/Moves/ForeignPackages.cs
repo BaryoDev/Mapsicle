@@ -73,7 +73,7 @@ internal static class ForeignPackages
         return found;
 
         async Task<string> ReasonAsync(string id, string path)
-            => $"{id} depends on it ({path}), so the old package would come back beside the new one. {await WayOutAsync(context, id, ids, obstructs)}";
+            => $"{id} depends on it ({path}), so this project would still get the old package. {await WayOutAsync(context, id, ids, obstructs)}";
     }
 
     public static async Task<string> WayOutAsync(MoveContext context, string id, IReadOnlySet<string> ids, Func<string, Version?, bool> counts)
