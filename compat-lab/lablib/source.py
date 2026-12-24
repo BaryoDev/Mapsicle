@@ -32,14 +32,14 @@ def valid(record):
     return bool(REPO.fullmatch(record["repo"]) and SHA.fullmatch(record["sha"]) and ".." not in record["repo"])
 
 
-def _git(folder, *args, seconds=600):
+def _git(folder, *args, seconds=600, nothing_found=0):
     environment = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_LFS_SKIP_SMUDGE": "1", "GIT_ASKPASS": "/bin/true"}
     try:
         done = subprocess.run(["git", *SAFE, *args], cwd=folder, env=environment, stdin=subprocess.DEVNULL,
                               capture_output=True, text=True, errors="replace", timeout=seconds)
     except subprocess.TimeoutExpired:
         raise SourceError("git %s took over %d seconds" % (args[0], seconds))
-    if done.returncode:
+    if done.returncode not in (0, nothing_found):
         raise SourceError("git %s: %s" % (args[0], (done.stderr.strip().splitlines() or ["failed"])[-1]))
     return done.stdout
 
@@ -84,8 +84,11 @@ def _submodules(target, record):
     listing = os.path.join(target, ".gitmodules")
     if not os.path.isfile(listing):
         return
-    urls = _git(target, "config", "-f", ".gitmodules", "--get-regexp", r"\.url$").split("\n")
-    for line in filter(None, urls):
+    # git config exits with 1 for a listing without a url, and an empty .gitmodules counted as a failed clone.
+    urls = _git(target, "config", "-f", ".gitmodules", "--get-regexp", r"\.url$", nothing_found=1).splitlines()
+    if not urls:
+        return
+    for line in urls:
         match = MODULE_URL.fullmatch(line.split(" ", 1)[-1])
         if not match or _ours(match.group(1)):
             return
