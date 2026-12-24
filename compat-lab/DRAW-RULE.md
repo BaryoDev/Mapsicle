@@ -91,3 +91,9 @@ under it.
   out. A project whose commit is also in the open list, or in the part of the sealed list that was
   opened, is left out and counted, because the builders may have seen it under another name. The first
   draw removed duplicates by name only.
+- 24 December 2026, before the first move of the second sealed run, of 3.0.0-lab.31 (`8a84350`). When
+  this was written the only known count was the size of the group: 297 of the 300, because 3 are exact
+  copies. The headline counts every green project in the group. There is no stop, and the real number
+  is published, also when it is below 150. Partly green projects stay on their own line. The result is
+  reported next to the first sealed run of 150 and never added to it or put in its place. A failure
+  stays a failure, also when a recheck shows that the test fails at random.
