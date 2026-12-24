@@ -19,6 +19,7 @@ compat-lab/setup.sh                                                             
 compat-lab/pack.sh /tmp/feed 3.0.0-lab.1                                                 # the drop-in and the command
 python3 compat-lab/probe/tests/test_compare.py
 python3 compat-lab/probe/tests/test_kept_moves.py
+python3 compat-lab/probe/tests/test_mover.py
 python3 compat-lab/probe/tests/test_probe.py /tmp/feed 3.0.0-lab.1                       # proves the probe, 8 to 16 minutes
 python3 compat-lab/probe/probe.py run --feed /tmp/feed --package-version 3.0.0-lab.1     # carries on where it stopped
 python3 compat-lab/probe/probe.py run --feed /tmp/feed --package-version 3.0.0-lab.1 --apps
