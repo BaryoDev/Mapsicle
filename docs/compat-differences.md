@@ -24,19 +24,21 @@ is listed in `THIRD-PARTY-NOTICES.md`.
 
 ### How deep
 
-The deepest graph that maps, measured on .NET 10 on Linux over 23 ways a map can recurse. A search
-narrowed each figure to within about 5 percent, and the size of the objects moves it.
+The deepest graph that maps, measured on .NET 10 on Linux over 17 ways a map can recurse. A search
+narrowed each figure to within 3 percent, and the size of the objects moves it.
 
 | Stack | AutoMapper 14.0.0, then the process ends | Mapsicle.Compat, then an exception |
 | :---- | :--------------------------------------- | :--------------------------------- |
-| 256 KB | 211 to 438 levels | 109 to 234 levels |
-| 8 MB | 7,500 to 14,531 levels | 7,031 to 15,468 levels |
-| 1 GB | not measured | 30,000 levels on all 23, the most tried |
+| 256 KB | 450 to 838 levels | 275 to 560 levels |
+| 1 MB | 1,937 to 3,402 levels | 1,996 to 3,988 levels |
+| 8 MB | 15,705 to 27,189 levels | 18,283 to 36,563 levels |
 
-So a graph near the limit, which 14 could just map, can raise the exception here. On a plain chain of
-objects that is 196 levels instead of 438 on 256 KB, and 12,656 instead of 14,531 on 8 MB. A larger
-stack maps it: `new Thread(work, maxStackSize)`. One of the 23, two list types that contain each
-other with no map configured, ends the process under 14 at any depth and is left out of its column.
+On 1 MB, the usual size on Windows, a plain chain of objects maps 3,988 levels deep instead of 3,226.
+One of the 17 ways, a list of children, goes less deep there: 2,347 levels instead of 2,464. On 256 KB
+all of them do, because part of the stack is kept free to be able to refuse. A graph between two such
+figures maps under 14 and raises the exception here. A larger stack maps it:
+`new Thread(work, maxStackSize)`.
+`python3 compat-lab/advisories.py --deepest` measures all of this again.
 
 ## Packages made for AutoMapper
 

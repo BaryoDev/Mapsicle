@@ -5,6 +5,7 @@ Run the deep-graph cases of tests/Mapsicle.Compat.Advisories, one process each, 
     python3 compat-lab/advisories.py                       AutoMapper 14 and the drop-in
     python3 compat-lab/advisories.py --only Compat         one library, the rest of the file is kept
     python3 compat-lab/advisories.py --print               the table from the last results, runs nothing
+    python3 compat-lab/advisories.py --deepest             how deep each case maps in full, in results/deepest.json
 
 AutoMapper's advisories are public, so its results and the drop-in's are tracked in results/advisories.json.
 
@@ -27,12 +28,14 @@ import xml.etree.ElementTree as ET
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PROJECT = ROOT / "tests" / "Mapsicle.Compat.Advisories"
 RESULTS = ROOT / "compat-lab" / "results" / "advisories.json"
+DEEPEST = RESULTS.with_name("deepest.json")
 PRIVATE = RESULTS.parent / "private" / "advisories.json"
 PUBLISHED = ["AutoMapper", "Compat"]
 LIBRARIES = ["AutoMapper", "Compat"]
 FREE = {"MIT", "Apache-2.0"}
 LEVELS = [30_000, 1_000_000]
 STACKS = [("main", 0), ("1024", 1024), ("256", 256)]
+DEEPEST_STACKS = [256, 1024, 8192]
 TIMEOUT = 180
 ENV = dict(os.environ, DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1", DOTNET_DbgEnableMiniDump="0",
            DOTNET_gcConcurrent="0", DOTNET_GCHeapHardLimit="0x100000000")
@@ -81,16 +84,54 @@ def execute(library, case, levels, stack):
     return {"outcome": "died", "exitCode": code, "during": last["phase"], "cause": cause}
 
 
-def measure(library, jobs):
+def build(library):
     built = subprocess.run(["dotnet", "build", str(PROJECT), "-c", "Release", "-m:2", "-v", "q", f"-p:Mapper={library}"],
                            env=ENV, text=True, capture_output=True)
     if built.returncode:
         sys.exit(f"::error::{library} does not build:\n{built.stdout[-3000:]}")
-    entry = {"package": package(library), "cases": {}}
     cases = subprocess.run(["dotnet", str(program(library)), "list"], env=ENV, text=True, capture_output=True, check=True)
     names = cases.stdout.split()
     if not names:
         sys.exit("::error::the program lists no cases")
+    return names
+
+
+def deepest(library, case, stack):
+    """The most levels found to map in full, within 3 percent, or None where even LEVELS[0] times two does."""
+    def fits(levels):
+        return execute(library, case, levels, stack)["outcome"] in ("all-data", "stopped-where-configured")
+
+    low, high = 5, LEVELS[0] * 2
+    if not fits(low):
+        sys.exit(f"::error::{library} does not map {case} at {low} levels")
+    if fits(high):
+        return None
+    while high - low > max(2, low * 0.03):
+        middle = (low + high) // 2
+        low, high = (middle, high) if fits(middle) else (low, middle)
+    return low
+
+
+def measure_deepest(libraries, jobs):
+    report = {"generated": now(), "levels": {}}
+    for library in libraries:
+        names = [name for name in build(library) if name != "cycle"]
+        plan = [(name, stack) for name in names for stack in DEEPEST_STACKS]
+        with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
+            found = pool.map(lambda p: deepest(library, *p), plan)
+            report["levels"][library] = {name: {} for name in names}
+            for (name, stack), levels in zip(plan, found):
+                report["levels"][library][name][str(stack)] = levels
+    return report
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def measure(library, jobs):
+    names = build(library)
+    entry = {"package": package(library), "cases": {}}
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
         shallow = dict(zip(names, pool.map(lambda c: execute(library, c, 5, 0), names)))
         works = {c for c, r in shallow.items()
@@ -137,7 +178,12 @@ def main():
     parser.add_argument("--only", action="append", choices=LIBRARIES)
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--print", action="store_true", dest="show")
+    parser.add_argument("--deepest", action="store_true")
     options = parser.parse_args()
+
+    if options.deepest:
+        DEEPEST.write_text(json.dumps(measure_deepest(options.only or PUBLISHED, options.jobs), indent=1) + "\n")
+        return
 
     reports = {path: json.loads(path.read_text()) if path.exists() else {"libraries": {}} for path in (RESULTS, PRIVATE)}
     if not options.show:
@@ -145,7 +191,7 @@ def main():
         for library in options.only or PUBLISHED:
             print(f"running {library}", file=sys.stderr, flush=True)
             entry = measure(library, options.jobs)
-            entry["generated"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            entry["generated"] = now()
             entry["mainStackKB"] = soft // 1024 if soft > 0 else "unlimited"
             path = RESULTS if library in PUBLISHED else PRIVATE
             libraries = reports[path]["libraries"]

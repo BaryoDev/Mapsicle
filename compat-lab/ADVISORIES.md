@@ -80,24 +80,24 @@ Linux x64, net10.0, 24 December 2026, 111 runs each.
 | | AutoMapper 14.0.0 | Drop-in |
 |---|---|---|
 | Process ended by a stack overflow | 102 | 0 |
-| Threw `MappingTooDeepException`, which can be caught | 0 | 102 |
+| Threw `MappingTooDeepException`, which can be caught | 0 | 91 |
 | Returned less than the source held, without saying so | 0 | 0 |
-| Kept everything (the self reference) | 3 | 3 |
+| Kept everything (the self reference; for the drop-in also 11 cases of 30,000 levels on 8 MB) | 3 | 14 |
 | Stopped where the configuration says to (`ProjectTo`) | 6 | 6 |
 
-The drop-in refuses a graph that does not fit on the stack. It does not map it. It keeps some stack in reserve
-to be able to refuse, so it stops earlier than AutoMapper 14 crashes. The deepest graph each mapped in full, to
-within 2 percent:
+The drop-in refuses a graph that does not fit on the stack. It does not map it. The deepest graph each mapped
+in full, to within 3 percent, from `results/deepest.json`:
 
-| Case | AutoMapper 14, 1 MB | Drop-in, 1 MB | AutoMapper 14, 256 KB | Drop-in, 256 KB |
-|---|---|---|---|---|
-| property | 3,222 | 2,841 | 790 | 388 |
-| constructor-record | 2,782 | 2,460 | 658 | 340 |
-| collection | 2,489 | 1,875 | 607 | 260 |
-| CVE-2026-128081-dictionary-source | 1,933 | 1,669 | 446 | 227 |
-| value-resolver | 3,046 | 2,577 | 761 | 352 |
+| Case | AutoMapper 14, 256 KB | Drop-in, 256 KB | AutoMapper 14, 1 MB | Drop-in, 1 MB | AutoMapper 14, 8 MB | Drop-in, 8 MB |
+|---|---|---|---|---|---|---|
+| property | 794 | 560 | 3,226 | 3,988 | 25,783 | 36,563 |
+| constructor-record | 648 | 458 | 2,757 | 3,343 | 22,502 | 30,002 |
+| collection | 604 | 326 | 2,464 | 2,347 | 19,689 | 21,095 |
+| CVE-2026-128081-dictionary-source | 450 | 275 | 1,937 | 1,996 | 15,705 | 18,283 |
+| value-resolver | 750 | 487 | 3,050 | 3,519 | 24,845 | 31,876 |
 
-A graph between the two numbers maps under AutoMapper 14 and throws under the drop-in.
+It keeps some stack in reserve to be able to refuse, so on a small stack it stops earlier than AutoMapper 14
+crashes. A graph between the two numbers maps under AutoMapper 14 and throws under the drop-in.
 
 In the two cases that set `MaxDepth(10)` neither library stops at 10. AutoMapper 14 ignores the limit there, which
 is what the advisories describe, and the drop-in behaves as 14 does until the stack check refuses.
