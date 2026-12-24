@@ -86,7 +86,7 @@ way, from its own upgrade guides and from running the same code on 9.0.0, 10.1.1
 | 11 | An interface destination needs `AsProxy()`. |
 | 11 | Prefixes and postfixes set globally apply in every profile. |
 | 11 | An indexer counts as a property named `Item`. |
-| 12 | A later setting of the same kind replaces the earlier one: one converter for a map, one resolver for a member. |
+| 12 | When a map or a member is set up twice, the last one counts. For a member set with both a resolver and an expression, the resolver used to win, whichever came last. |
 | 12 | Naming conventions split names in a simpler way. |
 | 12 | `Map(null, existing)` returns `existing`, unchanged. It used to return null, so code that checks the result for null stops noticing a null source. |
 | 12 | A null list mapped with a map of its own, such as `CreateMap<List<A>, IEnumerable<B>>()`, gives an empty list. In 11 it gave null. |

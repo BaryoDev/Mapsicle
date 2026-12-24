@@ -82,6 +82,22 @@ public class VersionChangeTests
         Assert.Equal(300, source.ProjectTo<InnerDto>(new MapperConfiguration(cfg => cfg.CreateMap<Inner, InnerDto>().ConvertUsing(s => new InnerDto { X = s.X * 100 }))).Single().X);
     }
 
+    [Fact]
+    public void TheLastSettingOfAMemberCounts()
+    {
+        Assert.Equal("a", Name(o => o.MapFrom<NameResolver>(), o => o.MapFrom(s => s.Name)));
+        Assert.Equal("resolved", Name(o => o.MapFrom(s => s.Name), o => o.MapFrom<NameResolver>()));
+
+        static string? Name(Action<IMemberConfigurationExpression<Place, PlaceDto, string?>> first, Action<IMemberConfigurationExpression<Place, PlaceDto, string?>> last)
+            => Mapper(cfg => cfg.CreateMap<Place, PlaceDto>().ForMember(d => d.Label, first).ForMember(d => d.Label, last))
+                .Map<PlaceDto>(new Place { Name = "a" }).Label;
+    }
+
+    public class PlaceDto { public string? Label { get; set; } }
+    public class NameResolver : IValueResolver<Place, object, string?>
+    {
+        public string? Resolve(Place source, object destination, string? member, ResolutionContext context) => "resolved";
+    }
     public class Place { public string? Name { get; set; } public int Floor { get; set; } }
     public class Parcel { public Place? To { get; set; } }
     public class ParcelDto { public string? ToName { get; set; } = "unknown"; public int ToFloor { get; set; } = 9; }
