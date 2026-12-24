@@ -65,7 +65,8 @@ Different on purpose:
 ## Coming from 9 to 13
 
 Where an earlier version behaved differently, 14 wins. These are the changes AutoMapper made on the
-way, from its own upgrade guides:
+way, from its own upgrade guides and from running the same code on 9.0.0, 10.1.1, 11.0.1, 12.0.0,
+12.0.1, 13.0.1 and 14.0.0:
 
 | Since | What changes |
 | :---- | :----------- |
@@ -82,6 +83,9 @@ way, from its own upgrade guides:
 | 11 | An indexer counts as a property named `Item`. |
 | 12 | A later setting of the same kind replaces the earlier one: one converter for a map, one resolver for a member. |
 | 12 | Naming conventions split names in a simpler way. |
+| 12 | `Map(null, existing)` returns `existing`, unchanged. It used to return null, so code that checks the result for null stops noticing a null source. |
+| 12 | A null list mapped with a map of its own, such as `CreateMap<List<A>, IEnumerable<B>>()`, gives an empty list. In 11 it gave null. |
+| 12.0.1 | A null nested object clears the one on an existing destination, as before 12. Only 12.0.0 kept it. |
 | 13 | Source objects are compared by reference, not with `Equals`, when references are preserved. |
 
 Members of earlier versions that work without a source change: `ForAllMaps`, `ForAllPropertyMaps`,
