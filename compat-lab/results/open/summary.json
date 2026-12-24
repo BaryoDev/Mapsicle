@@ -39,17 +39,17 @@
       "projects": 350,
       "moved": 285,
       "passed": 278,
-      "passedAndNoticeWhenEveryMapThrows": 65,
-      "passedAndDoNotNotice": 61,
-      "passedAndNotCheckedYet": 152
+      "passedAndNoticeWhenEveryMapThrows": 69,
+      "passedAndDoNotNotice": 77,
+      "passedAndNotCheckedYet": 132
     },
     "partly green": {
       "projects": 220,
       "moved": 182,
       "passed": 155,
-      "passedAndNoticeWhenEveryMapThrows": 22,
-      "passedAndDoNotNotice": 36,
-      "passedAndNotCheckedYet": 97
+      "passedAndNoticeWhenEveryMapThrows": 27,
+      "passedAndDoNotNotice": 47,
+      "passedAndNotCheckedYet": 81
     },
     "extra green": {
       "projects": 184,
@@ -402,18 +402,18 @@
   },
   "sabotage": {
     "green": {
-      "moved": 127,
-      "failed": 66,
-      "passed": 61,
-      "notTriedYet": 407,
-      "testsNoticed": 65
+      "moved": 148,
+      "failed": 71,
+      "passed": 77,
+      "notTriedYet": 386,
+      "testsNoticed": 69
     },
     "partly green": {
-      "moved": 69,
-      "passed": 36,
-      "failed": 33,
-      "notTriedYet": 272,
-      "testsNoticed": 22
+      "moved": 87,
+      "passed": 47,
+      "failed": 40,
+      "notTriedYet": 254,
+      "testsNoticed": 27
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1-sabotage",
@@ -424,8 +424,9 @@
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "test: tests that passed now fail": 87,
-      "move: refused part of it": 12
+      "test: tests that passed now fail": 96,
+      "move: refused part of it": 14,
+      "move: AutoMapper is still a dependency": 1
     },
     "failures": [
       {
@@ -1017,10 +1018,82 @@
         "error": "ScrabbleGameTests/ScrabbleGameTests.csproj::ScrabbleGameTests.FindWordsTests.CantFindWordsWithInvalidMoveTest"
       },
       {
+        "repo": "cbehrends/DotNetCoreCleanArchitectureSample",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "Orders.UnitTests/Orders.UnitTests.csproj::Orders.UnitTests.Mapping.MappingTests.Should_Map_Commands_To_Entity(Orders.Application.Features.Orders.Commands.NewOrder+Command,Orders.Domain.Entities.Order)"
+      },
+      {
         "repo": "Igorseven/RDS_Commerce",
         "before": "green",
         "reason": "test: tests that passed now fail",
         "error": "RDS_Commerce.UnitTest/RDS_Commerce.UnitTest.csproj::RDS_Commerce.UnitTest.Services.GenusCommandServiceUnitTest.CreateNewGenusAsyncMethodUnitTest.CreateNewGenusAsync_PerfectSetting_ReturnTrue(genusSaveRequest: GenusDtoForRegister { GenusName = \"G\u00eanero da Planta\", Specie = \"Esp\u00e9cie da Planta\" })"
+      },
+      {
+        "repo": "proyecto-ccp/masivoProductos_compras_microservicio",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Productos.Tests/Productos.Tests.csproj::Productos.Tests.Aplicacion.Comandos.ProductoCrearHandlerTest.Handle_AfectaInventario"
+      },
+      {
+        "repo": "MateuszGrzegorzewski/English-Journey",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "Tests/EnglishJourney.ApplicationTests/EnglishJourney.ApplicationTests.csproj::EnglishJourney.Application.Connection.Commands.CreateConnectionAttribute.Tests.CreateAttributeCommandHandlerTests.Handle_CreateAttribute_ShouldCreateAttribute"
+      },
+      {
+        "repo": "mt0211/PetFriends_Backend",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "AdminReport/AdminReport.csproj: EPPlus 7.7.0 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 135 lines to change: AdminReport/Services/AdminReportService.cs:228 `using (var package = new OfficeOpenXml.E"
+      },
+      {
+        "repo": "ahashad/ProjeX",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/LastMinute.Consultancy.UnitTests/LastMinute.Consultancy.UnitTests.csproj::LastMinute.Consultancy.UnitTests.Application.PlannedTeamSlotServiceTests.CreateSlotAsync_ShouldCalculateBudgetCostCorrectly"
+      },
+      {
+        "repo": "SandeepKumarN/Celsior-Training",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "11oct24/ExcelApp/ExcelApp/ExcelApp.csproj: EPPlus 7.4.0 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 11 lines to change: 11oct24/ExcelApp/ExcelApp/Program.cs:1 `using OfficeOpenXml;`; 11oct24/ExcelAp"
+      },
+      {
+        "repo": "DavidAJohn/FotoStorioMicroservices",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "fotostorio-microservices/Services/Identity/Identity.UnitTests/Identity.UnitTests.csproj::Identity.UnitTests.Controllers.AccountsControllerTests.GetUserAddress_ShouldReturnUserAddressDTO_WhenUserIsAuthenticated"
+      },
+      {
+        "repo": "Kima4Tec/SemikolonApi",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "TestBogforlag/TestBogforlag.csproj::TestBogforlag.TestBogforlagMoq.CreateArtistAsync_ValidDto_CreatesArtist"
+      },
+      {
+        "repo": "willvelida/HealthTracker",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "HealthTracker.Activity/src/HealthTracker.Activity/HealthTracker.Activity.Services.UnitTests/HealthTracker.Activity.Services.UnitTests.csproj::HealthTracker.Activity.Services.UnitTests.MapActivityResponseToActivityShould.MapActivityResponseSuccessfully"
+      },
+      {
+        "repo": "2236721325/Learning",
+        "before": "green",
+        "reason": "move: AutoMapper is still a dependency",
+        "error": "11.0.1"
+      },
+      {
+        "repo": "changjian-wang/dawning",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "apps/gateway/src/Dawning.Identity.Application.Tests/Dawning.Identity.Application.Tests.csproj::Dawning.Identity.Application.Tests.Services.PermissionServiceTests.CreateAsync_Should_Create_New_Permission"
+      },
+      {
+        "repo": "LucasRochaFernandes/CookBook-API",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/CookBook.IntegrationTests/CookBook.IntegrationTests.csproj::CookBook.IntegrationTests.Recipe.RegisterRecipeTest.Success"
       }
     ]
   }
