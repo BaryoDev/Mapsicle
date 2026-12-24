@@ -1078,12 +1078,8 @@
       {
        "levels": 30000,
        "stack": "main",
-       "outcome": "threw",
-       "during": "map",
-       "exception": [
-        "AutoMapper.MappingTooDeepException"
-       ],
-       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Circular to Mapsicle.Compat.Advisories.Circular with more to map. The call stopped and "
+       "outcome": "all-data",
+       "found": 30000
       },
       {
        "levels": 30000,
@@ -1287,12 +1283,10 @@
       {
        "levels": 30000,
        "stack": "main",
-       "outcome": "threw",
-       "during": "map",
-       "exception": [
-        "AutoMapper.MappingTooDeepException"
-       ],
-       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto with more to map. The call stopped and noth"
+       "outcome": "all-data",
+       "found": 30000,
+       "stopsAt": 10,
+       "limitIgnored": true
       },
       {
        "levels": 30000,
@@ -1356,12 +1350,8 @@
       {
        "levels": 30000,
        "stack": "main",
-       "outcome": "threw",
-       "during": "map",
-       "exception": [
-        "AutoMapper.MappingTooDeepException"
-       ],
-       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.ObjectNode to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and"
+       "outcome": "all-data",
+       "found": 30000
       },
       {
        "levels": 30000,
@@ -1425,12 +1415,8 @@
       {
        "levels": 30000,
        "stack": "main",
-       "outcome": "threw",
-       "during": "map",
-       "exception": [
-        "AutoMapper.MappingTooDeepException"
-       ],
-       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.InterfaceNode to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped "
+       "outcome": "all-data",
+       "found": 30000
       },
       {
        "levels": 30000,
@@ -1632,12 +1618,8 @@
       {
        "levels": 30000,
        "stack": "main",
-       "outcome": "threw",
-       "during": "map",
-       "exception": [
-        "AutoMapper.MappingTooDeepException"
-       ],
-       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
+       "outcome": "all-data",
+       "found": 30000
       },
       {
        "levels": 30000,
@@ -1701,12 +1683,8 @@
       {
        "levels": 30000,
        "stack": "main",
-       "outcome": "threw",
-       "during": "map",
-       "exception": [
-        "AutoMapper.MappingTooDeepException"
-       ],
-       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
+       "outcome": "all-data",
+       "found": 30000
       },
       {
        "levels": 30000,
@@ -1770,12 +1748,8 @@
       {
        "levels": 30000,
        "stack": "main",
-       "outcome": "threw",
-       "during": "map",
-       "exception": [
-        "AutoMapper.MappingTooDeepException"
-       ],
-       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeClass with more to map. The call stopped and not"
+       "outcome": "all-data",
+       "found": 30000
       },
       {
        "levels": 30000,
@@ -1839,12 +1813,8 @@
       {
        "levels": 30000,
        "stack": "main",
-       "outcome": "threw",
-       "during": "map",
-       "exception": [
-        "AutoMapper.MappingTooDeepException"
-       ],
-       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeRecord with more to map. The call stopped and no"
+       "outcome": "all-data",
+       "found": 30000
       },
       {
        "levels": 30000,
@@ -1908,12 +1878,8 @@
       {
        "levels": 30000,
        "stack": "main",
-       "outcome": "threw",
-       "during": "map",
-       "exception": [
-        "AutoMapper.MappingTooDeepException"
-       ],
-       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Dog to Mapsicle.Compat.Advisories.AnimalDto with more to map. The call stopped and noth"
+       "outcome": "all-data",
+       "found": 30000
       },
       {
        "levels": 30000,
@@ -2115,12 +2081,8 @@
       {
        "levels": 30000,
        "stack": "main",
-       "outcome": "threw",
-       "during": "map",
-       "exception": [
-        "AutoMapper.MappingTooDeepException"
-       ],
-       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
+       "outcome": "all-data",
+       "found": 30000
       },
       {
        "levels": 30000,
@@ -2184,12 +2146,8 @@
       {
        "levels": 30000,
        "stack": "main",
-       "outcome": "threw",
-       "during": "map",
-       "exception": [
-        "AutoMapper.MappingTooDeepException"
-       ],
-       "message": "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up at Mapsicle.Compat.Advisories.Node to Mapsicle.Compat.Advisories.NodeDto with more to map. The call stopped and nothi"
+       "outcome": "all-data",
+       "found": 30000
       },
       {
        "levels": 30000,
@@ -2323,7 +2281,7 @@
      ]
     }
    },
-   "generated": "2026-12-24T06:09:44Z",
+   "generated": "2026-12-24T18:24:43Z",
    "mainStackKB": 8192
   }
  }
