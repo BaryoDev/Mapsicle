@@ -118,6 +118,15 @@ def usable(run, case):
     return record if record and "v" in record else None
 
 
+def worded(path, own, theirs):
+    """Whether two values can be one that .NET writes in another way in a newer version: an error message, or a text with other spaces."""
+    if own is None or theirs is None:
+        return False
+    if path.startswith("throws") and path.endswith("message"):
+        return True
+    return own.startswith('System.String "') and theirs.startswith('System.String "') and own.split() == theirs.split()
+
+
 def one_case(case, first, second, fourteen, ours):
     """(verdict, reason or kind, paths, whether some values had to be left out)"""
     control = first.cases.get(case)
@@ -164,8 +173,9 @@ def one_case(case, first, second, fourteen, ours):
     own, theirs, there = lines(control), lines(other), lines(result)
     if throws(own) != throws(there):
         return OURS, kind, paths14, bool(ignore)
-    # Version 14 can run on a newer .NET than the project, and .NET writes some dates and errors in another way there.
-    neither = [p for p in differing(theirs, there, ignore14) if own.get(p) != there.get(p)]
+    # Version 14 can run on a newer .NET than the project. Any other value has to be the one 14 gives, because
+    # a result with some values of each version is one that neither of them gives.
+    neither = [p for p in differing(theirs, there, ignore14) if own.get(p) != there.get(p) or not worded(p, own.get(p), theirs.get(p))]
     return (OURS if neither else VERSION), kind, neither or paths, bool(ignore)
 
 

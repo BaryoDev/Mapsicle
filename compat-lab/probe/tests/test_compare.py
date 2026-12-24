@@ -102,6 +102,17 @@ class CompareTests(unittest.TestCase):
             self.assertEqual((compare.OURS, compare.VALUE, ["$.Day"]), found[:3])
         self.assertEqual(compare.OURS, verdict(own, own, fourteen, run(OTHER))[0])
 
+    def test_a_result_that_is_partly_the_projects_and_partly_as_in_14_is_the_drop_ins_own(self):
+        # Where a version changed two values, one of each is what neither of them gives.
+        def two(name, number):
+            return run("$.Name\t" + name, "$.Max\t" + number)
+        text, other, number = 'System.String "a"', 'System.String "b"', "System.Int32 5"
+        for own, fourteen in ((two("null", "null"), two(text, number)), (two(other, "null"), two(text, number)), (two(text, "null"), two("null", number))):
+            left = compare.lines(own.cases[CASE])["$.Name"]
+            found = compare.one_case(CASE, own, own, fourteen, two(left, number))
+            self.assertEqual((compare.OURS, compare.VALUE, ["$.Name"]), found[:3])
+            self.assertEqual(compare.VERSION, verdict(own, own, fourteen, fourteen)[0])
+
     def test_nothing_is_as_in_the_project_by_path_when_only_one_of_the_two_throws(self):
         throws, both = run("throws.type\tSystem.Exception"), run(NAME, NOW)
         found = compare.one_case(CASE, throws, throws, both, run(NAME))
