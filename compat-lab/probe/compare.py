@@ -266,7 +266,8 @@ def one_map(found, pair, cases, first, second, fourteen, ours, configuration):
             answered += not failed and not case.endswith("/Null")
             if verdict != IDENTICAL:
                 kinds[verdict + ": " + reason] += 1
-                examples.setdefault((verdict, reason), example(case, reason, paths, first, fourteen, ours))
+                # A null source onto an existing object differs in nearly every map below 12, and hid the rest.
+                examples.setdefault((verdict, reason, case.endswith("existing/Null")), example(case, reason, paths, first, fourteen, ours))
     compared = sum(counts.values()) - counts[NOT_COMPARED]
     verdict = next((v for v in (OURS, UNEXPLAINED, VERSION) if counts[v]), IDENTICAL if compared else NOT_COMPARED)
     record.update(verdict=verdict, cases=dict(counts), controlThrew=threw)
