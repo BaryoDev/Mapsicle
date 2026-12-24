@@ -34,32 +34,32 @@
   },
   "headline": {
     "green": {
-      "moved": 273,
-      "passed": 266,
+      "moved": 302,
+      "passed": 294,
       "passedAndNoticeWhenEveryMapThrows": 47,
       "passedAndDoNotNotice": 47,
-      "passedAndNotCheckedYet": 172
+      "passedAndNotCheckedYet": 200
     },
     "partly green": {
-      "moved": 165,
-      "passed": 142,
+      "moved": 188,
+      "passed": 160,
       "passedAndNoticeWhenEveryMapThrows": 17,
       "passedAndDoNotNotice": 32,
-      "passedAndNotCheckedYet": 93
+      "passedAndNotCheckedYet": 111
     }
   },
   "move": {
     "green": {
-      "moved": 273,
-      "passed": 266,
-      "failed": 7,
-      "notTriedYet": 261
+      "moved": 302,
+      "passed": 294,
+      "failed": 8,
+      "notTriedYet": 232
     },
     "partly green": {
-      "moved": 165,
-      "passed": 142,
-      "failed": 23,
-      "notTriedYet": 174
+      "moved": 188,
+      "passed": 160,
+      "failed": 28,
+      "notTriedYet": 151
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1",
@@ -74,10 +74,10 @@
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "move: refused part of it": 25,
+      "move: refused part of it": 30,
       "move: AutoMapper is still a dependency": 2,
       "test: tests that passed now fail": 2,
-      "build: code does not compile": 1
+      "build: code does not compile": 2
     },
     "failures": [
       {
@@ -199,6 +199,42 @@
         "before": "green",
         "reason": "move: refused part of it",
         "error": "src/BlazorBoilerplate.Server/BlazorBoilerplate.Server.csproj: IdentityServer4.EntityFramework.Storage depends on it (IdentityServer4.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Replace or remove IdentityServer4.EntityFramework.Storage first."
+      },
+      {
+        "repo": "xuanhienkx/NETAPP",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "D-SOFT/src/DSoftCore/DSoft.Api/DSoft.Api.csproj: AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so the old package would come back beside the new one. AspNetCore.HealthChecks.UI 9.0.0 no longer needs it, so upgrade AspNetCore.HealthChecks.UI "
+      },
+      {
+        "repo": "AngelMarinski/MovieForum",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "MovieForum/MovieForum/MovieForum.Web.csproj: AutoMapper.Collection depends on it (AutoMapper.Collection -> AutoMapper), so the old package would come back beside the new one. Replace or remove AutoMapper.Collection first."
+      },
+      {
+        "repo": "erossini/MyTicket",
+        "before": "partly green",
+        "reason": "build: code does not compile",
+        "error": "MyTicket.TicketManagement.Application/Models/Authentication/RegistrationRequest.cs(1,29): error CS0234: The type or namespace name 'DataAnnotations' does not exist in the namespace 'System.ComponentModel' (are you missing an assembly reference?)"
+      },
+      {
+        "repo": "ewancoder/exadel-report-hub",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "src/ExportPro.Auth/ExportPro.Auth.Tests/ExportPro.Auth.Tests.csproj: MediatR is referenced as an assembly file, not as a package. Replace the <Reference> with a PackageReference first, then run this again."
+      },
+      {
+        "repo": "EMraan619/SharafDG",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "SharafDG/src/API/SharafDG.Api/SharafDG.Api.csproj: AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so the old package would come back beside the new one. AspNetCore.HealthChecks.UI 9.0.0 no longer needs it, so upgrade AspNetCore.HealthChecks.U"
+      },
+      {
+        "repo": "rifat-simoom/hexarch",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "src/Services/Account/src/Infrastructure/Infrastructure.csproj: Duende.IdentityServer.EntityFramework.Storage depends on it (Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Duende.IdentityServer.EntityFramework.Storage 8.1.0 no long"
       },
       {
         "repo": "fengrui358/NetLibCore",
