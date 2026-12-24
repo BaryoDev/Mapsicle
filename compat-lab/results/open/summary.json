@@ -33,44 +33,46 @@
   },
   "headline": {
     "green": {
-      "moved": 149,
-      "passed": 147,
+      "moved": 173,
+      "passed": 169,
       "passedAndNoticeWhenEveryMapThrows": 47,
       "passedAndDoNotNotice": 47,
-      "passedAndNotCheckedYet": 53
+      "passedAndNotCheckedYet": 75
     },
     "partly green": {
-      "moved": 87,
-      "passed": 74,
+      "moved": 103,
+      "passed": 89,
       "passedAndNoticeWhenEveryMapThrows": 17,
       "passedAndDoNotNotice": 32,
-      "passedAndNotCheckedYet": 25
+      "passedAndNotCheckedYet": 40
     }
   },
   "move": {
     "green": {
-      "moved": 149,
-      "passed": 147,
-      "failed": 2,
-      "notTriedYet": 270
+      "moved": 173,
+      "passed": 169,
+      "failed": 4,
+      "notTriedYet": 246
     },
     "partly green": {
-      "moved": 87,
-      "passed": 74,
-      "failed": 13,
-      "notTriedYet": 181
+      "moved": 103,
+      "passed": 89,
+      "failed": 14,
+      "notTriedYet": 165
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1",
       "Mapsicle.Migrate.2.7.0-lab.2.nupkg sha256:52d5cb82a56f, package 2.7.0-lab.2",
       "Mapsicle.Migrate.3.0.0-lab.10.nupkg sha256:7434cabe1c6f, package 3.0.0-lab.10",
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0e5a67383f96, package 3.0.0-lab.12",
-      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0f14f3062ced, package 3.0.0-lab.12"
+      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:0f14f3062ced, package 3.0.0-lab.12",
+      "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:c136eb81ec63, package 3.0.0-lab.12"
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "move: refused part of it": 14,
-      "move: AutoMapper is still a dependency": 1
+      "move: refused part of it": 16,
+      "move: AutoMapper is still a dependency": 1,
+      "test: tests that passed now fail": 1
     },
     "failures": [
       {
@@ -162,6 +164,24 @@
         "before": "green",
         "reason": "move: AutoMapper is still a dependency",
         "error": "11.0.1"
+      },
+      {
+        "repo": "MinhQuan0716/WebApi",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "Application/Application.csproj: EPPlus 6.1.2 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 41 lines to change: Application/Services/ApplicationService.cs:10 `using OfficeOpenXml.FormulaParsing.Express"
+      },
+      {
+        "repo": "mts-the-encoder/Health-Med_Hackathon_FIAP",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "src/tests/Validators.Tests/Validators.Tests.csproj::Validators.Tests.Apontamento.CreateApontamentoValidatorTest.Success"
+      },
+      {
+        "repo": "natuurlijkmondkapje/Secon",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "src/BlazorBoilerplate.Server/BlazorBoilerplate.Server.csproj: IdentityServer4.EntityFramework.Storage depends on it (IdentityServer4.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Replace or remove IdentityServer4.EntityFramework.Storage first."
       }
     ]
   },
