@@ -56,6 +56,40 @@ public class VersionChangeTests
         Assert.Equal(new[] { ("c", 5), ("s", 0) }, rows.Select(row => (row.Name!, row.Size)));
     }
 
+    [Fact]
+    public void ANullOnTheWayToAMemberGivesNullOrZero()
+    {
+        var flattened = Mapper(cfg => cfg.CreateMap<Parcel, ParcelDto>());
+        var configured = Mapper(cfg => cfg.CreateMap<Parcel, ParcelDto>()
+            .ForMember(d => d.ToName, o => o.MapFrom(s => s.To!.Name))
+            .ForMember(d => d.ToFloor, o => o.MapFrom(s => s.To!.Floor)));
+        foreach (var mapper in new[] { flattened, configured })
+        {
+            foreach (var result in new[] { mapper.Map<ParcelDto>(new Parcel()), mapper.Map(new Parcel(), new ParcelDto()) })
+            {
+                Assert.Null(result.ToName);
+                Assert.Equal(0, result.ToFloor);
+            }
+            Assert.Equal("a", mapper.Map<ParcelDto>(new Parcel { To = new Place { Name = "a" } }).ToName);
+        }
+    }
+
+    [Fact]
+    public void ProjectToFillsNoMemberOfAMapWithATypeConverter()
+    {
+        var source = new[] { new Inner { X = 3 } }.AsQueryable();
+        Assert.Equal(0, source.ProjectTo<InnerDto>(new MapperConfiguration(cfg => cfg.CreateMap<Inner, InnerDto>().ConvertUsing(new InnerConverter()))).Single().X);
+        Assert.Equal(300, source.ProjectTo<InnerDto>(new MapperConfiguration(cfg => cfg.CreateMap<Inner, InnerDto>().ConvertUsing(s => new InnerDto { X = s.X * 100 }))).Single().X);
+    }
+
+    public class Place { public string? Name { get; set; } public int Floor { get; set; } }
+    public class Parcel { public Place? To { get; set; } }
+    public class ParcelDto { public string? ToName { get; set; } = "unknown"; public int ToFloor { get; set; } = 9; }
+    public class InnerConverter : ITypeConverter<Inner, InnerDto>
+    {
+        public InnerDto Convert(Inner source, InnerDto destination, ResolutionContext context) => new() { X = source.X * 100 };
+    }
+
     public abstract class Shape { public string? Name { get; set; } }
     public class Circle : Shape { public int Radius { get; set; } }
     public class Square : Shape { }

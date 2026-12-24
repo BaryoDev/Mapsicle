@@ -90,6 +90,8 @@ way, from its own upgrade guides and from running the same code on 9.0.0, 10.1.1
 | 12 | Naming conventions split names in a simpler way. |
 | 12 | `Map(null, existing)` returns `existing`, unchanged. It used to return null, so code that checks the result for null stops noticing a null source. |
 | 12 | A null list mapped with a map of its own, such as `CreateMap<List<A>, IEnumerable<B>>()`, gives an empty list. In 11 it gave null. |
+| 12 | A null on the way to a flattened member, such as `Customer` for `CustomerName`, gives null or zero. The member used to be left alone, so a default set by the class, or the value of an existing destination, stayed. In 11 that also went for a path in `MapFrom`. |
+| 12 | `ProjectTo` over a map with a type converter, given as a class or an object, fills no members. It used to fill them as if the converter were not there. `ConvertUsing(s => new B { ... })` is used by both. |
 | 12.0.1 | A null nested object clears the one on an existing destination, as before 12. Only 12.0.0 kept it. |
 | 13 | `ProjectTo` uses the map of a derived type when the base map includes one, as `Map` always did. It used the base map for every item, so members only the derived map fills were left out. A provider now gets a type test in the query. |
 | 13 | Source objects are compared by reference, not with `Equals`, when references are preserved. |
