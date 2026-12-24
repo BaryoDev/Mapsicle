@@ -62,6 +62,14 @@ change a major version exists to signal.
   `MapAndValidateAllAsync` and `MapCollectionToCachedAsync` count each item on its own, because
   the count stays on the thread and an await can move to another, so 20 items can build 20 times
   the limit.
+- **Known gap: the limit does not bound a source-generated map.** A pair declared for the source
+  generator costs one unit for its own object when the runtime reaches it, and nothing for the
+  objects and list items the generated code builds inside it. The generated extension that an
+  exact-type `order.MapTo<OrderDto>()` binds to costs nothing. Three nested lists of 100 shared
+  items still build 1,000,000 leaves at a limit of 1,000, as in 2.6.1. A project that declares no
+  pairs is not affected. Until generated code counts, planned for 2.7.1, leave a pair undeclared
+  when an outside caller can shape its source graph: the runtime mapper then maps it and the limit
+  holds.
 - The limit is recorded on the call before it is thrown. A fallback that would turn a failure
   into null rethrows it, and the call throws it on its way out even when a getter or a task's
   caller caught it, so a call over the limit never returns a partial result. This holds between
