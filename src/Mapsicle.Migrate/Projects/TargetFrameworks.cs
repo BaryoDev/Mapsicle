@@ -13,6 +13,23 @@ internal static partial class TargetFrameworks
             .Where(v => Parse(v) is not null)
             .Distinct().ToList();
 
+    /// <summary>The version of .NET Core or .NET 5 and later that a framework stands for, or null for the other families.</summary>
+    public static Version? Modern(string framework) => Parse(framework) is { Kind: "netcoreapp" } parsed ? parsed.Version : null;
+
+    /// <summary>
+    /// The folder under lib or ref a project on this framework compiles against, or null when none
+    /// fits. A folder for one platform only serves a project that names a platform too.
+    /// </summary>
+    public static string? NearestFolder(string framework, IEnumerable<string> folders)
+    {
+        var project = Parse(framework);
+        return folders.Where(f => !f.Contains('-') || framework.Contains('-'))
+            .Select(f => (Folder: f, Rank: f.Length == 0 ? (0, new Version(0, 0)) : Rank(project, Parse(f))))
+            .Where(f => f.Rank is not null)
+            .OrderByDescending(f => f.Rank!.Value.Kind).ThenByDescending(f => f.Rank!.Value.Version)
+            .Select(f => f.Folder).FirstOrDefault();
+    }
+
     /// <summary>The lines of the group closest to the framework, and those outside any group.</summary>
     public static IEnumerable<PackageDependency> Nearest(string framework, IReadOnlyList<PackageDependency> dependencies)
         => dependencies.GroupBy(d => d.IsFramework).SelectMany(g => NearestOf(framework, g.ToList()));

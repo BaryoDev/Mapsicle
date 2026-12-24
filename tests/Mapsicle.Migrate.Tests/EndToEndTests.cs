@@ -89,6 +89,77 @@ public sealed class EndToEndTests(Feed feed) : IClassFixture<Feed>, IDisposable
         Assert.Contains($"Include=\"{Destinations.DropInPackage}\" Version=\"{Feed.Working}\"", _code.Read("App/App.csproj"));
     }
 
+    /// <summary>
+    /// The tests pass and the old package is still there, brought by a framework that two of the
+    /// projects use. The command said it was done, and exited with 0.
+    /// </summary>
+    [Fact]
+    public async Task ACodebaseWhereAFrameworkStillBringsTheOldPackageIsNotDone()
+    {
+        AddSample();
+        AddFrameworkUser();
+        var restored = await ProcessRunner.RunAsync("dotnet", ["restore", Path.Combine(_code.Root, "Web.Tests/Web.Tests.csproj"), $"-p:RestoreAdditionalProjectSources={feed.Folder}"], _code.Root);
+        Assert.True(restored.ExitCode == 0, restored.Output);
+        await CommitAsync();
+
+        var (exitCode, output) = await RunAsync("--package-version", Feed.Working);
+
+        Assert.True(exitCode == ExitCodes.Refused, output);
+        Assert.True(output.Contains("Every test that passed before the move passes after it (2 of 2)."), output);
+        Assert.Contains("Acme.Framework.Web -> Acme.Framework.Mapping -> AutoMapper", output);
+        Assert.Contains("AutoMapper 11.0.1", output);
+        Assert.Contains("Web.Tests/Web.Tests.csproj gets it from this project", output);
+        Assert.Contains(Destinations.DropInPackage, _code.Read("App/App.csproj"));
+    }
+
+    /// <summary>The reference stands in a file whose name says nothing about MSBuild, so only the restore after the move shows it.</summary>
+    [Fact]
+    public async Task AReferenceOnlyTheRestoreShowsIsNotASuccess()
+    {
+        AddSample();
+        _code.Add("App.Tests/more.items", "<Project><ItemGroup><PackageReference Include=\"AutoMapper\" Version=\"12.0.1\" /></ItemGroup></Project>");
+        _code.Add("App.Tests/App.Tests.csproj", _code.Read("App.Tests/App.Tests.csproj").Replace("</Project>", "  <Import Project=\"more.items\" />\n</Project>"));
+        await CommitAsync();
+
+        var (exitCode, output) = await RunAsync("--package-version", Feed.Working);
+
+        Assert.True(exitCode == ExitCodes.Refused, output);
+        Assert.Contains("AutoMapper 12.0.1 is a reference of its own, in a file this tool did not read", output);
+    }
+
+    /// <summary>
+    /// AutoMapper's registration package brought System.ComponentModel.Annotations to .NET Standard, under
+    /// a name the code never writes. The project stopped compiling once that package was gone.
+    /// </summary>
+    [Fact]
+    public async Task AStandardLibraryKeepsTheAnnotationsOnlyTheOldPackagesBrought()
+    {
+        AddSample();
+        _code.AddProject("App/App.csproj", "<PackageReference Include=\"AutoMapper\" Version=\"10.1.1\" />\n    <PackageReference Include=\"AutoMapper.Extensions.Microsoft.DependencyInjection\" Version=\"8.1.0\" />", "<LangVersion>latest</LangVersion>");
+        _code.Add("App/App.csproj", _code.Read("App/App.csproj").Replace("net8.0", "netstandard2.1"));
+        _code.Add("App/Login.cs", "using System.ComponentModel.DataAnnotations; namespace App; public class Login { [Required] public string? Name { get; set; } }");
+        await CommitAsync();
+
+        var (exitCode, output) = await RunAsync("--package-version", Feed.Working);
+
+        Assert.True(exitCode == ExitCodes.Done, output);
+        Assert.Contains("Include=\"System.ComponentModel.Annotations\"", _code.Read("App/App.csproj"));
+        Assert.Single(_code.Read("App/App.csproj").Split('\n'), l => l.Contains("PackageReference") && !l.Contains(Destinations.DropInPackage));
+    }
+
+    private void AddFrameworkUser()
+    {
+        _code.AddProject("Web/Web.csproj", $"<PackageReference Include=\"{Feed.Framework}\" Version=\"1.0.0\" />");
+        _code.Add("Web/Page.cs", "namespace Web; public static class Page { public static int Size => 10; }");
+        _code.AddProject("Web.Tests/Web.Tests.csproj", """
+            <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+                <PackageReference Include="xunit" Version="2.9.3" />
+                <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+                <ProjectReference Include="../Web/Web.csproj" />
+            """);
+        _code.Add("Web.Tests/PageTests.cs", "public class PageTests { [Xunit.Fact] public void HasASize() => Xunit.Assert.Equal(10, Web.Page.Size); }");
+    }
+
     /// <summary>Shapes of versions 9 and 10 that later versions moved: a type in another namespace, a member that became Internal().</summary>
     [Fact]
     public async Task CodeWrittenForVersion10MovesAndItsTestsStillPass()

@@ -9,7 +9,12 @@ public sealed class Feed : IAsyncLifetime
     public const string Working = "0.0.1-local";
     public const string Wrong = "0.0.2-wrong";
 
+    /// <summary>A made up web framework whose own mapping package depends on AutoMapper 11.0.1.</summary>
+    public const string Framework = "Acme.Framework.Web";
+
     private readonly string _work = Directory.CreateTempSubdirectory("migrate-feed-src-").FullName;
+
+    private readonly string _framework = Directory.CreateTempSubdirectory("migrate-feed-framework-").FullName;
 
     public string Folder { get; } = Directory.CreateTempSubdirectory("migrate-feed-").FullName;
 
@@ -51,11 +56,25 @@ public sealed class Feed : IAsyncLifetime
             }
             """);
         await PackAsync(_work, Wrong);
+        await PackAsync(AddFramework("Acme.Framework.Mapping", "<PackageReference Include=\"AutoMapper\" Version=\"11.0.1\" />"), "1.0.0");
+        await PackAsync(AddFramework(Framework, "<ProjectReference Include=\"../Acme.Framework.Mapping/Acme.Framework.Mapping.csproj\" />"), "1.0.0");
         var repository = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(repository.FullName, "Mapsicle.sln")))
             repository = repository.Parent ?? throw new InvalidOperationException("Mapsicle.sln was not found above the tests");
         foreach (var project in new[] { "Mapsicle", Destinations.DropInPackage })
             await PackAsync(Path.Combine(repository.FullName, "src", project), Working);
+    }
+
+    private string AddFramework(string id, string item)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_framework, id)).FullName;
+        File.WriteAllText(Path.Combine(folder, id + ".csproj"), $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup><TargetFramework>net8.0</TargetFramework><NuGetAudit>false</NuGetAudit></PropertyGroup>
+              <ItemGroup>{item}</ItemGroup>
+            </Project>
+            """);
+        return folder;
     }
 
     // The artifacts path keeps this build out of the repository's own obj folders.
@@ -68,7 +87,7 @@ public sealed class Feed : IAsyncLifetime
 
     public Task DisposeAsync()
     {
-        foreach (var folder in new[] { _work, Folder, PackagesFolder })
+        foreach (var folder in new[] { _work, _framework, Folder, PackagesFolder })
             Directory.Delete(folder, recursive: true);
         return Task.CompletedTask;
     }

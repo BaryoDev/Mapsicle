@@ -26,6 +26,12 @@ public sealed class KeptDependencyTests : IDisposable
         _code.AddVersionedPackage("Brings.Logging", "1.0.0", (Logging, "8.0.0"));
         _code.AddVersionedPackage("Brings.AspNetCore", "1.0.0", [], frameworkReference: "Microsoft.AspNetCore.App");
         _code.AddVersionedPackage("Brings.Nothing", "1.0.0");
+        foreach (var version in new[] { "8.0.0", "8.0.1" })
+            _code.AddAssembly(Logging, version, "net8.0", "namespace Microsoft.Extensions.Logging { public class LoggerFactory { } }");
+        _code.AddAssembly(Logging + ".Abstractions", "8.0.0", "net8.0", "namespace Microsoft.Extensions.Logging { public interface ILogger<T> { } }");
+        _code.AddAssembly("Microsoft.Extensions.DependencyInjection.Abstractions", "8.0.0", "net8.0",
+            "namespace Microsoft.Extensions.DependencyInjection { public interface IServiceCollection { } public static class Extensions { public static void AddKeyedSingleton<T>(this IServiceCollection services, object key) { } } }");
+        _code.AddAssembly("Unused.Thing", "3.0.0", "net8.0", "namespace Unused.Things { public class Widget { } }");
     }
 
     public void Dispose() => _code.Dispose();
@@ -174,8 +180,8 @@ public sealed class KeptDependencyTests : IDisposable
 
         var result = await _code.MoveAsync();
 
-        Assert.Equal(0, Count(Logging));
-        Assert.Contains(result.Findings, f => f.Kind == "Note" && f.What.Contains($"Add {Logging} 8.0.0 if the build misses it."));
+        Assert.Equal(1, Count(Logging));
+        Assert.Contains(result.Findings, f => f.Kind == "Note" && f.What.Contains($"{Logging} 8.0.0 is added") && f.What.Contains("not all of them could be read"));
     }
 
     [Theory]
@@ -208,6 +214,91 @@ public sealed class KeptDependencyTests : IDisposable
 
         var note = Assert.Single(result.Findings, f => f.Kind == "Note" && f.What.Contains("could not be read in full"));
         Assert.StartsWith("what AutoMapper 13.0.1 brings", note.What);
+    }
+
+    /// <summary>
+    /// System.ComponentModel.Annotations holds System.ComponentModel.DataAnnotations. The tool looked
+    /// for the package's name in the code, so the [Required] of a .NET Standard project stopped compiling.
+    /// </summary>
+    [Theory]
+    [InlineData("netstandard2.1", 1)]
+    [InlineData("net8.0", 0)]
+    public async Task APackageIsKeptForTheTypesInItWhateverItsNameIs(string framework, int expected)
+    {
+        const string annotations = "System.ComponentModel.Annotations";
+        _code.AddVersionedPackage("AutoMapper", "10.1.1", (annotations, "4.7.0"));
+        _code.AddVersionedPackage(annotations, "4.7.0");
+        _code.AddAssembly(annotations, "4.7.0", "netstandard2.1", "namespace System.ComponentModel.DataAnnotations { public class RequiredAttribute : System.Attribute { } }");
+        _code.Add("App.csproj", $"<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>{framework}</TargetFramework></PropertyGroup><ItemGroup>{Reference("AutoMapper", "10.1.1")}</ItemGroup></Project>");
+        _code.Add("A.cs", "using System.ComponentModel.DataAnnotations; class A { [Required] public string B { get; set; } }");
+
+        await _code.MoveAsync();
+
+        Assert.Equal(expected, Count(annotations));
+    }
+
+    /// <summary>Odd.Package puts its types in Other.Names, and an extension method in a namespace others share.</summary>
+    [Theory]
+    [InlineData("using Other.Names; class A { Gadget _g; }", 1)]
+    [InlineData("class A { Other.Names.Gadget _g; }", 1)]
+    [InlineData("namespace Other.Names.Mine { class A { Gadget _g; } }", 1)]
+    [InlineData("using Other.Names; class A { }", 1)]
+    [InlineData("using Shared.Names; class A { void B(string text) => text.Polish(); }", 1)]
+    [InlineData("using Shared.Names; class A { void B(string text) => text.Trim(); }", 0)]
+    [InlineData("class A { void B(string text) => text.Polish(); }", 0)]
+    [InlineData("class Gadget { } class A { Gadget _g; }", 0)]
+    [InlineData("class A { /* Other.Names.Gadget */ string _s = \"using Other.Names; Gadget\"; }", 0)]
+    public async Task APackageIsKeptOnlyWhenTheCodeUsesSomethingInIt(string code, int expected)
+    {
+        AddOddPackage();
+        _code.AddAssembly("Brings.Nothing", "1.0.0", "net8.0", "namespace Shared.Names { public class Other { } }");
+        _code.AddProject("App.csproj", Reference("AutoMapper", "13.0.0") + Reference("Brings.Nothing", "1.0.0"));
+        _code.Add("A.cs", code);
+
+        var result = await _code.MoveAsync();
+
+        Assert.Equal(expected, Count("Odd.Package"));
+        Assert.Equal(expected, result.Findings.Count(f => f.Kind == "Moved" && f.What.StartsWith("Odd.Package 2.0.0 is added")));
+    }
+
+    [Fact]
+    public async Task ARazorFileCountsAsCode()
+    {
+        AddOddPackage();
+        _code.AddProject("App.csproj", Reference("AutoMapper", "13.0.0"));
+        _code.Add("Page.razor", "@using Other.Names\n<p>@(new Gadget())</p>");
+
+        await _code.MoveAsync();
+
+        Assert.Equal(1, Count("Odd.Package"));
+    }
+
+    /// <summary>A reference too many does no harm. One too few breaks the build.</summary>
+    [Theory]
+    [InlineData("net8.0", "not an assembly")]
+    [InlineData("net45", null)]
+    public async Task APackageWhoseTypesCannotBeReadIsKeptAndTheReportSaysSo(string folder, string? content)
+    {
+        AddOddPackage(folder);
+        if (content is not null)
+            File.WriteAllText(Path.Combine(_code.Packages, "odd.package", "2.0.0", "lib", folder, "Odd.Package.dll"), content);
+        _code.AddProject("App.csproj", Reference("AutoMapper", "13.0.0"));
+        _code.Add("A.cs", "class A { }");
+
+        var result = await _code.MoveAsync();
+
+        Assert.Equal(1, Count("Odd.Package"));
+        Assert.Contains(result.Findings, f => f.Kind == "Note" && f.What.StartsWith("Odd.Package 2.0.0 is added") && f.What.Contains("could not be read"));
+    }
+
+    private void AddOddPackage(string folder = "net8.0")
+    {
+        _code.AddVersionedPackage("AutoMapper", "13.0.0", ("Odd.Package", "2.0.0"));
+        _code.AddVersionedPackage("Odd.Package", "2.0.0");
+        _code.AddAssembly("Odd.Package", "2.0.0", folder, """
+            namespace Other.Names { public class Gadget { } }
+            namespace Shared.Names { public static class Texts { public static string Polish(this string text) => text; } }
+            """);
     }
 
     /// <summary>The list in the tool is written by hand, so it is held against the project it describes.</summary>

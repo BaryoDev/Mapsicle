@@ -21,7 +21,9 @@ internal sealed record PackageDependency(string Id, string Version, string Frame
     public bool IsFramework => Id.StartsWith(FrameworkPrefix, StringComparison.Ordinal);
 }
 
-internal sealed record DependenceAnswer(Dependence Result, string? Through);
+/// <param name="Through">The way to the package that was found.</param>
+/// <param name="Found">Its id, and the lowest version the last package on the way accepts.</param>
+internal sealed record DependenceAnswer(Dependence Result, string? Through, string? Found = null, Version? Version = null);
 
 /// <summary>
 /// Answers whether a package brings another package with it, by reading nuspec files: what the last
@@ -86,7 +88,7 @@ internal sealed class PackageGraph : IDisposable
                 {
                     var path = $"{asked[i].Path} -> {dependency.Id}";
                     if (targets.Contains(dependency.Id) && counts(dependency.Id, PackageVersionNumber.Lowest(dependency.Version)))
-                        return new DependenceAnswer(Dependence.Yes, path);
+                        return new DependenceAnswer(Dependence.Yes, path, dependency.Id, PackageVersionNumber.Lowest(dependency.Version));
                     if (!Skipped(dependency.Id))
                         level.Add((dependency.Id, dependency.Version, path));
                 }
@@ -106,42 +108,15 @@ internal sealed class PackageGraph : IDisposable
     public static bool Skipped(string id) => SkippedPrefixes.Any(p => id.StartsWith(p, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// The packages the last restore resolved that depend on one of <paramref name="targets"/>, from
-    /// obj/project.assets.json. Null when the project was never restored.
+    /// The packages the last restore resolved that depend on one of <paramref name="targets"/>. Null
+    /// when the project was never restored.
     /// </summary>
-    public static IReadOnlyList<(string Id, string DependsOn)>? FromAssets(Project project, IReadOnlySet<string> targets, Func<string, Version?, bool> counts)
-    {
-        if (project.AssetsFile is not { } path)
-            return null;
-        try
-        {
-            using var document = JsonDocument.Parse(File.ReadAllBytes(path));
-            var found = new List<(string, string)>();
-            foreach (var target in document.RootElement.GetProperty("targets").EnumerateObject())
-            {
-                foreach (var library in target.Value.EnumerateObject())
-                {
-                    if (library.Value.TryGetProperty("type", out var type) && type.GetString() == "project")
-                        continue;
-                    if (!library.Value.TryGetProperty("dependencies", out var dependencies))
-                        continue;
-                    var libraryId = library.Name.Split('/')[0];
-                    foreach (var dependency in dependencies.EnumerateObject())
-                    {
-                        if (targets.Contains(dependency.Name) && !targets.Contains(libraryId)
-                            && counts(dependency.Name, PackageVersionNumber.Lowest(dependency.Value.GetString()))
-                            && !found.Contains((libraryId, dependency.Name)))
-                            found.Add((libraryId, dependency.Name));
-                    }
-                }
-            }
-            return found;
-        }
-        catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException)
-        {
-            return null;
-        }
-    }
+    public static IReadOnlyList<(string Id, string DependsOn, Version? Version)>? FromAssets(Project project, IReadOnlySet<string> targets, Func<string, Version?, bool> counts)
+        => project.Resolved?.Frameworks.SelectMany(f => f.Libraries.Values)
+            .Where(l => !l.IsProject && !targets.Contains(l.Id))
+            .SelectMany(l => l.Needs.Select(n => (l.Id, DependsOn: n.Id, Version: PackageVersionNumber.Lowest(n.Range))))
+            .Where(d => targets.Contains(d.DependsOn) && counts(d.DependsOn, d.Version))
+            .Distinct().ToList();
 
     /// <summary>The package folders a restore wrote down, the fallback ones included.</summary>
     public static IEnumerable<string> PackageFolders(Project project)
@@ -190,11 +165,7 @@ internal sealed class PackageGraph : IDisposable
         var exact = version.Length == 0 ? null : _packages.Select(f => System.IO.Path.Combine(f, id, version, id + ".nuspec")).FirstOrDefault(File.Exists);
         if (exact is not null)
             return ParseNuspec(File.ReadAllText(exact));
-        if (_localFeed is null)
-            return null;
-        var package = Directory.EnumerateFiles(_localFeed, "*.nupkg")
-            .FirstOrDefault(f => System.IO.Path.GetFileName(f).Equals($"{id}.{version}.nupkg", StringComparison.OrdinalIgnoreCase));
-        if (package is null)
+        if (LocalPackage(id, version) is not { } package)
             return null;
         using var archive = System.IO.Compression.ZipFile.OpenRead(package);
         var entry = archive.Entries.FirstOrDefault(e => e.FullName.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase));
@@ -203,6 +174,82 @@ internal sealed class PackageGraph : IDisposable
         using var reader = new StreamReader(entry.Open());
         return ParseNuspec(reader.ReadToEnd());
     }
+
+    private readonly ConcurrentDictionary<string, Task<PackageSurface?>> _surfaces = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// What a project on one framework can use from a package's own assemblies. Empty when the package
+    /// has none for it, and null when that could not be read. Without a framework, every folder counts.
+    /// </summary>
+    public Task<PackageSurface?> SurfaceAsync(string id, string version, string? framework)
+        => _surfaces.GetOrAdd($"{id}/{version}/{framework}", _ => SurfaceOfAsync(id, version, files =>
+        {
+            foreach (var kind in new[] { "ref", "lib" })
+            {
+                var folders = files.Select(f => f.Split('/')).Where(p => p[0].Equals(kind, StringComparison.OrdinalIgnoreCase) && p.Length is 2 or 3)
+                    .Select(p => p.Length == 3 ? p[1] : "").Distinct().ToList();
+                var chosen = framework is null ? folders : TargetFrameworks.NearestFolder(framework, folders) is { } nearest ? [nearest] : [];
+                if (chosen.Count > 0)
+                    return files.Where(f => chosen.Any(c => f.StartsWith(c.Length == 0 ? $"{kind}/" : $"{kind}/{c}/", StringComparison.OrdinalIgnoreCase) && f.Count(ch => ch == '/') == (c.Length == 0 ? 1 : 2)));
+                if (kind == "lib" && folders.Count > 0)
+                    return null;
+            }
+            return [];
+        }));
+
+    /// <summary>The types of .NET Standard 2.0, from the package that every restore of such a project brings.</summary>
+    public Task<PackageSurface?> StandardAsync()
+        => _surfaces.GetOrAdd("netstandard2.0", _ => SurfaceOfAsync("NETStandard.Library", "2.0.3", files => files.Where(f => f.EndsWith("netstandard2.0/ref/netstandard.dll", StringComparison.OrdinalIgnoreCase))));
+
+    private async Task<PackageSurface?> SurfaceOfAsync(string id, string version, Func<IReadOnlyList<string>, IEnumerable<string>?> choose)
+    {
+        await _slots.WaitAsync();
+        try
+        {
+            (id, version) = (id.ToLowerInvariant(), version.ToLowerInvariant());
+            if (_packages.Select(f => System.IO.Path.Combine(f, id, version)).FirstOrDefault(Directory.Exists) is { } folder)
+                return Read(Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(f => System.IO.Path.GetRelativePath(folder, f).Replace('\\', '/')), f => File.OpenRead(System.IO.Path.Combine(folder, f)));
+            using Stream? package = LocalPackage(id, version) is { } path ? File.OpenRead(path)
+                : _feeds is not null && await _feeds.PackageAsync(id, version) is { } bytes ? new MemoryStream(bytes) : null;
+            if (package is null)
+                return null;
+            using var archive = new System.IO.Compression.ZipArchive(package);
+            return Read(archive.Entries.Select(e => e.FullName), f => Buffered(archive.GetEntry(f)!));
+        }
+        catch (Exception error) when (error is BadImageFormatException or InvalidDataException or IOException)
+        {
+            return null;
+        }
+        finally
+        {
+            _slots.Release();
+        }
+
+        PackageSurface? Read(IEnumerable<string> files, Func<string, Stream> open)
+        {
+            if (choose(files.ToList()) is not { } chosen)
+                return null;
+            var surface = new PackageSurface();
+            foreach (var file in chosen.Where(f => f.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
+            {
+                using var stream = open(file);
+                surface.Read(stream);
+            }
+            return surface;
+        }
+
+        static MemoryStream Buffered(System.IO.Compression.ZipArchiveEntry entry)
+        {
+            var copy = new MemoryStream();
+            using (var stream = entry.Open())
+                stream.CopyTo(copy);
+            copy.Position = 0;
+            return copy;
+        }
+    }
+
+    private string? LocalPackage(string id, string version) => _localFeed is null ? null
+        : Directory.EnumerateFiles(_localFeed, "*.nupkg").FirstOrDefault(f => System.IO.Path.GetFileName(f).Equals($"{id}.{version}.nupkg", StringComparison.OrdinalIgnoreCase));
 
     private static List<PackageDependency>? Parse(string nuspec)
     {
@@ -247,7 +294,7 @@ internal sealed class PackageGraph : IDisposable
             complete &= answers.All(a => a is not null);
             level = answers.OfType<IReadOnlyList<PackageDependency>>()
                 .SelectMany(a => frameworks.Count == 0 ? a : frameworks.SelectMany(f => TargetFrameworks.Nearest(f, a)))
-                .Where(d => d.Id.Length > 0 && !PartOfTheRuntime(d.Id))
+                .Where(d => d.Id.Length > 0 && !PartOfTheRuntime(d.Id, d.Version, frameworks))
                 .Select(d => (d.Id, d.Version)).Distinct().ToList();
         }
         return (found, complete);
@@ -261,28 +308,18 @@ internal sealed class PackageGraph : IDisposable
         }
     }
 
-    private static bool PartOfTheRuntime(string id)
-        => new[] { "System.", "runtime.", "NETStandard.", "Microsoft.NETCore.", "Microsoft.CSharp", "Microsoft.Win32." }
-            .Any(p => id.StartsWith(p, StringComparison.OrdinalIgnoreCase));
+    /// <summary>
+    /// Whether the framework has it anyway. .NET Standard and .NET Framework do not have what every
+    /// System package holds: System.ComponentModel.Annotations was missed there once.
+    /// </summary>
+    private static bool PartOfTheRuntime(string id, string version, IReadOnlyList<string> frameworks)
+        => new[] { "runtime.", "NETStandard.", "Microsoft.NETCore." }.Any(p => id.StartsWith(p, StringComparison.OrdinalIgnoreCase))
+            || (frameworks.Count > 0 && frameworks.All(f => FrameworkSurface.Holds(f, id, version)));
 
     /// <summary>The version the last restore settled on for a package, or null when that is not known.</summary>
     public static string? ResolvedVersion(Project project, string id)
-    {
-        if (project.AssetsFile is not { } path)
-            return null;
-        try
-        {
-            using var document = JsonDocument.Parse(File.ReadAllBytes(path));
-            return document.RootElement.GetProperty("targets").EnumerateObject()
-                .SelectMany(t => t.Value.EnumerateObject().Select(l => l.Name.Split('/')))
-                .Where(l => l.Length == 2 && l[0].Equals(id, StringComparison.OrdinalIgnoreCase))
-                .Select(l => l[1]).OrderBy(PackageVersionNumber.Lowest).LastOrDefault();
-        }
-        catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException)
-        {
-            return null;
-        }
-    }
+        => project.Resolved?.Frameworks.Select(f => f.Libraries.GetValueOrDefault(id)).OfType<ResolvedGraph.Library>()
+            .Select(l => l.Version).OrderBy(PackageVersionNumber.Lowest).LastOrDefault();
 
     public void Dispose()
     {

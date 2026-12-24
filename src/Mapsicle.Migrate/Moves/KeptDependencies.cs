@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Mapsicle.Migrate.Projects;
 using Mapsicle.Migrate.Reporting;
 using Mapsicle.Migrate.Text;
@@ -8,21 +7,12 @@ namespace Mapsicle.Migrate.Moves;
 /// <summary>
 /// A replaced package can be the only one that brought another package in. AutoMapper 15 and MediatR 13
 /// bring Microsoft.Extensions.Logging, the packages they become do not, and code that used ILogger
-/// without a reference of its own stopped compiling. Such a package gets a reference where its names
-/// are used, on the version that was in use.
+/// without a reference of its own stopped compiling. Such a package gets a reference where the code uses
+/// its types, on the version that was in use, and also where that cannot be told.
 /// </summary>
 internal sealed class KeptDependencies
 {
     private const string AspNetCore = PackageDependency.FrameworkPrefix + "Microsoft.AspNetCore.App";
-
-    /// <summary>Extension methods that live in a namespace other than their package's name.</summary>
-    private static readonly Dictionary<string, string[]> Methods = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["Microsoft.Extensions.Logging"] = ["AddLogging(", "LoggerFactory.Create(", "new LoggerFactory", "SetMinimumLevel("],
-        ["Microsoft.Extensions.Options"] = ["AddOptions(", "AddOptions<", ".Configure<", ".PostConfigure<"],
-        ["Microsoft.Extensions.Diagnostics.HealthChecks"] = ["AddHealthChecks("],
-        ["Microsoft.Extensions.DependencyInjection"] = ["BuildServiceProvider(", "new ServiceCollection"],
-    };
 
     /// <summary>Microsoft.Extensions packages that are not in the ASP.NET Core framework.</summary>
     private static readonly string[] OutsideAspNetCore =
@@ -36,11 +26,13 @@ internal sealed class KeptDependencies
     private readonly Dictionary<Project, Dictionary<string, string>> _added = [];
     private readonly Dictionary<(MsBuildFile File, string Id), string> _central = [];
 
+    private readonly FrameworkSurface _framework;
     private readonly HashSet<string> _unread = new(StringComparer.OrdinalIgnoreCase);
 
     private KeptDependencies(MoveContext context)
     {
         _context = context;
+        _framework = new FrameworkSurface(context.Packages);
         _replaced = context.Replacements.ToLookup(r => r.Project);
     }
 
@@ -64,28 +56,91 @@ internal sealed class KeptDependencies
             return;
         var frameworks = TargetFrameworks.Of(_context.Workspace, project);
         var lost = await LostAsync(replaced, frameworks);
-        var used = Used(project, lost.Keys);
-        if (used.Count == 0)
+        if (lost.Count == 0)
             return;
         var (provided, complete) = await ProvidedAsync(closure, frameworks);
-        used.RemoveAll(id => (provided.TryGetValue(id, out var version) && !TooOld(project, id, version))
-            || (provided.ContainsKey(AspNetCore) && InAspNetCore(id))
-            || (provided.ContainsKey(id + ".Abstractions") && !CallsMethodOf(project, id)));
-        foreach (var id in await OutermostAsync(used, lost, frameworks))
+        var gone = lost.Keys.Where(id => !(provided.TryGetValue(id, out var version) && !TooOld(project, id, version))
+            && !(provided.ContainsKey(AspNetCore) && InAspNetCore(id))).ToList();
+        if (gone.Count == 0)
+            return;
+        var names = new CodeNames(_context.Sources, project);
+        var needs = new Dictionary<string, Need>();
+        foreach (var id in gone)
         {
-            var (version, by) = lost[id];
-            version = PackageGraph.ResolvedVersion(project, id) ?? version;
-            if (!complete)
-            {
-                _context.Report.Add(by.Library, FindingKind.Note, project.Name,
-                    $"{id} came with {by.OldId} and the code uses it. Another package may bring it too, and not all of them could be read, so no reference was added. Add {id} {version} if the build misses it.");
-                continue;
-            }
+            var need = await NeedAsync(project, names, id, lost[id].Version, frameworks, provided);
+            if (need != Need.No)
+                needs[id] = need;
+        }
+        foreach (var id in await OutermostAsync([.. needs.Keys], lost, frameworks))
+        {
+            var by = lost[id].By;
+            var version = VersionOf(project, id, lost[id].Version);
             Reference(project, id, version);
             _added.TryAdd(project, new(StringComparer.OrdinalIgnoreCase));
             _added[project][id] = version;
-            _context.Report.Add(by.Library, FindingKind.Moved, project.Name, $"{id} {version} is added, because the code uses it and only {by.OldId} brought it");
+            var (kind, why) = (needs[id], complete) switch
+            {
+                (Need.Unknown, _) => (FindingKind.Note, $"because {by.OldId} brought it, and whether the code uses it could not be read. Take it out again if the build does without it"),
+                (_, false) => (FindingKind.Note, $"because the code uses it and it came with {by.OldId}. Another package may bring it too, and not all of them could be read"),
+                _ => (FindingKind.Moved, $"because the code uses it and only {by.OldId} brought it"),
+            };
+            _context.Report.Add(by.Library, kind, project.Name, $"{id} {version} is added, {why}");
         }
+    }
+
+    private enum Need
+    {
+        No,
+        Yes,
+        Unknown,
+    }
+
+    private static string VersionOf(Project project, string id, string asked) => PackageGraph.ResolvedVersion(project, id) ?? asked;
+
+    /// <summary>
+    /// Compares the names in the package's assemblies with the ones in the code. An import counts when
+    /// nothing else in reach has that namespace, because it does not compile without one.
+    /// </summary>
+    private async Task<Need> NeedAsync(Project project, CodeNames names, string id, string version, IReadOnlyList<string> frameworks, Dictionary<string, string> provided)
+    {
+        var result = Need.No;
+        foreach (var framework in frameworks.Count == 0 ? [null] : frameworks.Select(f => (string?)f))
+        {
+            if (framework is not null && FrameworkSurface.Holds(framework, id, version))
+                continue;
+            if (await _context.Packages.SurfaceAsync(id, VersionOf(project, id, version), framework) is not { } surface)
+            {
+                result = Need.Unknown;
+                continue;
+            }
+            var own = framework is null ? [] : await _framework.OfAsync(framework);
+            if (names.Uses(surface, type => own.Any(o => o.Types.Contains(type))))
+                return Need.Yes;
+            foreach (var space in surface.Namespaces.Where(names.Imported.Contains).Where(n => !own.Any(o => o.Namespaces.Contains(n)) && !names.Declares(n)))
+            {
+                if (!await IsElsewhereAsync(project, space, provided, framework))
+                    return Need.Yes;
+            }
+        }
+        return result;
+    }
+
+    private async Task<bool> IsElsewhereAsync(Project project, string space, Dictionary<string, string> provided, string? framework)
+    {
+        foreach (var reference in project.Closure().Where(p => p != project))
+        {
+            if (_context.Sources.Mentioning([reference], $"namespace {space}").Any())
+                return true;
+        }
+        var packages = provided.Where(p => p.Value.Length > 0).ToList();
+        if (packages.Any(p => p.Key.Equals(space, StringComparison.OrdinalIgnoreCase) || p.Key.Equals(space + ".Abstractions", StringComparison.OrdinalIgnoreCase)))
+            return true;
+        foreach (var (id, version) in packages)
+        {
+            if (await _context.Packages.SurfaceAsync(id, VersionOf(project, id, version), framework) is { } surface && surface.Namespaces.Contains(space))
+                return true;
+        }
+        return false;
     }
 
     /// <summary>What the old packages brought and the new ones do not.</summary>
@@ -122,27 +177,12 @@ internal sealed class KeptDependencies
     private async Task<IEnumerable<KeyValuePair<string, string>>> BroughtByAsync(PackageTarget target, IReadOnlyList<string> frameworks)
         => target.Id == Destinations.DropInPackage
             ? Destinations.DropInDependencies.Append(new(target.Id, target.Version))
+                .Concat(frameworks.Count > 0 && frameworks.All(f => TargetFrameworks.Modern(f) is { Major: >= 8 }) ? [] : Destinations.DropInDependenciesOnStandard)
             : (await _context.Packages.ClosureAsync(target.Id, target.Version, frameworks)).Packages;
 
     private bool TooOld(Project project, string id, string version)
         => id.Equals(Newer.Id, StringComparison.OrdinalIgnoreCase) && PackageVersionNumber.Lowest(version) < Newer.Since
             && _context.Sources.Mentioning([project], Newer.Word).Any();
-
-    private bool CallsMethodOf(Project project, string id)
-        => Methods.TryGetValue(id, out var calls) && _context.Sources.Mentioning([project], calls).Any();
-
-    private List<string> Used(Project project, IEnumerable<string> packages)
-    {
-        var imports = string.Join('\n', project.Files.SelectMany(f => f.Elements("Using")).Select(e => e.Attribute("Include")?.Value));
-        return packages.Where(id =>
-        {
-            var name = id.EndsWith(".Abstractions", StringComparison.OrdinalIgnoreCase) ? id[..^".Abstractions".Length] : id;
-            var word = new Regex($@"\b{Regex.Escape(name)}\b");
-            string[] words = [name, .. Methods.GetValueOrDefault(id, [])];
-            return word.IsMatch(imports) || _context.Sources.Mentioning([project], words)
-                .Any(f => word.IsMatch(f.Text) || words.Skip(1).Any(w => f.Text.Contains(w, StringComparison.Ordinal)));
-        }).ToList();
-    }
 
     /// <summary>What reaches the project after the move without anything being added.</summary>
     private async Task<(Dictionary<string, string> Packages, bool Complete)> ProvidedAsync(IReadOnlySet<Project> closure, IReadOnlyList<string> frameworks)

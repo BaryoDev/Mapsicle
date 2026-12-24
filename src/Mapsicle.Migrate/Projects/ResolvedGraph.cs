@@ -1,0 +1,114 @@
+using System.Text.Json;
+
+namespace Mapsicle.Migrate.Projects;
+
+/// <summary>What one restore resolved, read from obj/project.assets.json, for each framework it was asked for.</summary>
+internal sealed class ResolvedGraph
+{
+    public sealed record Library(string Id, string Version, bool IsProject, string? ProjectPath, IReadOnlyList<(string Id, string Range)> Needs);
+
+    /// <param name="Roots">The ids the project asks for itself, projects included.</param>
+    public sealed record Framework(IReadOnlyList<string> Roots, IReadOnlyDictionary<string, Library> Libraries);
+
+    /// <param name="Owner">The path of the last project on the way, or null when it is the project itself.</param>
+    /// <param name="Packages">The packages from that project to the one looked for, itself included.</param>
+    public sealed record Chain(string? Owner, IReadOnlyList<string> Packages, string Version);
+
+    private ResolvedGraph(IReadOnlyList<Framework> frameworks) => Frameworks = frameworks;
+
+    public IReadOnlyList<Framework> Frameworks { get; }
+
+    /// <summary>Null when the file is not one a finished restore wrote.</summary>
+    public static ResolvedGraph? Read(string assetsFile, string projectDirectory)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllBytes(assetsFile));
+            var root = document.RootElement;
+            var frameworks = root.GetProperty("targets").EnumerateObject()
+                .Select(t => new Framework(RootsOf(root, t.Name), LibrariesOf(root, t.Value, projectDirectory))).ToList();
+            return new ResolvedGraph(frameworks);
+        }
+        catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The shortest way to a package through each package a project asks for. Every project on the way
+    /// is looked into, and <paramref name="drops"/> says which of a project's own references are gone.
+    /// </summary>
+    public IReadOnlyList<Chain> ChainsTo(Func<Library, bool> wanted, Func<string?, string, bool> drops)
+    {
+        var found = new List<Chain>();
+        foreach (var framework in Frameworks)
+        {
+            var projects = new Queue<(string? Path, IEnumerable<string> Asks)>([(null, framework.Roots)]);
+            var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            while (projects.TryDequeue(out var project))
+            {
+                foreach (var ask in project.Asks.Where(a => !drops(project.Path, a)))
+                {
+                    if (!framework.Libraries.TryGetValue(ask, out var library))
+                        continue;
+                    if (library.IsProject)
+                    {
+                        if (visited.Add(library.Id))
+                            projects.Enqueue((library.ProjectPath, library.Needs.Select(n => n.Id)));
+                    }
+                    else if (Shortest(framework, library, wanted) is { } packages
+                        && !found.Any(c => c.Owner == project.Path && c.Packages.SequenceEqual(packages.Select(p => p.Id))))
+                    {
+                        found.Add(new Chain(project.Path, [.. packages.Select(p => p.Id)], packages[^1].Version));
+                    }
+                }
+            }
+        }
+        return found;
+    }
+
+    private static List<Library>? Shortest(Framework framework, Library from, Func<Library, bool> wanted)
+    {
+        var pending = new Queue<List<Library>>([[from]]);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { from.Id };
+        while (pending.TryDequeue(out var path))
+        {
+            if (wanted(path[^1]))
+                return path;
+            foreach (var need in path[^1].Needs)
+            {
+                if (framework.Libraries.TryGetValue(need.Id, out var next) && seen.Add(next.Id))
+                    pending.Enqueue([.. path, next]);
+            }
+        }
+        return null;
+    }
+
+    private static List<string> RootsOf(JsonElement root, string target)
+    {
+        if (!root.TryGetProperty("projectFileDependencyGroups", out var groups))
+            return [];
+        // A target for one runtime is named "net8.0/linux-x64" and asks for the same as "net8.0".
+        var asked = groups.TryGetProperty(target.Split('/')[0], out var own) ? [own] : groups.EnumerateObject().Select(g => g.Value);
+        return asked.SelectMany(g => g.EnumerateArray()).Select(line => line.GetString()!.Split(' ')[0]).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static Dictionary<string, Library> LibrariesOf(JsonElement root, JsonElement target, string projectDirectory)
+    {
+        var found = new Dictionary<string, Library>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in target.EnumerateObject())
+        {
+            var name = entry.Name.Split('/');
+            var isProject = entry.Value.TryGetProperty("type", out var type) && type.GetString() == "project";
+            string? path = null;
+            if (isProject && root.TryGetProperty("libraries", out var libraries) && libraries.TryGetProperty(entry.Name, out var details) && details.TryGetProperty("msbuildProject", out var project))
+                path = Path.GetFullPath(Path.Combine(projectDirectory, project.GetString()!.Replace('\\', '/')));
+            var needs = entry.Value.TryGetProperty("dependencies", out var dependencies)
+                ? dependencies.EnumerateObject().Select(d => (d.Name, d.Value.GetString() ?? "")).ToList()
+                : [];
+            found[name[0]] = new Library(name[0], name.Length > 1 ? name[1] : "", isProject, path, needs);
+        }
+        return found;
+    }
+}

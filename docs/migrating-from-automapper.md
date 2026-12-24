@@ -30,7 +30,8 @@ What it does, in order:
 4. Makes the changes. Only the lines that name the package change. Formatting, line endings and
    encoding are kept. When only AutoMapper brought in a package that your code uses, such as
    `Microsoft.Extensions.Logging` with version 15, the project gets its own reference to it, on the
-   version you had. The report says so.
+   version you had. The command compares the type names in that package with the ones in your code,
+   and adds the reference as well when it cannot tell. The report says which of the two it was.
 5. Runs your tests again and compares them by name. If a test that passed before does not pass now,
    it names the test and exits with 1. With `--rollback-on-failure` it also puts every file back.
 
@@ -61,6 +62,11 @@ reason, and so is every project that has to stay because it shares AutoMapper ty
   `AutoMapper.Extensions.ExpressionMapping`, `Volo.Abp.AutoMapper` or `KubernetesClient` in some
   versions. The old package would come back next to the drop-in, and every type would exist twice.
   When a newer release of that package no longer needs AutoMapper, the report names it.
+- **A project that only gets AutoMapper from such a package.** There is nothing in it to change, and
+  the old package is still there, so the command does not call that done. It reads what NuGet
+  resolved for every project, names the project and the packages that bring AutoMapper in, and exits
+  with 4. It reads this again from the restore after the move. A project that was never restored is
+  judged by the packages' own dependency lists.
 - **`packages.config`** and references to `AutoMapper.dll` as a file. Convert them to
   `PackageReference` first.
 - **The static API** from before version 9, such as `Mapper.Initialize`. The report lists the calls.

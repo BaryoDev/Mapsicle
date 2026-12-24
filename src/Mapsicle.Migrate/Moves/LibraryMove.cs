@@ -52,10 +52,8 @@ internal abstract class LibraryMove : ILibraryMove
             report.Add(Library, FindingKind.Refused, workspace.Relative(file.Path), $"the file is not readable as XML ({file.Error}), so its references were not changed");
 
         var direct = PackageUse.Direct(workspace, map.Ids);
-        if (direct.Count == 0 && !workspace.Files.Any(f => f.PackageItems().Any(i => i.Names(map.Ids))))
-            return;
-
         var foreign = await ForeignPackages.FindAsync(context, map.Ids, Obstructs, id => id.Contains(Library, StringComparison.OrdinalIgnoreCase), Harmless);
+        bool HasToMove(string id, Version? version) => Obstructs(id, version) && LeftAlone(id, version) is null;
         var users = direct.Union(foreign.Keys).ToHashSet();
         var closures = workspace.Projects.ToDictionary(p => p, p => p.Closure());
         IEnumerable<Project> Reaching(IReadOnlySet<Project> projects) => workspace.Projects.Where(p => closures[p].Overlaps(projects));
@@ -66,8 +64,8 @@ internal abstract class LibraryMove : ILibraryMove
                 continue;
             if (!group.Any(direct.Contains))
             {
-                foreach (var project in group)
-                    report.Add(Library, FindingKind.LeftAlone, project.Name, $"uses {Library} only through another package. {foreign[project]}");
+                foreach (var project in group.Where(p => !HasToMove(foreign[p].Brings, foreign[p].Version)))
+                    report.Add(Library, FindingKind.LeftAlone, project.Name, $"uses {Library} only through another package, and {LeftAlone(foreign[project].Brings, foreign[project].Version)}");
                 continue;
             }
             var due = Due(context, group, map);
@@ -102,6 +100,7 @@ internal abstract class LibraryMove : ILibraryMove
         new ReferenceMove(workspace, map, report).Apply(moving, users.Except(moving).ToHashSet());
         if (moving.Count > 0)
             MoveSources(context, Reaching(moving).ToHashSet());
+        await Leftovers.PlanAsync(context, new WatchedLibrary(Library, map.Ids, HasToMove), foreign, moving);
     }
 
     /// <summary>The projects of a group on a version that has to move. The rest are reported with the reason they stay.</summary>
@@ -128,12 +127,12 @@ internal abstract class LibraryMove : ILibraryMove
         return due;
     }
 
-    private IEnumerable<string> ReferenceBlockers(MoveContext context, Project project, PackageMap map, Dictionary<Project, string> foreign)
+    private IEnumerable<string> ReferenceBlockers(MoveContext context, Project project, PackageMap map, Dictionary<Project, ForeignPackage> foreign)
     {
         if (PackageUse.LegacyReference(project, map.Ids) is { } legacy)
             yield return legacy;
-        if (foreign.TryGetValue(project, out var reason))
-            yield return reason;
+        if (foreign.TryGetValue(project, out var package))
+            yield return package.Reason;
         foreach (var item in PackageUse.References(project, map.Ids))
         {
             if (item.Ids.Any(id => !map.Ids.Contains(id)) && (item.RawVersion ?? item.RawVersionOverride) is not null)

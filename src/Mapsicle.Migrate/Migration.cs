@@ -99,7 +99,9 @@ internal sealed class Migration(Options options, TextWriter output, string? pack
         report.Applied = true;
         output.WriteLine("Running the tests after the move");
         var after = await verifier.RunAsync(afterMove: true);
-        NoteOtherVersions(context, report);
+        var restored = Workspace.Open(options.Target);
+        NoteOtherVersions(context, restored, report);
+        await Leftovers.CheckAsync(context, restored);
         var newFailures = after.Failures.Where(f => !before.Failures.ContainsKey(f.Key)).Select(f => $"{f.Key} does not build or finish after the move: {f.Value}.").ToList();
         var tests = report.Verification = TestComparison.Compare(before.Tests, after.Tests, newFailures.Count == 0 ? null : string.Join("\n\n", newFailures));
         if (tests.Unchanged)
@@ -130,9 +132,9 @@ internal sealed class Migration(Options options, TextWriter output, string? pack
     /// A restore takes the next version up when the one asked for is missing, or when another package
     /// needs more. The tests then ran on a version the changed files do not name.
     /// </summary>
-    private void NoteOtherVersions(MoveContext context, MigrationReport report)
+    private void NoteOtherVersions(MoveContext context, Workspace after, MigrationReport report)
     {
-        var restored = Workspace.Open(options.Target).Projects.ToDictionary(p => p.Name);
+        var restored = after.Projects.ToDictionary(p => p.Name);
         var used = context.Replacements.Where(r => r.New is { Version: var v } && !v.Contains('*') && !v.Contains('[') && !v.Contains('('))
             .Select(r => (r.Library, r.Project.Name, New: r.New!, Resolved: restored.TryGetValue(r.Project.Name, out var p) ? PackageGraph.ResolvedVersion(p, r.New!.Id) : null))
             .Where(r => r.Resolved is not null && !r.Resolved.Equals(r.New.Version, StringComparison.OrdinalIgnoreCase)).Distinct();

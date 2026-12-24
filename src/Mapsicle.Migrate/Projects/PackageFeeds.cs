@@ -35,6 +35,18 @@ internal sealed class PackageFeeds : IDisposable
         return null;
     }
 
+    public async Task<byte[]?> PackageAsync(string id, string version)
+    {
+        foreach (var address in await _bases.Value)
+        {
+            if (version.Length > 0 && !version.Contains('*') && await GetAsync(PackageUrl(address, id, version), c => c.ReadAsByteArrayAsync()) is { } exact)
+                return exact;
+            if (ChooseVersion(await PublishedAsync(address, id), version) is { } resolved && await GetAsync(PackageUrl(address, id, resolved), c => c.ReadAsByteArrayAsync()) is { } package)
+                return package;
+        }
+        return null;
+    }
+
     public async Task<string?> NewestAsync(string id)
     {
         foreach (var address in await _bases.Value)
@@ -62,6 +74,8 @@ internal sealed class PackageFeeds : IDisposable
     }
 
     private static string NuspecUrl(string address, string id, string version) => $"{address}{id}/{version}/{id}.nuspec";
+
+    private static string PackageUrl(string address, string id, string version) => $"{address}{id}/{version}/{id}.{version}.nupkg";
 
     private async Task<IReadOnlyList<string>> PublishedAsync(string address, string id)
     {
@@ -111,12 +125,14 @@ internal sealed class PackageFeeds : IDisposable
         return null;
     }
 
-    private async Task<string?> GetAsync(string url)
+    private Task<string?> GetAsync(string url) => GetAsync(url, c => c.ReadAsStringAsync());
+
+    private async Task<T?> GetAsync<T>(string url, Func<HttpContent, Task<T>> read) where T : class
     {
         try
         {
             using var response = await _http.GetAsync(url);
-            return response.StatusCode == HttpStatusCode.OK ? await response.Content.ReadAsStringAsync() : null;
+            return response.StatusCode == HttpStatusCode.OK ? await read(response.Content) : null;
         }
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException)
         {

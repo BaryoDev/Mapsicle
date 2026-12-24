@@ -23,6 +23,14 @@ internal static class Destinations
         ["Microsoft.Extensions.Primitives"] = "6.0.0",
     };
 
+    /// <summary>What it brings as well where .NET itself does not have it: .NET Standard, .NET Framework and .NET before 8 get its .NET Standard build.</summary>
+    public static readonly IReadOnlyDictionary<string, string> DropInDependenciesOnStandard = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Microsoft.CSharp"] = "4.7.0",
+        ["System.Reflection.Emit"] = "4.7.0",
+        ["System.Reflection.Emit.ILGeneration"] = "4.7.0",
+    };
+
     /// <summary>The drop-in and the tool are released together, so the tool's version is the default.</summary>
     public static string DefaultDropInVersion { get; } =
         typeof(Destinations).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!

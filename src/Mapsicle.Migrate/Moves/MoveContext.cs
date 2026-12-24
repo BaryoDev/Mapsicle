@@ -20,6 +20,9 @@ internal sealed class MoveContext(Workspace workspace, PackageGraph packages, Mi
 
     /// <summary>What the moves so far decided, for the steps that need all of them together.</summary>
     public List<Replacement> Replacements { get; } = [];
+
+    /// <summary>The libraries this run replaces, to look for once the code has moved.</summary>
+    public List<WatchedLibrary> Watched { get; } = [];
 }
 
 internal interface ILibraryMove

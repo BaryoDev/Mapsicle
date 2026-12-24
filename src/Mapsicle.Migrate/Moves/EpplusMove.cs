@@ -13,7 +13,7 @@ namespace Mapsicle.Migrate.Moves;
 /// </summary>
 internal sealed partial class EpplusMove : ILibraryMove
 {
-    private const string Package = "EPPlus";
+    public const string Package = "EPPlus";
     private const string Namespace = "OfficeOpenXml";
     private static readonly HashSet<string> Ids = new(StringComparer.OrdinalIgnoreCase) { Package, "EPPlus.Interfaces", "EPPlus.System.Drawing" };
 
@@ -22,7 +22,7 @@ internal sealed partial class EpplusMove : ILibraryMove
 
     public string Name => "epplus";
 
-    public Task PlanAsync(MoveContext context)
+    public async Task PlanAsync(MoveContext context)
     {
         var workspace = context.Workspace;
         var report = context.Report;
@@ -65,8 +65,11 @@ internal sealed partial class EpplusMove : ILibraryMove
         var map = new PackageMap(Package, Ids.Select(id => new KeyValuePair<string, PackageTarget?>(id, null)));
         if (removable.Count > 0)
             new ReferenceMove(workspace, map, report).Apply(removable, staying);
-        return Task.CompletedTask;
+        var foreign = await ForeignPackages.FindAsync(context, Ids, IsCharged, id => id.Contains(Package, StringComparison.OrdinalIgnoreCase), new HashSet<string>());
+        await Leftovers.PlanAsync(context, new WatchedLibrary(Package, Ids, IsCharged), foreign, removable);
     }
+
+    private static bool IsCharged(string id, Version? version) => version is { Major: >= 5 };
 
     private static IEnumerable<string> Uses(MoveContext context, Project project)
     {

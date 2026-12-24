@@ -19,6 +19,15 @@ internal sealed class Project(MsBuildFile file, string name)
     /// <summary>What the last restore wrote for this project, or null when it was never restored.</summary>
     public string? AssetsFile { get; set; }
 
+    /// <summary>What <see cref="AssetsFile"/> says, or null when there is none to read.</summary>
+    public ResolvedGraph? Resolved => _resolved ??= AssetsFile is null ? null : ResolvedGraph.Read(AssetsFile, File.Directory);
+
+    private ResolvedGraph? _resolved;
+
+    /// <summary>False when a file that names packages was saved after the last restore, by this tool or by hand.</summary>
+    public bool IsRestoredSinceItsFilesChanged => AssetsFile is not null
+        && Closure().SelectMany(p => p.Files).All(f => System.IO.File.GetLastWriteTimeUtc(f.Path) <= System.IO.File.GetLastWriteTimeUtc(AssetsFile));
+
     public IEnumerable<PackageItem> PackageItems() => Files.SelectMany(f => f.PackageItems());
 
     /// <summary>The project and every project it references, directly or not.</summary>
