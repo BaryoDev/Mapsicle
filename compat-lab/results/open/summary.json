@@ -38,16 +38,16 @@
     "green": {
       "projects": 350,
       "moved": 350,
-      "passed": 335,
+      "passed": 336,
       "passedAndNoticeWhenEveryMapThrows": 155,
       "passedAndDoNotNotice": 180,
-      "passedAndNotCheckedYet": 0
+      "passedAndNotCheckedYet": 1
     },
     "partly green": {
       "projects": 220,
       "moved": 220,
-      "passed": 190,
-      "passedAndNoticeWhenEveryMapThrows": 78,
+      "passed": 189,
+      "passedAndNoticeWhenEveryMapThrows": 77,
       "passedAndDoNotNotice": 112,
       "passedAndNotCheckedYet": 0
     },
@@ -55,30 +55,30 @@
       "projects": 184,
       "moved": 184,
       "passed": 173,
-      "passedAndNoticeWhenEveryMapThrows": 45,
-      "passedAndDoNotNotice": 63,
-      "passedAndNotCheckedYet": 65
+      "passedAndNoticeWhenEveryMapThrows": 48,
+      "passedAndDoNotNotice": 70,
+      "passedAndNotCheckedYet": 55
     },
     "extra partly green": {
       "projects": 121,
       "moved": 121,
       "passed": 104,
-      "passedAndNoticeWhenEveryMapThrows": 24,
-      "passedAndDoNotNotice": 35,
-      "passedAndNotCheckedYet": 45
+      "passedAndNoticeWhenEveryMapThrows": 26,
+      "passedAndDoNotNotice": 38,
+      "passedAndNotCheckedYet": 40
     }
   },
   "move": {
     "green": {
       "moved": 534,
-      "passed": 508,
-      "failed": 26,
+      "passed": 509,
+      "failed": 25,
       "notTriedYet": 0
     },
     "partly green": {
       "moved": 341,
-      "passed": 294,
-      "failed": 47,
+      "passed": 293,
+      "failed": 48,
       "notTriedYet": 0
     },
     "mover": [
@@ -91,16 +91,18 @@
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:6c4398182e34, package 3.0.0-lab.12",
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:c136eb81ec63, package 3.0.0-lab.12",
       "Mapsicle.Migrate.3.0.0-lab.12.nupkg sha256:cf5b5e6c91ac, package 3.0.0-lab.12",
-      "Mapsicle.Migrate.3.0.0-lab.13.nupkg sha256:573a5fe91f11, package 3.0.0-lab.13"
+      "Mapsicle.Migrate.3.0.0-lab.13.nupkg sha256:573a5fe91f11, package 3.0.0-lab.13",
+      "Mapsicle.Migrate.3.0.0-lab.13.nupkg sha256:6f5421ed197e, package 3.0.0-lab.13"
     ],
     "passedWithAnOlderVersionAndFailNow": [
+      "developerjayuk/playground-.net",
       "mts-the-encoder/Health-Med_Hackathon_FIAP"
     ],
     "failureReasons": {
-      "move: refused part of it": 64,
+      "move: refused part of it": 66,
       "test: tests that passed now fail": 4,
-      "move: AutoMapper is still a dependency": 3,
-      "build: code does not compile": 2
+      "move: AutoMapper is still a dependency": 2,
+      "build: code does not compile": 1
     },
     "failures": [
       {
@@ -158,6 +160,12 @@
         "error": "backend/QLDT.Application/QLDT.Application.csproj: EPPlus 8.4.1 was not replaced. ClosedXML is the free choice, and it has to be written by hand, because its cells store dates, text and formulas in other ways. 134 lines to change: backend/QLDT.API/Program.cs:5 `using OfficeOpenXml;`; backend/QLDT.API"
       },
       {
+        "repo": "developerjayuk/playground-.net",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "WebAPI/MonitoringAPI/MonitoringAPI/MonitoringAPI.csproj: still gets AutoMapper after the move. AspNetCore.HealthChecks.UI depends on it (AspNetCore.HealthChecks.UI -> KubernetesClient -> AutoMapper), so the old package would come back beside the new one. AspNetCore.HealthChecks.UI 9.0.0 no longer ne"
+      },
+      {
         "repo": "luke-h1/ees-ckeditor-38",
         "before": "partly green",
         "reason": "move: refused part of it",
@@ -200,12 +208,6 @@
         "error": "src/Billing.Domain/Billing.Domain.csproj: HybridRepoNet depends on it (HybridRepoNet -> AutoMapper), so the old package would come back beside the new one. HybridRepoNet 5.0.0 no longer needs it, so upgrade HybridRepoNet first."
       },
       {
-        "repo": "Anastasiia174/GloboTicket.TicketManagement",
-        "before": "green",
-        "reason": "build: code does not compile",
-        "error": "src/Core/GloboTicket.TicketManagement.Application/Models/Authentication/RegistrationRequest.cs(3,29): error CS0234: The type or namespace name 'DataAnnotations' does not exist in the namespace 'System.ComponentModel' (are you missing an assembly reference?)"
-      },
-      {
         "repo": "AshedFox/SPP_3",
         "before": "green",
         "reason": "test: tests that passed now fail",
@@ -224,8 +226,8 @@
       {
         "repo": "zhaofenglee/xabp",
         "before": "green",
-        "reason": "move: AutoMapper is still a dependency",
-        "error": "13.0.1"
+        "reason": "move: refused part of it",
+        "error": "apps/aspnet-core/src/AbpVnext.Pro.Domain/AbpVnext.Pro.Domain.csproj: still gets AutoMapper after the move. Volo.Abp.BackgroundJobs.Domain depends on it (Volo.Abp.BackgroundJobs.Domain -> Volo.Abp.AutoMapper -> AutoMapper), so the old package would come back beside the new one. Volo.Abp.BackgroundJob"
       },
       {
         "repo": "TrungNQ0812/C_Sharp_Practice",
@@ -553,18 +555,18 @@
   },
   "sabotage": {
     "green": {
-      "moved": 465,
-      "failed": 221,
-      "passed": 244,
-      "notTriedYet": 69,
-      "testsNoticed": 201
+      "moved": 475,
+      "failed": 224,
+      "passed": 251,
+      "notTriedYet": 59,
+      "testsNoticed": 204
     },
     "partly green": {
-      "moved": 290,
-      "passed": 148,
-      "failed": 142,
-      "notTriedYet": 51,
-      "testsNoticed": 103
+      "moved": 296,
+      "passed": 151,
+      "failed": 145,
+      "notTriedYet": 45,
+      "testsNoticed": 105
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1-sabotage",
@@ -579,8 +581,8 @@
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "test: tests that passed now fail": 304,
-      "move: refused part of it": 53,
+      "test: tests that passed now fail": 309,
+      "move: refused part of it": 54,
       "move: AutoMapper is still a dependency": 4,
       "build: code does not compile": 2
     },
@@ -2762,6 +2764,42 @@
         "before": "green",
         "reason": "test: tests that passed now fail",
         "error": "StageTix.Tests/StageTix.Tests.csproj::StageTix.Tests.Mapping.MappingConfigurationTests.Order_is_flattened_with_show_and_customer_details"
+      },
+      {
+        "repo": "radigurev/finance-service",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "src/Infrastructure/EventLog/Finance.EventLog.API.Tests/Finance.EventLog.API.Tests.csproj::Finance.EventLog.API.Tests.Unit.Mapping.EventLogMappingProfileTests.Map_EventLogEntry_ProjectsAllFieldsToDto"
+      },
+      {
+        "repo": "aledevx/MeuLivroDeReceitas",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "tests/UseCases.Test/UseCases.Test.csproj::UseCases.Test.Dashboard.Get.GetDashboardUseCaseTest.Success"
+      },
+      {
+        "repo": "IgorSantanaM/UnitTestingDotNet8",
+        "before": "partly green",
+        "reason": "test: tests that passed now fail",
+        "error": "UnitTestingProj/EmployeeManagement.Test/EmployeeManagement.Test.csproj::EmployeeManagement.Test.EmployeeOverviewTests.Index_GetAction_MustReturnEmployeeOverviewViewModelAsViewModelType"
+      },
+      {
+        "repo": "MihailMakarenko/Shop_BY",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "ProductMicroService/ProductService/ProductService.csproj: SyrianBallaS.AutoMapper.Extensions.Microsoft.DependencyInjection.Signed depends on it (SyrianBallaS.AutoMapper.Extensions.Microsoft.DependencyInjection.Signed -> AutoMapper), so the old package would come back beside the new one. Replace or r"
+      },
+      {
+        "repo": "HEMAndonov98/Junior-Portfolio",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "TheBookSummary/TheBookSummaryTests/TheBookSummaryTests.csproj::TheBookSummaryTests.BookServiceTests.AddingANewBook_ShouldMapDtoToDbModelAndWorkAsExpected(fullSummary: \"TestFullBookSummary1\", shortSummary: \"TestShortBookSummary1\", bookName: \"TestBookName1\")"
+      },
+      {
+        "repo": "RedasNiuklys/Laisvalaikio-preki--dalinimosi-platforma",
+        "before": "green",
+        "reason": "test: tests that passed now fail",
+        "error": "Server.Tests/Server.Tests.csproj::Server.Tests.Controllers.BookingControllerTests.ApproveReturnRequest_Early_ShortensEndDateAndSetsReturnedEarly"
       }
     ]
   }
