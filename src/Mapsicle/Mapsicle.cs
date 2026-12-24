@@ -4754,11 +4754,16 @@ namespace Mapsicle
     /// <summary>The graph goes deeper than what is left of the thread's stack can hold.</summary>
     internal sealed class GraphTooDeepException : CallStoppedException
     {
-        internal GraphTooDeepException(int depth) : base(
-            "[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up " +
-            (depth > 0 ? $"{depth:N0} levels down" : "by maps started from a converter or a constructor factory") +
-            " with more to map. The call stopped and nothing was returned, rather than a graph cut short; " +
+        internal GraphTooDeepException(int depth) : base(Explain(
+            depth > 0 ? $"{depth:N0} levels down" : "by maps started from a converter or a constructor factory",
+            "or put [IgnoreMap] on the member that nests"))
+        { }
+
+        /// <summary>The message, shared with Mapsicle.Compat, whose exception has AutoMapper's base class.</summary>
+        internal static string Explain(string where, string lastRemedy) =>
+            $"[Mapsicle] The graph is too deep for this thread's stack, which was nearly used up {where} " +
+            "with more to map. The call stopped and nothing was returned, rather than a graph cut short; " +
             "a destination passed in may be partly filled. Run the map on a thread with a larger stack, " +
-            "new Thread(work, maxStackSize), or map the graph in parts, or put [IgnoreMap] on the member that nests.") { }
+            $"new Thread(work, maxStackSize), or map the graph in parts, {lastRemedy}.";
     }
 }

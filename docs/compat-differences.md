@@ -11,14 +11,32 @@ is listed in `THIRD-PARTY-NOTICES.md`.
 | What | AutoMapper 14.0.0 | Mapsicle.Compat |
 | :--- | :---------------- | :-------------- |
 | A graph too deep for the thread's stack | The process ends. Nothing can catch it. | `MappingTooDeepException`, an `AutoMapperMappingException`, before the stack runs out. No result is returned. A destination you passed in may be partly filled. |
+| How deep a graph can be | Until the stack overflows. | Somewhat less, because part of the stack is kept free to stop safely. See below. |
 | A cycle only a resolver, converter or constructor function follows | The process ends. | The same exception. |
 | `RecursiveQueriesMaxDepth` too high for the stack in ProjectTo | The process ends. | The same exception. |
 | An error a long way down | Wrapped once for every level. | The innermost 32 levels are wrapped and the rest pass it on, because wrapping at every level can itself exhaust the stack. |
+| The printed stack of an error in a deep graph | Every frame. | The first and last 20 when there are more than 200. |
 | `[IgnoreMap]` | Does not exist. | Ignores the member, as versions 9 and 10 did. |
 | `[MapTo]` | Does not exist. | Names the destination member, as versions 9 and 10 did. |
 | `System.ComponentModel.TypeConverter` | Not used. | Used last, where 14 would report a missing map. Such a pair no longer fails validation. |
 | Members removed between 9 and 14 | Do not compile. | The common ones are there. See below. |
 | Assembly name | `AutoMapper` | `Mapsicle.Compat`. A package compiled against `AutoMapper.dll` cannot use it. |
+
+### How deep
+
+The deepest graph that maps, measured on .NET 10 on Linux over 23 ways a map can recurse. A search
+narrowed each figure to within about 5 percent, and the size of the objects moves it.
+
+| Stack | AutoMapper 14.0.0, then the process ends | Mapsicle.Compat, then an exception |
+| :---- | :--------------------------------------- | :--------------------------------- |
+| 256 KB | 211 to 438 levels | 109 to 234 levels |
+| 8 MB | 7,500 to 14,531 levels | 7,031 to 15,468 levels |
+| 1 GB | not measured | 30,000 levels on all 23, the most tried |
+
+So a graph near the limit, which 14 could just map, can raise the exception here. On a plain chain of
+objects that is 196 levels instead of 438 on 256 KB, and 12,656 instead of 14,531 on 8 MB. A larger
+stack maps it: `new Thread(work, maxStackSize)`. One of the 23, two list types that contain each
+other with no map configured, ends the process under 14 at any depth and is left out of its column.
 
 ## Coming from 9 to 13
 

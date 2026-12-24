@@ -9,6 +9,7 @@
     <!-- Set to netstandard2.0 to run these tests against the build a project on .NET 6 or .NET
          Framework gets. -->
     <CompatAsset></CompatAsset>
+    <DefineConstants Condition="'$(CompatAsset)' == 'netstandard2.0'">$(DefineConstants);NETSTANDARD_ASSET</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

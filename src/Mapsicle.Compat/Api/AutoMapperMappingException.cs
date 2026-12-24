@@ -1,4 +1,5 @@
 using System.Text;
+using Mapsicle;
 
 namespace AutoMapper;
 
@@ -57,11 +58,18 @@ public class AutoMapperMappingException : Exception
             .AppendLine($"{types.SourceType.Name} -> {types.DestinationType.Name}")
             .Append($"{types.SourceType.FullName} -> {types.DestinationType.FullName}");
 
-    /// <summary>The stack without this library's own frames, so the caller's code is what stands out.</summary>
-    public override string StackTrace => WithoutLibraryFrames(base.StackTrace);
+    /// <summary>
+    /// The stack without this library's own frames, so the caller's code is what stands out, and
+    /// without the middle when a deep graph made it long.
+    /// </summary>
+    public override string StackTrace => ReadableStack.Of(this, base.StackTrace);
 
-    internal static string WithoutLibraryFrames(string stackTrace) => stackTrace == null ? null : string.Join(Environment.NewLine,
-        stackTrace.Split([Environment.NewLine], StringSplitOptions.None).Where(line => !line.TrimStart().StartsWith("at AutoMapper.", StringComparison.Ordinal)));
+#if NETSTANDARD2_0
+    // .NET Framework prints its own copy of the stack here and never asks the property above.
+    public override string ToString() => ReadableStack.IsLong(this)
+        ? $"{GetType()}: {Message}{(InnerException == null ? "" : $" ---> {InnerException}")}{Environment.NewLine}{StackTrace}"
+        : base.ToString();
+#endif
 }
 
 /// <summary>
@@ -69,16 +77,16 @@ public class AutoMapperMappingException : Exception
 /// </summary>
 /// <remarks>
 /// Raised before the stack runs out, because running out ends the process and cannot be caught. It
-/// is never wrapped, and no result is returned, so data is not lost without the caller knowing.
+/// is never wrapped, and no result is returned, so data is not lost without the caller knowing. The
+/// core's own exception says the same but is an InvalidOperationException, which code written for
+/// AutoMapper does not catch.
 /// </remarks>
 public sealed class MappingTooDeepException : AutoMapperMappingException
 {
     internal MappingTooDeepException(Type source, Type destination) : base(
-        $"The source is nested too deeply to map on this thread's stack. Mapping stopped at {source.FullName} to {destination.FullName}, " +
-        "before the stack ran out, and no result was returned. An object passed in as the destination may be partly filled. " +
-        "If the depth comes from outside, reject the input. To stop at a depth you choose, call MaxDepth(n) on the map. " +
-        "If the objects refer back to each other through a custom resolver, converter or constructor, call PreserveReferences() on the map. " +
-        "If the depth is expected, run the map on a thread with a larger stack.")
+        GraphTooDeepException.Explain(
+            $"at {source.FullName} to {destination.FullName}",
+            "or call MaxDepth(n) on the map to stop at a depth you choose, or PreserveReferences() if the objects refer back to each other"))
     {
     }
 }

@@ -203,7 +203,7 @@ public class DeepGraphTests
     {
         var error = Assert.Throws<MappingTooDeepException>(() => Map(path, Depth, OnStack.Small));
 
-        Assert.Contains("nested too deeply", error.Message);
+        Assert.Contains("too deep for this thread's stack", error.Message);
         Assert.Contains("MaxDepth", error.Message);
         Assert.Contains("larger stack", error.Message);
     }
@@ -242,6 +242,58 @@ public class DeepGraphTests
         Assert.Throws<MappingTooDeepException>(() => OnStack.Run(OnStack.Small, () => Paths[path].LevelsMapped(mapper, Depth)));
 
         Assert.Equal(20, Paths[path].LevelsMapped(mapper, 20));
+    }
+
+    // Printed on the stack that was too small for the map, because that is where a handler prints it.
+    [Theory]
+    [MemberData(nameof(PathNames))]
+    public void TheExceptionPrintsShort(string path)
+    {
+        var mapper = new MapperConfiguration(Paths[path].Configure).CreateMapper();
+
+        foreach (var stack in new[] { OnStack.Small, OnStack.Default })
+        {
+            var text = OnStack.Run(stack, () => Record.Exception(() => Paths[path].LevelsMapped(mapper, 200_000))?.ToString());
+
+            Assert.Contains(nameof(MappingTooDeepException), text);
+            Assert.Contains(nameof(DeepGraphTests), text);
+            Assert.True(text!.Length < 20_000, $"{text.Length:N0} characters");
+        }
+    }
+
+    [Theory]
+    [InlineData(10)]
+    [InlineData(1_000)]
+    [InlineData(20_000)]
+    public void AnErrorFromBelowPrintsShortAndIsWrappedAFewTimes(int depth)
+    {
+        var mapper = new MapperConfiguration(cfg => cfg.CreateMap<Node, NodeDto>()
+            .ForMember(d => d.Value, o => o.MapFrom((s, _) => s.Next == null ? throw new FormatException("the last one") : s.Value))).CreateMapper();
+
+        var error = OnStack.Run(OnStack.Big, () => Record.Exception(() => mapper.Map<NodeDto>(Nodes(depth))));
+
+        var wrappers = 0;
+        for (var current = error; current is AutoMapperMappingException; current = current.InnerException)
+        {
+            wrappers++;
+        }
+        Assert.Equal(Math.Min(depth, 32), wrappers);
+        var text = error!.ToString();
+        Assert.Contains("the last one", text);
+        Assert.Contains(nameof(AnErrorFromBelowPrintsShortAndIsWrappedAFewTimes), text);
+        Assert.True(text.Length < 100_000, $"{text.Length:N0} characters");
+    }
+
+    [Fact]
+    public void AMapsicleCallInsideAResolverStopsTheMapWithItsOwnException()
+    {
+        var mapper = new MapperConfiguration(cfg => cfg.CreateMap<Node, NodeDto>()
+            .ForMember(d => d.Next, o => o.MapFrom((s, _) => s.Next!.MapTo<NodeDto>()))).CreateMapper();
+
+        var error = Record.Exception(() => OnStack.Run(OnStack.Small, () => mapper.Map<NodeDto>(Nodes(Depth))));
+
+        Assert.Equal("Mapsicle.GraphTooDeepException", error?.GetType().FullName);
+        Assert.Equal(50, OnStack.Run(OnStack.Small, () => Count(mapper.Map<NodeDto>(Nodes(50)))));
     }
 
     [Fact]

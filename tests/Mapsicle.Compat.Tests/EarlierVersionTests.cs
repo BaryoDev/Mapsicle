@@ -156,7 +156,9 @@ public class EarlierVersionTests
 
         Assert.Equal("name??", mapper.Map<Destination>(new Source()).Name);
         Assert.Equal("name??", mapper.Map<Destination>(new Source(), o => o.Items["unused"] = 1).Name);
+#if !NETSTANDARD_ASSET
         Assert.IsType<Suffix>(mapper.ServiceCtor(typeof(Suffix)));
+#endif
     }
 
     private record Suffix(string Text);

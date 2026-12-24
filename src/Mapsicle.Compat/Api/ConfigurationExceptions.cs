@@ -42,7 +42,7 @@ public class AutoMapperConfigurationException : Exception
 
     public override string Message => Types is { } types ? DescribeMember(types) : Errors != null ? DescribeMaps() : base.Message;
 
-    public override string StackTrace => Errors == null ? base.StackTrace : AutoMapperMappingException.WithoutLibraryFrames(base.StackTrace);
+    public override string StackTrace => Errors == null ? base.StackTrace : ReadableStack.Of(this, base.StackTrace);
 
     private string DescribeMember(TypePair types)
     {
