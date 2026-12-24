@@ -82,6 +82,18 @@ class SelectionTests(unittest.TestCase):
                       "cause": "also fails without the move", "tests": [], "runs": 10})
         self.assertNotIn("recheck", run.failures(moves.latest().values(), rechecks.load())[0])
 
+    def test_a_test_that_failed_at_random_with_another_version_is_named_with_that_version(self):
+        moves = self.results({"status": "failed", "reason": FAIL, "error": ""})
+        rechecks = run.Results(self.folder, "recheck")
+        other = {"repo": "o/0", "sha": "s", "packageVersion": "0", "commit": "c", "status": "rechecked", "reason": "",
+                 "tests": [{"test": "T", "failedBefore": 3, "failedAfter": 4}], "runs": 10, "runsFinishedBefore": 10, "runsFinishedAfter": 10}
+        rechecks.add({**other, "cause": "only fails after the move"})
+        self.assertNotIn("recheckWithAnotherVersion", run.failures(moves.latest().values(), rechecks.load())[0])
+        rechecks.add({**other, "cause": "also fails without the move", "packageVersion": "00"})
+        shown = run.failures(moves.latest().values(), rechecks.load())[0]
+        self.assertEqual("00: also fails without the move", shown["recheckWithAnotherVersion"])
+        self.assertEqual(["T failed in 3 of 10 runs before the move and 4 of 10 after"], shown["recheckedTests"])
+
 
 class StopTests(unittest.TestCase):
     """The open group stops at a number of green projects in list order. What was tested past it is extra."""

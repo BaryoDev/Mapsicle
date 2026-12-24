@@ -735,16 +735,26 @@ def headline(folder, stop_at_green):
 
 
 def failures(rows, rechecks):
-    """The failed moves. A recheck of that same move stands next to it, and it stays a failure."""
+    """The failed moves. A recheck of that same move stands next to it, and it stays a failure.
+
+    A recheck of another version is named with that version, and only where it showed that the tests fail at
+    random, because that is what keeps a later lucky pass from counting.
+    """
     known = {(r["repo"], r["sha"], r["packageVersion"], r["commit"]): r for r in rechecks}
+    at_random = {(r["repo"], r["sha"]): r for r in rechecks if r["cause"] == verdict.WITHOUT_IT_TOO}
     listed = []
     for row in rows:
         if row["status"] == "passed":
             continue
         entry = {k: row[k] for k in ("repo", "before", "reason", "error")}
-        again = known.get((row["repo"], row["sha"], row["packageVersion"], row["commit"]))
+        project = row["repo"], row["sha"]
+        again = known.get((*project, row["packageVersion"], row["commit"]))
         if again:
             entry["recheck"] = again["cause"] or again["reason"]
+        elif row["reason"] == TESTS_NOW_FAIL and project in at_random:
+            again = at_random[project]
+            entry["recheckWithAnotherVersion"] = again["packageVersion"] + ": " + again["cause"]
+        if again:
             entry["recheckedTests"] = ["%s failed in %d of %d runs before the move and %d of %d after" % (
                 t["test"], t["failedBefore"], again["runsFinishedBefore"], t["failedAfter"], again["runsFinishedAfter"])
                 for t in again["tests"]]
