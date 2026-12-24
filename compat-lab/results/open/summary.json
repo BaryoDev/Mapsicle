@@ -53,33 +53,33 @@
     },
     "extra green": {
       "projects": 184,
-      "moved": 169,
-      "passed": 160,
+      "moved": 184,
+      "passed": 173,
       "passedAndNoticeWhenEveryMapThrows": 7,
       "passedAndDoNotNotice": 15,
-      "passedAndNotCheckedYet": 138
+      "passedAndNotCheckedYet": 151
     },
     "extra partly green": {
       "projects": 121,
-      "moved": 114,
-      "passed": 98,
+      "moved": 121,
+      "passed": 104,
       "passedAndNoticeWhenEveryMapThrows": 7,
       "passedAndDoNotNotice": 7,
-      "passedAndNotCheckedYet": 84
+      "passedAndNotCheckedYet": 90
     }
   },
   "move": {
     "green": {
-      "moved": 519,
-      "passed": 495,
-      "failed": 24,
-      "notTriedYet": 15
+      "moved": 534,
+      "passed": 508,
+      "failed": 26,
+      "notTriedYet": 0
     },
     "partly green": {
-      "moved": 334,
-      "passed": 287,
-      "failed": 47,
-      "notTriedYet": 7
+      "moved": 341,
+      "passed": 293,
+      "failed": 48,
+      "notTriedYet": 0
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1",
@@ -94,7 +94,7 @@
     ],
     "passedWithAnOlderVersionAndFailNow": [],
     "failureReasons": {
-      "move: refused part of it": 60,
+      "move: refused part of it": 63,
       "test: tests that passed now fail": 4,
       "move: AutoMapper is still a dependency": 4,
       "build: code does not compile": 3
@@ -415,6 +415,24 @@
         "before": "partly green",
         "reason": "move: refused part of it",
         "error": "book-management-be/book-management-identity/book-management-identity.csproj: Duende.IdentityServer.EntityFramework depends on it (Duende.IdentityServer.EntityFramework -> Duende.IdentityServer.EntityFramework.Storage -> AutoMapper), so the old package would come back beside the new one. Duende.Ident"
+      },
+      {
+        "repo": "afonsoft/EAF",
+        "before": "partly green",
+        "reason": "move: refused part of it",
+        "error": "Templates/Api/src/Eaf.ProjectName.Core/Eaf.ProjectName.Core.csproj: Eaf.Middleware.Core depends on it (Eaf.Middleware.Core -> AutoMapper), so the old package would come back beside the new one. Replace or remove Eaf.Middleware.Core first."
+      },
+      {
+        "repo": "SOAT1-GRP13/TechChallenge-Produto",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "API/API.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so the old package would come back beside the new one. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
+      },
+      {
+        "repo": "turhany/ImMicro",
+        "before": "green",
+        "reason": "move: refused part of it",
+        "error": "ImMicro.Business/ImMicro.Business.csproj: KubernetesClient depends on it (KubernetesClient -> AutoMapper), so the old package would come back beside the new one. KubernetesClient 21.0.41 no longer needs it, so upgrade KubernetesClient first."
       },
       {
         "repo": "awancilik/mvctest",
