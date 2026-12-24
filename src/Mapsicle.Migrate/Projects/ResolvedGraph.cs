@@ -7,8 +7,8 @@ internal sealed class ResolvedGraph
 {
     public sealed record Library(string Id, string Version, bool IsProject, string? ProjectPath, IReadOnlyList<(string Id, string Range)> Needs);
 
-    /// <param name="Roots">The ids the project asks for itself, projects included.</param>
-    public sealed record Framework(IReadOnlyList<string> Roots, IReadOnlyDictionary<string, Library> Libraries);
+    /// <param name="Roots">What the project asks for itself, projects included.</param>
+    public sealed record Framework(IReadOnlyList<(string Id, string Range)> Roots, IReadOnlyDictionary<string, Library> Libraries);
 
     /// <param name="Owner">The path of the last project on the way, or null when it is the project itself.</param>
     /// <param name="Packages">The packages from that project to the one looked for, itself included.</param>
@@ -46,7 +46,7 @@ internal sealed class ResolvedGraph
     /// <summary>
     /// The shortest way to a package through each package a project asks for. Every project on the way
     /// is looked into, and <paramref name="drops"/> says which of a project's own references are gone.
-    /// Those may have lifted a version, so a package that another one brings is judged by what that one
+    /// Those may have lifted a version, so a package is judged by what the project or package before it
     /// asks for when <paramref name="asAsked"/> is set, and by what the restore settled on otherwise.
     /// </summary>
     public IReadOnlyList<Chain> ChainsTo(Func<Library, bool> wanted, Func<string?, string, bool> drops, bool asAsked)
@@ -54,20 +54,20 @@ internal sealed class ResolvedGraph
         var found = new List<Chain>();
         foreach (var framework in Frameworks)
         {
-            var projects = new Queue<(string? Path, IEnumerable<string> Asks)>([(null, framework.Roots)]);
+            var projects = new Queue<(string? Path, IReadOnlyList<(string Id, string Range)> Asks)>([(null, framework.Roots)]);
             var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             while (projects.TryDequeue(out var project))
             {
-                foreach (var ask in project.Asks.Where(a => !drops(project.Path, a)))
+                foreach (var ask in project.Asks.Where(a => !drops(project.Path, a.Id)))
                 {
-                    if (!framework.Libraries.TryGetValue(ask, out var library))
+                    if (!framework.Libraries.TryGetValue(ask.Id, out var library))
                         continue;
                     if (library.IsProject)
                     {
                         if (visited.Add(library.Id))
-                            projects.Enqueue((library.ProjectPath, library.Needs.Select(n => n.Id)));
+                            projects.Enqueue((library.ProjectPath, library.Needs));
                     }
-                    else if (Shortest(framework, library, wanted, asAsked) is { } packages
+                    else if (Shortest(framework, asAsked ? AsAsked(library, ask.Range) : library, wanted, asAsked) is { } packages
                         && !found.Any(c => c.Owner == project.Path && c.Packages.SequenceEqual(packages.Select(p => p.Id))))
                     {
                         found.Add(new Chain(project.Path, [.. packages.Select(p => p.Id)], packages[^1].Version));
@@ -90,8 +90,8 @@ internal sealed class ResolvedGraph
             {
                 if (!framework.Libraries.TryGetValue(need.Id, out var next))
                     continue;
-                if (asAsked && PackageVersionNumber.Lowest(need.Range) is { } lowest)
-                    next = next with { Version = lowest.ToString() };
+                if (asAsked)
+                    next = AsAsked(next, need.Range);
                 // Another package on the way can ask for a higher version of one that was seen.
                 if (wanted(next))
                     return [.. path, next];
@@ -102,13 +102,17 @@ internal sealed class ResolvedGraph
         return null;
     }
 
-    private static List<string> RootsOf(JsonElement root, string target)
+    private static Library AsAsked(Library library, string range)
+        => PackageVersionNumber.Lowest(range) is { } lowest ? library with { Version = lowest.ToString() } : library;
+
+    private static List<(string Id, string Range)> RootsOf(JsonElement root, string target)
     {
         if (!root.TryGetProperty("projectFileDependencyGroups", out var groups))
             return [];
         // A target for one runtime is named "net8.0/linux-x64" and asks for the same as "net8.0".
         var asked = groups.TryGetProperty(target.Split('/')[0], out var own) ? [own] : groups.EnumerateObject().Select(g => g.Value);
-        return asked.SelectMany(g => g.EnumerateArray()).Select(line => line.GetString()!.Split(' ')[0]).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return asked.SelectMany(g => g.EnumerateArray()).Select(line => line.GetString()!.Split(' ', 2))
+            .Select(line => (Id: line[0], Range: line.Length > 1 ? line[1] : "")).DistinctBy(ask => ask.Id, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     private static Dictionary<string, Library> LibrariesOf(JsonElement root, JsonElement target, string projectDirectory)

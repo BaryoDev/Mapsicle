@@ -174,6 +174,44 @@ public sealed class LeftoverTests : IDisposable
             Assert.Contains("Framework.Web -> MediatR", Assert.Single(result.Refusals).What);
     }
 
+    /// <summary>
+    /// The restore of a project with a charged version lifts the free one of a project below it. The project
+    /// below was refused for a version it never asked for. One that asks for the charged version in a file
+    /// this tool cannot see is still refused.
+    /// </summary>
+    [Theory]
+    [InlineData("11.1.0", ExitCodes.Done)]
+    [InlineData("14.1.0", ExitCodes.Refused)]
+    public async Task AProjectIsJudgedByTheVersionItAsksForAndNotByTheOneAnotherProjectLiftedItTo(string asked, int expected)
+    {
+        _code.AddProject("Api/Api.csproj", "<ProjectReference Include=\"../App/App.csproj\" /><PackageReference Include=\"MediatR\" Version=\"14.1.0\" />");
+        _code.AddProject("App/App.csproj", asked == "11.1.0" ? $"<PackageReference Include=\"MediatR\" Version=\"{asked}\" />" : "");
+        _code.AddRestore("Api/Api.csproj", ["App/App.csproj", "MediatR/14.1.0"], ("App/App.csproj", [$"MediatR/{asked}"]), ("MediatR/14.1.0", []));
+
+        var result = await _code.MoveAsync();
+
+        Assert.Equal(expected, result.ExitCode);
+        if (expected == ExitCodes.Refused)
+            Assert.Equal("App/App.csproj", Assert.Single(result.Refusals).Where);
+    }
+
+    /// <summary>The same for what a project asks for itself, where another package lifted it.</summary>
+    [Theory]
+    [InlineData("11.1.0", ExitCodes.Done)]
+    [InlineData("14.1.0", ExitCodes.Refused)]
+    public async Task AnOwnReferenceThatAProjectBelowLiftedIsJudgedByWhatItAsksFor(string asked, int expected)
+    {
+        _code.AddProject("Api/Api.csproj", "<ProjectReference Include=\"../App/App.csproj\" />" + (asked == "11.1.0" ? $"<PackageReference Include=\"MediatR\" Version=\"{asked}\" />" : ""));
+        _code.AddProject("App/App.csproj", "<PackageReference Include=\"MediatR\" Version=\"14.1.0\" />");
+        _code.AddRestore("Api/Api.csproj", ["App/App.csproj", $"MediatR/{asked}"], ("App/App.csproj", ["MediatR/14.1.0"]), ("MediatR/14.1.0", []));
+
+        var result = await _code.MoveAsync();
+
+        Assert.Equal(expected, result.ExitCode);
+        if (expected == ExitCodes.Refused)
+            Assert.Equal("Api/Api.csproj", Assert.Single(result.Refusals).Where);
+    }
+
     [Fact]
     public async Task ALibraryThatWasNotAskedAboutIsNotReported()
     {
