@@ -53,7 +53,8 @@ Coming from AutoMapper? [docs/migrating-from-automapper.md](docs/migrating-from-
 > their original licence. RPL-1.5 is strong reciprocal: its source obligations reach software that
 > is only deployed internally, not just software you distribute. Check the terms against your own
 > situation rather than taking this paragraph as advice. Mapsicle is MIT, the same licence as
-> Mapperly and Mapster, so moving to it does not trade one licence question for another.
+> Mapster and as permissive as Mapperly's Apache-2.0, so moving to it does not trade one licence
+> question for another.
 
 ### When Mapsicle is the right choice, and when it is not
 
@@ -76,7 +77,7 @@ configuring anything, and that an undeclared pair still maps instead of failing 
 | Hundreds of DTOs and no appetite for a `CreateMap` per pair | Mapsicle maps by convention with no setup. AutoMapper throws when it reaches an unconfigured pair. `AssertConfigurationIsValid()` validates the maps you configured, so it does not catch a pair you never registered. |
 | Object graphs that contain cycles | Mapsicle returns the default where the cycle closes, with no configuration. AutoMapper needs `PreserveReferences()` or `MaxDepth(...)`, and an unhandled cycle can still overflow the stack. Mapperly needs `UseReferenceHandling` and Mapster needs `PreserveReference`; on default settings both abort the process. |
 | You want to keep code written for AutoMapper 9 to 14 as it is | [One command](docs/migrating-from-automapper.md#the-one-command) swaps the package for `Mapsicle.Compat`, and `using AutoMapper;` keeps compiling. It runs AutoMapper 14's own tests in CI. The known differences are [listed](docs/compat-differences.md). |
-| The licence has to be permissive | Only AutoMapper is a problem here. Mapperly and Mapster are MIT too, so this rules out one of the four rather than picking Mapsicle. |
+| The licence has to be permissive | Only AutoMapper is a problem here. Mapster is MIT and Mapperly is Apache-2.0, both permissive, so this rules out one of the four rather than picking Mapsicle. |
 
 **Reach for something else when:**
 
@@ -250,7 +251,7 @@ loops side by side.
 | **A large graph you do not want to declare** | **Mapsicle** or **Mapster** | Neither needs a line of setup. An undeclared Mapsicle pair is 1.80x hand written and still 1.4x faster than AutoMapper; Mapster is 1.09x with no declaration at all |
 | **Need integrated validation** | **Mapsicle** | `Mapsicle.Validation`, no equivalent in any of the other three |
 | **Existing AutoMapper codebase** | **Mapsicle.Compat**, or **AutoMapper** if licensed | [One command](docs/migrating-from-automapper.md#the-one-command) swaps the package and compares your tests before and after |
-| **Budget-conscious or OSS project** | **Mapsicle**, **Mapperly** or **Mapster** | All three MIT. Permissive, and each asks only that the copyright and permission notice travels with the code |
+| **Budget-conscious or OSS project** | **Mapsicle**, **Mapperly** or **Mapster** | Mapsicle and Mapster are MIT, Mapperly is Apache-2.0. All three are permissive, and each asks that its licence and notices travel with the code |
 | **Complex mapping configurations** | **AutoMapper** or **Mapsicle** (fluent) | |
 | **ASP.NET Core Minimal APIs** | **Mapsicle** (AspNetCore package) | |
 | **Need audit trail of changes** | **Mapsicle** (Audit package) | |
