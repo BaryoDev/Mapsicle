@@ -1,31 +1,35 @@
 {
-  "candidatesTried": 550,
+  "candidatesTried": 850,
   "triedFromTheTopWithoutAGap": 250,
   "baseline": {
-    "not usable": 222,
-    "green": 202,
-    "partly green": 126
+    "not usable": 346,
+    "green": 309,
+    "partly green": 195
   },
   "notUsableReasons": {
-    "test: AutoMapper is not in any test project that ran": 84,
-    "build: code does not compile": 52,
-    "test: no test passes": 31,
-    "test: no test ran": 29,
-    "build: other": 5,
-    "test: the two runs disagreed": 5,
-    "restore: package needs a private or missing feed": 4,
-    "restore: needs a workload": 3,
+    "test: AutoMapper is not in any test project that ran": 133,
+    "build: code does not compile": 68,
+    "test: no test passes": 49,
+    "test: no test ran": 46,
+    "test: the two runs disagreed": 9,
+    "restore: package needs a private or missing feed": 7,
+    "build: other": 7,
+    "restore: package conflict": 7,
+    "restore: needs a workload": 6,
+    "build: wrong letter case or missing file": 3,
     "test: windows only": 2,
-    "restore: package conflict": 2,
+    "fetch: could not be cloned": 2,
     "build: package needs a private or missing feed": 1,
     "build: a build command failed": 1,
     "restore: other": 1,
     "restore: missing project file": 1,
-    "build: restores more packages while building": 1
+    "build: restores more packages while building": 1,
+    "build: windows only": 1,
+    "test: no test project finished": 1
   },
   "testsPassingBefore": {
-    "green": 11475,
-    "partly green": 14060
+    "green": 15799,
+    "partly green": 24161
   },
   "headline": {
     "green": {
@@ -48,13 +52,13 @@
       "moved": 149,
       "passed": 147,
       "failed": 2,
-      "notTriedYet": 53
+      "notTriedYet": 160
     },
     "partly green": {
       "moved": 87,
       "passed": 72,
       "failed": 15,
-      "notTriedYet": 39
+      "notTriedYet": 108
     },
     "mover": [
       "Mapsicle.Migrate.2.7.0-lab.1.nupkg sha256:4449c50ce87b, package 2.7.0-lab.1",
@@ -178,14 +182,14 @@
       "moved": 63,
       "failed": 28,
       "passed": 35,
-      "notTriedYet": 139,
+      "notTriedYet": 246,
       "testsNoticed": 28
     },
     "partly green": {
       "moved": 41,
       "passed": 23,
       "failed": 18,
-      "notTriedYet": 85,
+      "notTriedYet": 154,
       "testsNoticed": 10
     },
     "mover": [
