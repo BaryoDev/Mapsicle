@@ -1,10 +1,13 @@
-"""When a move that failed before is tried again, on lanes written by hand.
+"""What is done with a kept build that was moved before, on lanes written by hand.
 
     python3 compat-lab/probe/tests/test_kept_moves.py
 """
+import json
 import os
 import sys
+import tempfile
 import unittest
+import zipfile
 from types import SimpleNamespace
 from unittest import mock
 
@@ -36,6 +39,34 @@ class KeptMoveTests(unittest.TestCase):
 
     def test_a_project_that_did_not_build_itself_is_not_moved(self):
         self.assertFalse(self.moved({"outputs": [], "problem": "not tried"}, own=[])[0])
+
+
+class Files(dict):
+    """Kept files, by their own content."""
+    def read(self, name):
+        return self[name]
+
+    def add_bytes(self, data):
+        self[data] = data
+        return data
+
+
+class SwapTests(unittest.TestCase):
+    def test_a_build_without_the_drop_in_is_left_out_and_said(self):
+        with tempfile.TemporaryDirectory() as feed:
+            for name in ("Mapsicle", "Mapsicle.Compat"):
+                with zipfile.ZipFile(os.path.join(feed, name + ".2.nupkg"), "w") as package:
+                    package.writestr("lib/net8.0/%s.dll" % name, "new " + name)
+            kept = Files()
+
+            def output(name, libraries):
+                return {"project": name + ".csproj", "name": name,
+                        "files": {name + ".deps.json": kept.add_bytes(json.dumps(libraries).encode()), "Mapsicle.dll": b"old"}}
+            lane = {"outputs": [output("Web", ["lib/net8.0/Mapsicle.dll", "lib/net8.0/Mapsicle.Compat.dll"]), output("Cli", ["lib/net8.0/AutoMapper.dll"])], "problem": ""}
+            swapped = probe.swap_drop_in(lane, kept, feed, "2")
+        self.assertEqual(["Web"], [o["name"] for o in swapped["outputs"]])
+        self.assertEqual((b"new Mapsicle", b"new Mapsicle.Compat"), tuple(swapped["outputs"][0]["files"][n] for n in ("Mapsicle.dll", "Mapsicle.Compat.dll")))
+        self.assertIn("Cli.csproj", swapped["problem"])
 
 
 if __name__ == "__main__":

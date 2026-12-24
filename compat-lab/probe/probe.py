@@ -192,15 +192,19 @@ def swap_drop_in(lane, kept, feed, version):
     for name in ("Mapsicle", "Mapsicle.Compat"):
         with open(os.path.join(feed, "%s.%s.nupkg" % (name, version)), "rb") as source_file:
             packages[name + ".dll"] = zipfile.ZipFile(io.BytesIO(source_file.read()))
-    outputs_now = []
+    outputs_now, without = [], []
     for output in lane["outputs"]:
         files = dict(output["files"])
         text = kept.read(files[output["name"] + ".deps.json"]).decode()
+        targets = {name: re.search(r'"(lib/[^"/]+/%s)"' % re.escape(name), text) for name in packages}
+        if None in targets.values():
+            without.append(output["project"])   # it still runs on what another package brings
+            continue
         for name, package in packages.items():
-            target = re.search(r'"(lib/[^"/]+/%s)"' % re.escape(name), text)
-            files[name] = kept.add_bytes(package.read(target.group(1)))
+            files[name] = kept.add_bytes(package.read(targets[name].group(1)))
         outputs_now.append({**output, "files": files})
-    return {**lane, "outputs": outputs_now, "mapper": [version]}
+    problem = "; ".join([lane["problem"]] * bool(lane["problem"]) + ["not on the drop-in: " + ", ".join(without)] * bool(without))
+    return {**lane, "outputs": outputs_now, "mapper": [version], "problem": problem}
 
 
 # Running
