@@ -29,7 +29,10 @@ internal sealed class Migration(Options options, TextWriter output, string? pack
         }
 
         using var packages = new PackageGraph(options.Offline, packagesFolder, options.Source, workspace.Projects.SelectMany(PackageGraph.PackageFolders).Distinct());
-        var context = new MoveContext(workspace, packages, report, options);
+        var context = new MoveContext(workspace, packages, report, options)
+        {
+            CheckedInFiles = [.. workspace.OtherFiles.Select(workspace.Relative), .. await GitTree.FilesAsync(workspace.Root)],
+        };
         foreach (var move in _moves.Where(m => options.Only.Contains(m.Name)))
             await move.PlanAsync(context);
         await KeptDependencies.AddAsync(context);

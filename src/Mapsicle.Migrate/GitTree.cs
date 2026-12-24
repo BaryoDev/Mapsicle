@@ -4,6 +4,20 @@ namespace Mapsicle.Migrate;
 
 internal static class GitTree
 {
+    /// <summary>The files git has under a folder, relative to it. None when there is no git or no repository.</summary>
+    public static async Task<IReadOnlyList<string>> FilesAsync(string folder)
+    {
+        try
+        {
+            var result = await ProcessRunner.RunAsync("git", ["ls-files", "-z"], folder);
+            return result.ExitCode == 0 ? result.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries) : [];
+        }
+        catch (Win32Exception)
+        {
+            return [];
+        }
+    }
+
     /// <summary>Why it is not safe to edit here, or null when every change can be seen and undone with git.</summary>
     public static async Task<string?> ProblemAsync(string folder)
     {

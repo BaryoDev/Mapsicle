@@ -33,6 +33,8 @@ What it does, in order:
    version you had. The command compares the type names in that package with the ones in your code,
    and adds the reference as well when it cannot tell. The report says which of the two it was.
    The drop-in also contains `AutoMapper.Collection`, so a reference to it is replaced in the same way.
+   A string that names the assembly follows it, and so does one that names the file `AutoMapper.dll`,
+   unless your repository has a file by that name. The report lists the strings it was not sure about.
 5. Runs your tests again and compares them by name. If a test that passed before does not pass now,
    it names the test and exits with 1. With `--rollback-on-failure` it also puts every file back.
 

@@ -348,4 +348,70 @@ public sealed class AutoMapperReferenceTests : IDisposable
             """, _code.Read("Load.cs"));
         Assert.Contains(result.Findings, f => f.Kind == "Note" && f.Where == "Load.cs:3");
     }
+
+    private const string FileNames = """
+        var a = Parser.Open("./AutoMapper.dll");
+        var b = Assembly.LoadFrom(@"..\out\AutoMapper.dll");
+        var c = Path.Combine(folder, "AutoMapper.dll");
+        var d = $"{folder}/AutoMapper.dll";
+        var e = "MyAutoMapper.dll";
+        var f = "Put AutoMapper.dll next to it, or copy AutoMapper.dll";
+        var g = "AutoMapper.dll.config";
+        var h = $"{prefix}AutoMapper.dll";
+        """;
+
+    /// <summary>Nothing by that name is in the repository, so the code can only mean the file the build puts in the output folder.</summary>
+    [Fact]
+    public async Task AFileNameInTheBuildOutputFollowsTheAssembly()
+    {
+        _code.AddProject("App.csproj", "<PackageReference Include=\"AutoMapper\" Version=\"12.0.1\" />");
+        _code.Add("Files.cs", FileNames);
+        _code.Add("bin/Debug/AutoMapper.dll", "built");
+
+        var result = await _code.MoveAsync();
+
+        Assert.Equal($$"""
+            var a = Parser.Open("./{{New}}.dll");
+            var b = Assembly.LoadFrom(@"..\out\{{New}}.dll");
+            var c = Path.Combine(folder, "{{New}}.dll");
+            var d = $"{folder}/{{New}}.dll";
+            var e = "MyAutoMapper.dll";
+            var f = "Put AutoMapper.dll next to it, or copy AutoMapper.dll";
+            var g = "AutoMapper.dll.config";
+            var h = $"{prefix}AutoMapper.dll";
+            """, _code.Read("Files.cs"));
+        Assert.Equal(["Files.cs:1", "Files.cs:2", "Files.cs:3", "Files.cs:4"], result.Findings.Where(f => f.Kind == "Moved" && f.Where.StartsWith("Files.cs")).Select(f => f.Where));
+        Assert.Contains(result.Findings, f => f.Kind == "Note" && f.Where == "Files.cs:8");
+    }
+
+    [Fact]
+    public async Task AFileNameThatIsCheckedInIsLeftAlone()
+    {
+        _code.AddProject("App.csproj", "<PackageReference Include=\"AutoMapper\" Version=\"12.0.1\" />");
+        _code.Add("Files.cs", FileNames);
+        _code.Add("samples/AutoMapper.dll", "a library the parser is tested on");
+
+        var result = await _code.MoveAsync();
+
+        Assert.Equal(FileNames, _code.Read("Files.cs"));
+        Assert.Contains(New, _code.Read("App.csproj"));
+        Assert.Contains(result.Findings, f => f.Kind == "Note" && f.Where == "Files.cs:1" && f.What.Contains("samples/AutoMapper.dll"));
+    }
+
+    /// <summary>A bin folder is build output until git says otherwise.</summary>
+    [Fact]
+    public async Task AFileCheckedInUnderBinCountsToo()
+    {
+        _code.AddProject("App.csproj", "<PackageReference Include=\"AutoMapper\" Version=\"12.0.1\" />");
+        _code.Add("Files.cs", FileNames);
+        _code.Add("Site/Bin/AutoMapper.dll", "deployed by hand");
+        Directory.Delete(Path.Combine(_code.Root, ".git"));
+        foreach (var arguments in new[] { new[] { "init", "-q" }, ["add", "-A"] })
+            Assert.Equal(0, (await ProcessRunner.RunAsync("git", arguments, _code.Root)).ExitCode);
+
+        var result = await _code.MoveAsync();
+
+        Assert.Equal(FileNames, _code.Read("Files.cs"));
+        Assert.Contains(result.Findings, f => f.Kind == "Note" && f.What.Contains("Site/Bin/AutoMapper.dll"));
+    }
 }

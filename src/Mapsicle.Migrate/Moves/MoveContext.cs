@@ -18,6 +18,9 @@ internal sealed class MoveContext(Workspace workspace, PackageGraph packages, Mi
     public MigrationReport Report { get; } = report;
     public Options Options { get; } = options;
 
+    /// <summary>Files that did not come from a build, relative to the root: what git has, and everything outside bin and obj.</summary>
+    public required IReadOnlyCollection<string> CheckedInFiles { get; init; }
+
     /// <summary>What the moves so far decided, for the steps that need all of them together.</summary>
     public List<Replacement> Replacements { get; } = [];
 
