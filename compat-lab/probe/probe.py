@@ -29,7 +29,7 @@ from lablib.project import PROJECT_FILE, Project, Unusable  # noqa: E402
 OUT = "/work/repo/out"
 OWN, FOURTEEN, MOVED = "own", "14", "moved"
 FOURTEEN_MOVER = ["/usr/bin/python3.12", "-I", "/mover/mover.py", "{path}", "{report}"]
-RESTARTS = 150
+RESTARTS = 500
 HANGS = 2  # how often one map may take up all of its time before the rest of its cases is left out
 MORE_CONTROLS = 3
 RUN_SECONDS = 900
@@ -342,7 +342,7 @@ def probe(runner, record, stored):
         moved = in_lane(lanes[MOVED])
         if moved is None:
             result["problems"].append("%s: no moved build to compare with" % output["project"])
-            result["maps"][compare.NOT_COMPARED] += sum(len(c["maps"]) for c in plan["configurations"])
+            result["maps"][compare.NOT_COMPARED] += compare.maps_in(plan)
             continue
         runs = {}
         for name, build in ((OWN, output), ("again", output), (FOURTEEN, in_lane(fourteen)), (MOVED, moved)):

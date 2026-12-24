@@ -82,6 +82,13 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(compare.OURS, verdict(own, own, fourteen, failed("new", "something else"))[0])
         self.assertEqual(compare.OURS, verdict(own, own, fourteen, failed("neither", "bad input"))[0])
 
+    def test_a_project_without_a_moved_build_counts_the_maps_a_comparison_would_have(self):
+        pair = {"name": "A -> B", "profile": "P", "from": "A", "to": "B"}
+        first = {"name": "all profiles", "kind": "all profiles", "skipped": "", "maps": [pair, pair]}
+        plan = {"configurations": [first, {**first, "skipped": "the same profiles and settings as an earlier one"}]}
+        nothing = compare.Run(b"")
+        self.assertEqual((2, 2), (compare.maps_in(plan), len(compare.project(plan, nothing, nothing, None, nothing)[1])))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

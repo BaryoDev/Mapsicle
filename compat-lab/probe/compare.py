@@ -187,6 +187,16 @@ def one_configuration(index, first, second, fourteen, ours):
     return record
 
 
+def is_run(configuration):
+    """One without maps, or with the same as an earlier one, is not run."""
+    return not configuration["skipped"] or configuration["skipped"].startswith("it cannot be built")
+
+
+def maps_in(plan):
+    """How many maps have a verdict when every run succeeds."""
+    return sum(len(c["maps"]) for c in plan["configurations"] if is_run(c))
+
+
 def project(plan, first, second, fourteen, ours):
     """Every configuration and every map in the plan, each with one verdict."""
     configurations, maps = [], []
@@ -197,7 +207,7 @@ def project(plan, first, second, fourteen, ours):
             by_map.setdefault((int(parts[0]), int(parts[1])), []).append(case)
     for index, found in enumerate(plan["configurations"]):
         base = {"configuration": found["name"], "kind": found["kind"], "maps": len(found["maps"])}
-        if found["skipped"] and not found["skipped"].startswith("it cannot be built"):
+        if not is_run(found):
             configurations.append({**base, "verdict": "not run", "reason": found["skipped"]})
             continue
         configurations.append({**base, **one_configuration(index, first, second, fourteen, ours)})
