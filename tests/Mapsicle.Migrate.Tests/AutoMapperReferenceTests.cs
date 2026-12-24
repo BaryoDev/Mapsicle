@@ -414,4 +414,53 @@ public sealed class AutoMapperReferenceTests : IDisposable
         Assert.Equal(FileNames, _code.Read("Files.cs"));
         Assert.Contains(result.Findings, f => f.Kind == "Note" && f.What.Contains("Site/Bin/AutoMapper.dll"));
     }
+
+    /// <summary>
+    /// The add-ons the drop-in contains are no longer in the output folder either. Assembly.Load("AutoMapper.Collection")
+    /// was kept without a word, and threw FileNotFoundException when the code ran.
+    /// </summary>
+    [Fact]
+    public async Task StringsThatNameAContainedAddOnFollowIt()
+    {
+        _code.AddProject("App.csproj", "<PackageReference Include=\"AutoMapper\" Version=\"14.0.0\" /><PackageReference Include=\"AutoMapper.Collection\" Version=\"11.0.0\" />");
+        _code.Add("Load.cs", """
+            var a = Assembly.Load("AutoMapper.Collection");
+            var b = Assembly.Load("AutoMapper.Extensions.ExpressionMapping, Version=8.0.0.0, Culture=neutral, PublicKeyToken=null");
+            var c = Type.GetType("AutoMapper.EquivalencyExpression.EquivalentExpressions, AutoMapper.Collection");
+            var d = Path.Combine(folder, "AutoMapper.Extensions.EnumMapping.dll");
+            var e = Assembly.Load("AutoMapper.Contrib.Autofac.DependencyInjection");
+            var f = Type.GetType("AutoMapper.Contrib.Module, AutoMapper.Contrib");
+            var g = "AutoMapper.Contrib.dll";
+            var h = "AutoMapper.Collection";
+            """);
+        _code.Add("samples/AutoMapper.dll", "another file");
+
+        var result = await _code.MoveAsync();
+
+        Assert.Equal($"""
+            var a = Assembly.Load("{New}");
+            var b = Assembly.Load("{New}");
+            var c = Type.GetType("AutoMapper.EquivalencyExpression.EquivalentExpressions, {New}");
+            var d = Path.Combine(folder, "{New}.dll");
+            var e = Assembly.Load("AutoMapper.Contrib.Autofac.DependencyInjection");
+            var f = Type.GetType("AutoMapper.Contrib.Module, AutoMapper.Contrib");
+            var g = "AutoMapper.Contrib.dll";
+            var h = "AutoMapper.Collection";
+            """, _code.Read("Load.cs"));
+        Assert.Equal(["Load.cs:1", "Load.cs:2", "Load.cs:3", "Load.cs:4"], result.Findings.Where(f => f.Kind == "Moved" && f.Where.StartsWith("Load.cs")).Select(f => f.Where).Order());
+        Assert.Equal("Load.cs:8", Assert.Single(result.Findings, f => f.Kind == "Note" && f.Where.StartsWith("Load.cs")).Where);
+    }
+
+    [Fact]
+    public async Task AnAddOnFileThatIsCheckedInIsLeftAlone()
+    {
+        _code.AddProject("App.csproj", "<PackageReference Include=\"AutoMapper.Collection\" Version=\"11.0.0\" />");
+        _code.Add("Files.cs", "var a = Parser.Open(\"./AutoMapper.Collection.dll\");");
+        _code.Add("samples/AutoMapper.Collection.dll", "a library the parser is tested on");
+
+        var result = await _code.MoveAsync();
+
+        Assert.Equal("var a = Parser.Open(\"./AutoMapper.Collection.dll\");", _code.Read("Files.cs"));
+        Assert.Contains(result.Findings, f => f.Kind == "Note" && f.Where == "Files.cs:1" && f.What.Contains("samples/AutoMapper.Collection.dll"));
+    }
 }

@@ -23,7 +23,8 @@ internal sealed class AutoMapperMove : LibraryMove
         ["AutoMapper.Extensions.EnumMapping"] = major => major <= 3 ? major + 9 : major + 10,
     };
 
-    private static readonly HashSet<string> OwnIds = new(Contained.Keys, StringComparer.OrdinalIgnoreCase);
+    /// <summary>Also the names of the assemblies in them.</summary>
+    internal static readonly HashSet<string> ContainedIds = new(Contained.Keys, StringComparer.OrdinalIgnoreCase);
 
     protected override PackageMap CreateMap(MoveContext context)
     {
@@ -56,7 +57,7 @@ internal sealed class AutoMapperMove : LibraryMove
         AutoMapperPaidShape.Rewrite(context, projects.Where(p => versions[p].Highest >= 15).ToHashSet());
         EarlierAutoMapper.Rewrite(context, projects.Where(p => versions[p].Lowest < 11).ToHashSet());
         EarlierAutoMapper.NoteMappingNull(context, projects.Where(p => versions[p].Lowest < 12));
-        foreach (var project in projects.Where(p => versions[p].Lowest < 9 && PackageUse.References(p, OwnIds).Any()))
+        foreach (var project in projects.Where(p => versions[p].Lowest < 9 && PackageUse.References(p, ContainedIds).Any()))
         {
             context.Report.Add(Library, FindingKind.Note, project.Name,
                 "version 8 and earlier made a map for a pair nobody configured. Version 9 stopped, and the drop-in does the same, so a pair without a CreateMap now throws. Check code your tests do not reach.");

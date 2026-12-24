@@ -35,7 +35,7 @@ What it does, in order:
    The drop-in also contains `AutoMapper.Collection`, `AutoMapper.Extensions.ExpressionMapping` and
    `AutoMapper.Extensions.EnumMapping`, so a reference to one of them is replaced in the same way.
    A string that names the assembly follows it, and so does one that names the file `AutoMapper.dll`,
-   unless your repository has a file by that name. The report lists the strings it was not sure about.
+   unless your repository has a file by that name. The add-ons that the drop-in contains are treated the same. The report lists the strings it was not sure about.
 5. Runs your tests again and compares them by name. If a test that passed before does not pass now,
    it names the test and exits with 1. With `--rollback-on-failure` it also puts every file back.
 

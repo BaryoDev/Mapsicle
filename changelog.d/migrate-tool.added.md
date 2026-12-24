@@ -4,7 +4,8 @@
   and lists each reference it refused to move with the reason. It does not report success while a
   project still gets a replaced library from another package: it names that project and the packages
   in between, and exits with 4. A package that only the old library brought is kept where the code
-  uses its types. A string that names `AutoMapper.dll` in the build output is changed to the new name.
+  uses its types. A string that names `AutoMapper.dll` in the build output is changed to the new name, and so are strings that
+  name an add-on the drop-in contains, such as `Assembly.Load("AutoMapper.Collection")`.
   For `AutoMapper.Contrib.Autofac.DependencyInjection` and `AutoMapper.Collection.EntityFrameworkCore`
   the refusal links to the lines that replace them, in `docs/migrating-from-automapper.md`.
   A package whose dependencies could not be read is noted once, with the projects that use it. A feed that
