@@ -26,7 +26,7 @@ What it does, in order:
 
 1. Reads your projects and works out the changes. It does not evaluate MSBuild to do that.
 2. Stops if you have uncommitted changes, so that git can always show and undo what it did.
-3. Runs your own tests.
+3. Runs your own tests. A project that uses the moved code and that no test project builds is built too.
 4. Makes the changes. Only the lines that name the package change. Formatting, line endings and
    encoding are kept. When only AutoMapper brought in a package that your code uses, such as
    `Microsoft.Extensions.Logging` with version 15, the project gets its own reference to it, on the

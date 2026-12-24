@@ -48,7 +48,7 @@ dotnet tool install --global Mapsicle.Migrate
 mapsicle-migrate path/to/your/repository
 ```
 
-They swap the package, leave `using AutoMapper;` in place, and compare your own tests before and after. See [Migration from AutoMapper](#migration-from-automapper).
+They swap the package, leave `using AutoMapper;` in place, and compare your own tests before and after. Commit your work first, or add `--dry-run` to only look. See [Migration from AutoMapper](#migration-from-automapper).
 
 ---
 
@@ -479,7 +479,7 @@ Three things worth more than the table:
 | Scenario                     | Mapsicle      | AutoMapper    | Mapperly      | Notes                     |
 | :--------------------------- | :------------ | :------------ | :------------ | :------------------------ |
 | **Deep Nesting (15 levels)** | **626 ns**    | 5,145 ns      | 282 ns        | All safe; Mapsicle 8.22x AutoMapper |
-| **Circular References**      | Handled by default | Opt in via `PreserveReferences()` | Opt in via `UseReferenceHandling` | Only Mapsicle needs no configuration |
+| **Circular References**      | Handled by default, the repeat is left null | Kept by default | Opt in via `UseReferenceHandling` | AutoMapper keeps the reference, Mapsicle ends the cycle |
 | **Large Collection (10K)**   | **0.48 ms**   | 1.13 ms       | 0.32 ms       | Mapsicle 2.36x AutoMapper |
 | **Parallel (1000 threads)**  | ✅ Thread-safe | ✅ Thread-safe | ✅ Thread-safe | All thread-safe           |
 | **Cold Start**               | Medium        | Slow          | **None**      | Mapperly pre-compiled     |
@@ -1894,6 +1894,26 @@ if you prefer not to branch on `IsValid`.
 
 ---
 
+## Package 13: Mapsicle.Compat
+
+**Code written for AutoMapper 9 to 14, with only the package changed.** `Profile`, `IMapper`,
+`CreateMap`, `AddAutoMapper` and `ProjectTo` keep their names and namespaces, so the code stays as it is.
+It follows AutoMapper 14.0.0. A graph too deep for the thread's stack throws
+`MappingTooDeepException`, where AutoMapper 14 ends the process.
+
+[The command below](#keep-your-code-one-command) puts it in for you. By hand it is one line:
+
+```diff
+-    <PackageReference Include="AutoMapper" Version="14.0.0" />
++    <PackageReference Include="Mapsicle.Compat" Version="..." />
+```
+
+Every difference is in [compat-differences.md](docs/compat-differences.md). It is an independent project,
+not affiliated with AutoMapper. The parts adapted from the MIT licensed 14.0.0 are listed in
+`THIRD-PARTY-NOTICES.md`.
+
+---
+
 ## Migration from AutoMapper
 
 There are two ways. Most codebases want the first one.
@@ -1914,7 +1934,11 @@ The second line prints the changes and writes nothing. The third one:
 4. Runs your tests again and names every test that passed before and does not pass now.
 
 Your profiles, `IMapper`, `AddAutoMapper` and `ProjectTo` calls stay as they are. `using AutoMapper;`
-stays too, and that is the finished state: the names now come from `Mapsicle.Compat`.
+stays too, and that is the finished state: the names now come from `Mapsicle.Compat`. The version it
+writes is the command's own. `AutoMapper.Extensions.Microsoft.DependencyInjection` goes as well,
+because the drop-in has `AddAutoMapper` in it.
+
+The options you are most likely to need. `--help` lists all of them, with the exit codes.
 
 | Option | What it does |
 | :----- | :----------- |
@@ -1924,7 +1948,10 @@ stays too, and that is the finished state: the names now come from `Mapsicle.Com
 | `--report result.md` | Writes down what changed and what was refused |
 
 It refuses, and says why, when another package you use still needs AutoMapper. Tests that never reach
-your maps cannot notice a wrong one, so look at what they cover. The [guide](docs/migrating-from-automapper.md#the-one-command)
+your maps cannot notice a wrong one, and neither can tests that replace `IMapper` with a mock. If yours
+do that, map a few real objects before and after and compare them. If the shell does not find the
+command, add `~/.dotnet/tools` to your `PATH`. To install a prerelease, add `--version` and its
+number to the first line. The [guide](docs/migrating-from-automapper.md#the-one-command)
 has every exit code and refusal, and [compat-differences.md](docs/compat-differences.md) lists where
 `Mapsicle.Compat` behaves differently from AutoMapper on purpose.
 
@@ -1951,7 +1978,7 @@ area at a time.
 #### 1. Identify Your AutoMapper Usage
 
 **Simple mappings (no profiles)** → Use core `Mapsicle` package
-**Profiles with configuration** → Use `Mapsicle.Fluent`. A profile can stay a class: derive from `MapsicleProfile`, move the `CreateMap` calls into `protected override void Configure()`, and add it with `cfg.AddProfile<UserProfile>()`
+**Profiles with configuration** → Use `Mapsicle.Fluent`. A profile can stay a class, see step 3
 **EF Core ProjectTo** → Use `Mapsicle.EntityFramework`
 
 #### 2. Install Packages
@@ -1976,14 +2003,16 @@ public class UserProfile : Profile
 }
 ```
 
-**After (Mapsicle):**
+**After (Mapsicle):** the base class changes, and `CreateMap` moves from the constructor to `Configure`.
 ```csharp
-// In Program.cs/Startup.cs
-services.AddMapsicle(cfg =>
+public class UserProfile : MapsicleProfile
 {
-    cfg.CreateMap<User, UserDto>()
-        .ForMember(d => d.FullName, opt => opt.MapFrom(s => s.FirstName + " " + s.LastName));
-}, validateConfiguration: true);
+    protected override void Configure()
+    {
+        CreateMap<User, UserDto>()
+            .ForMember(d => d.FullName, opt => opt.MapFrom(s => s.FirstName + " " + s.LastName));
+    }
+}
 ```
 
 #### 4. Update DI Registration
@@ -1997,9 +2026,8 @@ services.AddAutoMapper(typeof(UserProfile).Assembly);
 ```csharp
 services.AddMapsicle(cfg =>
 {
-    cfg.CreateMap<User, UserDto>();
-    cfg.CreateMap<Order, OrderDto>();
-    // ... all your mappings
+    cfg.AddProfile<UserProfile>();
+    cfg.CreateMap<Order, OrderDto>();    // a map does not need a profile
 }, validateConfiguration: true);
 ```
 
@@ -2025,13 +2053,11 @@ public class UserService
 
     public UserService(IMapper mapper) => _mapper = mapper;
 
-    // Option 1: Same as AutoMapper
     public UserDto GetUser(User user) => _mapper.Map<UserDto>(user);
-
-    // Option 2: Extension method (no DI needed for simple cases)
-    public UserDto GetUser(User user) => user.MapTo<UserDto>();
 }
 ```
+
+A map with no configuration does not need the mapper at all: `user.MapTo<UserDto>()`.
 
 ### Known Incompatibilities
 
@@ -2040,7 +2066,7 @@ These are about Mapsicle's own API. For `Mapsicle.Compat` see [compat-difference
 ❌ **Not Supported:**
 - `IMemberValueResolver` interface - use `ResolveUsing(func)` instead
 - `ITypeConverter` interface - use `CreateConverter<T, U>()` instead
-- Conditional mapping with complex predicates
+- `Condition` that looks at the destination or at the member's value. `opt.Condition(s => s.IsActive)` gets the source only
 - MaxDepth per individual mapping (only global `Mapper.MaxDepth`)
 
 ✅ **Now Supported (via extension packages):**

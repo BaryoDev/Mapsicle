@@ -179,6 +179,21 @@ namespace Mapsicle.Docs.Tests
             Assert.Equal("ref R1", mapper.Map<OrderWithNestedDto>(new ProfiledOrder { Number = "R1" })!.Reference);
         }
 
+        /// <summary>Steps 3 to 5 of the README's rewrite, as they are written there.</summary>
+        [Fact]
+        public void AProfileIsRegisteredBesideAMapAndResolvedAsIMapper()
+        {
+            var services = new ServiceCollection();
+            services.AddMapsicle(cfg =>
+            {
+                cfg.AddProfile<OrderProfile>();
+                cfg.CreateMap<Customer, CustomerDto>();
+            }, validateConfiguration: false);
+            var mapper = services.BuildServiceProvider().GetRequiredService<IMapper>();
+            Assert.Equal("ref R1", mapper.Map<OrderWithNestedDto>(new ProfiledOrder { Number = "R1" })!.Reference);
+            Assert.Equal("Ada", mapper.Map<CustomerDto>(new Customer { Name = "Ada" })!.Name);
+        }
+
         public class ProfiledOrder { public string? Number { get; set; } }
         public class OrderProfile : MapsicleProfile
         {

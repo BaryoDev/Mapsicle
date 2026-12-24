@@ -1,6 +1,7 @@
 - `Mapsicle.Migrate`, a dotnet tool with the command `mapsicle-migrate`. It replaces AutoMapper with
   the drop-in package across a folder, a solution or a project, runs the codebase's own tests before
-  and after, and names every test that stopped passing. It keeps the formatting of each file it edits
+  and after, and names every test that stopped passing. A project that uses the moved code without tests
+  of its own is built before and after. It keeps the formatting of each file it edits
   and lists each reference it refused to move with the reason. It does not report success while a
   project still gets a replaced library from another package: it names that project and the packages
   in between, and exits with 4. A package that only the old library brought is kept where the code
