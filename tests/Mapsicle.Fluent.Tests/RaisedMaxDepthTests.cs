@@ -18,6 +18,37 @@ namespace Mapsicle.Fluent.Tests
             return head;
         }
 
+        // A pair mapped into its own type takes a different depth check from any other pair.
+        [Fact]
+        public void ARaisedMaxDepthStillStopsATypeMappedIntoItself()
+        {
+            Assert.InRange(CopiedDepth(20_000), 33, 19_999);
+            Assert.Equal(200, CopiedDepth(200));
+        }
+
+        private static int CopiedDepth(int length)
+        {
+            var mapper = new MapperConfiguration(c => c.CreateMap<RmdNode, RmdNode>()).CreateMapper();
+            var source = Chain(length, lists: false);
+            var before = Mapper.MaxDepth;
+            Mapper.MaxDepth = 1_000_000;
+            try
+            {
+                var depth = 0;
+                var thread = new Thread(() =>
+                {
+                    for (var at = mapper.Map<RmdNode>(source); at != null; at = at.Next) depth++;
+                }, 1024 * 1024);
+                thread.Start();
+                thread.Join();
+                return depth;
+            }
+            finally
+            {
+                Mapper.MaxDepth = before;
+            }
+        }
+
         private static int MappedDepth(int length, bool lists)
         {
             var mapper = new MapperConfiguration(c => c.CreateMap<RmdNode, RmdNodeDto>()).CreateMapper();

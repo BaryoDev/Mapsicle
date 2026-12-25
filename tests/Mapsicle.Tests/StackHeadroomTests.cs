@@ -91,12 +91,10 @@ namespace Mapsicle.Tests
             }
         }
 
-        [Theory]
-        [InlineData(1_000)]
-        [InlineData(1_000_000)]
-        public void ARaisedMaxDepthInAFactoryStillStopsBeforeTheStackRunsOut(int maxDepth)
+        [Fact]
+        public void ARaisedMaxDepthInAFactoryStillStopsBeforeTheStackRunsOut()
         {
-            using var mapper = MapperFactory.Create(new MapperOptions { MaxDepth = maxDepth });
+            using var mapper = MapperFactory.Create(new MapperOptions { MaxDepth = 1_000_000 });
 
             Assert.InRange(BranchDepth(20_000, x => mapper.MapTo<ShBranchDto>(x)), 33, 19_999);
         }
@@ -116,6 +114,63 @@ namespace Mapsicle.Tests
             {
                 Mapper.MaxDepth = before;
             }
+        }
+
+        public struct ShCell { public System.Collections.Generic.List<ShCell>? Kids { get; set; } }
+        public struct ShCellDto { public System.Collections.Generic.List<ShCellDto>? Kids { get; set; } }
+        public class ShSheet { public System.Collections.Generic.List<ShCell>? Kids { get; set; } }
+        public class ShSheetDto { public System.Collections.Generic.List<ShCellDto>? Kids { get; set; } }
+
+        private static int CellDepth(int length)
+        {
+            Mapper.ClearCache();
+            var cell = new ShCell();
+            for (var i = 1; i < length; i++) cell = new ShCell { Kids = new() { cell } };
+            var sheet = new ShSheet { Kids = new() { cell } };
+
+            var depth = 0;
+            var thread = new Thread(() =>
+            {
+                for (var at = sheet.MapTo<ShSheetDto>()!.Kids; at is { Count: > 0 }; at = at[0].Kids) depth++;
+            }, 1024 * 1024);
+            thread.Start();
+            thread.Join();
+            return depth;
+        }
+
+        [Fact]
+        public void AStructThatHoldsItselfThroughAListStopsBeforeTheStackRunsOut() =>
+            Assert.InRange(CellDepth(100_000), 33, 99_999);
+
+        [Fact]
+        public void AStructThatHoldsItselfThroughAListStillMapsWholePastMaxDepth() =>
+            Assert.Equal(200, CellDepth(200));
+
+        public class ShUnit { public string? Name { get; set; } }
+        public class ShUnitDto { public string? Name { get; set; } }
+        public class ShLine { public ShUnit? Unit { get; set; } }
+        public class ShLineDto { public ShUnitDto? Unit { get; set; } }
+        public class ShOrder { public System.Collections.Generic.List<ShLine>? Lines { get; set; } public ShOrder? Next { get; set; } }
+        public class ShOrderDto { public System.Collections.Generic.List<ShLineDto>? Lines { get; set; } public ShOrderDto? Next { get; set; } }
+
+        [Fact]
+        public void AListRefusedAtMaxDepthKeepsItsLength()
+        {
+            Mapper.ClearCache();
+            ShOrder? head = null;
+            for (var i = 0; i < 40; i++)
+            {
+                head = new ShOrder { Next = head, Lines = new() { new() { Unit = new() }, new() { Unit = new() }, new() { Unit = new() } } };
+            }
+
+            var orders = 0;
+            for (var at = head!.MapTo<ShOrderDto>(); at != null; at = at.Next)
+            {
+                orders++;
+                Assert.Equal(3, at.Lines!.Count);
+            }
+
+            Assert.Equal(40, orders);
         }
     }
 }

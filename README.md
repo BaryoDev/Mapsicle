@@ -2053,13 +2053,13 @@ public class UserService
    Console.WriteLine($"Unmapped: {string.Join(", ", unmapped)}");
    ```
 
-#### Issue: StackOverflowException
+#### Issue: a deep graph comes back cut short
 
-**Cause:** Circular references exceeding MaxDepth (default 32)
+**Cause:** A list or member deeper than MaxDepth (default 32), a circular reference, or a graph deeper than the stack can hold
 
 **Solutions:**
 ```csharp
-// Solution 1: Increase depth limit
+// Solution 1: Increase depth limit (the stack is still checked, so this cannot overflow it)
 Mapper.MaxDepth = 64;
 
 // Solution 2: Enable logging to see depth warnings
@@ -2398,7 +2398,7 @@ var user = dict.MapTo<User>();
 #### `Mapper.MaxDepth`
 - **Type:** `int`
 - **Default:** `32`
-- **Description:** The depth past which every instance is checked for a circular reference. A graph with no cycle still maps whole past it, for as long as the stack has room. Raising it does not turn the stack check off: from level 32 on, a map that is about to run out of stack stops there and returns what it has.
+- **Description:** The depth past which every instance is checked for a circular reference. A type that can hold itself still maps past it when there is no cycle, for as long as the stack has room. A list of a type that cannot hold itself comes back filled with nulls there. Raising it does not turn the stack check off: from level 32 on, a map that is about to run out of stack stops there and returns what it has.
 
 ```csharp
 Mapper.MaxDepth = 64;

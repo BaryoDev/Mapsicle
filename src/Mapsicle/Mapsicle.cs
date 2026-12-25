@@ -2396,6 +2396,8 @@ namespace Mapsicle
 
             if (propType.IsValueType)
             {
+                if (LoopsThroughStructs(propType, new HashSet<Type>(), new HashSet<Type>())) return true;
+
                 if (!propType.IsGenericType)
                 {
                     return false;
@@ -2420,6 +2422,38 @@ namespace Mapsicle
             }
 
             return propType.IsClass || propType.IsInterface;
+        }
+
+        /// <summary>Whether a struct leads back to a struct already met, through structs and collections only.</summary>
+        /// <remarks>
+        /// A loop with a class in it is counted where a member holds the class. One made only of
+        /// structs, such as a struct holding a list of itself, was counted nowhere, so a deep one
+        /// overflowed the stack whatever <see cref="MaxDepth"/> was.
+        /// </remarks>
+        private static bool LoopsThroughStructs(Type memberType, HashSet<Type> path, HashSet<Type> cleared)
+        {
+            var held = HeldType(memberType);
+            if (held is null || !held.IsValueType || cleared.Contains(held)) return false;
+            if (!path.Add(held) || GenericNesting(held) > MaxGenericNesting) return true;
+
+            if (IsFrameworkAssembly(held.Assembly))
+            {
+                foreach (var argument in held.GetGenericArguments())
+                {
+                    if (LoopsThroughStructs(argument, path, cleared)) return true;
+                }
+            }
+            else
+            {
+                foreach (var property in GetCachedReadableProperties(held))
+                {
+                    if (LoopsThroughStructs(property.PropertyType, path, cleared)) return true;
+                }
+            }
+
+            path.Remove(held);
+            cleared.Add(held);
+            return false;
         }
 
         private static Type? GetEnumerableElementType(Type type)
@@ -3810,9 +3844,10 @@ namespace Mapsicle
                     {
                         if (!IncrementDepth())
                         {
-                            // The ceiling was already reached, so nothing deeper can map: the
-                            // rest of the collection degrades to defaults, matching what the
-                            // per-item flag did before this loop was split.
+                            // The ceiling was already reached, so nothing deeper can map: this
+                            // item and the rest of the collection degrade to defaults. This one
+                            // used to be left out, and a list of three came back holding two.
+                            if (!alreadyMapped) result.Add(default!);
                             ChargeUnbuilt(mark);
                             while (cursor.MoveNext())
                             {
