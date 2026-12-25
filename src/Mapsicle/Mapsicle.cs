@@ -209,6 +209,10 @@ namespace Mapsicle
         /// Maximum mapping depth for cycle detection. Default: 32. A value below 1 is refused and
         /// the default is kept.
         /// </summary>
+        /// <remarks>
+        /// Raising it does not raise what the stack can hold. From level 32 on, a map about to run
+        /// out of stack stops there and returns what it has.
+        /// </remarks>
         public static int MaxDepth
         {
             get => _maxDepth;
@@ -555,6 +559,13 @@ namespace Mapsicle
         /// </remarks>
         internal const int StackGuardDepth = 10_000;
 
+        /// <summary>The depth from which every level asks what the stack has left.</summary>
+        /// <remarks>
+        /// Fixed rather than <see cref="MaxDepth"/>, which a caller may raise: at 1,000 on a 1 MB
+        /// thread a long chain ran out of stack before anything asked, and the process died.
+        /// </remarks>
+        internal const int StackCheckDepth = 32;
+
         /// <summary>
         /// Enters one level of mapping, or refuses when the graph genuinely loops back on itself.
         /// </summary>
@@ -575,6 +586,8 @@ namespace Mapsicle
             // OPTIMIZATION: ThreadStatic access is much faster than AsyncLocal
             if (_mappingDepth < MaxDepth)
             {
+                if (!HasRoomBelowTheCeiling()) return false;
+
                 _mappingDepth++;
                 return true;
             }
@@ -614,14 +627,18 @@ namespace Mapsicle
             // The fixed ceiling alone did not protect anything: an acyclic chain about 2,200 deep
             // overflowed a default 1.5 MB thread stack long before 10,000, and a StackOverflowException
             // cannot be caught, so one linked request body killed the process. What the thread has
-            // left is the real limit, and it is only asked once past MaxDepth.
-            if (!HasStackHeadroom())
-            {
-                Logger?.Invoke($"[Mapsicle] Stack nearly exhausted at depth {_mappingDepth}, stopping to protect the process");
-                return false;
-            }
+            // left is the real limit.
+            return HasStackRoom();
+        }
 
-            return true;
+        private static bool HasRoomBelowTheCeiling() => _mappingDepth < StackCheckDepth || HasStackRoom();
+
+        private static bool HasStackRoom()
+        {
+            if (HasStackHeadroom()) return true;
+
+            Logger?.Invoke($"[Mapsicle] Stack nearly exhausted at depth {_mappingDepth}, stopping to protect the process");
+            return false;
         }
 
         /// <summary>A source instance and what it is being mapped for.</summary>
@@ -709,7 +726,7 @@ namespace Mapsicle
             // The step is this instance's cycle check, so only the stack is asked here. The
             // source-only set past the ceiling refused the same source into a second type, which
             // is not a cycle.
-            var entered = _mappingDepth < MaxDepth || HasRoomPastTheCeiling();
+            var entered = _mappingDepth < MaxDepth ? HasRoomBelowTheCeiling() : HasRoomPastTheCeiling();
             if (entered)
             {
                 steps.Add(step, ++_tick);
@@ -1960,7 +1977,7 @@ namespace Mapsicle
             // Tracking it here as well entered the same (source, destination) step twice, and the
             // inner entry was refused as a cycle, so an array or dictionary pair came back null.
             bool requiresDepthTracking = !IsCollectionPair(sourceType, typeof(TDest))
-                && HasNestedComplexTypes(sourceType);
+                && NeedsDepthTracking(sourceType);
             var mapper = BuildTypedMapper<TSource, TDest>();
 
             // The yielding write, because a registration may have landed while this was compiling.
@@ -2003,6 +2020,7 @@ namespace Mapsicle
 
         private static int ComputeDepthTracking(Type type)
         {
+            if (type.IsValueType && HoldsItselfThroughACollection(type)) return ChecksInstances;
             if (!HasNestedComplexTypes(type)) return NoDepth;
             return ReachesItself(type) ? ChecksInstances : CountsDepth;
         }
@@ -2403,6 +2421,42 @@ namespace Mapsicle
             }
 
             return propType.IsClass || propType.IsInterface;
+        }
+
+        /// <summary>Whether a struct can hold itself, through a collection and structs only.</summary>
+        /// <remarks>
+        /// A loop with a class in it is counted where a member holds the class. One made only of
+        /// structs, such as a struct holding a list of itself, was counted nowhere, so a deep one
+        /// overflowed the stack whatever <see cref="MaxDepth"/> was. A member of the struct's own
+        /// type with no collection between cannot be stored, only computed (Money.Negated), and
+        /// does not count.
+        /// </remarks>
+        private static bool HoldsItselfThroughACollection(Type type)
+        {
+            var seen = new HashSet<(Type, bool)>();
+            var pending = new Stack<(Type Type, bool InCollection)>();
+            pending.Push((type, false));
+
+            while (pending.Count > 0)
+            {
+                var (at, inCollection) = pending.Pop();
+                var members = IsFrameworkAssembly(at.Assembly)
+                    ? at.GetGenericArguments()
+                    : Array.ConvertAll(GetCachedReadableProperties(at), property => property.PropertyType);
+
+                foreach (var member in members)
+                {
+                    var held = HeldType(member);
+                    if (held is null || !held.IsValueType) continue;
+
+                    var next = (held, inCollection || held != member);
+                    // A generic that grows at every turn never comes back to the same type.
+                    if (next.Item2 && (held == type || GenericNesting(held) > MaxGenericNesting)) return true;
+                    if (GenericNesting(held) <= MaxGenericNesting && seen.Add(next)) pending.Push(next);
+                }
+            }
+
+            return false;
         }
 
         private static Type? GetEnumerableElementType(Type type)
@@ -3793,9 +3847,10 @@ namespace Mapsicle
                     {
                         if (!IncrementDepth())
                         {
-                            // The ceiling was already reached, so nothing deeper can map: the
-                            // rest of the collection degrades to defaults, matching what the
-                            // per-item flag did before this loop was split.
+                            // The ceiling was already reached, so nothing deeper can map: this
+                            // item and the rest of the collection degrade to defaults. This one
+                            // used to be left out, and a list of three came back holding two.
+                            if (!alreadyMapped) result.Add(default!);
                             ChargeUnbuilt(mark);
                             while (cursor.MoveNext())
                             {
