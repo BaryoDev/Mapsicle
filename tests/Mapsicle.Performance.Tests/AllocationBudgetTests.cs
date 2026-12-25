@@ -109,6 +109,29 @@ namespace Mapsicle.Performance.Tests
             Assert.True(bytes <= 64, $"MapTo<T>(object) allocated {bytes} B/call, budget 64 B");
         }
 
+        public class OtherSource
+        {
+            public int Id { get; set; }
+            public string FirstName { get; set; } = "";
+        }
+
+        [Fact]
+        public void AlternatingSourceTypes_AllocateOnlyTheDestination()
+        {
+            object first = NewSource();
+            object second = new OtherSource { Id = 2, FirstName = "Grace" };
+
+            var bytes = BytesPerCall(() =>
+            {
+                first.MapTo<Dest>();
+                second.MapTo<Dest>();
+            });
+
+            // Two destinations of 48 B. What the mapper keeps about the last source type must not
+            // be built again each time the type changes.
+            Assert.True(bytes <= 96, $"two maps from alternating source types allocated {bytes} B, budget 96 B");
+        }
+
         [Fact]
         public void MapIntoExistingDestination_AllocatesNothing()
         {
@@ -244,6 +267,20 @@ namespace Mapsicle.Performance.Tests
             var bytes = BytesPerCall(() => factory.MapTo<LinkNodeDto>(node));
 
             Assert.True(bytes <= 200, $"Factory MapTo of a node allocated {bytes} B/call, budget 200 B");
+        }
+
+        [Fact]
+        public void FactorySingleMapOfATypeThatCanHoldItself_WithPreserveReferences_HasABudgetOfItsOwn()
+        {
+            // On, the call keeps a table of the objects it built, so a later reference to the same
+            // instance gets the same object: measured 529 B with the 32 B destination. Off, the
+            // budget above holds.
+            var factory = MapperFactory.Create(new MapperOptions { PreserveReferences = true });
+            var node = new LinkNode { Name = "n" };
+
+            var bytes = BytesPerCall(() => factory.MapTo<LinkNodeDto>(node));
+
+            Assert.True(bytes <= 600, $"Factory MapTo of a node with PreserveReferences allocated {bytes} B/call, budget 600 B");
         }
 
         [Fact]

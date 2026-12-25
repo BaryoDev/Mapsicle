@@ -970,6 +970,99 @@ using var mapper = MapperFactory.Create();
 var dto = mapper.MapTo<UserDto>(user);  // Uses isolated cache
 ```
 
+### Densely linked graphs and `PreserveReferences`
+
+Default results are unchanged from 2.6.1: a reference back to an instance still being mapped is
+null, and an instance reached by two paths is copied once per path.
+
+`MaxObjectsPerCall` is new. One call throws `InvalidOperationException` once it has done
+1,000,000 units of work. Each of these counts one unit, for every type, not only types that can
+reach themselves:
+
+- each destination object the runtime mapper builds, wherever it sits. A pair declared for the
+  source generator is counted only in part, see below;
+- each element of a collection the mapper builds element by element that has no object built for
+  it: a null, a converted scalar, a refused repeat, or an item handed back as it is, such as a
+  cache hit. This covers a list, array, set or other collection rebuilt from converted or mapped
+  elements, a dictionary, a collection member of an existing destination filled in place, and the
+  list a list door returns. An element whose object is built costs that object and nothing more.
+  The items of a list or lazy sequence passed to a list door count as they are read, on every
+  door: `MapTo`, `MapperFactory`, the fluent mapper and the collection helpers of the add-on
+  packages;
+- with `PreserveReferences` on, each reference to an object already built.
+
+A collection member whose source can be assigned to the destination as it is, such as a
+`List<int>` into a `List<int>` or an `int[]` into an `int[]`, is handed over whole and costs
+nothing, and so is the copy of an already counted list into an array or a set. The plain root
+that a single map is handed costs nothing either.
+
+So a linear map over a million objects now throws by default. A list of 1,000,000 plain items
+maps, and one more throws. An order with five lines costs 6, so 200,000 such orders cost
+1,200,000 and about 166,000 fit. A DTO holding a converted list of more than a million scalars, a
+`List<int>` into a `List<long>`, throws too, each scalar costing one. The ways out are to raise
+`Mapper.MaxObjectsPerCall`, or `MapperOptions.MaxObjectsPerCall` for a `MapperFactory` mapper,
+or to turn on `PreserveReferences` where the graph shares instances. A 100,000 node tree costs
+100,000, a tenth of the limit, and 20,000 orders with a customer and four lines each cost 120,000.
+Items that all point at one owner whose list holds them all need n(n + 1) copies, so about 1,000
+such items reach it.
+
+**The limit does not bound a source-generated map.** Reached through `MapTo<T>(object)`, the typed
+door or a list door, a generated pair costs one unit for its own object, and the objects and list
+items the generated code builds inside it cost nothing. The generated extension, which
+`order.MapTo<OrderDto>()` binds to, costs nothing at all when `order` is exactly the declared type.
+An instance of a derived type goes to the runtime mapper and is counted. So a generated pair whose
+members share instances can still build far more objects than the limit: three nested lists of 100
+shared items build 1,000,000 leaves at a limit of 1,000. This is how 2.6.1 behaved for every pair.
+
+Until generated code counts, planned for 2.7.1, generate no pair that can be reached in a source
+graph an outside caller can shape. That covers the root, every pair nested under it, and the pairs
+`[assembly: MapsicleGenerateAll]` finds from call sites. Leaving only the root undeclared is not
+enough, because a generated pair nested under it still runs its generated code. With no generated
+pair in the graph, the runtime mapper maps all of it and the limit holds.
+
+```csharp
+Mapper.MaxObjectsPerCall = 5_000_000;  // raise the limit
+Mapper.PreserveReferences = true;      // or build each shared instance once
+
+var mapper = MapperFactory.Create(new MapperOptions { MaxObjectsPerCall = 5_000_000 });
+var sharing = MapperFactory.Create(new MapperOptions { PreserveReferences = true });
+```
+
+`PreserveReferences` is off by default. On, one call builds one destination object per source
+instance and destination type, for a type that can reach its own type:
+
+- A reference back to an instance still being mapped holds its object, so `order.Customer.Orders`
+  contains `order`. 1,000 orders that share a customer build 1,001 objects with no null customer.
+- Such an instance reached by two paths is one object, and a list of them reached twice is one
+  destination list. An instance of a type that cannot reach its own type, such as a leaf holding
+  only scalars, is copied on each path, as with the setting off.
+- An array or a set exists only once its items are mapped. If an item holds the same source
+  collection it is in, such as a child whose `Siblings` is its parent's `Children`, the static
+  mapper leaves that item's array or set null, and a factory mapper gives it one of its own.
+  Declare the member as `List<T>`, `IList<T>` or `IEnumerable<T>` to have one shared list.
+- A list that a source getter maps itself, with `MapTo`, is a list of its own.
+- A destination built through its constructor does not exist while its arguments are mapped, so a
+  reference back to it from there is null, and an object that leads to that null is not handed to
+  a later reference.
+- A destination type with value equality, such as a record or a class that overrides `Equals` or
+  `GetHashCode`, is never shared and maps as it does with the setting off. A cycle of such objects
+  makes `GetHashCode` recurse until the process dies, for example when a `HashSet<T>` is filled.
+- The limit also counts each reference to an object already built. 1,000 orders that share a
+  customer cost 2,001: 1,001 objects and 1,000 references to ones already built.
+- `Mapper.PreserveReferences` is read once when the outermost call starts, and
+  `MapperOptions.PreserveReferences` when the mapper is created.
+- The fluent mapper and source-generated maps do not read it. A derived instance that a generated
+  map passes to the core is mapped by the core, which does.
+
+The result has cycles. Hashing, comparing or serializing it is the caller's to handle:
+System.Text.Json needs `ReferenceHandler.Preserve` or `ReferenceHandler.IgnoreCycles`. So does
+`MapToJson` from Mapsicle.Json: on a result with a cycle it throws `JsonException` unless the
+options passed to it set one of them.
+
+`MapAndValidateAllAsync` and `MapCollectionToCachedAsync` await each item in turn, and a call's
+count stays on its thread, so each item is a call with a count of its own: 20 items can build 20
+times the limit. Their synchronous forms hold one count for all items.
+
 ---
 
 ## Package 2: Mapsicle.Fluent
@@ -1909,7 +2002,7 @@ public class UserService
 - Post-mapping validation → `Mapsicle.Validation`
 
 ⚠️ **Behavioral Differences:**
-- **Circular references**: Mapsicle returns the default at `MaxDepth` with no configuration. AutoMapper needs `PreserveReferences()` or `MaxDepth(...)` to handle them.
+- **Circular references**: Mapsicle returns the default at `MaxDepth` with no configuration. AutoMapper needs `PreserveReferences()` or `MaxDepth(...)` to handle them. `Mapper.PreserveReferences = true` keeps the reference instead in a runtime map, with the exceptions listed under [`PreserveReferences`](#densely-linked-graphs-and-preservereferences).
 - **Unmapped properties**: Both ignore, but Mapsicle has `GetUnmappedProperties<T, U>()` for validation
 - **Null handling**: Both return null for null source, but Mapsicle is more aggressive with null-safe navigation
 
@@ -2179,7 +2272,7 @@ A failure there means one of these statements stopped being true.
 - Post-mapping validation → `Mapsicle.Validation`
 
 ⚠️ **Partial Support:**
-- Cycles are not preserved. A self-referencing object maps once, and the member that points back at it is left null, where AutoMapper keeps the reference. A fluent self-map such as `CreateMap<Node, Node>()` keeps it, pointing at the copy.
+- Cycles are not preserved. A self-referencing object maps once, and the member that points back at it is left null, where AutoMapper keeps the reference. A fluent self-map such as `CreateMap<Node, Node>()` keeps it, pointing at the copy. `Mapper.PreserveReferences` and `MapperOptions.PreserveReferences` keep it in a runtime map for every type except one with value equality. The fluent mapper and source-generated maps do not read the setting. A pair whose declared types can cycle is never generated, so this reaches a generated map only through a derived instance. See [`PreserveReferences`](#densely-linked-graphs-and-preservereferences).
 - An element of a collection passed to a constructor that leads back to an object still being constructed is null, as a back-reference is elsewhere, even under a fluent self-map: the copy does not exist until the constructor returns. A constructor that rejects null elements throws for this shape. A member with a setter, such as a record's, holds the copy instead, unless it is filled while the object it leads back to is still being constructed: then it is null too.
 - EF Core ProjectTo works with `ForMember` expressions. A member with a `ResolveUsing` delegate or a `Condition` is left out of the projection
 

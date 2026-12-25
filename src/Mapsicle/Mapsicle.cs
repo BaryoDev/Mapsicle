@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 
 namespace Mapsicle
 {
@@ -133,6 +134,9 @@ namespace Mapsicle
         private const int CountsDepth = 1;
         private const int ChecksInstances = 2;
 
+        // Per type: whether a finished copy of an instance is reused for the rest of the call.
+        private static readonly ConcurrentDictionary<Type, bool> _reusesCopiesCache = new();
+
         // OPTIMIZATION: Use ThreadStatic instead of AsyncLocal for zero-allocation depth tracking
         [ThreadStatic]
         private static int _mappingDepth;
@@ -211,6 +215,100 @@ namespace Mapsicle
             set => _maxDepth = value > 0 ? value : 32;
         }
 
+        private static volatile int _maxObjectsPerCall = DefaultMaxObjectsPerCall;
+
+        internal const int DefaultMaxObjectsPerCall = 1_000_000;
+
+        private static volatile bool _preserveReferences;
+
+        /// <summary>
+        /// Off by default, which maps as 2.6.1 does. On, one call builds one destination object per
+        /// source instance and destination type for a type that can reach its own type, and a
+        /// reference back to an instance still being mapped holds that object instead of null.
+        /// Read once when the outermost call starts.
+        /// </summary>
+        /// <remarks>
+        /// The object is registered as soon as it is constructed, before its members are filled,
+        /// so an order's customer is the customer's object, and that object's list of orders holds
+        /// the order objects. Such an instance reached by two paths is one object, and a list of
+        /// them reached twice is one destination list. An instance of a type that cannot reach its
+        /// own type, such as a leaf holding only scalars, is copied on each path, as with the
+        /// setting off. A destination built through its constructor
+        /// does not exist while its arguments are mapped, so a reference back to it from there is
+        /// null, and an object that leads to such a null is not handed to a later reference.
+        /// Arrays, sets, dictionaries and other collections built from their items are shared
+        /// once complete, so an array or set reached again from one of its own items is null there.
+        /// Declare such a member as a list. A destination type with value equality, a record or a type that
+        /// overrides <see cref="object.Equals(object)"/> or <see cref="object.GetHashCode"/>, is
+        /// never shared and maps as with the setting off, because a cycle of such objects makes
+        /// hashing or comparing them recurse until the process dies.
+        ///
+        /// The resulting graph has cycles. Hashing, comparing or serializing it is the caller's
+        /// to handle: System.Text.Json needs <c>ReferenceHandler.Preserve</c> or
+        /// <c>ReferenceHandler.IgnoreCycles</c>. The fluent mapper and the source generator's
+        /// generated maps do not read this setting. <see cref="MapperFactory"/> has its own, on
+        /// <see cref="MapperOptions.PreserveReferences"/>.
+        /// </remarks>
+        public static bool PreserveReferences
+        {
+            get => _preserveReferences;
+            set => _preserveReferences = value;
+        }
+
+        // PreserveReferences as the outermost call on this thread read it when it started.
+        [ThreadStatic]
+        private static bool _preserving;
+
+        /// <summary>
+        /// The most units of work one call does before it throws: each object built, and each element
+        /// of a collection with no object built for it. Default: 1,000,000. Zero or a
+        /// negative value does not turn the limit off: it is refused and the default is kept. For
+        /// no practical limit, set <see cref="int.MaxValue"/>.
+        /// </summary>
+        /// <remarks>
+        /// A repeat on the current path is refused, but every other path is mapped, and a densely
+        /// linked graph has far more paths than objects: twelve nodes that each list the others
+        /// have over a billion, and thirty types that each lead twice to the next have a billion
+        /// with no cycle at all. Without a limit such a graph ran until the process gave out. A
+        /// call that reaches the limit throws <see cref="InvalidOperationException"/>.
+        ///
+        /// The limit is on units of work. Each destination object the call builds counts one,
+        /// wherever it sits. An element of a collection the call builds element by element counts
+        /// one only when no object is built for it: a null, a converted scalar, a refused repeat,
+        /// or an item handed back as it is. The items of a list or lazy sequence passed to a list
+        /// door count as they are read. A collection handed over whole costs nothing, and so does
+        /// the plain root of a single map.
+        ///
+        /// One call is the outermost one and everything under it, whatever its types: every item
+        /// of a collection passed in, every member of an object mapped onto an existing
+        /// destination, and any map a getter or converter starts on the same thread. A
+        /// <see cref="MapperFactory"/> instance also counts maps started on other threads or tasks
+        /// under its call.
+        ///
+        /// The limit is recorded on the call before it is thrown. A fallback inside the mapper
+        /// that would turn a failure into a default rethrows it, and the outermost call throws it
+        /// on its way out even when a getter or a task's caller caught it, so a call over the
+        /// limit never returns a partial result.
+        ///
+        /// A healthy map over a million objects reaches the default: a list of 1,000,000 plain
+        /// items maps and one more throws, and 200,000 orders with five lines each cost 1,200,000,
+        /// so about 166,000 such orders fit. Sharing multiplies: items that all point at one owner
+        /// whose list holds them all need n(n + 1) copies, so about 1,000 such items reach the default. For such a
+        /// graph raise the limit, or turn on <see cref="PreserveReferences"/>, under which the
+        /// call builds each object once and the count also takes in each reference to an object
+        /// already built.
+        ///
+        /// The limit does not bound a source-generated map. A generated pair costs one for its own
+        /// object when the runtime reaches it, under an undeclared root too, and nothing for what
+        /// the generated code builds inside it. The generated extension method costs nothing for a
+        /// source of exactly the declared type; a derived one goes to the runtime and is counted.
+        /// </remarks>
+        public static int MaxObjectsPerCall
+        {
+            get => _maxObjectsPerCall;
+            set => _maxObjectsPerCall = value > 0 ? value : DefaultMaxObjectsPerCall;
+        }
+
         /// <summary>
         /// Logger for diagnostic output. Null disables logging.
         /// </summary>
@@ -250,6 +348,7 @@ namespace Mapsicle
             _writablePropertyCache.Clear();
             _constructorRuleCache.Clear();
             _needsDepthTrackingCache.Clear();
+            _reusesCopiesCache.Clear();
             ResetTypedCaches();
             System.Threading.Interlocked.Exchange(ref _cacheHits, 0);
             System.Threading.Interlocked.Exchange(ref _cacheMisses, 0);
@@ -293,6 +392,7 @@ namespace Mapsicle
                 _writablePropertyCache.Clear();
                 _constructorRuleCache.Clear();
                 _needsDepthTrackingCache.Clear();
+                _reusesCopiesCache.Clear();
                 ResetTypedCaches();
                 ReapplyGenerated();
                 System.Threading.Interlocked.Exchange(ref _cacheHits, 0);
@@ -560,7 +660,7 @@ namespace Mapsicle
         /// the instance it was handed into something else, and that is not a cycle.
         /// </remarks>
         [ThreadStatic]
-        private static HashSet<PathStep>? _stepsOnPath;
+        private static Dictionary<PathStep, long>? _stepsOnPath;
 
         /// <summary>
         /// Enters one level for an instance whose type may lead back to itself.
@@ -570,35 +670,790 @@ namespace Mapsicle
         /// already being mapped for the same <paramref name="scope"/> further up, whatever the
         /// depth. A type that cannot reach itself takes the plain counter and touches no set.
         /// </remarks>
-        internal static bool IncrementDepth(object source, object scope, bool checksInstances)
+        internal static bool IncrementDepth(object source, object scope, bool checksInstances) =>
+            IncrementDepth(source, scope, checksInstances, counts: true);
+
+        /// <summary>Enters one level for a mapper built on this one, counting the object it builds.</summary>
+        internal static bool IncrementDepthCounted(object source)
+        {
+            var entered = IncrementDepth(source);
+            if (entered) ChargeBuilt();
+            return entered;
+        }
+
+        /// <summary>
+        /// Enters one level. An object of a type that cannot reach its own type is counted unless
+        /// <paramref name="counts"/> is false, which is for a type with no nested object at all.
+        /// </summary>
+        internal static bool IncrementDepth(object source, object scope, bool checksInstances, bool counts)
         {
             if (!checksInstances) return IncrementDepth(source);
 
-            var steps = _stepsOnPath ??= new HashSet<PathStep>(PathStepIdentity.Instance);
+            var steps = _stepsOnPath ??= new Dictionary<PathStep, long>(PathStepIdentity.Instance);
             var step = new PathStep(source, scope);
 
-            if (!steps.Add(step))
+            if (steps.TryGetValue(step, out var started))
             {
+                // Only an instance with no copy yet reaches here: one built through its
+                // constructor, still building its arguments. Its reference stays null, and only
+                // the copies still being filled above it are reused after this.
+                if (_preserving) Refused(started);
                 Logger?.Invoke("[Mapsicle] Circular reference reached, the same instance is already being mapped");
                 return false;
             }
 
+            // After the repeat check, which builds nothing and so costs nothing. Nothing is on the
+            // path yet, so a call stopped here leaves it as it was.
+            if (_objectsInCall >= MaxObjectsPerCall) throw Trip();
+
             // The step is this instance's cycle check, so only the stack is asked here. The
             // source-only set past the ceiling refused the same source into a second type, which
-            // is not a cycle, and a logger that threw there left the step behind to refuse a retry.
-            var entered = false;
+            // is not a cycle.
+            var entered = _mappingDepth < MaxDepth || HasRoomPastTheCeiling();
+            if (entered)
+            {
+                steps.Add(step, ++_tick);
+                _mappingDepth++;
+            }
+
+            return entered;
+        }
+
+        // Objects built by this thread's outermost call so far. Back to zero when that call
+        // ends: depth returns to zero with no call held.
+        [ThreadStatic]
+        private static int _objectsInCall;
+
+        // Set by a door whose items or members each start at depth zero, a list or a map onto an
+        // existing destination, so they share one count instead of one each.
+        [ThreadStatic]
+        private static bool _callHeld;
+
+        // The limit, once this thread's outermost call has reached it. Set before it is thrown, so
+        // a catch that would turn a failure into a default rethrows it instead, whatever wraps it,
+        // and the outermost call throws it on the way out even if something swallowed it.
+        [ThreadStatic]
+        private static MaxObjectsPerCallException? _limitHit;
+
+        // One destination object per source instance and destination type in this thread's
+        // outermost call, for types whose copies are reused. Registered as soon as it is
+        // constructed, before its members are filled, so a reference back to an instance still
+        // being mapped gets the object being filled. Emptied when the call ends, thrown or not; a
+        // small one is kept for the thread's next call so a warm map allocates nothing for it.
+        [ThreadStatic]
+        private static Dictionary<PathStep, Copy>? _copies;
+
+        // A copy and the tick it was registered at.
+        private readonly struct Copy
+        {
+            internal readonly object Value;
+            internal readonly long Tick;
+
+            internal Copy(object value, long tick)
+            {
+                Value = value;
+                Tick = tick;
+            }
+        }
+
+        // Disjoint (From, To] ranges of void ticks, in order: a copy stamped inside one may lead
+        // to a reference refused while its instance was building its constructor arguments, or
+        // to an object an exception left half-filled. Never handed out again.
+        [ThreadStatic]
+        private static List<(long From, long To)>? _voided;
+
+        private const int CopiesKeptBetweenCalls = 1024;
+
+        // A clock for this thread: each instance entered, copy registered and range voided takes
+        // the next tick. Only compared, never reset, so a tick from an earlier call is always
+        // older than anything in this one.
+        [ThreadStatic]
+        private static long _tick;
+
+        // The tick of the last reference refused because its instance was still being built.
+        [ThreadStatic]
+        private static long _lastRefusal;
+
+        /// <summary>Off, a source collection is mapped again wherever it appears. For tests.</summary>
+        internal static bool SharesCollections { get; set; } = true;
+
+        /// <summary>
+        /// Whether an instance of this type has one copy per call: a class, a collection
+        /// included, that can reach its own type. A value type is copied by value anyway and a
+        /// string is never a node.
+        /// </summary>
+        internal static bool ReusesCopies(Type type) => _reusesCopiesCache.GetOrAdd(type, ComputeReusesCopies);
+
+        private static bool ComputeReusesCopies(Type type) =>
+            !type.IsValueType
+            && type != typeof(string)
+            && (CanReachItself(type) || (IsCollection(type) && PropertyConversion.ElementTypeOf(type) is { } element && CanReachItself(element)));
+
+        private static bool IsCollection(Type type) =>
+            type != typeof(string) && typeof(System.Collections.IEnumerable).IsAssignableFrom(type);
+
+        /// <summary>
+        /// Maps a source collection whose elements can reach their own type, which needs no depth
+        /// of its own: one destination collection per source collection and destination type in
+        /// the call, a list registered before it is filled, anything else once it is complete.
+        /// </summary>
+        internal static T? MapShared<T>(object source, Type destination, Func<object, T> map)
+        {
+            if (Reused(source, destination) is { } copy) return (T)copy;
+            if (!IncrementDepth(source, destination, true)) return default;
             try
             {
-                entered = _mappingDepth < MaxDepth || HasRoomPastTheCeiling();
+                return Kept(source, destination, map(source));
             }
             finally
             {
-                if (!entered) steps.Remove(step);
+                DecrementDepth(source, destination, true);
+            }
+        }
+
+        /// <summary>
+        /// Whether the core shares the copies of this pair under PreserveReferences. A pair the
+        /// source generator registered maps without the setting, so it is not shared.
+        /// </summary>
+        internal static bool Reuses(Type source, Type destination) =>
+            SharesPair(source, destination) && !_generatedPairs.ContainsKey((source, destination));
+
+        /// <summary>Whether the copies of this pair can be shared, by the core or a factory.</summary>
+        internal static bool SharesPair(Type source, Type destination) =>
+            !destination.IsValueType
+            && ReusesCopies(source)
+            && (SharesCollections || !typeof(System.Collections.IEnumerable).IsAssignableFrom(source))
+            && !HasValueEquality(destination);
+
+        private static readonly ConcurrentDictionary<Type, bool> _valueEqualityCache = new();
+
+        /// <summary>
+        /// Whether the type defines its own equality, as a record does. A cycle of such objects
+        /// makes their hash code or Equals recurse until the stack runs out, which no catch can
+        /// stop, so the mapper never builds one: these are not shared.
+        /// </summary>
+        internal static bool HasValueEquality(Type type) => _valueEqualityCache.GetOrAdd(type, static t =>
+            t != typeof(object)
+            && (t.GetMethod(nameof(object.GetHashCode), Type.EmptyTypes)?.DeclaringType != typeof(object)
+                || t.GetMethod(nameof(object.Equals), new[] { typeof(object) })?.DeclaringType != typeof(object)));
+
+        /// <summary>
+        /// The copy this call already has of the instance for the destination type, finished or
+        /// still being filled, or null. A hit is work too, so it is counted against the limit.
+        /// </summary>
+        /// <remarks>
+        /// Out of line and with no out parameter: it is asked once per level of a deep graph, and
+        /// what it needs would otherwise sit in that level's frame and cut a long chain short.
+        /// </remarks>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static object? Reused(object source, Type destination)
+        {
+            var key = new PathStep(source, destination);
+            if (_copies is not { Count: > 0 } copies || !copies.TryGetValue(key, out var found)) return null;
+            if (IsVoid(found.Tick))
+            {
+                copies.Remove(key);
+                return null;
             }
 
-            if (entered) _mappingDepth++;
-            return entered;
+            if (_objectsInCall >= MaxObjectsPerCall) throw Trip();
+            _objectsInCall++;
+            return found.Value;
         }
+
+        // A step's start tick once its map has returned. A step that comes off the path still
+        // holding its tick was left by an exception.
+        private const long Finished = 0;
+
+        /// <summary>
+        /// The map of an instance returned: keeps a copy it did not register when constructed,
+        /// such as an array, and marks its step finished.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static T? Kept<T>(object source, Type destination, T? mapped, Type? declared = null)
+        {
+            var step = new PathStep(source, destination);
+            if (_stepsOnPath is { } steps && steps.TryGetValue(step, out var started) && started != Finished)
+            {
+                // A typed map of an instance of a derived type maps only the declared members, so
+                // its copy is not the one the instance's own type would give: not kept.
+                var type = source.GetType();
+                if ((declared is null || declared == type) && Reuses(type, destination)) Keep(source, destination, mapped, started);
+                steps[step] = Finished;
+            }
+
+            return mapped;
+        }
+
+        /// <summary>
+        /// Called by a compiled map right after it constructs the destination, before it fills
+        /// a member. Does nothing unless this map is the instance's own entry on the path.
+        /// </summary>
+        internal static void RegisterCopy(object source, Type destination, object copy)
+        {
+            if (!_preserving) return;
+            if (_stepsOnPath is { } steps && steps.TryGetValue(new PathStep(source, destination), out var started))
+            {
+                Keep(source, destination, copy, started);
+            }
+        }
+
+        /// <summary>
+        /// Keeps a copy for the rest of the call, unless a reference was refused since the
+        /// instance started: then a copy under it may hold a null, and it is good for its own
+        /// path only. Built through its constructor, the instance was not there to be referred to.
+        /// </summary>
+        internal static void Keep(object source, Type destination, object? copy, long started)
+        {
+            if (copy is null || _lastRefusal > started || HasValueEquality(copy.GetType())) return;
+            var copies = _copies ??= new Dictionary<PathStep, Copy>(PathStepIdentity.Instance);
+            var key = new PathStep(source, destination);
+            if (!copies.TryGetValue(key, out var present) || IsVoid(present.Tick)) copies[key] = new Copy(copy, ++_tick);
+        }
+
+        /// <summary>
+        /// Registers a list as soon as it is made. The list a door was handed is the call's root,
+        /// which no step on the path stands for, so it is kept directly.
+        /// </summary>
+        private static void RegisterList(object source, Type destination, object list, bool nested)
+        {
+            if (!_preserving) return;
+            if (nested) RegisterCopy(source, destination, list);
+            else if (Reuses(source.GetType(), destination)) Keep(source, destination, list, _tick);
+        }
+
+        /// <summary>
+        /// The destination a door was handed is the source's copy for the call, under its own type
+        /// and the declared one, which is the type its members were planned for.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void KeepRoot(object source, object destination, Type declared)
+        {
+            var type = destination.GetType();
+            if (!Reuses(source.GetType(), type)) return;
+            Keep(source, type, destination, _tick);
+            if (declared != type && Reuses(source.GetType(), declared)) Keep(source, declared, destination, _tick);
+        }
+
+        // The source a typed door was handed when it is of a type derived from the declared one.
+        [ThreadStatic]
+        private static object? _derivedRoot;
+
+        /// <summary>
+        /// A typed map of a derived instance registers no copy, its members being the declared
+        /// ones. The call's own root is the exception: a reference back to it gets it, not null.
+        /// </summary>
+        internal static void RegisterDerivedRoot(object source, Type destination, object copy)
+        {
+            if (ReferenceEquals(source, _derivedRoot)) RegisterCopy(source, destination, copy);
+        }
+
+        /// <summary>A reference refused while its instance was being built through its constructor.</summary>
+        private static void Refused(long started)
+        {
+            _lastRefusal = ++_tick;
+            VoidSince(started);
+        }
+
+        /// <summary>
+        /// Voids every tick after this one up to now. One range, merged with the ones it overlaps,
+        /// so it never scans the copies: each range is merged away at most once.
+        /// </summary>
+        private static void VoidSince(long after)
+        {
+            var to = ++_tick;
+            var voided = _voided ??= new List<(long From, long To)>();
+            while (voided.Count > 0 && voided[voided.Count - 1].To >= after)
+            {
+                after = Math.Min(after, voided[voided.Count - 1].From);
+                voided.RemoveAt(voided.Count - 1);
+            }
+
+            voided.Add((after, to));
+        }
+
+        private static bool IsVoid(long tick)
+        {
+            var voided = _voided;
+            if (voided is null) return false;
+            int low = 0, high = voided.Count - 1;
+            while (low <= high)
+            {
+                var middle = (low + high) / 2;
+                var range = voided[middle];
+                if (tick <= range.From) high = middle - 1;
+                else if (tick > range.To) low = middle + 1;
+                else return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Counts one element of a collection the mapper builds element by element that has no
+        /// object built for it, such as a null or a converted scalar, or throws the limit instead.
+        /// A collection handed over whole is not built here and costs nothing.
+        /// </summary>
+        internal static void ChargeElement()
+        {
+            if (!_callHeld && _mappingDepth == 0) return;
+            if (_objectsInCall >= MaxObjectsPerCall) throw Trip();
+            _objectsInCall++;
+        }
+
+        /// <summary>The count before an element is mapped, for <see cref="ChargeUnbuilt"/>.</summary>
+        internal static int ChargeMark => _objectsInCall;
+
+        /// <summary>
+        /// Counts an element its map counted nothing for: a converted scalar, or an item handed
+        /// back as it is. An element whose object was built, or reused, was counted then, so one
+        /// object costs one wherever it sits. Counted as each element is mapped, so a lazy source
+        /// stops at the limit.
+        /// </summary>
+        internal static void ChargeUnbuilt(int mark)
+        {
+            if (_objectsInCall == mark) ChargeElement();
+        }
+
+        /// <summary>Maps an element the compiled list loop cannot inline, counting it if nothing was.</summary>
+        private static TDest? MapUnbuiltElement<TDest>(object item)
+        {
+            var mark = _objectsInCall;
+            var mapped = MapTo<TDest>(item);
+            if (_objectsInCall == mark) ChargeElement();
+            return mapped;
+        }
+
+        private static void ForgetCopies()
+        {
+            _voided?.Clear();
+            if (_copies is not { Count: > 0 } copies) return;
+            if (copies.Count > CopiesKeptBetweenCalls) _copies = null;
+            else copies.Clear();
+        }
+
+        /// <summary>
+        /// Rewrites the construction of the destination in a compiled map so the object is
+        /// registered as the call's copy right after it is constructed and before any member is
+        /// filled. An object built through a constructor with arguments is registered after the
+        /// constructor returns; its settable members are filled after that.
+        /// </summary>
+        internal static Expression RegisteringCopy(Expression body, Expression source, Type destination, Func<Expression, Expression> register)
+        {
+            var rewriter = new RegisterRewriter(destination, register);
+            return rewriter.Visit(body)!;
+        }
+
+        private sealed class RegisterRewriter : ExpressionVisitor
+        {
+            private readonly Type _destination;
+            private readonly Func<Expression, Expression> _register;
+            private bool _done;
+
+            internal RegisterRewriter(Type destination, Func<Expression, Expression> register)
+            {
+                _destination = destination;
+                _register = register;
+            }
+
+            public override Expression? Visit(Expression? node) => _done ? node : base.Visit(node);
+
+            protected override Expression VisitMemberInit(MemberInitExpression node)
+            {
+                if (node.Type != _destination) return base.VisitMemberInit(node);
+                _done = true;
+
+                var built = Expression.Variable(_destination, "built");
+                var body = new List<Expression> { Expression.Assign(built, node.NewExpression), _register(built) };
+                foreach (var binding in node.Bindings) AddBinding(body, built, binding);
+                body.Add(built);
+                return Expression.Block(_destination, new[] { built }, body);
+            }
+
+            protected override Expression VisitNew(NewExpression node)
+            {
+                if (node.Type != _destination) return base.VisitNew(node);
+                _done = true;
+
+                var built = Expression.Variable(_destination, "built");
+                return Expression.Block(_destination, new[] { built }, Expression.Assign(built, node), _register(built), built);
+            }
+
+            private static void AddBinding(List<Expression> body, Expression target, MemberBinding binding)
+            {
+                var member = Expression.MakeMemberAccess(target, binding.Member);
+                switch (binding)
+                {
+                    case MemberAssignment assignment:
+                        body.Add(Expression.Assign(member, assignment.Expression));
+                        break;
+                    case MemberListBinding list:
+                        foreach (var initializer in list.Initializers) body.Add(Expression.Call(member, initializer.AddMethod, initializer.Arguments));
+                        break;
+                    case MemberMemberBinding nested:
+                        foreach (var inner in nested.Bindings) AddBinding(body, member, inner);
+                        break;
+                }
+            }
+        }
+
+        private static readonly MethodInfo RegisterCopyMethod =
+            typeof(Mapper).GetMethod(nameof(RegisterCopy), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        private static readonly MethodInfo RegisterDerivedRootMethod =
+            typeof(Mapper).GetMethod(nameof(RegisterDerivedRoot), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        /// <summary>The core's register call, for a map of this pair whose copies are reused.</summary>
+        private static Expression WithCopyRegistered(Expression body, Expression sourceAsObject, Type sourceType, Type destType)
+        {
+            if (!Reuses(sourceType, destType)) return body;
+            return RegisteringCopy(body, sourceAsObject, destType, built =>
+            {
+                Expression register = Expression.Call(
+                    RegisterCopyMethod,
+                    Expression.Convert(sourceAsObject, typeof(object)),
+                    Expression.Constant(destType, typeof(Type)),
+                    Expression.Convert(built, typeof(object)));
+
+                // A typed map is compiled for the declared type and maps a derived instance by the
+                // declared members only, which is not the copy the instance's own type would give.
+                if (sourceAsObject.Type == typeof(object) || sourceType.IsSealed) return register;
+                return Expression.IfThenElse(
+                    Expression.Equal(
+                        Expression.Call(Expression.Convert(sourceAsObject, typeof(object)), typeof(object).GetMethod(nameof(GetType))!),
+                        Expression.Constant(sourceType, typeof(Type))),
+                    register,
+                    Expression.Call(
+                        RegisterDerivedRootMethod,
+                        Expression.Convert(sourceAsObject, typeof(object)),
+                        Expression.Constant(destType, typeof(Type)),
+                        Expression.Convert(built, typeof(object))));
+            });
+        }
+
+        /// <summary>
+        /// Holds one count for the outermost call, whatever it maps: each door holds it, so
+        /// nothing below a door, a list item or a member of any shape, starts a count of its own.
+        /// </summary>
+        /// <returns>Whether this call is the one holding it, and so must release it.</returns>
+        // The limit reached by the other mapper on this thread, a factory call's under a static
+        // call or the static call's under a factory call, so the outer one throws it on its way
+        // out even when a getter between them swallowed it.
+        [ThreadStatic]
+        private static MaxObjectsPerCallException? _tripForCall;
+
+        [ThreadStatic]
+        private static MaxObjectsPerCallException? _tripForFactory;
+
+        [ThreadStatic]
+        private static int _factoryCallsOpen;
+
+        /// <summary>A factory call opened on this thread.</summary>
+        internal static void FactoryCallOpened() => _factoryCallsOpen++;
+
+        /// <summary>
+        /// A factory call opened on this thread closed: the limit a static call under it reached,
+        /// if one did, for the factory to throw.
+        /// </summary>
+        internal static MaxObjectsPerCallException? FactoryCallClosed()
+        {
+            if (--_factoryCallsOpen < 0) _factoryCallsOpen = 0;
+            var trip = _tripForFactory;
+            if (trip != null && _factoryCallsOpen == 0) _tripForFactory = null;
+            return trip;
+        }
+
+        /// <summary>A factory call reached its limit: a static call open on this thread throws it too.</summary>
+        internal static void FactoryTripped(MaxObjectsPerCallException hit)
+        {
+            if (_callHeld) _tripForCall ??= hit;
+        }
+
+        internal static bool HoldCall()
+        {
+            if (_callHeld) return false;
+            _callHeld = true;
+            _objectsInCall = 0;
+            _limitHit = null;
+            _tripForCall = null;
+            _preserving = _preserveReferences;
+            return true;
+        }
+
+        /// <summary>
+        /// Holds the call for the fluent mapper and the doors built on it, which do not read
+        /// PreserveReferences. Inside a call already open, the setting is off until
+        /// <see cref="ReleaseFluentCall"/>: the count is still the outer call's, and the copies
+        /// the outer call kept stay for it, unread and untouched.
+        /// </summary>
+        internal static bool HoldFluentCall(out bool preserving)
+        {
+            preserving = _preserving;
+            var held = HoldCall();
+            _preserving = false;
+
+            // A fluent map builds its own root, so all of it is counted: it marks nothing free.
+            return held;
+        }
+
+        /// <summary>Ends what <see cref="HoldFluentCall"/> started, and puts the outer call's rule back.</summary>
+        internal static void ReleaseFluentCall(bool held, bool preserving)
+        {
+            if (held) ReleaseCall();
+            else _preserving = preserving;
+        }
+
+        /// <summary>Ends the outermost call, and throws the limit if it was reached in it.</summary>
+        internal static void ReleaseCall()
+        {
+            var hit = _limitHit ?? _tripForCall;
+            if (hit != null && _factoryCallsOpen > 0) _tripForFactory ??= hit;
+            _callHeld = false;
+            _objectsInCall = 0;
+            _limitHit = null;
+            _tripForCall = null;
+            _derivedRoot = null;
+            _freeCount = 0;
+            if (_preserving) ForgetCopies();
+            _preserving = false;
+            if (hit != null) ExceptionDispatchInfo.Capture(hit).Throw();
+        }
+
+        /// <summary>
+        /// For every catch that could turn a mapping failure into a default: rethrows the limit
+        /// if this thread's call has reached it, or a factory call under it did, or if the caught
+        /// exception carries it anywhere in its inner exceptions, a reflection or task wrapper
+        /// included.
+        /// </summary>
+        internal static void ThrowIfLimitHit(Exception? caught = null)
+        {
+            if ((_limitHit ?? _tripForCall ?? FindLimit(caught, 0)) is { } hit) ExceptionDispatchInfo.Capture(hit).Throw();
+        }
+
+        /// <summary>The limit exception in an exception or its inner ones, if it is there.</summary>
+        internal static MaxObjectsPerCallException? FindLimit(Exception? exception, int depth)
+        {
+            // Bounded: an exception chain is data a caller can build, and a cycle in it is possible.
+            if (exception is null || depth > 16) return null;
+            if (exception is MaxObjectsPerCallException limit) return limit;
+            if (exception is AggregateException aggregate)
+            {
+                foreach (var inner in aggregate.InnerExceptions)
+                {
+                    if (FindLimit(inner, depth + 1) is { } found) return found;
+                }
+
+                return null;
+            }
+
+            return FindLimit(exception.InnerException, depth + 1);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static T? MapToHeld<T>(object source)
+        {
+            HoldCall();
+            try
+            {
+                KeepDoorSource(source);
+                return MapTo<T>(source);
+            }
+            finally
+            {
+                ReleaseCall();
+            }
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static TDest? MapToHeld<TSource, TDest>(TSource source)
+        {
+            HoldCall();
+            try
+            {
+                if (_preserving && source!.GetType() != typeof(TSource)) _derivedRoot = source;
+                KeepDoorSource(source!);
+                return MapTo<TSource, TDest>(source);
+            }
+            finally
+            {
+                ReleaseCall();
+            }
+        }
+
+        internal static MaxObjectsPerCallException TooManyObjects(int limit, bool preserving = false) => new(preserving
+            ? $"[Mapsicle] One call reached the MaxObjectsPerCall limit of {limit:N0}: each object built, each " +
+              "element of a collection with no object built for it, such as a converted scalar, and each " +
+              "reference to an object already built counts one, with PreserveReferences on. " +
+              "If the graph is meant to be this large, raise Mapper.MaxObjectsPerCall, or " +
+              "MapperOptions.MaxObjectsPerCall for a MapperFactory mapper."
+            : $"[Mapsicle] One call reached the MaxObjectsPerCall limit of {limit:N0}: each object built counts " +
+              "one, and so does each element of a collection with no object built for it, such as a converted " +
+              "scalar. A map over a million objects reaches it, and " +
+              "so does a densely linked graph, where each path is a copy. Either raise Mapper.MaxObjectsPerCall, or " +
+              "MapperOptions.MaxObjectsPerCall for a MapperFactory mapper, or turn on PreserveReferences " +
+              "where the graph shares instances, to build each source object once.");
+
+        /// <summary>
+        /// Counts one destination object about to be built, or throws the limit instead. Every
+        /// construction calls it first, so no path builds without counting. The plain root a
+        /// single door is handed is the caller's and is not counted: the door says so just
+        /// before it is built.
+        /// </summary>
+        internal static void ChargeBuilt()
+        {
+            // First, so a map that holds no call reads no more than this. A free token is only
+            // ever given inside a held call.
+            if (!_callHeld && _mappingDepth == 0) return;
+            if (_freeCount > 0)
+            {
+                _freeCount--;
+                return;
+            }
+
+            if (_objectsInCall >= MaxObjectsPerCall) throw Trip();
+            _objectsInCall++;
+        }
+
+        // Set to one when the object about to be built is the plain root a single door was handed.
+        [ThreadStatic]
+        private static int _freeCount;
+
+        // One SourceKind per type, so a door that alternates between source types builds none.
+        private static readonly ConcurrentDictionary<Type, SourceKind> _sourceKinds = new();
+
+        private static SourceKind KindOf(Type type) =>
+            _sourceKinds.GetOrAdd(type, static t => new SourceKind(t, !IsCollection(t) && !HasNestedComplexTypes(t)));
+
+        /// <summary>Whether a type holds no collection and no object, so mapping it builds one object.</summary>
+        internal static bool IsPlainType(Type type) => KindOf(type).Plain;
+
+        /// <summary>
+        /// Whether a map into <typeparamref name="T"/> builds that object and nothing else: it is
+        /// no collection, and every public field, property and constructor parameter it has is a
+        /// scalar, which are all the mapper writes. The single doors hold the call for such a map
+        /// with less work: see <see cref="MapIntoScalars"/>.
+        /// </summary>
+        private static class ScalarsOnly<T>
+        {
+            internal static readonly bool Is = HoldsScalarsOnly(typeof(T));
+
+            // The last source type mapped into T, and whether it is plain, so a warm map asks no dictionary.
+            internal static SourceKind? Last;
+        }
+
+        private sealed class SourceKind
+        {
+            internal readonly Type Type;
+            internal readonly bool Plain;
+
+            internal SourceKind(Type type, bool plain)
+            {
+                Type = type;
+                Plain = plain;
+            }
+        }
+
+        /// <summary>
+        /// A single door's map into scalars. It holds the call as any door does, so a map a getter
+        /// starts shares its count and its depth, but sets only what this map can change: on a
+        /// call not held, the rest of the call's state is already clear, and on a flat DTO the
+        /// writes <see cref="HoldCall"/> and <see cref="ReleaseCall"/> make were most of its cost.
+        /// </summary>
+        private static TDest MapIntoScalars<TSource, TDest>(TSource source, Func<TSource, TDest> map)
+        {
+            _callHeld = true;
+            var type = source!.GetType();
+            var last = ScalarsOnly<TDest>.Last;
+            if (last is null || last.Type != type) ScalarsOnly<TDest>.Last = last = KindOf(type);
+            if (last.Plain) _freeCount = 1;
+            try
+            {
+                return map(source);
+            }
+            finally
+            {
+                if (_limitHit is null && _tripForCall is null)
+                {
+                    _callHeld = false;
+                    _objectsInCall = 0;
+                    _freeCount = 0;
+                }
+                else
+                {
+                    ReleaseCall();
+                }
+            }
+        }
+
+        private static bool HoldsScalarsOnly(Type type)
+        {
+            if (type.IsInterface || type.IsAbstract || type == typeof(object) || IsCollection(type)) return false;
+            foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public))
+            {
+                if (!IsScalar(field.FieldType)) return false;
+            }
+
+            foreach (var property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public))
+            {
+                if (!IsScalar(property.PropertyType)) return false;
+            }
+
+            foreach (var constructor in type.GetConstructors())
+            {
+                foreach (var parameter in constructor.GetParameters())
+                {
+                    if (!IsScalar(parameter.ParameterType)) return false;
+                }
+            }
+
+            return true;
+        }
+
+        internal static bool IsScalar(Type type)
+        {
+            type = Nullable.GetUnderlyingType(type) ?? type;
+            return type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal)
+                || type == typeof(DateTime) || type == typeof(DateTimeOffset) || type == typeof(TimeSpan)
+                || type == typeof(Guid);
+        }
+
+        /// <summary>
+        /// For a single door built on this one, such as the fluent mapper: the object it was
+        /// handed is the caller's own when it is plain, and is not counted.
+        /// </summary>
+        internal static void HandedIn(bool held, object? source)
+        {
+            if (held && source is not null) _freeCount = IsPlainType(source.GetType()) ? 1 : 0;
+        }
+
+        /// <summary>A single door's plain root is the caller's own and is not counted.</summary>
+        private static void KeepDoorSource(object source)
+        {
+            if (IsPlainType(source.GetType())) _freeCount = 1;
+        }
+
+        private static readonly MethodInfo ChargeBuiltMethod =
+            typeof(Mapper).GetMethod(nameof(ChargeBuilt), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        /// <summary>A construction that counts its object first.</summary>
+        internal static Expression Charged(Expression construction) =>
+            Expression.Block(construction.Type, Expression.Call(ChargeBuiltMethod), construction);
+
+        /// <summary>Records the limit for this thread's call, then throws it.</summary>
+        private static Exception Trip()
+        {
+            return _limitHit = TooManyObjects(MaxObjectsPerCall, _preserving);
+        }
+
+        /// <summary>
+        /// The body of a catch that turns a failure into a default: first rethrows the limit if
+        /// the call has reached it, whatever exception was caught, so it never fails open into a
+        /// null or an empty collection.
+        /// </summary>
+        internal static Expression UnlessObjectLimit(ParameterExpression caught, Expression fallback) =>
+            Expression.Block(
+                Expression.Call(typeof(Mapper).GetMethod(nameof(ThrowIfLimitHit), BindingFlags.NonPublic | BindingFlags.Static)!, caught),
+                fallback);
 
         internal static void DecrementDepth(object source, object scope, bool checksInstances)
         {
@@ -614,8 +1469,16 @@ namespace Mapsicle
             var steps = _stepsOnPath;
             if (steps is null) return;
 
+            // Left by an exception, a map of the core's: no copy made since it started stays
+            // reachable, so a half-filled object is never handed out later in the call.
+            var step = new PathStep(source, scope);
+            if (_preserving && scope is Type && _copies is { Count: > 0 } && steps.TryGetValue(step, out var started) && started != Finished)
+            {
+                VoidSince(started);
+            }
+
             if (_mappingDepth == 0) steps.Clear();
-            else steps.Remove(new PathStep(source, scope));
+            else steps.Remove(step);
         }
 
         internal static bool HasStackHeadroom()
@@ -646,7 +1509,17 @@ namespace Mapsicle
 
             // Back at the top, so nothing is on the path. Cleared rather than freed, because the next
             // deep map on this thread would otherwise allocate it again.
-            if (_mappingDepth == 0) _onPath?.Clear();
+            if (_mappingDepth == 0)
+            {
+                _onPath?.Clear();
+                if (!_callHeld)
+                {
+                    _objectsInCall = 0;
+                    _limitHit = null;
+                    if (_preserving) ForgetCopies();
+                    _preserving = false;
+                }
+            }
         }
 
         /// <summary>Compares by instance, not by whatever Equals the type happens to define.</summary>
@@ -872,11 +1745,13 @@ namespace Mapsicle
             public readonly Func<TSource, TDest> CompiledMapper;
             public readonly bool RequiresDepthTracking;
             public readonly bool ChecksInstances;
+            public readonly bool ReusesCopies;
             public TypedMapperCacheEntry(Func<TSource, TDest> mapper, bool requiresDepthTracking)
             {
                 CompiledMapper = mapper;
                 RequiresDepthTracking = requiresDepthTracking;
                 ChecksInstances = requiresDepthTracking && CanReachItself(typeof(TSource));
+                ReusesCopies = ChecksInstances && Reuses(typeof(TSource), typeof(TDest));
             }
         }
 
@@ -936,8 +1811,15 @@ namespace Mapsicle
             System.Threading.Interlocked.Increment(ref _cacheGeneration);
         }
 
-        private static void ApplyGenerated<TSource, TDest>(Func<TSource, TDest> mapper, bool requiresDepthTracking)
+        private static void ApplyGenerated<TSource, TDest>(Func<TSource, TDest> generated, bool requiresDepthTracking)
         {
+            // A generated mapper builds in code this library never compiled, so its object is
+            // counted here, for the typed cache, the untyped one and every list loop reading them.
+            Func<TSource, TDest> mapper = source =>
+            {
+                ChargeBuilt();
+                return generated(source);
+            };
             TypedMapperCache<TSource, TDest>.Initialize(mapper, requiresDepthTracking);
 
             // The untyped door keys on the runtime type of the source, so a generated mapper for
@@ -1016,6 +1898,16 @@ namespace Mapsicle
         public static TDest? MapTo<TSource, TDest>(this TSource? source)
         {
             if (source is null) return default;
+            if (!_callHeld)
+            {
+                if (ScalarsOnly<TDest>.Is && _mappingDepth == 0 && !_preserveReferences
+                    && TypedMapperCache<TSource, TDest>.Entry is { } scalars)
+                {
+                    return MapIntoScalars(source!, scalars.CompiledMapper);
+                }
+
+                return MapToHeld<TSource, TDest>(source);
+            }
 
             // FAST PATH: Read entry once into local for thread-safe access
             var entry = TypedMapperCache<TSource, TDest>.Entry;
@@ -1023,6 +1915,7 @@ namespace Mapsicle
             {
                 if (entry.RequiresDepthTracking)
                 {
+                    if (_preserving) return MapTypedPreserving(source, entry);
                     if (!IncrementDepth(source, typeof(TDest), entry.ChecksInstances)) return default;
                     try
                     {
@@ -1038,6 +1931,23 @@ namespace Mapsicle
 
             // Cold path: Build and cache the typed mapper
             return BuildAndCacheTypedMapper<TSource, TDest>(source);
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static TDest? MapTypedPreserving<TSource, TDest>(TSource source, TypedMapperCacheEntry<TSource, TDest> entry)
+        {
+            // Reused only for an instance of exactly the declared type, whose copy is the one the
+            // object door would make. A derived instance maps as it did.
+            if (entry.ReusesCopies && Reused(source!, typeof(TDest)) is { } copy) return (TDest)copy;
+            if (!IncrementDepth(source!, typeof(TDest), entry.ChecksInstances)) return default;
+            try
+            {
+                return Kept(source!, typeof(TDest), entry.CompiledMapper(source), typeof(TSource));
+            }
+            finally
+            {
+                DecrementDepth(source!, typeof(TDest), entry.ChecksInstances);
+            }
         }
 
         private static TDest? BuildAndCacheTypedMapper<TSource, TDest>(TSource source)
@@ -1060,21 +1970,31 @@ namespace Mapsicle
             if (requiresDepthTracking)
             {
                 bool checksInstances = CanReachItself(sourceType);
+                if (_preserving && Reuses(sourceType, typeof(TDest)) && Reused(source!, typeof(TDest)) is { } copy) return (TDest)copy;
+
                 // The public entry point returned for a null source before getting here.
                 if (!IncrementDepth(source!, typeof(TDest), checksInstances)) return default;
                 try
                 {
-                    return mapper(source);
+                    return _preserving ? Kept(source!, typeof(TDest), mapper(source), sourceType) : mapper(source);
                 }
                 finally
                 {
-                    DecrementDepth(source, typeof(TDest), checksInstances);
+                    DecrementDepth(source!, typeof(TDest), checksInstances);
                 }
             }
             return mapper(source);
         }
 
-        private static bool NeedsDepthTracking(Type type) => DepthTracking(type) != NoDepth;
+        internal static bool NeedsDepthTracking(Type type) => DepthTracking(type) != NoDepth;
+
+        /// <summary>Whether a type needs its level counted, and whether its instances are checked.</summary>
+        internal static bool TracksDepth(Type type, out bool checksInstances)
+        {
+            var tracking = DepthTracking(type);
+            checksInstances = tracking == ChecksInstances;
+            return tracking != NoDepth;
+        }
 
         private static int DepthTracking(Type type)
         {
@@ -1563,7 +2483,8 @@ namespace Mapsicle
                 }
 
                 var init = Expression.MemberInit(Expression.New(destType), bindings);
-                var body = WithFilledCollections(init, sourceType, destType, sourceParam);
+                var body = Charged(WithFilledCollections(
+                    WithCopyRegistered(init, sourceParam, sourceType, destType), sourceType, destType, sourceParam, ElementFill.Static));
                 return Expression.Lambda<Func<TSource, TDest>>(body, sourceParam).Compile();
             }
 
@@ -1728,6 +2649,7 @@ namespace Mapsicle
                 var newExp = Expression.New(ctor, args);
                 var body = CompleteConstructedDestination(
                     ctor, newExp, GetCachedWritableProperties(destType), sourceParam, sourceProps, BuildNestedMapCall);
+                body = Charged(WithCopyRegistered(body, sourceParam, typeof(TSource), destType));
                 return Expression.Lambda<Func<TSource, TDest>>(body, sourceParam).Compile();
             }
 
@@ -1747,6 +2669,18 @@ namespace Mapsicle
         public static T? MapTo<T>(this object? source)
         {
             if (source is null) return default;
+            if (!_callHeld)
+            {
+                if (ScalarsOnly<T>.Is && _mappingDepth == 0 && !_preserveReferences && !_useLruCache
+                    && _mapToCache.TryGetValue((source.GetType(), typeof(T)), out var scalars))
+                {
+                    return MapIntoScalars(source, (Func<object, T>)scalars);
+                }
+
+                return MapToHeld<T>(source);
+            }
+
+            if (_preserving) return MapToPreserving<T>(source);
 
             var sourceType = source.GetType();
             var destType = typeof(T);
@@ -1775,8 +2709,9 @@ namespace Mapsicle
             }
 
             // Cold path with depth tracking
-            bool checksInstances = CanReachItself(sourceType);
-            if (!IncrementDepth(source, destType, checksInstances))
+            var depthTracking = DepthTracking(sourceType);
+            bool checksInstances = depthTracking == ChecksInstances;
+            if (!IncrementDepth(source, destType, checksInstances, depthTracking != NoDepth))
             {
                 return default;
             }
@@ -1784,153 +2719,207 @@ namespace Mapsicle
             try
             {
                 // Build the delegate
-                var mapFunction = GetOrAddMapToDelegate<T>(key, k =>
-            {
-                var sourceType = k.Item1;
-                var destType = k.Item2;
-                DynamicCodeGuard.EnsureSupported(sourceType, destType);
-                var sourceParam = Expression.Parameter(typeof(object), "source");
-                bool isSourceVisible = sourceType.IsVisible;
-                var typedSource = Expression.Convert(sourceParam, sourceType);
+                var mapFunction = GetOrAddMapToDelegate<T>(key, CompileMapTo<T>);
 
-                // --- 0. Direct Primitive/Value Mapping ---
-                // Asks the shared cascade rather than deciding here. This block used to carry its
-                // own reduced copy covering assignable types, ToString and the nullable underlying
-                // type, and nothing else, so a value mapped on its own rather than as a property
-                // silently lost every conversion the cascade performs: (object)42 into a long came
-                // back as 0, and so did an enum into an int. It is the same defect as in-place Map,
-                // one level up, and it also reached anything mapping dictionary values.
-                if ((sourceType.IsValueType || sourceType == typeof(string))
-                    && !PropertyConversion.IsNestedPair(sourceType, destType))
+                return mapFunction(source);
+            }
+            finally
+            {
+                DecrementDepth(source, destType, checksInstances);
+            }
+        }
+
+        /// <summary>Compiles the map of a pair for the untyped door.</summary>
+        private static Delegate CompileMapTo<T>((Type, Type) k)
+        {
+            var sourceType = k.Item1;
+            var destType = k.Item2;
+            DynamicCodeGuard.EnsureSupported(sourceType, destType);
+            var sourceParam = Expression.Parameter(typeof(object), "source");
+            bool isSourceVisible = sourceType.IsVisible;
+            var typedSource = Expression.Convert(sourceParam, sourceType);
+
+            // --- 0. Direct Primitive/Value Mapping ---
+            // Asks the shared cascade rather than deciding here. This block used to carry its
+            // own reduced copy covering assignable types, ToString and the nullable underlying
+            // type, and nothing else, so a value mapped on its own rather than as a property
+            // silently lost every conversion the cascade performs: (object)42 into a long came
+            // back as 0, and so did an enum into an int. It is the same defect as in-place Map,
+            // one level up, and it also reached anything mapping dictionary values.
+            if ((sourceType.IsValueType || sourceType == typeof(string))
+                && !PropertyConversion.IsNestedPair(sourceType, destType))
+            {
+                var direct = PropertyConversion.TryBuild(typedSource, sourceType, destType, BuildNestedMapCall);
+                if (direct is not null)
                 {
-                    var direct = PropertyConversion.TryBuild(typedSource, sourceType, destType, BuildNestedMapCall);
-                    if (direct is not null)
+                    return Expression.Lambda<Func<object, T>>(direct, sourceParam).Compile();
+                }
+            }
+
+            // --- 0.5 Collection Mapping Support ---
+            if (typeof(System.Collections.IEnumerable).IsAssignableFrom(sourceType) &&
+                typeof(System.Collections.IEnumerable).IsAssignableFrom(destType) &&
+                sourceType != typeof(string) && destType != typeof(string))
+            {
+                var destEnumerableInt = destType.GetInterfaces()
+                    .FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEnumerable<>));
+
+                Type targetItemType = typeof(object);
+                if (destEnumerableInt != null)
+                {
+                    targetItemType = destEnumerableInt.GetGenericArguments()[0];
+                }
+                else if (destType.IsGenericType)
+                {
+                    targetItemType = destType.GetGenericArguments()[0];
+                }
+                else if (destType.IsArray)
+                {
+                    targetItemType = destType.GetElementType()!;
+                }
+
+                var collectionMapMethod = typeof(Mapper).GetMethods(BindingFlags.Public | BindingFlags.Static)
+                    .First(m => m.Name == "MapTo" && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(System.Collections.IEnumerable))
+                    .MakeGenericMethod(targetItemType);
+
+                var call = Expression.Call(collectionMapMethod, Expression.Convert(sourceParam, typeof(System.Collections.IEnumerable)));
+
+                // Handle array destination
+                if (destType.IsArray)
+                {
+                    var toArrayMethod = typeof(Enumerable).GetMethod("ToArray")!.MakeGenericMethod(targetItemType);
+                    var toArrayCall = Expression.Call(toArrayMethod, call);
+                    return Expression.Lambda<Func<object, T>>(Expression.Convert(toArrayCall, destType), sourceParam).Compile();
+                }
+
+                if (destType.IsAssignableFrom(collectionMapMethod.ReturnType))
+                {
+                    return Expression.Lambda<Func<object, T>>(Expression.Convert(call, destType), sourceParam).Compile();
+                }
+
+                // A dictionary destination is built by mapping keys and values separately. It
+                // enumerates as KeyValuePair<K, V>, a struct with read-only properties, so
+                // mapping the pair as an object yields a default pair with a null key and the
+                // IEnumerable constructor below then throws on the first one.
+                if (targetItemType.IsGenericType
+                    && targetItemType.GetGenericTypeDefinition() == typeof(KeyValuePair<,>)
+                    && typeof(System.Collections.IDictionary).IsAssignableFrom(sourceType))
+                {
+                    var pairArgs = targetItemType.GetGenericArguments();
+                    var dictionaryType = typeof(Dictionary<,>).MakeGenericType(pairArgs);
+
+                    if (destType.IsAssignableFrom(dictionaryType))
                     {
-                        return Expression.Lambda<Func<object, T>>(direct, sourceParam).Compile();
+                        var buildDictionary = typeof(Mapper)
+                            .GetMethod(nameof(BuildMappedDictionary), BindingFlags.NonPublic | BindingFlags.Static)!
+                            .MakeGenericMethod(pairArgs);
+
+                        var built = Expression.Call(buildDictionary, Expression.Convert(sourceParam, typeof(object)));
+                        return Expression.Lambda<Func<object, T>>(Expression.Convert(built, destType), sourceParam).Compile();
                     }
                 }
 
-                // --- 0.5 Collection Mapping Support ---
-                if (typeof(System.Collections.IEnumerable).IsAssignableFrom(sourceType) &&
-                    typeof(System.Collections.IEnumerable).IsAssignableFrom(destType) &&
-                    sourceType != typeof(string) && destType != typeof(string))
+                // A destination that is neither an array nor assignable from List<T> used to
+                // fall through to the member-init path below, which constructed the collection
+                // and populated nothing. A HashSet<string> came back non-null and empty, so the
+                // destination looked mapped while every item had been dropped.
+                //
+                // Most collections take IEnumerable<T>: HashSet, SortedSet, Queue, Stack and
+                // ObservableCollection. Collection and ReadOnlyCollection take IList<T>.
+                var fromEnumerable = FindCollectionConstructor(destType, targetItemType);
+
+                if (fromEnumerable != null)
                 {
-                    var destEnumerableInt = destType.GetInterfaces()
-                        .FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEnumerable<>));
+                    // Guarded, because a collection constructor can reject the items it is
+                    // handed: SortedSet<T> throws when T has no ordering, and this branch is
+                    // reached for any destination that is not assignable from List<T>. Before
+                    // this branch existed that case produced an empty collection, so letting it
+                    // throw would turn silent data loss into a map-time exception, which
+                    // PropertyConversion's own rule says is the worse of the two. It degrades
+                    // to the destination default and says so through the logger.
+                    var exception = Expression.Parameter(typeof(Exception), "ex");
+                    var built = Expression.Convert(Expression.New(fromEnumerable, call), destType);
 
-                    Type targetItemType = typeof(object);
-                    if (destEnumerableInt != null)
-                    {
-                        targetItemType = destEnumerableInt.GetGenericArguments()[0];
-                    }
-                    else if (destType.IsGenericType)
-                    {
-                        targetItemType = destType.GetGenericArguments()[0];
-                    }
-                    else if (destType.IsArray)
-                    {
-                        targetItemType = destType.GetElementType()!;
-                    }
-
-                    var collectionMapMethod = typeof(Mapper).GetMethods(BindingFlags.Public | BindingFlags.Static)
-                        .First(m => m.Name == "MapTo" && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(System.Collections.IEnumerable))
-                        .MakeGenericMethod(targetItemType);
-
-                    var call = Expression.Call(collectionMapMethod, Expression.Convert(sourceParam, typeof(System.Collections.IEnumerable)));
-
-                    // Handle array destination
-                    if (destType.IsArray)
-                    {
-                        var toArrayMethod = typeof(Enumerable).GetMethod("ToArray")!.MakeGenericMethod(targetItemType);
-                        var toArrayCall = Expression.Call(toArrayMethod, call);
-                        return Expression.Lambda<Func<object, T>>(Expression.Convert(toArrayCall, destType), sourceParam).Compile();
-                    }
-
-                    if (destType.IsAssignableFrom(collectionMapMethod.ReturnType))
-                    {
-                        return Expression.Lambda<Func<object, T>>(Expression.Convert(call, destType), sourceParam).Compile();
-                    }
-
-                    // A dictionary destination is built by mapping keys and values separately. It
-                    // enumerates as KeyValuePair<K, V>, a struct with read-only properties, so
-                    // mapping the pair as an object yields a default pair with a null key and the
-                    // IEnumerable constructor below then throws on the first one.
-                    if (targetItemType.IsGenericType
-                        && targetItemType.GetGenericTypeDefinition() == typeof(KeyValuePair<,>)
-                        && typeof(System.Collections.IDictionary).IsAssignableFrom(sourceType))
-                    {
-                        var pairArgs = targetItemType.GetGenericArguments();
-                        var dictionaryType = typeof(Dictionary<,>).MakeGenericType(pairArgs);
-
-                        if (destType.IsAssignableFrom(dictionaryType))
-                        {
-                            var buildDictionary = typeof(Mapper)
-                                .GetMethod(nameof(BuildMappedDictionary), BindingFlags.NonPublic | BindingFlags.Static)!
-                                .MakeGenericMethod(pairArgs);
-
-                            var built = Expression.Call(buildDictionary, Expression.Convert(sourceParam, typeof(object)));
-                            return Expression.Lambda<Func<object, T>>(Expression.Convert(built, destType), sourceParam).Compile();
-                        }
-                    }
-
-                    // A destination that is neither an array nor assignable from List<T> used to
-                    // fall through to the member-init path below, which constructed the collection
-                    // and populated nothing. A HashSet<string> came back non-null and empty, so the
-                    // destination looked mapped while every item had been dropped.
-                    //
-                    // Most collections take IEnumerable<T>: HashSet, SortedSet, Queue, Stack and
-                    // ObservableCollection. Collection and ReadOnlyCollection take IList<T>.
-                    var fromEnumerable = FindCollectionConstructor(destType, targetItemType);
-
-                    if (fromEnumerable != null)
-                    {
-                        // Guarded, because a collection constructor can reject the items it is
-                        // handed: SortedSet<T> throws when T has no ordering, and this branch is
-                        // reached for any destination that is not assignable from List<T>. Before
-                        // this branch existed that case produced an empty collection, so letting it
-                        // throw would turn silent data loss into a map-time exception, which
-                        // PropertyConversion's own rule says is the worse of the two. It degrades
-                        // to the destination default and says so through the logger.
-                        var exception = Expression.Parameter(typeof(Exception), "ex");
-                        var built = Expression.Convert(Expression.New(fromEnumerable, call), destType);
-
-                        var guarded = Expression.TryCatch(
-                            built,
-                            Expression.Catch(
+                    var guarded = Expression.TryCatch(
+                        built,
+                        Expression.Catch(
+                            exception,
+                            UnlessObjectLimit(
                                 exception,
                                 Expression.Call(
                                     typeof(Mapper)
                                         .GetMethod(nameof(LogCollectionFallback), BindingFlags.NonPublic | BindingFlags.Static)!
                                         .MakeGenericMethod(destType),
                                     exception,
-                                    Expression.Constant(destType, typeof(Type)))));
+                                    Expression.Constant(destType, typeof(Type))))));
 
-                        return Expression.Lambda<Func<object, T>>(guarded, sourceParam).Compile();
-                    }
+                    return Expression.Lambda<Func<object, T>>(guarded, sourceParam).Compile();
                 }
+            }
 
-                // OPTIMIZATION: Use cached property arrays instead of reflection + LINQ
-                var sourceProps = GetCachedReadableProperties(sourceType);
+            // OPTIMIZATION: Use cached property arrays instead of reflection + LINQ
+            var sourceProps = GetCachedReadableProperties(sourceType);
 
-                // --- 1. Parameterless Constructor Path ---
-                var memberInit = TryBuildMemberInit(sourceType, destType, typedSource, sourceParam, isSourceVisible);
-                if (memberInit != null)
+            // --- 1. Parameterless Constructor Path ---
+            var memberInit = TryBuildMemberInit(sourceType, destType, typedSource, sourceParam, isSourceVisible);
+            if (memberInit != null)
+            {
+                var body = Charged(WithFilledCollections(
+                    WithCopyRegistered(memberInit, sourceParam, sourceType, destType), sourceType, destType, typedSource, ElementFill.Static));
+                return Expression.Lambda<Func<object, T>>(body, sourceParam).Compile();
+            }
+
+            // --- 2. Constructor / Record Path ---
+            var constructed = BuildConstructedDestination(destType, typedSource, sourceProps, BuildNestedMapCall);
+            if (constructed != null)
+            {
+                constructed = WithCopyRegistered(constructed, sourceParam, sourceType, destType);
+                return Expression.Lambda<Func<object, T>>(constructed, sourceParam).Compile();
+            }
+
+            return Expression.Lambda<Func<object, T>>(Expression.Default(destType), sourceParam).Compile();
+        }
+
+        /// <summary>
+        /// The untyped door with PreserveReferences on. Its own method, so the door's frame, which
+        /// is on the stack once for every level of a graph mapped for the first time, is the same
+        /// as without the setting.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static T? MapToPreserving<T>(object source)
+        {
+            var sourceType = source.GetType();
+            var destType = typeof(T);
+            var key = (sourceType, destType);
+
+            if (!_useLruCache && _mapToCache.TryGetValue(key, out var cached))
+            {
+                var tracking = DepthTracking(sourceType);
+                if (tracking == NoDepth)
                 {
-                    var body = WithFilledCollections(memberInit, sourceType, destType, typedSource);
-                    return Expression.Lambda<Func<object, T>>(body, sourceParam).Compile();
+                    return source is System.Collections.IEnumerable && Reuses(sourceType, destType)
+                        ? MapShared(source, destType, (Func<object, T>)cached)
+                        : ((Func<object, T>)cached)(source);
                 }
-
-                // --- 2. Constructor / Record Path ---
-                var constructed = BuildConstructedDestination(destType, typedSource, sourceProps, BuildNestedMapCall);
-                if (constructed != null)
+                if (tracking == ChecksInstances && Reuses(sourceType, destType) && Reused(source, destType) is { } copy) return (T)copy;
+                if (!IncrementDepth(source, destType, tracking == ChecksInstances)) return default;
+                try
                 {
-                    return Expression.Lambda<Func<object, T>>(constructed, sourceParam).Compile();
+                    return Kept(source, destType, ((Func<object, T>)cached)(source));
                 }
+                finally
+                {
+                    DecrementDepth(source, destType, tracking == ChecksInstances);
+                }
+            }
 
-                return Expression.Lambda<Func<object, T>>(Expression.Default(destType), sourceParam).Compile();
-            });
-
-                return mapFunction(source);
+            // A collection of elements that can reach their own type is shared like they are.
+            bool checksInstances = CanReachItself(sourceType) || (IsCollection(sourceType) && Reuses(sourceType, destType));
+            if (checksInstances && Reuses(sourceType, destType) && Reused(source, destType) is { } reused) return (T)reused;
+            if (!IncrementDepth(source, destType, checksInstances, NeedsDepthTracking(sourceType))) return default;
+            try
+            {
+                return Kept(source, destType, GetOrAddMapToDelegate<T>(key, CompileMapTo<T>)(source));
             }
             finally
             {
@@ -2010,8 +2999,8 @@ namespace Mapsicle
                 }
             }
             var newExp = Expression.New(ctor, args);
-            var body = CompleteConstructedDestination(
-                ctor, newExp, GetCachedWritableProperties(destType), typedSource, sourceProps, nestedMapCall, memberRule);
+            var body = Charged(CompleteConstructedDestination(
+                ctor, newExp, GetCachedWritableProperties(destType), typedSource, sourceProps, nestedMapCall, memberRule));
             if (afters is null) return body;
 
             var built = Expression.Variable(destType, "built");
@@ -2086,18 +3075,30 @@ namespace Mapsicle
             var key = (source.GetType(), typeof(TDestination));
             var map = GetOrAddMapDelegate(key, k => BuildInPlaceMapper(k.Item1, k.Item2, null));
 
-            if (!typeof(TDestination).IsValueType)
+            // The destination is not a level, so each member starts at depth zero: the call holds
+            // one object count for all of them.
+            var held = HoldCall();
+            try
             {
-                map(source, destination);
-                return destination;
-            }
+                // The caller built the destination, so everything under it is counted.
+                if (!typeof(TDestination).IsValueType)
+                {
+                    if (held && _preserving) KeepRoot(source, destination, typeof(TDestination));
+                    map(source, destination);
+                    return destination;
+                }
 
-            // A struct destination is copied into a box to be written, so the box is what holds the
-            // result. Returning the argument returned the untouched original: Map(new Point()) came
-            // back all zeros with nothing thrown.
-            object boxed = destination;
-            map(source, boxed);
-            return (TDestination)boxed;
+                // A struct destination is copied into a box to be written, so the box is what holds
+                // the result. Returning the argument returned the untouched original:
+                // Map(new Point()) came back all zeros with nothing thrown.
+                object boxed = destination;
+                map(source, boxed);
+                return (TDestination)boxed;
+            }
+            finally
+            {
+                if (held) ReleaseCall();
+            }
         }
 
         /// <summary>
@@ -2143,7 +3144,7 @@ namespace Mapsicle
 
         private static Action<object, object> BuildInPlaceMapper(
             Type sourceType, Type destType, IReadOnlyCollection<string>? excludedMembers) =>
-            BuildInPlaceMapper(sourceType, destType, excludedMembers, BuildNestedMapCall);
+            BuildInPlaceMapper(sourceType, destType, excludedMembers, BuildNestedMapCall, ElementFill.Static);
 
         /// <summary>
         /// Builds the in-place mapping delegate for one pair, optionally skipping named members.
@@ -2156,7 +3157,7 @@ namespace Mapsicle
         /// </remarks>
         internal static Action<object, object> BuildInPlaceMapper(
             Type sourceType, Type destType, IReadOnlyCollection<string>? excludedMembers,
-            Func<Expression, Type, Expression> buildNestedMap)
+            Func<Expression, Type, Expression> buildNestedMap, ElementFill fill)
         {
             DynamicCodeGuard.EnsureSupported(sourceType, destType);
             var sourceParam = Expression.Parameter(typeof(object), "source");
@@ -2233,7 +3234,8 @@ namespace Mapsicle
                 assignments.Add(Expression.Call(
                     copy,
                     Expression.Property(typedSource, sourceProp),
-                    Expression.TypeAs(Expression.Property(typedDest, destProp), typeof(ICollection<>).MakeGenericType(destItem))));
+                    Expression.TypeAs(Expression.Property(typedDest, destProp), typeof(ICollection<>).MakeGenericType(destItem)),
+                    Expression.Constant(fill, typeof(ElementFill))));
             }
 
             if (assignments.Count == 0)
@@ -2256,6 +3258,20 @@ namespace Mapsicle
         {
             if (source is null) return new List<TDest>();
 
+            // Each item starts at depth zero, so the list holds one object count for all of them.
+            var held = HoldCall();
+            try
+            {
+                return MapTypedList<TSource, TDest>(source, nested: !held);
+            }
+            finally
+            {
+                if (held) ReleaseCall();
+            }
+        }
+
+        private static List<TDest> MapTypedList<TSource, TDest>(IEnumerable<TSource> source, bool nested)
+        {
             // Pre-allocate with capacity hint
             List<TDest> result;
             if (source is ICollection<TSource> collection)
@@ -2271,6 +3287,12 @@ namespace Mapsicle
                 result = new List<TDest>();
             }
 
+            RegisterList(source, typeof(List<TDest>), result, nested);
+            return FillTypedList(source, result);
+        }
+
+        private static List<TDest> FillTypedList<TSource, TDest>(IEnumerable<TSource> source, List<TDest> result)
+        {
             // Read entry once for thread-safe access
             var entry = TypedMapperCache<TSource, TDest>.Entry;
             if (entry == null)
@@ -2282,11 +3304,14 @@ namespace Mapsicle
                     var first = enumerator.Current;
                     if (first is null)
                     {
+                        ChargeElement();
                         result.Add(default!);
                         continue;
                     }
                     // This will initialize the cache
+                    var firstMark = _objectsInCall;
                     result.Add(first.MapTo<TSource, TDest>()!);
+                    ChargeUnbuilt(firstMark);
 
                     // Null again if a trim or clear on another thread reset the pair after the map
                     // above stored it. Under a small MaxCacheSize that dereferenced null below.
@@ -2298,11 +3323,14 @@ namespace Mapsicle
                         var item = enumerator.Current;
                         if (item is null)
                         {
+                            ChargeElement();
                             result.Add(default!);
                         }
                         else
                         {
+                            var mark = _objectsInCall;
                             result.Add(entry is null || entry.RequiresDepthTracking ? item.MapTo<TSource, TDest>()! : entry.CompiledMapper(item)!);
+                            ChargeUnbuilt(mark);
                         }
                     }
                     return result;
@@ -2318,11 +3346,14 @@ namespace Mapsicle
             {
                 if (item is null)
                 {
+                    ChargeElement();
                     result.Add(default!);
                 }
                 else
                 {
+                    var mark = _objectsInCall;
                     result.Add(trackDepth ? item.MapTo<TSource, TDest>()! : mapper(item)!);
+                    ChargeUnbuilt(mark);
                 }
             }
             return result;
@@ -2335,6 +3366,20 @@ namespace Mapsicle
         {
             if (source is null) return new List<T>();
 
+            // Each item may start at depth zero, so the list holds one object count for all of them.
+            var held = HoldCall();
+            try
+            {
+                return MapUntypedList<T>(source, nested: !held);
+            }
+            finally
+            {
+                if (held) ReleaseCall();
+            }
+        }
+
+        private static List<T> MapUntypedList<T>(System.Collections.IEnumerable source, bool nested)
+        {
             // Reference arrays and List<T> are the overwhelmingly common shapes, and enumerating
             // either through the non-generic IEnumerable boxes its struct enumerator and pays two
             // interface calls per item. That was measurable against AutoMapper, which compiles a
@@ -2345,6 +3390,7 @@ namespace Mapsicle
             if (source is object[] array)
             {
                 var result = new List<T>(array.Length);
+                RegisterList(source, typeof(List<T>), result, nested);
                 var cursor = new ArrayCursor(array);
                 MapItems(ref cursor, result);
                 return result;
@@ -2352,7 +3398,9 @@ namespace Mapsicle
 
             if (source is System.Collections.IList list && IsGenericList(source.GetType()))
             {
-                var compiled = GetCompiledListLoop<T>(source.GetType());
+                // A list this call shares is registered before it is filled, which the compiled
+                // loop, building its own, cannot do.
+                var compiled = _preserving && (!nested || IsOwnStep(source, typeof(List<T>))) ? null : GetCompiledListLoop<T>(source.GetType());
                 if (compiled?.Loop is Func<object, List<T>> loop)
                 {
                     if (!compiled.NeedsDepth)
@@ -2378,12 +3426,13 @@ namespace Mapsicle
                 }
 
                 var result = new List<T>(list.Count);
+                RegisterList(source, typeof(List<T>), result, nested);
                 var cursor = new ListCursor(list);
                 MapItems(ref cursor, result);
                 return result;
             }
 
-            return MapEnumerated<T>(source);
+            return MapEnumerated<T>(source, nested);
         }
 
         /// <summary>
@@ -2521,11 +3570,16 @@ namespace Mapsicle
                 if (memberInit is null) return new ListLoop(null, needsDepth);
                 if (!destType.IsAssignableFrom(memberInit.Type)) return new ListLoop(null, needsDepth);
 
-                mapped = Expression.Convert(memberInit, typeof(TDest));
+                // Filled as the single object builder fills it: without this a collection with no
+                // setter, and every public field, came back empty from a list of more than one.
+                mapped = Expression.Convert(
+                    Charged(WithFilledCollections(memberInit, elementType, destType, item, ElementFill.Static)), typeof(TDest));
             }
 
+            // Each inlined element is built, and counted as it is. A null has nothing built for it
+            // and is counted here, and the odd element out is counted if its map counted nothing.
             var fallback = Expression.Call(
-                typeof(Mapper).GetMethod(nameof(MapTo), new[] { typeof(object) })!.MakeGenericMethod(destType),
+                typeof(Mapper).GetMethod(nameof(MapUnbuiltElement), BindingFlags.NonPublic | BindingFlags.Static)!.MakeGenericMethod(destType),
                 Expression.Convert(item, typeof(object)));
 
             // A sealed element type has no derived types, so every non-null element is exactly it
@@ -2541,7 +3595,9 @@ namespace Mapsicle
 
             var perItem = Expression.Condition(
                 Expression.ReferenceEqual(item, Expression.Constant(null, elementType)),
-                Expression.Default(typeof(TDest)),
+                Expression.Block(
+                    Expression.Call(typeof(Mapper).GetMethod(nameof(ChargeElement), BindingFlags.NonPublic | BindingFlags.Static)!),
+                    Expression.Default(typeof(TDest))),
                 matched);
 
             var body = Expression.Block(
@@ -2588,7 +3644,7 @@ namespace Mapsicle
         private static bool IsGenericList(Type type) =>
             type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>);
 
-        private static List<T> MapEnumerated<T>(System.Collections.IEnumerable source)
+        private static List<T> MapEnumerated<T>(System.Collections.IEnumerable source, bool nested)
         {
             List<T> result;
             if (source is System.Collections.ICollection collection)
@@ -2600,6 +3656,7 @@ namespace Mapsicle
                 result = new List<T>();
             }
 
+            RegisterList(source, typeof(List<T>), result, nested);
             var enumerator = source.GetEnumerator();
             try
             {
@@ -2612,6 +3669,10 @@ namespace Mapsicle
             }
             return result;
         }
+
+        /// <summary>Whether the map now running is this instance's own entry on the path.</summary>
+        private static bool IsOwnStep(object source, Type destination) =>
+            _stepsOnPath is { Count: > 0 } steps && steps.ContainsKey(new PathStep(source, destination));
 
         private interface IItemCursor
         {
@@ -2684,10 +3745,12 @@ namespace Mapsicle
                     var item = cursor.Current;
                     if (item is null)
                     {
+                        ChargeElement();
                         result.Add(default!);
                         continue;
                     }
 
+                    var mark = _objectsInCall;
                     itemType = item.GetType();
                     var key = (itemType, typeof(T));
                     bool alreadyMapped = false;
@@ -2703,6 +3766,7 @@ namespace Mapsicle
                         // adds the item, so it must not be mapped again by the loop body below.
                         result.Add(item.MapTo<T>()!);
                         alreadyMapped = true;
+                        ChargeUnbuilt(mark);
 
                         // Now get the cached delegate for subsequent items
                         if (!_useLruCache && _mapToCache.TryGetValue(key, out cached))
@@ -2721,7 +3785,9 @@ namespace Mapsicle
                     // ceiling is unchanged. Per item this used to cost an IncrementDepth, a
                     // try/finally and a DecrementDepth, on a loop body of about twenty
                     // nanoseconds.
-                    perItem = CanReachItself(itemType);
+                    // With PreserveReferences on, a collection item reached twice is one list, which
+                    // only the entry point knows.
+                    perItem = CanReachItself(itemType) || (_preserving && Reuses(itemType, typeof(T)));
 
                     if (!perItem && NeedsDepthTracking(itemType))
                     {
@@ -2730,8 +3796,10 @@ namespace Mapsicle
                             // The ceiling was already reached, so nothing deeper can map: the
                             // rest of the collection degrades to defaults, matching what the
                             // per-item flag did before this loop was split.
+                            ChargeUnbuilt(mark);
                             while (cursor.MoveNext())
                             {
+                                ChargeElement();
                                 result.Add(default!);
                             }
                             return;
@@ -2742,6 +3810,7 @@ namespace Mapsicle
                     if (!alreadyMapped)
                     {
                         result.Add(perItem ? item.MapTo<T>()! : cachedMapper(item)!);
+                        ChargeUnbuilt(mark);
                     }
                     break;
                 }
@@ -2757,23 +3826,22 @@ namespace Mapsicle
                     var item = cursor.Current;
                     if (item is null)
                     {
+                        ChargeElement();
                         result.Add(default!);
+                        continue;
                     }
+
                     // The cached delegate is compiled for exactly one runtime type, and its first
                     // instruction is a cast to that type. A collection declared List<Animal> may hold a
                     // Dog and then a Cat, in which case applying Dog's delegate to the Cat threw
                     // InvalidCastException from inside the compiled lambda. Fall back to the per-item
                     // path for the odd item out; the homogeneous case, which is nearly all of them,
                     // still pays only one reference comparison.
-                    else if (perItem || item.GetType() != itemType)
-                    {
-                        result.Add(item.MapTo<T>()!);
-                    }
-                    else
-                    {
-                        result.Add(cachedMapper(item)!);
-                    }
+                    var mark = _objectsInCall;
+                    result.Add(perItem || item.GetType() != itemType ? item.MapTo<T>()! : cachedMapper(item)!);
+                    ChargeUnbuilt(mark);
                 }
+
             }
             finally
             {
@@ -2834,6 +3902,23 @@ namespace Mapsicle
         public static T? MapTo<T>(this IDictionary<string, object?>? source)
         {
             if (source is null) return default;
+
+            // A door like the others: a setter or constructor that maps shares this call's count.
+            // The object built from the dictionary is its root, not counted when it is plain.
+            var held = HoldCall();
+            try
+            {
+                if (held && IsPlainType(typeof(T))) _freeCount = 1;
+                return MapDictionary<T>(source);
+            }
+            finally
+            {
+                if (held) ReleaseCall();
+            }
+        }
+
+        private static T? MapDictionary<T>(IDictionary<string, object?> source)
+        {
             DynamicCodeGuard.EnsureDictionarySupported(typeof(T));
 
             // Build case-insensitive lookup once
@@ -2874,6 +3959,7 @@ namespace Mapsicle
                     }
                     catch (Exception ex)
                     {
+                        ThrowIfLimitHit(ex);
                         Logger?.Invoke($"[Mapsicle] Type conversion failed for property '{prop.Name}': {ex.Message}");
                     }
                 }
@@ -2899,6 +3985,7 @@ namespace Mapsicle
 
             if (type.IsValueType || type.GetConstructor(Type.EmptyTypes) != null)
             {
+                ChargeBuilt();
                 return Activator.CreateInstance<T>();
             }
 
@@ -2945,6 +4032,7 @@ namespace Mapsicle
                 constructed.Add(name);
             }
 
+            ChargeBuilt();
             try
             {
                 return (T)ctor.Invoke(args);
@@ -3052,10 +4140,10 @@ namespace Mapsicle
 
             foreach (System.Collections.DictionaryEntry entry in dictionary)
             {
+                var mark = _objectsInCall;
                 var key = entry.Key.MapTo<TKey>();
-                if (key is null) continue;
-
-                result[key] = entry.Value is null ? default! : entry.Value.MapTo<TValue>()!;
+                if (key is not null) result[key] = entry.Value is null ? default! : entry.Value.MapTo<TValue>()!;
+                ChargeUnbuilt(mark);
             }
 
             return result;
@@ -3210,7 +4298,7 @@ namespace Mapsicle
         /// variable and the copies follow it.
         /// </remarks>
         internal static Expression WithFilledCollections(
-            Expression memberInit, Type sourceType, Type destType, Expression typedSource)
+            Expression memberInit, Type sourceType, Type destType, Expression typedSource, ElementFill fill)
         {
             var fillable = FindFillableCollections(sourceType, destType);
             var fieldMembers = FindFieldMembers(sourceType, destType);
@@ -3241,7 +4329,8 @@ namespace Mapsicle
                 body.Add(Expression.Call(
                     copy,
                     Expression.Property(typedSource, sourceProp),
-                    Expression.TypeAs(Expression.Property(result, destProp), typeof(ICollection<>).MakeGenericType(destItem))));
+                    Expression.TypeAs(Expression.Property(result, destProp), typeof(ICollection<>).MakeGenericType(destItem)),
+                    Expression.Constant(fill, typeof(ElementFill))));
             }
 
             body.Add(result);
@@ -3404,6 +4493,8 @@ namespace Mapsicle
                 internal readonly Func<object, TDest> Map;
                 internal readonly bool NeedsDepth;
                 internal readonly bool ChecksInstances;
+                internal readonly bool ReusesCopies;
+                internal readonly bool SharesCollection;
                 internal readonly int Generation;
 
                 internal Resolved(Type sourceType, Func<object, TDest> map, bool needsDepth, int generation)
@@ -3412,6 +4503,8 @@ namespace Mapsicle
                     Map = map;
                     NeedsDepth = needsDepth;
                     ChecksInstances = needsDepth && CanReachItself(sourceType);
+                    ReusesCopies = ChecksInstances && Reuses(sourceType, typeof(TDest));
+                    SharesCollection = !needsDepth && IsCollection(sourceType) && Reuses(sourceType, typeof(TDest));
                     Generation = generation;
                 }
             }
@@ -3435,6 +4528,9 @@ namespace Mapsicle
                     return ResolveAndMap(source, sourceType);
                 }
 
+                // Its own method, so the frame of every level is the same as without the setting.
+                if (_preserving) return Preserving(source, resolved);
+
                 if (!resolved.NeedsDepth)
                 {
                     return resolved.Map(source);
@@ -3444,6 +4540,26 @@ namespace Mapsicle
                 try
                 {
                     return resolved.Map(source);
+                }
+                finally
+                {
+                    DecrementDepth(source, typeof(TDest), resolved.ChecksInstances);
+                }
+            }
+
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+            private static TDest? Preserving(object source, Resolved resolved)
+            {
+                if (!resolved.NeedsDepth)
+                {
+                    return resolved.SharesCollection ? MapShared(source, typeof(TDest), resolved.Map) : resolved.Map(source);
+                }
+
+                if (resolved.ReusesCopies && Reused(source, typeof(TDest)) is { } copy) return (TDest)copy;
+                if (!IncrementDepth(source, typeof(TDest), resolved.ChecksInstances)) return default;
+                try
+                {
+                    return Kept(source, typeof(TDest), resolved.Map(source));
                 }
                 finally
                 {
@@ -3575,5 +4691,14 @@ namespace Mapsicle
         }
 
         #endregion
+    }
+
+    /// <summary>
+    /// The call reached <see cref="Mapper.MaxObjectsPerCall"/>. Its own type so that no fallback
+    /// that turns a failure into a default can catch it.
+    /// </summary>
+    internal sealed class MaxObjectsPerCallException : InvalidOperationException
+    {
+        internal MaxObjectsPerCallException(string message) : base(message) { }
     }
 }

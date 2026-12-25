@@ -73,6 +73,9 @@ namespace Mapsicle.Serilog
             try
             {
                 var result = source.MapTo<TDest>();
+
+                // Not logged as a success when a larger call reached the limit on objects per call.
+                Mapper.ThrowIfLimitHit();
                 LogMappingSuccess(logger, options, sourceType, destType, ElapsedSince(start));
                 return result;
             }
@@ -110,6 +113,7 @@ namespace Mapsicle.Serilog
             try
             {
                 var result = source.MapTo<TDest>();
+                Mapper.ThrowIfLimitHit();
                 var elapsed = ElapsedSince(start);
 
                 if (ShouldLogSuccess(logger, options))

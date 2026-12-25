@@ -102,7 +102,9 @@ API", so check the target framework in the failure before you go looking elsewhe
 **Circular references return `default` rather than throwing.** `Mapper.MaxDepth` is 32 and
 `IncrementDepth` returns `false` past it, which silently yields `null` for that branch of the graph.
 That is the documented behaviour and the difference the README claims against AutoMapper, so a change
-that makes deep graphs throw is a breaking change, not a bug fix.
+that makes deep graphs throw is a breaking change, not a bug fix. `PreserveReferences` is the
+opt-in exception: it hands a back-reference the object being filled. The other one is
+`MaxObjectsPerCall`, which throws.
 
 **`src/Mapsicle/Mapsicle.csproj` has `InternalsVisibleTo("Mapsicle.Tests")`.** Internals of the core
 are testable from that project only.

@@ -7,6 +7,7 @@ class Mapsicle.Mapper
     public static Mapsicle.MapperCacheInfo CacheInfo()
     public static System.Action<System.String> Logger { get;set; }
     public static System.Boolean CoerceDictionaryValues { get;set; }
+    public static System.Boolean PreserveReferences { get;set; }
     public static System.Boolean UseLruCache { get;set; }
     public static System.Collections.Generic.Dictionary<System.String,System.Object> ToDictionary(System.Object source)
     public static System.Collections.Generic.List<System.String> GetUnmappedProperties<TSource,TDest>()
@@ -14,6 +15,7 @@ class Mapsicle.Mapper
     public static System.Collections.Generic.List<TDest> MapTo<TSource,TDest>(System.Collections.Generic.IEnumerable<TSource> source)
     public static System.Int32 MaxCacheSize { get;set; }
     public static System.Int32 MaxDepth { get;set; }
+    public static System.Int32 MaxObjectsPerCall { get;set; }
     public static System.Void AssertMappingValid<TSource,TDest>()
     public static System.Void ClearCache()
     public static System.Void RegisterGenerated<TSource,TDest>(System.Func<TSource,TDest> mapper, System.Boolean requiresDepthTracking)
@@ -27,8 +29,10 @@ class Mapsicle.MapperFactory
 class Mapsicle.MapperOptions
     .ctor()
     public System.Action<System.String> Logger { get;set; }
+    public System.Boolean PreserveReferences { get;set; }
     public System.Int32 MaxCacheSize { get;set; }
     public System.Int32 MaxDepth { get;set; }
+    public System.Int32 MaxObjectsPerCall { get;set; }
 class Mapsicle.MapsicleGenerateAllAttribute
     .ctor()
 class Mapsicle.MapsicleGenerateAttribute

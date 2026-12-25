@@ -41,7 +41,7 @@ namespace Mapsicle.Caching
                     SlidingExpiration = TimeSpan.FromMinutes(5),
                     Size = 1
                 });
-                return source.MapTo<TDest>();
+                return Committable(source.MapTo<TDest>());
             });
         }
 
@@ -71,7 +71,7 @@ namespace Mapsicle.Caching
                     SlidingExpiration = TimeSpan.FromMinutes(5),
                     Size = 1
                 });
-                return mapper.Map<TDest>(source);
+                return Committable(mapper.Map<TDest>(source));
             });
         }
 
@@ -105,13 +105,42 @@ namespace Mapsicle.Caching
             var cacheKey = KeyFor(source, typeof(TDest), fingerprint);
             if (TryGetVerified(cache, cacheKey, fingerprint, out TDest? hit)) return hit;
 
-            var mapped = source.MapTo<TDest>();
+            var mapped = Committable(source.MapTo<TDest>());
             cache.Set(cacheKey, new VerifiedEntry(fingerprint, mapped), new MemoryCacheEntryOptions
             {
                 SlidingExpiration = expiration ?? TimeSpan.FromMinutes(5),
                 Size = 1
             });
             return mapped;
+        }
+
+        /// <summary>
+        /// A value about to go into a cache, which outlives the call. When a map runs inside a
+        /// larger call that has reached the limit on objects per call and a getter swallowed it,
+        /// the value is partial and the call throws on its way out: it must not be cached first.
+        /// </summary>
+        internal static T Committable<T>(T mapped)
+        {
+            Mapper.ThrowIfLimitHit();
+            return mapped;
+        }
+
+        /// <summary>
+        /// The bytes to store, or null when the value cannot be stored. Serializing reads the
+        /// destination's getters, and one can map, reach the limit and swallow it, so this holds
+        /// one call for all of them: without it that map's own call ends first and the hit is lost.
+        /// </summary>
+        private static byte[]? Payload<TDest>(TDest mapped)
+        {
+            var held = Mapper.HoldCall();
+            try
+            {
+                return Committable(DistributedPayload.TryWrite(mapped));
+            }
+            finally
+            {
+                if (held) Mapper.ReleaseCall();
+            }
         }
 
         internal const string StaticLane = "static";
@@ -155,14 +184,25 @@ namespace Mapsicle.Caching
             if (source is null) return new List<TDest>();
 
             var result = new List<TDest>();
-            foreach (var item in source)
+            // One call for the limit on objects per call: the items share one count.
+            var held = Mapper.HoldCall();
+            try
             {
-                var key = keySelector(item);
-                var mapped = item.MapToCached<TDest>(cache, key, options);
-                if (mapped is not null)
+                foreach (var item in source)
                 {
-                    result.Add(mapped);
+                    var key = keySelector(item);
+                    var mark = Mapper.ChargeMark;
+                    var mapped = item.MapToCached<TDest>(cache, key, options);
+                    Mapper.ChargeUnbuilt(mark);
+                    if (mapped is not null)
+                    {
+                        result.Add(mapped);
+                    }
                 }
+            }
+            finally
+            {
+                if (held) Mapper.ReleaseCall();
             }
             return result;
         }
@@ -199,10 +239,10 @@ namespace Mapsicle.Caching
             var cachedBytes = await cache.GetAsync(cacheKey, cancellationToken);
             if (DistributedPayload.TryRead(cachedBytes, out TDest? hit)) return hit;
 
-            var mapped = source.MapTo<TDest>();
+            var mapped = Committable(source.MapTo<TDest>());
             if (mapped is null) return default;
 
-            var bytes = DistributedPayload.TryWrite(mapped);
+            var bytes = Payload(mapped);
             if (bytes is null) return mapped;
 
             await cache.SetAsync(cacheKey, bytes, options ?? new DistributedCacheEntryOptions
@@ -243,10 +283,10 @@ namespace Mapsicle.Caching
             var cachedBytes = await cache.GetAsync(cacheKey, cancellationToken);
             if (DistributedPayload.TryRead(cachedBytes, out TDest? hit)) return hit;
 
-            var mapped = mapper.Map<TDest>(source);
+            var mapped = Committable(mapper.Map<TDest>(source));
             if (mapped is null) return default;
 
-            var bytes = DistributedPayload.TryWrite(mapped);
+            var bytes = Payload(mapped);
             if (bytes is null) return mapped;
 
             await cache.SetAsync(cacheKey, bytes, options ?? new DistributedCacheEntryOptions
@@ -527,7 +567,7 @@ namespace Mapsicle.Caching
             var cacheKey = CachingExtensions.KeyFor(source, destType, fingerprint);
             if (CachingExtensions.TryGetVerified(_cache, cacheKey, fingerprint, out TDest? hit)) return hit;
 
-            var mapped = map();
+            var mapped = CachingExtensions.Committable(map());
             _cache.Set(cacheKey, new VerifiedEntry(fingerprint, mapped), TrackedOptions(cacheKey));
             return mapped;
         }

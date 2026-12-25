@@ -25,6 +25,37 @@ namespace Mapsicle
     /// mapper is compiled, so the warm path cost of these rules is whatever IL the conversion emits,
     /// which for primitives is a single conversion opcode.
     /// </remarks>
+    /// <summary>
+    /// The mapper that fills a collection with no setter, one element at a time: it counts each
+    /// element against its own call and maps it with its own settings.
+    /// </summary>
+    /// <remarks>
+    /// The fill used to count and map through the static mapper whoever owned the call, so under a
+    /// MapperFactory mapper its elements were counted nowhere and built without its settings.
+    /// </remarks>
+    internal abstract class ElementFill
+    {
+        /// <summary>The static mapper's fill.</summary>
+        internal static readonly ElementFill Static = new StaticFill();
+
+        /// <summary>The owner's count before an element is mapped.</summary>
+        internal abstract int Mark { get; }
+
+        /// <summary>Counts the element if its map counted nothing since the mark.</summary>
+        internal abstract void ChargeUnbuilt(int mark);
+
+        internal abstract TDest? Map<TDest>(object item);
+
+        private sealed class StaticFill : ElementFill
+        {
+            internal override int Mark => Mapper.ChargeMark;
+
+            internal override void ChargeUnbuilt(int mark) => Mapper.ChargeUnbuilt(mark);
+
+            internal override TDest? Map<TDest>(object item) where TDest : default => Mapper.MapTo<TDest>(item);
+        }
+    }
+
     internal static class PropertyConversion
     {
         /// <summary>
@@ -341,7 +372,7 @@ namespace Mapsicle
         /// would be worse than not mapping at all, and a caller mapping onto an existing object
         /// expects the result to reflect the source rather than the source plus history.
         /// </remarks>
-        internal static void CopyInto<TSource, TDest>(IEnumerable<TSource>? source, ICollection<TDest>? destination)
+        internal static void CopyInto<TSource, TDest>(IEnumerable<TSource>? source, ICollection<TDest>? destination, ElementFill fill)
         {
             if (destination is null || destination.IsReadOnly) return;
 
@@ -350,7 +381,9 @@ namespace Mapsicle
 
             foreach (var item in source)
             {
-                destination.Add(item is TDest already ? already : Mapper.MapTo<TDest>(item!)!);
+                var mark = fill.Mark;
+                destination.Add(item is TDest already ? already : fill.Map<TDest>(item!)!);
+                fill.ChargeUnbuilt(mark);
             }
         }
 

@@ -23,6 +23,116 @@ generator, which adds to it. `[RequiresDynamicCode]` on the runtime fallback bel
 additive in the API listing and can still turn a consumer's AOT build noisy, which is the kind of
 change a major version exists to signal.
 
+## [2.7.0] - 2026-12-25
+
+### Security
+
+- **A call now throws `InvalidOperationException` once it has done `MaxObjectsPerCall` units of
+  work (default 1,000,000).** One unit is each destination object the mapper builds, wherever it
+  sits. An element of a collection built element by element costs one only when no object is
+  built for it: a null, a converted scalar, a refused repeat, or an item handed back as it is.
+  With `PreserveReferences` on, each reference to an object already built costs one too. This
+  holds for every type, not only types that can reach themselves, so a linear map over a million
+  objects now throws by default. A list of 1,000,000 plain items maps and one more throws. An
+  order with five lines costs 6, so about 166,000 such orders fit, and 20,000 orders with a
+  customer and four lines each cost 120,000. A 100,000 node tree costs 100,000. A DTO holding a
+  converted list of more than a million scalars throws too. A collection handed over whole, such
+  as a `List<int>` member into a `List<int>`, costs nothing, and so does the plain root of a
+  single map.
+- The ways out are `Mapper.MaxObjectsPerCall`, `MapperOptions.MaxObjectsPerCall` for a
+  `MapperFactory` mapper, and `PreserveReferences` where the graph shares instances. Zero or a
+  negative limit keeps the default rather than turning the limit off. The limit changes no result
+  under it.
+- Why: 2.6.1 refuses a repeat on the current path, but every other path is mapped, so a densely
+  linked graph needs far more copies than it has objects. Twelve nodes that each link the other
+  eleven did not return, and neither did a chain of 30 diamonds with no cycle at all (2^30
+  paths), or 30 distinct types that each lead twice to the next. The links are data, so whoever
+  could add them decided whether the request returned. A list of about 1,000 items that all
+  point at one owner whose list holds them all still reaches the limit, because each item's path
+  through the owner is a copy. `PreserveReferences` builds that owner and each item once.
+- Every outermost call holds one count, shared by everything under it: the items of a list passed
+  in, counted as they are read, nulls included, so a lazy source stops at the limit; the members
+  of an object mapped onto an existing destination; maps a getter starts; and on `MapperFactory`
+  maps started on other threads or tasks under the call. A collection with no setter is counted
+  against the call of the mapper filling it, and a `MapperFactory` mapper fills it with its own
+  settings. The count is checked on `MapTo<T>(object)`, `MapTo<TSource, TDest>()`, the list
+  doors, `MapToArray`, `MapTo<T>(IDictionary<string, object?>)`, `Map(source, destination)`,
+  `MapperFactory`, the fluent mapper and `MapWithConvention`. The collection helpers of the
+  Dapper, Json, Validation, AspNetCore and Caching packages hold one count for all their items.
+  `MapAndValidateAllAsync` and `MapCollectionToCachedAsync` count each item on its own, because
+  the count stays on the thread and an await can move to another, so 20 items can build 20 times
+  the limit.
+- **Known gap: the limit does not bound a source-generated map.** A generated pair costs one unit
+  for its own object when the runtime reaches it, and nothing for the objects and list items the
+  generated code builds inside it. The generated extension that `order.MapTo<OrderDto>()` binds to
+  costs nothing when `order` is exactly the declared type; an instance of a derived type goes to
+  the runtime mapper and is counted. Three nested lists of 100 shared items still build 1,000,000
+  leaves at a limit of 1,000, as in 2.6.1. An application is not affected when
+  neither it nor a library it references declares a pair with `MapsicleGenerate` or
+  `MapsicleGenerateAll`. Until generated code counts, planned for 2.7.1,
+  generate no pair that can be reached in a source graph an outside caller can shape. Leaving only
+  the root undeclared is not enough, because a generated pair nested under it still runs its
+  generated code.
+- The limit is recorded on the call before it is thrown. A fallback that would turn a failure
+  into null rethrows it, and the call throws it on its way out even when a getter or a task's
+  caller caught it, so a call over the limit never returns a partial result. This holds between
+  the two mappers too: a static call stopped inside a `MapperFactory` call stops the factory
+  call, and the other way round, on the same thread. A static call is one thread's, so a static
+  map a task runs under a factory call is a call of its own, and so is a factory map a task runs
+  under a static call. A partial result is never written where it would outlive the
+  call: the Caching package checks the limit before each cache write, `MapToJsonAsync` before it
+  writes to the stream, and the Serilog package before it logs a success.
+  `Map(source, destination)` writes into the caller's destination as it goes, so a call stopped
+  by the limit leaves it partly written, as any exception part way through always has.
+
+### Added
+
+- **`Mapper.PreserveReferences` and `MapperOptions.PreserveReferences`, off by default.** On, one
+  call builds one destination object per source instance and destination type, for a type that
+  can reach its own type, and a reference back to an instance still being mapped holds that
+  object instead of null. 1,000 orders that share a customer build 1,001 objects with no null
+  customer, nine nodes that each link the other eight build nine, and a list of such instances
+  reached twice is one destination list. An instance of any other type is copied on each path,
+  as with the setting off. The destination
+  `Map(source, destination)` is handed and the list the outermost list door builds are the copies
+  of their sources, and a typed map of a derived instance is what a reference back to it gets. A
+  destination built through its constructor does not exist while its arguments are mapped, so a
+  reference back to it from there stays null. A destination type with value equality, such as a
+  record, is never shared and maps as with the setting off, because a cycle of them makes
+  `GetHashCode` recurse until the process dies. The static setting is read once when the outermost
+  call starts, the factory's when the mapper is created. The fluent mapper and source-generated maps
+  do not read it. With the setting on, `MaxObjectsPerCall` also counts each reference to an object
+  already built: 1,000 orders that share a customer cost 2,001. The result has cycles, so hashing or
+  serializing it is the caller's to handle: System.Text.Json needs `ReferenceHandler.Preserve` or
+  `ReferenceHandler.IgnoreCycles`, and `MapToJson` throws `JsonException` without one.
+- **Known gap: `PreserveReferences` and an array or set inside itself.** With the static setting on,
+  an array or set reached again from one of its own items is null on that item, such as a child
+  whose `Siblings` is its parent's `Children`. With the setting off it is mapped again, without the
+  child itself. A factory mapper gives the item an array or set of its own. A member declared as
+  `List<T>`, `IList<T>` or `IEnumerable<T>` gets the one shared list. Planned for 2.7.1.
+
+### Fixed
+
+- The `Mapsicle.Dapper` overloads taking a `MapperConfiguration` reuse one mapper per configuration
+  instead of calling `CreateMapper()` on every query, which rebuilt every mapping plan each time.
+  Every query and map extension now fills a pre-sized list by index, so it allocates no more than
+  the same query and loop written by hand.
+- A list of a plain type mapped through `MapTo<T>(IEnumerable)` or `MapTo<List<T>>()` fills each
+  element's public fields and getter-only collections. They came back empty, while the same
+  element mapped on its own was filled.
+- `MapTo<TSource, TDest>()` on a collection pair, such as `MapTo<List<Order>, List<OrderDto>>()`
+  or `MapTo<Order[], OrderDto[]>()`, returned an empty list or a zero length array with nothing
+  thrown, while `MapTo<TDest>(object)` mapped every item. The typed entry point had no collection
+  branch. It now maps the items as the untyped one does, for lists, arrays, sets, dictionaries and
+  the collection interfaces.
+- A destination typed `Collection<T>` came back empty and one typed `ReadOnlyCollection<T>` threw
+  `ArgumentNullException` at map time, as a member and at the top level, because both take an
+  `IList<T>` in their constructor and the mapper looked for one taking `IEnumerable<T>`. Both are
+  now filled, through `MapTo<T>(object)`, `MapTo<TSource, TDest>()` and `MapperFactory`, which
+  used to leave such a member null.
+- `MapTo<TSource, TDest>()` into a `SortedSet<T>` whose item type cannot be compared now returns
+  null and logs the fallback, as `MapTo<T>(object)` does. It used to return an empty set.
+
 ## [2.6.1] - 2026-12-11
 
 ### Security
