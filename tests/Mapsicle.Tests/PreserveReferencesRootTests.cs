@@ -245,7 +245,7 @@ namespace Mapsicle.Tests
             public override bool Equals(object? obj) => obj is PrHashedDto other && other.Name == Name;
 
             public override int GetHashCode() =>
-                (Name?.GetHashCode() ?? 0) ^ (Others?.Sum(other => other.GetHashCode() & 0xFF) ?? 0);
+                (Name?.GetHashCode() ?? 0) ^ (Others?.Sum(other => (other?.GetHashCode() ?? 0) & 0xFF) ?? 0);
         }
 
         [Theory]
