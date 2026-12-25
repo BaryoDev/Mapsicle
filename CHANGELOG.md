@@ -67,8 +67,9 @@ change a major version exists to signal.
   generated code builds inside it. The generated extension that `order.MapTo<OrderDto>()` binds to
   costs nothing when `order` is exactly the declared type; an instance of a derived type goes to
   the runtime mapper and is counted. Three nested lists of 100 shared items still build 1,000,000
-  leaves at a limit of 1,000, as in 2.6.1. A project with no `MapsicleGenerate` or
-  `MapsicleGenerateAll` attribute is not affected. Until generated code counts, planned for 2.7.1,
+  leaves at a limit of 1,000, as in 2.6.1. An application is not affected when
+  neither it nor a library it references declares a pair with `MapsicleGenerate` or
+  `MapsicleGenerateAll`. Until generated code counts, planned for 2.7.1,
   generate no pair that can be reached in a source graph an outside caller can shape. Leaving only
   the root undeclared is not enough, because a generated pair nested under it still runs its
   generated code.

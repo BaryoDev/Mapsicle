@@ -2002,7 +2002,7 @@ public class UserService
 - Post-mapping validation → `Mapsicle.Validation`
 
 ⚠️ **Behavioral Differences:**
-- **Circular references**: Mapsicle returns the default at `MaxDepth` with no configuration. AutoMapper needs `PreserveReferences()` or `MaxDepth(...)` to handle them. `Mapper.PreserveReferences = true` keeps the reference instead.
+- **Circular references**: Mapsicle returns the default at `MaxDepth` with no configuration. AutoMapper needs `PreserveReferences()` or `MaxDepth(...)` to handle them. `Mapper.PreserveReferences = true` keeps the reference instead in a runtime map, with the exceptions listed under [`PreserveReferences`](#densely-linked-graphs-and-preservereferences).
 - **Unmapped properties**: Both ignore, but Mapsicle has `GetUnmappedProperties<T, U>()` for validation
 - **Null handling**: Both return null for null source, but Mapsicle is more aggressive with null-safe navigation
 
@@ -2272,7 +2272,7 @@ A failure there means one of these statements stopped being true.
 - Post-mapping validation → `Mapsicle.Validation`
 
 ⚠️ **Partial Support:**
-- Cycles are not preserved. A self-referencing object maps once, and the member that points back at it is left null, where AutoMapper keeps the reference. A fluent self-map such as `CreateMap<Node, Node>()` keeps it, pointing at the copy. `Mapper.PreserveReferences` and `MapperOptions.PreserveReferences` keep it for every type except one with value equality.
+- Cycles are not preserved. A self-referencing object maps once, and the member that points back at it is left null, where AutoMapper keeps the reference. A fluent self-map such as `CreateMap<Node, Node>()` keeps it, pointing at the copy. `Mapper.PreserveReferences` and `MapperOptions.PreserveReferences` keep it in a runtime map for every type except one with value equality. The fluent mapper and source-generated maps do not read the setting. A pair whose declared types can cycle is never generated, so this reaches a generated map only through a derived instance. See [`PreserveReferences`](#densely-linked-graphs-and-preservereferences).
 - An element of a collection passed to a constructor that leads back to an object still being constructed is null, as a back-reference is elsewhere, even under a fluent self-map: the copy does not exist until the constructor returns. A constructor that rejects null elements throws for this shape. A member with a setter, such as a record's, holds the copy instead, unless it is filled while the object it leads back to is still being constructed: then it is null too.
 - EF Core ProjectTo works with `ForMember` expressions. A member with a `ResolveUsing` delegate or a `Condition` is left out of the projection
 

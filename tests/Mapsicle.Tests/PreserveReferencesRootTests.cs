@@ -143,7 +143,10 @@ namespace Mapsicle.Tests
 
             Assert.Equal(2, array.Others![0].Others!.Length);
             Assert.NotSame(array.Others, array.Others[0].Others);
-            Assert.Equal(2, set.Others!.Single(child => child.Name == "first").Others!.Count);
+
+            var inner = set.Others!.Single(child => child.Name == "first").Others!;
+            Assert.Equal(2, inner.Count);
+            Assert.NotSame(set.Others, inner);
         }
 
         [Theory]
