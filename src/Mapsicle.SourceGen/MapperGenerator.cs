@@ -86,6 +86,24 @@ namespace Mapsicle.SourceGen
             description: "A project on netstandard2.0 or .NET Framework defaults to C# 7.3. The generator stands aside " +
                          "there and the runtime engine maps every pair, so the build and the call sites are unaffected.");
 
+        /// <summary>Reported once when the referenced Mapsicle has the work limit but not the hook that counts for it.</summary>
+        /// <remarks>
+        /// The two packages are versioned together but nothing makes a project take both, and calling
+        /// a hook the core does not have would fail the build inside a generated file. A core older
+        /// than the limit has nothing to count for, so it is not reported.
+        /// </remarks>
+        private static readonly DiagnosticDescriptor CoreCannotCount = new(
+            id: "MSG004",
+            title: "Mapsicle is older than Mapsicle.SourceGen",
+            messageFormat: "Mapper.MaxObjectsPerCall does not bound the mappers generated here, because the referenced Mapsicle is older than 2.7.1. They map as before. Update the Mapsicle package to the version of Mapsicle.SourceGen.",
+            category: "Mapsicle",
+            defaultSeverity: DiagnosticSeverity.Warning,
+            isEnabledByDefault: true,
+            description: "Generated code counts what it builds through a type Mapsicle has from 2.7.1. With an earlier " +
+                         "Mapsicle the same mappers are generated without the count.");
+
+        private const string CounterName = "Mapsicle.GeneratedMapCount";
+        private const string Counter = "global::" + CounterName;
         private const string ModuleInitializerName = "System.Runtime.CompilerServices.ModuleInitializerAttribute";
 
         /// <summary>Wires the generator to the assembly's declared pairs.</summary>
@@ -241,6 +259,8 @@ namespace Mapsicle.SourceGen
                 || (initializer.DeclaredAccessibility != Accessibility.Public
                     && !SymbolEqualityComparer.Default.Equals(initializer.ContainingAssembly, compilation.Assembly));
 
+            var counts = compilation.GetTypeByMetadataName(CounterName) is not null;
+
             var index = 0;
             var seen = new HashSet<string>(StringComparer.Ordinal);
 
@@ -260,7 +280,7 @@ namespace Mapsicle.SourceGen
                 // telling the author about something they had already been told.
                 seen.Add(PairKey(source, destination));
 
-                var plan = TryPlan(source, destination, index, out var refusal);
+                var plan = TryPlan(source, destination, index, counts, out var refusal);
 
                 if (plan is null)
                 {
@@ -279,10 +299,8 @@ namespace Mapsicle.SourceGen
                 && compilation.Assembly.GetAttributes().Any(
                     a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, allMarker));
 
-            if (!scanAll) return new Requested(plans, diagnostics, needsModuleInitializer);
-
             foreach (var candidate in scanned
-                         .Where(c => c is not null)
+                         .Where(c => scanAll && c is not null)
                          .Select(c => c!.Value)
                          .OrderBy(c => c.Source.ToDisplayString(), StringComparer.Ordinal)
                          .ThenBy(c => c.Destination.ToDisplayString(), StringComparer.Ordinal))
@@ -290,7 +308,7 @@ namespace Mapsicle.SourceGen
                 var key = PairKey(candidate.Source, candidate.Destination);
                 if (!seen.Add(key)) continue;
 
-                var found = TryPlan(candidate.Source, candidate.Destination, index, out var why);
+                var found = TryPlan(candidate.Source, candidate.Destination, index, counts, out var why);
 
                 if (found is null)
                 {
@@ -305,6 +323,12 @@ namespace Mapsicle.SourceGen
 
                 plans.Add(found);
                 index++;
+            }
+
+            if (!counts && plans.Any(p => p.BuildsMoreThanItsRoot)
+                && compilation.GetTypeByMetadataName("Mapsicle.Mapper")?.GetMembers("MaxObjectsPerCall").Length > 0)
+            {
+                diagnostics.Add(Diagnostic.Create(CoreCannotCount, Location.None));
             }
 
             return new Requested(plans, diagnostics, needsModuleInitializer);
@@ -337,12 +361,12 @@ namespace Mapsicle.SourceGen
         /// dropped.
         /// </remarks>
         private static MapPlan? TryPlan(
-            INamedTypeSymbol source, INamedTypeSymbol destination, int index, out string? refusal)
+            INamedTypeSymbol source, INamedTypeSymbol destination, int index, bool counts, out string? refusal)
         {
             refusal = StructuralRefusal(source, destination);
             if (refusal != null) return null;
 
-            var context = new PlanContext($"P{index}_");
+            var context = new PlanContext($"P{index}_", counts);
 
             // The declared pair is on the stack for the whole walk. Nothing opened it before, so a
             // member whose type re-entered the declared source type was not recognised as a cycle.
@@ -375,7 +399,7 @@ namespace Mapsicle.SourceGen
             }
 
             refusal = null;
-            return new MapPlan(source, destination, assignments, context.Helpers.ToList(), $"{context.Prefix}Map");
+            return new MapPlan(source, destination, assignments, context.Helpers.ToList(), $"{context.Prefix}Map", counts);
         }
 
         /// <summary>Why this pair cannot be generated at all, before any member is looked at.</summary>
@@ -705,18 +729,22 @@ namespace Mapsicle.SourceGen
         /// returns, so emitting a mapper that dies is a lane that disagrees in the worst possible
         /// way. Refusing keeps the pair on the engine, which terminates.
         /// </remarks>
-        private static string? NestedCall(ITypeSymbol from, ITypeSymbol to, string expression, PlanContext context)
+        private static string? NestedCall(
+            ITypeSymbol from, ITypeSymbol to, string expression, PlanContext context, bool isElement = false)
         {
             if (from is not INamedTypeSymbol source || to is not INamedTypeSymbol destination) return null;
             if (StructuralRefusal(source, destination) != null) return null;
 
             var key = Key(source, destination, HelperKind.Object);
 
+            // Whether the object is counted already: a list counts its elements before its loop.
+            var counted = !context.Counts ? "" : isElement ? ", true" : ", false";
+
             if (context.IsCyclic(key)) return null;
 
             if (context.TryGetHelper(key, out var existing))
             {
-                return $"{existing.Name}({expression})!";
+                return $"{existing.Name}({expression}{counted})!";
             }
 
             var helper = context.Begin(key, HelperKind.Object, Full(source), Full(destination));
@@ -731,7 +759,7 @@ namespace Mapsicle.SourceGen
             }
 
             helper.Assignments.AddRange(assignments);
-            return $"{helper.Name}({expression})!";
+            return $"{helper.Name}({expression}{counted})!";
         }
 
         /// <summary>Plans a collection member and returns the call that maps it, or null.</summary>
@@ -848,7 +876,7 @@ namespace Mapsicle.SourceGen
             // assignable as it stands and both lanes hand over the same list.
             if (IsMappable(from) && to.TypeKind == TypeKind.Class && !IsString(to))
             {
-                return NestedCall(from, to, expression, context);
+                return NestedCall(from, to, expression, context, isElement: true);
             }
 
             if (SymbolEqualityComparer.Default.Equals(from, to)) return expression;
@@ -863,7 +891,7 @@ namespace Mapsicle.SourceGen
 
             if (IsMappable(from) && to.TypeKind == TypeKind.Class && !IsString(to))
             {
-                return NestedCall(from, to, expression, context);
+                return NestedCall(from, to, expression, context, isElement: true);
             }
 
             return null;
@@ -1440,9 +1468,16 @@ namespace Mapsicle.SourceGen
             private readonly List<string> _open = new();
             private int _next;
 
-            internal PlanContext(string prefix) => Prefix = prefix;
+            internal PlanContext(string prefix, bool counts)
+            {
+                Prefix = prefix;
+                Counts = counts;
+            }
 
             internal string Prefix { get; }
+
+            /// <summary>Whether the referenced Mapsicle can count what the emitted code builds.</summary>
+            internal bool Counts { get; }
 
             internal int NextTemp() => _next++;
 
@@ -1480,13 +1515,14 @@ namespace Mapsicle.SourceGen
         {
             internal MapPlan(
                 INamedTypeSymbol source, INamedTypeSymbol destination,
-                List<Assignment> assignments, List<Helper> helpers, string methodName)
+                List<Assignment> assignments, List<Helper> helpers, string methodName, bool counts)
             {
                 Source = source;
                 Destination = destination;
                 Assignments = assignments;
                 Helpers = helpers;
                 MethodName = methodName;
+                Counts = counts;
             }
 
             internal INamedTypeSymbol Source { get; }
@@ -1496,6 +1532,15 @@ namespace Mapsicle.SourceGen
 
             /// <summary>The static method both call sites invoke, so the body is written once.</summary>
             internal string MethodName { get; }
+
+            /// <summary>The method the extension calls: it holds a mapping call when there is more than the root to count.</summary>
+            internal string ExtensionTarget => HoldsCall ? MethodName + "Held" : MethodName;
+
+            internal bool HoldsCall => Counts && BuildsMoreThanItsRoot;
+
+            internal bool BuildsMoreThanItsRoot => Helpers.Any(h => h.Kind != HelperKind.Enum);
+
+            internal bool Counts { get; }
         }
 
         // ---- emitting -------------------------------------------------------------------------
@@ -1581,10 +1626,16 @@ namespace Mapsicle.SourceGen
                 sb.AppendLine();
                 EmitBody(sb, plan.MethodName, Full(plan.Source), Full(plan.Destination), plan.Assignments, nullable: false);
 
+                if (plan.HoldsCall)
+                {
+                    sb.AppendLine();
+                    EmitHeld(sb, plan);
+                }
+
                 foreach (var helper in plan.Helpers)
                 {
                     sb.AppendLine();
-                    EmitHelper(sb, helper);
+                    EmitHelper(sb, helper, plan.Counts);
                 }
             }
 
@@ -1594,12 +1645,38 @@ namespace Mapsicle.SourceGen
             return sb.ToString();
         }
 
+        /// <summary>
+        /// The root as the extension maps it: inside a call, so the limit applies there as it does
+        /// through the runtime doors, which hold one of their own.
+        /// </summary>
+        /// <remarks>
+        /// A method of its own because one holding a try is not inlined. In the extension it would
+        /// keep the comparison of TDest from being folded at the call site. A pair that builds only
+        /// its root has nothing to bound and is called directly.
+        /// </remarks>
+        private static void EmitHeld(StringBuilder sb, MapPlan plan)
+        {
+            var src = Full(plan.Source);
+            sb.AppendLine($"        internal static {Full(plan.Destination)} {plan.ExtensionTarget}({src} source)");
+            sb.AppendLine("        {");
+            sb.AppendLine($"            var opened = {Counter}.Open<{src}>();");
+            sb.AppendLine("            try");
+            sb.AppendLine("            {");
+            sb.AppendLine($"                return {plan.MethodName}(source);");
+            sb.AppendLine("            }");
+            sb.AppendLine("            finally");
+            sb.AppendLine("            {");
+            sb.AppendLine($"                if (opened) {Counter}.Close();");
+            sb.AppendLine("            }");
+            sb.AppendLine("        }");
+        }
+
         private static void EmitBody(
             StringBuilder sb, string name, string sourceType, string destType,
-            List<Assignment> assignments, bool nullable, bool guardRuntimeType = false)
+            List<Assignment> assignments, bool nullable, bool guardRuntimeType = false, bool counts = false)
         {
             var question = nullable ? "?" : "";
-            sb.AppendLine($"        internal static {destType}{question} {name}({sourceType}{question} source)");
+            sb.AppendLine($"        internal static {destType}{question} {name}({sourceType}{question} source{(counts ? ", bool counted" : "")})");
             sb.AppendLine("        {");
             if (nullable) sb.AppendLine("            if (source is null) return null;");
 
@@ -1608,8 +1685,13 @@ namespace Mapsicle.SourceGen
             // fills it. Anything that is not exactly the declared type goes to the engine.
             if (guardRuntimeType)
             {
-                sb.AppendLine($"            if (source.GetType() != typeof({sourceType})) return global::Mapsicle.Mapper.MapTo<{destType}>((object)source);");
+                var derived = counts
+                    ? $"{Counter}.MapDerived<{destType}>(source, counted)"
+                    : $"global::Mapsicle.Mapper.MapTo<{destType}>((object)source)";
+                sb.AppendLine($"            if (source.GetType() != typeof({sourceType})) return {derived};");
             }
+
+            if (counts) sb.AppendLine($"            if (!counted) {Counter}.Add(1);");
 
             sb.AppendLine($"            return new {destType}");
             sb.AppendLine("            {");
@@ -1635,7 +1717,7 @@ namespace Mapsicle.SourceGen
         /// the indexed form, and it is the entire gap between the nearest competitor and hand
         /// written code. The destination is pre-sized for the same reason.
         /// </remarks>
-        private static void EmitHelper(StringBuilder sb, Helper helper)
+        private static void EmitHelper(StringBuilder sb, Helper helper, bool counts)
         {
             if (helper.Kind == HelperKind.Enum)
             {
@@ -1647,7 +1729,7 @@ namespace Mapsicle.SourceGen
             {
                 EmitBody(
                     sb, helper.Name, helper.SourceType, helper.DestinationType, helper.Assignments,
-                    nullable: true, guardRuntimeType: helper.SourceCanBeDerived);
+                    nullable: true, guardRuntimeType: helper.SourceCanBeDerived, counts: counts);
                 return;
             }
 
@@ -1663,6 +1745,8 @@ namespace Mapsicle.SourceGen
             // lanes disagree on a shape that is ordinary in data loaded from a database.
             sb.AppendLine($"            if (source is null) return null;");
             sb.AppendLine();
+            // Before the list is allocated, so one too large for the limit is refused and not sized.
+            if (counts) sb.AppendLine($"            {Counter}.Add(source.{count});");
             sb.AppendLine($"            var target = new global::System.Collections.Generic.List<{destElement}>(source.{count});");
             sb.AppendLine($"            for (var i = 0; i < source.{count}; i++)");
             sb.AppendLine("            {");
@@ -1790,7 +1874,7 @@ namespace Mapsicle.SourceGen
                     // registered delegate and this call site cannot drift, and the JIT inlines it.
                     sb.AppendLine($"{indent}        if (typeof(TDest) == typeof({dst}))");
                     sb.AppendLine($"{indent}        {{");
-                    sb.AppendLine($"{indent}            return (TDest)(object)global::Mapsicle.Generated.MapsicleGeneratedMappers.{plan.MethodName}(source);");
+                    sb.AppendLine($"{indent}            return (TDest)(object)global::Mapsicle.Generated.MapsicleGeneratedMappers.{plan.ExtensionTarget}(source);");
                     sb.AppendLine($"{indent}        }}");
                     sb.AppendLine();
                 }
