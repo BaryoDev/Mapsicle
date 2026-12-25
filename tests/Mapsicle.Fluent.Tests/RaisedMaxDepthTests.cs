@@ -4,8 +4,12 @@ using Xunit;
 
 namespace Mapsicle.Fluent.Tests
 {
+    // MaxDepth is global, and other classes here read it while they run.
+    [CollectionDefinition("RaisedMaxDepthTests", DisableParallelization = true)]
+    public class RaisedMaxDepthCollection { }
+
     // On regression a stack overflow aborts the test host rather than failing an assertion.
-    [Collection("StaticMapperTests")]
+    [Collection("RaisedMaxDepthTests")]
     public class RaisedMaxDepthTests
     {
         public class RmdNode { public RmdNode? Next { get; set; } public List<RmdNode>? Kids { get; set; } }

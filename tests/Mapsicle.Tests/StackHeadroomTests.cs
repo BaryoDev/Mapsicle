@@ -168,9 +168,54 @@ namespace Mapsicle.Tests
             {
                 orders++;
                 Assert.Equal(3, at.Lines!.Count);
+                if (orders == 40) Assert.All(at.Lines, Assert.Null);
             }
 
             Assert.Equal(40, orders);
+        }
+
+        public struct ShMoney
+        {
+            public decimal Amount { get; set; }
+            public ShMoney Negated => new() { Amount = -Amount };
+            public ShMoney? Previous => null;
+        }
+        public struct ShMoneyDto { public decimal Amount { get; set; } }
+        public class ShPriced { public ShMoney Price { get; set; } }
+        public class ShPricedDto { public ShMoneyDto Price { get; set; } }
+        public class ShCart { public System.Collections.Generic.List<ShPriced>? Lines { get; set; } public ShCart? Next { get; set; } }
+        public class ShCartDto { public System.Collections.Generic.List<ShPricedDto>? Lines { get; set; } public ShCartDto? Next { get; set; } }
+        public class ShSheetLine { public ShCell Cell { get; set; } }
+        public class ShSheetLineDto { public ShCellDto Cell { get; set; } }
+        public class ShBook { public System.Collections.Generic.List<ShSheetLine>? Lines { get; set; } public ShBook? Next { get; set; } }
+        public class ShBookDto { public System.Collections.Generic.List<ShSheetLineDto>? Lines { get; set; } public ShBookDto? Next { get; set; } }
+
+        // Counting the holder of such a struct turned the lists past MaxDepth into nulls.
+        [Fact]
+        public void AListOfAHolderOfASelfTypedStructStillMapsPastMaxDepth()
+        {
+            Mapper.ClearCache();
+            ShCart? cart = null;
+            ShBook? book = null;
+            for (var i = 0; i < 100; i++)
+            {
+                cart = new ShCart { Next = cart, Lines = new() { new() { Price = new() { Amount = 5 } }, new() { Price = new() { Amount = 5 } } } };
+                book = new ShBook { Next = book, Lines = new() { new() { Cell = new() { Kids = new() { new() } } } } };
+            }
+
+            var levels = 0;
+            for (var at = cart!.MapTo<ShCartDto>(); at != null; at = at.Next, levels++)
+            {
+                Assert.Equal(2, at.Lines!.Count);
+                Assert.All(at.Lines, line => Assert.Equal(5, line.Price.Amount));
+            }
+            for (var at = book!.MapTo<ShBookDto>(); at != null; at = at.Next, levels++)
+            {
+                Assert.Single(at.Lines!);
+                Assert.Single(at.Lines![0].Cell.Kids!);
+            }
+
+            Assert.Equal(200, levels);
         }
     }
 }

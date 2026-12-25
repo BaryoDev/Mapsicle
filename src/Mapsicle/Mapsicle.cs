@@ -1977,7 +1977,7 @@ namespace Mapsicle
             // Tracking it here as well entered the same (source, destination) step twice, and the
             // inner entry was refused as a cycle, so an array or dictionary pair came back null.
             bool requiresDepthTracking = !IsCollectionPair(sourceType, typeof(TDest))
-                && HasNestedComplexTypes(sourceType);
+                && NeedsDepthTracking(sourceType);
             var mapper = BuildTypedMapper<TSource, TDest>();
 
             // The yielding write, because a registration may have landed while this was compiling.
@@ -2020,6 +2020,7 @@ namespace Mapsicle
 
         private static int ComputeDepthTracking(Type type)
         {
+            if (type.IsValueType && HoldsItselfThroughACollection(type)) return ChecksInstances;
             if (!HasNestedComplexTypes(type)) return NoDepth;
             return ReachesItself(type) ? ChecksInstances : CountsDepth;
         }
@@ -2396,8 +2397,6 @@ namespace Mapsicle
 
             if (propType.IsValueType)
             {
-                if (LoopsThroughStructs(propType, new HashSet<Type>(), new HashSet<Type>())) return true;
-
                 if (!propType.IsGenericType)
                 {
                     return false;
@@ -2424,35 +2423,39 @@ namespace Mapsicle
             return propType.IsClass || propType.IsInterface;
         }
 
-        /// <summary>Whether a struct leads back to a struct already met, through structs and collections only.</summary>
+        /// <summary>Whether a struct can hold itself, through a collection and structs only.</summary>
         /// <remarks>
         /// A loop with a class in it is counted where a member holds the class. One made only of
         /// structs, such as a struct holding a list of itself, was counted nowhere, so a deep one
-        /// overflowed the stack whatever <see cref="MaxDepth"/> was.
+        /// overflowed the stack whatever <see cref="MaxDepth"/> was. A member of the struct's own
+        /// type with no collection between cannot be stored, only computed (Money.Negated), and
+        /// does not count.
         /// </remarks>
-        private static bool LoopsThroughStructs(Type memberType, HashSet<Type> path, HashSet<Type> cleared)
+        private static bool HoldsItselfThroughACollection(Type type)
         {
-            var held = HeldType(memberType);
-            if (held is null || !held.IsValueType || cleared.Contains(held)) return false;
-            if (!path.Add(held) || GenericNesting(held) > MaxGenericNesting) return true;
+            var seen = new HashSet<(Type, bool)>();
+            var pending = new Stack<(Type Type, bool InCollection)>();
+            pending.Push((type, false));
 
-            if (IsFrameworkAssembly(held.Assembly))
+            while (pending.Count > 0)
             {
-                foreach (var argument in held.GetGenericArguments())
+                var (at, inCollection) = pending.Pop();
+                var members = IsFrameworkAssembly(at.Assembly)
+                    ? at.GetGenericArguments()
+                    : Array.ConvertAll(GetCachedReadableProperties(at), property => property.PropertyType);
+
+                foreach (var member in members)
                 {
-                    if (LoopsThroughStructs(argument, path, cleared)) return true;
+                    var held = HeldType(member);
+                    if (held is null || !held.IsValueType) continue;
+
+                    var next = (held, inCollection || held != member);
+                    // A generic that grows at every turn never comes back to the same type.
+                    if (next.Item2 && (held == type || GenericNesting(held) > MaxGenericNesting)) return true;
+                    if (GenericNesting(held) <= MaxGenericNesting && seen.Add(next)) pending.Push(next);
                 }
             }
-            else
-            {
-                foreach (var property in GetCachedReadableProperties(held))
-                {
-                    if (LoopsThroughStructs(property.PropertyType, path, cleared)) return true;
-                }
-            }
 
-            path.Remove(held);
-            cleared.Add(held);
             return false;
         }
 
