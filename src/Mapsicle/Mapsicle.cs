@@ -297,9 +297,10 @@ namespace Mapsicle
         /// call builds each object once and the count also takes in each reference to an object
         /// already built.
         ///
-        /// The limit does not bound a source-generated map. A declared pair costs one for its own
-        /// object when the runtime reaches it, and nothing for what the generated code builds
-        /// inside it; the generated extension method costs nothing.
+        /// The limit does not bound a source-generated map. A generated pair costs one for its own
+        /// object when the runtime reaches it, under an undeclared root too, and nothing for what
+        /// the generated code builds inside it. The generated extension method costs nothing for a
+        /// source of exactly the declared type; a derived one goes to the runtime and is counted.
         /// </remarks>
         public static int MaxObjectsPerCall
         {

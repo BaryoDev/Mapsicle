@@ -1007,13 +1007,18 @@ Items that all point at one owner whose list holds them all need n(n + 1) copies
 such items reach it.
 
 **The limit does not bound a source-generated map.** Reached through `MapTo<T>(object)`, the typed
-door or a list door, a declared pair costs one unit for its own object, and the objects and list
-items the generated code builds inside it cost nothing. The generated extension, which an
-exact-type `order.MapTo<OrderDto>()` binds to, costs nothing at all. So a declared pair whose
+door or a list door, a generated pair costs one unit for its own object, and the objects and list
+items the generated code builds inside it cost nothing. The generated extension, which
+`order.MapTo<OrderDto>()` binds to, costs nothing at all when `order` is exactly the declared type.
+An instance of a derived type goes to the runtime mapper and is counted. So a generated pair whose
 members share instances can still build far more objects than the limit: three nested lists of 100
 shared items build 1,000,000 leaves at a limit of 1,000. This is how 2.6.1 behaved for every pair.
-Until generated code counts, planned for 2.7.1, do not declare a pair whose source graph an
-outside caller can shape. Left undeclared, the runtime mapper maps it and the limit holds.
+
+Until generated code counts, planned for 2.7.1, generate no pair that can be reached in a source
+graph an outside caller can shape. That covers the root, every pair nested under it, and the pairs
+`[assembly: MapsicleGenerateAll]` finds from call sites. Leaving only the root undeclared is not
+enough, because a generated pair nested under it still runs its generated code. With no generated
+pair in the graph, the runtime mapper maps all of it and the limit holds.
 
 ```csharp
 Mapper.MaxObjectsPerCall = 5_000_000;  // raise the limit
