@@ -93,8 +93,8 @@ change a major version exists to signal.
   customer, nine nodes that each link the other eight build nine, and a list of such instances
   reached twice is one destination list. An instance of any other type is copied on each path,
   as with the setting off. The destination
-  `Map(source, destination)` is handed and the list a list door builds are the copies of their
-  sources, and a typed map of a derived instance is what a reference back to it gets. A
+  `Map(source, destination)` is handed and the list the outermost list door builds are the copies
+  of their sources, and a typed map of a derived instance is what a reference back to it gets. A
   destination built through its constructor does not exist while its arguments are mapped, so a
   reference back to it from there stays null. A destination type with value equality, such as a
   record, is never shared and maps as with the setting off, because a cycle of them makes
@@ -104,6 +104,11 @@ change a major version exists to signal.
   already built: 1,000 orders that share a customer cost 2,001. The result has cycles, so hashing or
   serializing it is the caller's to handle: System.Text.Json needs `ReferenceHandler.Preserve` or
   `ReferenceHandler.IgnoreCycles`, and `MapToJson` throws `JsonException` without one.
+- **Known gap: `PreserveReferences` and an array or set inside itself.** With the static setting on,
+  an array or set reached again from one of its own items is null on that item, such as a child
+  whose `Siblings` is its parent's `Children`. With the setting off it is mapped again, without the
+  child itself. A factory mapper gives the item an array or set of its own. A member declared as
+  `List<T>`, `IList<T>` or `IEnumerable<T>` gets the one shared list. Planned for 2.7.1.
 
 ### Fixed
 

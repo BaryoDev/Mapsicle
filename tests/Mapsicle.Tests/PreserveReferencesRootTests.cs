@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using Xunit;
 using static Mapsicle.Tests.GraphWorkBoundTests;
 using static Mapsicle.Tests.PreserveReferencesTests;
@@ -102,6 +103,77 @@ namespace Mapsicle.Tests
 
             Assert.Same(typed, typed.Boss!.Pets[0]);
             Assert.Same(untyped, untyped.Boss!.Pets[0]);
+        }
+
+        public class PrFamily { public string Name { get; set; } = ""; public List<PrFamily> Others { get; set; } = new(); }
+
+        public class PrFamilyArrayDto { public string Name { get; set; } = ""; public PrFamilyArrayDto[]? Others { get; set; } }
+
+        public class PrFamilySetDto { public string Name { get; set; } = ""; public HashSet<PrFamilySetDto>? Others { get; set; } }
+
+        public class PrFamilyListDto { public string Name { get; set; } = ""; public IList<PrFamilyListDto>? Others { get; set; } }
+
+        /// <summary>A parent whose first child holds the list both children are in.</summary>
+        private static PrFamily Siblings()
+        {
+            var children = new List<PrFamily>();
+            children.Add(new PrFamily { Name = "first", Others = children });
+            children.Add(new PrFamily { Name = "second" });
+            return new PrFamily { Name = "parent", Others = children };
+        }
+
+        // The README and the changelog name this gap. Closing it means changing both.
+        [Fact]
+        public void AnArrayOrSetReachedFromItsOwnItemIsNullThereInTheStaticMapper()
+        {
+            var array = Mapper.MapTo<PrFamilyArrayDto>(Siblings())!;
+            var set = Mapper.MapTo<PrFamilySetDto>(Siblings())!;
+
+            Assert.Equal(2, array.Others!.Length);
+            Assert.Null(array.Others[0].Others);
+            Assert.Equal(2, set.Others!.Count);
+            Assert.Null(set.Others.Single(child => child.Name == "first").Others);
+        }
+
+        [Fact]
+        public void AnArrayOrSetReachedFromItsOwnItemIsAnotherOneInAFactoryMapper()
+        {
+            var array = Preserving().MapTo<PrFamilyArrayDto>(Siblings())!;
+            var set = Preserving().MapTo<PrFamilySetDto>(Siblings())!;
+
+            Assert.Equal(2, array.Others![0].Others!.Length);
+            Assert.NotSame(array.Others, array.Others[0].Others);
+            Assert.Equal(2, set.Others!.Single(child => child.Name == "first").Others!.Count);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AListReachedFromItsOwnItemIsThatList(bool factory)
+        {
+            var dto = factory ? Preserving().MapTo<PrFamilyListDto>(Siblings())! : Mapper.MapTo<PrFamilyListDto>(Siblings())!;
+
+            Assert.Equal(2, dto.Others!.Count);
+            Assert.Same(dto.Others, dto.Others[0].Others);
+        }
+
+        public class PrGetter
+        {
+            [IgnoreMap] public GwOwner? Owner { get; set; }
+
+            public List<GwItemDto> Items => ((IEnumerable)Owner!.Items).MapTo<GwItemDto>();
+        }
+
+        public class PrGetterDto { public List<GwItemDto>? Items { get; set; } }
+
+        [Fact]
+        public void AListASourceGetterMapsIsAListOfItsOwn()
+        {
+            var dto = Mapper.MapTo<PrGetterDto>(new PrGetter { Owner = Orders(2) })!;
+
+            Assert.Equal(2, dto.Items!.Count);
+            Assert.Equal(2, dto.Items[0].Owner!.Items.Count);
+            Assert.NotSame(dto.Items, dto.Items[0].Owner!.Items);
         }
     }
 }

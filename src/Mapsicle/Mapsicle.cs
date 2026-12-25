@@ -237,7 +237,8 @@ namespace Mapsicle
         /// does not exist while its arguments are mapped, so a reference back to it from there is
         /// null, and an object that leads to such a null is not handed to a later reference.
         /// Arrays, sets, dictionaries and other collections built from their items are shared
-        /// once complete. A destination type with value equality, a record or a type that
+        /// once complete, so an array or set reached again from one of its own items is null there.
+        /// Declare such a member as a list. A destination type with value equality, a record or a type that
         /// overrides <see cref="object.Equals(object)"/> or <see cref="object.GetHashCode"/>, is
         /// never shared and maps as with the setting off, because a cycle of such objects makes
         /// hashing or comparing them recurse until the process dies.

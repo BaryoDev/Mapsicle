@@ -1036,6 +1036,11 @@ instance and destination type, for a type that can reach its own type:
 - Such an instance reached by two paths is one object, and a list of them reached twice is one
   destination list. An instance of a type that cannot reach its own type, such as a leaf holding
   only scalars, is copied on each path, as with the setting off.
+- An array or a set exists only once its items are mapped. If an item holds the same source
+  collection it is in, such as a child whose `Siblings` is its parent's `Children`, the static
+  mapper leaves that item's array or set null, and a factory mapper gives it one of its own.
+  Declare the member as `List<T>`, `IList<T>` or `IEnumerable<T>` to have one shared list.
+- A list that a source getter maps itself, with `MapTo`, is a list of its own.
 - A destination built through its constructor does not exist while its arguments are mapped, so a
   reference back to it from there is null, and an object that leads to that null is not handed to
   a later reference.
