@@ -35,12 +35,14 @@ namespace Mapsicle
         private const string Hook = @"
 namespace Mapsicle
 {
-    public static class GeneratedMapCount
+    public sealed class GeneratedMapCount
     {
-        public static bool Open<TSource>() => true;
-        public static void Close() { }
-        public static void Add(int count) { }
-        public static TDest? MapDerived<TDest>(object source, bool counted) => default;
+        public static GeneratedMapCount Current { get; } = new();
+        public static bool IsFreeRoot(System.Type source) => true;
+        public bool Open(bool freeRoot) => true;
+        public void Close() { }
+        public void Add(int count) { }
+        public TDest? MapDerived<TDest>(object source, bool counted) => default;
     }
 }";
 
@@ -92,8 +94,8 @@ public class OcItemDto { public int X { get; set; } }";
         {
             var (output, diagnostics) = Generate(Core.Replace("LIMIT", Limit) + Hook, WithAList);
 
-            Assert.Contains("GeneratedMapCount.Open<", output);
-            Assert.Contains("GeneratedMapCount.Add(source.Count)", output);
+            Assert.Contains("count.Open(", output);
+            Assert.Contains("count.Add(source.Count)", output);
             Assert.Empty(diagnostics);
         }
 

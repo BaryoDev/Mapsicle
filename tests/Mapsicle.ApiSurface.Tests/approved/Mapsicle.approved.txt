@@ -1,8 +1,10 @@
 class Mapsicle.GeneratedMapCount
-    public static System.Boolean Open<TSource>()
-    public static System.Void Add(System.Int32 count)
-    public static System.Void Close()
-    public static TDest MapDerived<TDest>(System.Object source, System.Boolean counted)
+    public System.Boolean Open(System.Boolean freeRoot)
+    public System.Void Add(System.Int32 count)
+    public System.Void Close()
+    public TDest MapDerived<TDest>(System.Object source, System.Boolean counted)
+    public static Mapsicle.GeneratedMapCount Current { get; }
+    public static System.Boolean IsFreeRoot(System.Type source)
 class Mapsicle.IgnoreMapAttribute
     .ctor()
 class Mapsicle.MapFromAttribute

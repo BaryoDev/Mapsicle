@@ -182,7 +182,7 @@ namespace Mapsicle.SourceGen.Tests
 
             AtLimit(4, () =>
             {
-                for (var i = 0; i < 5; i++) GeneratedMapCount.Add(1);
+                for (var i = 0; i < 5; i++) GeneratedMapCount.Current.Add(1);
                 Assert.Equal(3, box.MapTo<LimBoxDto>()!.Kids.Count);
             });
         }

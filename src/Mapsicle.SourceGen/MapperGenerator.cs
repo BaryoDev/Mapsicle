@@ -738,7 +738,7 @@ namespace Mapsicle.SourceGen
             var key = Key(source, destination, HelperKind.Object);
 
             // Whether the object is counted already: a list counts its elements before its loop.
-            var counted = !context.Counts ? "" : isElement ? ", true" : ", false";
+            var counted = !context.Counts ? "" : isElement ? ", count, true" : ", count, false";
 
             if (context.IsCyclic(key)) return null;
 
@@ -810,9 +810,11 @@ namespace Mapsicle.SourceGen
             // the engine's ceiling made the two lanes disagree.
             if (context.IsCyclic(key)) return null;
 
+            var count = context.Counts ? ", count" : "";
+
             if (context.TryGetHelper(key, out var existing))
             {
-                return WrapCollection($"{existing.Name}({expression})", wrap, to, context);
+                return WrapCollection($"{existing.Name}({expression}{count})", wrap, to, context);
             }
 
             var helper = context.Begin(key, HelperKind.List, Full(sourceElement), Full(destElement));
@@ -835,7 +837,7 @@ namespace Mapsicle.SourceGen
             }
 
             helper.ElementExpression = element;
-            return WrapCollection($"{helper.Name}({expression})", wrap, to, context);
+            return WrapCollection($"{helper.Name}({expression}{count})", wrap, to, context);
         }
 
         private enum CollectionWrap { None, Interface, Immutable }
@@ -1536,6 +1538,9 @@ namespace Mapsicle.SourceGen
             /// <summary>The method the extension calls: it holds a mapping call when there is more than the root to count.</summary>
             internal string ExtensionTarget => HoldsCall ? MethodName + "Held" : MethodName;
 
+            /// <summary>The root's body, when it passes the count along to what it builds.</summary>
+            internal string CountedName => MethodName + "Counted";
+
             internal bool HoldsCall => Counts && BuildsMoreThanItsRoot;
 
             internal bool BuildsMoreThanItsRoot => Helpers.Any(h => h.Kind != HelperKind.Enum);
@@ -1624,13 +1629,11 @@ namespace Mapsicle.SourceGen
             foreach (var plan in plans)
             {
                 sb.AppendLine();
-                EmitBody(sb, plan.MethodName, Full(plan.Source), Full(plan.Destination), plan.Assignments, nullable: false);
+                if (plan.HoldsCall) EmitRootDoors(sb, plan);
 
-                if (plan.HoldsCall)
-                {
-                    sb.AppendLine();
-                    EmitHeld(sb, plan);
-                }
+                EmitBody(
+                    sb, plan.HoldsCall ? plan.CountedName : plan.MethodName, Full(plan.Source), Full(plan.Destination),
+                    plan.Assignments, nullable: false, parameters: plan.HoldsCall ? CountParameter : "");
 
                 foreach (var helper in plan.Helpers)
                 {
@@ -1645,38 +1648,52 @@ namespace Mapsicle.SourceGen
             return sb.ToString();
         }
 
+        private const string CountParameter = ", " + Counter + " count";
+
         /// <summary>
-        /// The root as the extension maps it: inside a call, so the limit applies there as it does
-        /// through the runtime doors, which hold one of their own.
+        /// The two ways into a root that builds more than itself: as the engine calls it, inside a
+        /// call the engine opened, and as the extension calls it, opening one of its own so the
+        /// limit applies there too.
         /// </summary>
         /// <remarks>
-        /// A method of its own because one holding a try is not inlined. In the extension it would
-        /// keep the comparison of TDest from being folded at the call site. A pair that builds only
-        /// its root has nothing to bound and is called directly.
+        /// The extension's is a method of its own because one holding a try is not inlined. In the
+        /// extension it would keep the comparison of TDest from being folded at the call site. A
+        /// pair that builds only its root has nothing to bound and is called directly.
         /// </remarks>
-        private static void EmitHeld(StringBuilder sb, MapPlan plan)
+        private static void EmitRootDoors(StringBuilder sb, MapPlan plan)
         {
             var src = Full(plan.Source);
-            sb.AppendLine($"        internal static {Full(plan.Destination)} {plan.ExtensionTarget}({src} source)");
+            var dst = Full(plan.Destination);
+            sb.AppendLine($"        internal static {dst} {plan.MethodName}({src} source) => {plan.CountedName}(source, {Counter}.Current);");
+            sb.AppendLine();
+            sb.AppendLine($"        private static class {plan.MethodName}Root");
             sb.AppendLine("        {");
-            sb.AppendLine($"            var opened = {Counter}.Open<{src}>();");
+            sb.AppendLine($"            internal static readonly bool Free = {Counter}.IsFreeRoot(typeof({src}));");
+            sb.AppendLine("        }");
+            sb.AppendLine();
+            sb.AppendLine($"        internal static {dst} {plan.ExtensionTarget}({src} source)");
+            sb.AppendLine("        {");
+            sb.AppendLine($"            var count = {Counter}.Current;");
+            sb.AppendLine($"            var opened = count.Open({plan.MethodName}Root.Free);");
             sb.AppendLine("            try");
             sb.AppendLine("            {");
-            sb.AppendLine($"                return {plan.MethodName}(source);");
+            sb.AppendLine($"                return {plan.CountedName}(source, count);");
             sb.AppendLine("            }");
             sb.AppendLine("            finally");
             sb.AppendLine("            {");
-            sb.AppendLine($"                if (opened) {Counter}.Close();");
+            sb.AppendLine("                if (opened) count.Close();");
             sb.AppendLine("            }");
             sb.AppendLine("        }");
+            sb.AppendLine();
         }
 
         private static void EmitBody(
             StringBuilder sb, string name, string sourceType, string destType,
-            List<Assignment> assignments, bool nullable, bool guardRuntimeType = false, bool counts = false)
+            List<Assignment> assignments, bool nullable, bool guardRuntimeType = false, bool counts = false,
+            string parameters = "")
         {
             var question = nullable ? "?" : "";
-            sb.AppendLine($"        internal static {destType}{question} {name}({sourceType}{question} source{(counts ? ", bool counted" : "")})");
+            sb.AppendLine($"        internal static {destType}{question} {name}({sourceType}{question} source{parameters})");
             sb.AppendLine("        {");
             if (nullable) sb.AppendLine("            if (source is null) return null;");
 
@@ -1686,12 +1703,12 @@ namespace Mapsicle.SourceGen
             if (guardRuntimeType)
             {
                 var derived = counts
-                    ? $"{Counter}.MapDerived<{destType}>(source, counted)"
+                    ? $"count.MapDerived<{destType}>(source, counted)"
                     : $"global::Mapsicle.Mapper.MapTo<{destType}>((object)source)";
                 sb.AppendLine($"            if (source.GetType() != typeof({sourceType})) return {derived};");
             }
 
-            if (counts) sb.AppendLine($"            if (!counted) {Counter}.Add(1);");
+            if (counts) sb.AppendLine("            if (!counted) count.Add(1);");
 
             sb.AppendLine($"            return new {destType}");
             sb.AppendLine("            {");
@@ -1729,7 +1746,8 @@ namespace Mapsicle.SourceGen
             {
                 EmitBody(
                     sb, helper.Name, helper.SourceType, helper.DestinationType, helper.Assignments,
-                    nullable: true, guardRuntimeType: helper.SourceCanBeDerived, counts: counts);
+                    nullable: true, guardRuntimeType: helper.SourceCanBeDerived, counts: counts,
+                    parameters: counts ? CountParameter + ", bool counted" : "");
                 return;
             }
 
@@ -1738,7 +1756,7 @@ namespace Mapsicle.SourceGen
             var parameter = helper.SourceIsArray ? $"{element}[]" : $"global::System.Collections.Generic.List<{element}>";
             var count = helper.SourceIsArray ? "Length" : "Count";
 
-            sb.AppendLine($"        internal static global::System.Collections.Generic.List<{destElement}>? {helper.Name}({parameter}? source)");
+            sb.AppendLine($"        internal static global::System.Collections.Generic.List<{destElement}>? {helper.Name}({parameter}? source{(counts ? CountParameter : "")})");
             sb.AppendLine("        {");
             // Null, not an empty list. The engine reaches a collection member through the nested map
             // call, which returns null for a null source, so returning an empty list made the two
@@ -1746,7 +1764,7 @@ namespace Mapsicle.SourceGen
             sb.AppendLine($"            if (source is null) return null;");
             sb.AppendLine();
             // Before the list is allocated, so one too large for the limit is refused and not sized.
-            if (counts) sb.AppendLine($"            {Counter}.Add(source.{count});");
+            if (counts) sb.AppendLine($"            count.Add(source.{count});");
             sb.AppendLine($"            var target = new global::System.Collections.Generic.List<{destElement}>(source.{count});");
             sb.AppendLine($"            for (var i = 0; i < source.{count}; i++)");
             sb.AppendLine("            {");
