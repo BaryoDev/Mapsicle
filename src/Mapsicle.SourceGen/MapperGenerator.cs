@@ -1535,13 +1535,22 @@ namespace Mapsicle.SourceGen
             /// <summary>The static method both call sites invoke, so the body is written once.</summary>
             internal string MethodName { get; }
 
-            /// <summary>The method the extension calls: it holds a mapping call when there is more than the root to count.</summary>
-            internal string ExtensionTarget => HoldsCall ? MethodName + "Held" : MethodName;
+            /// <summary>What the extension calls: it holds a mapping call only when the pair maps a collection.</summary>
+            internal string ExtensionCall =>
+                HoldsCall ? $"{MethodName}Held(source)" : PassesCount ? $"{CountedName}(source, null)" : $"{MethodName}(source)";
+
+            internal string HeldName => MethodName + "Held";
 
             /// <summary>The root's body, when it passes the count along to what it builds.</summary>
             internal string CountedName => MethodName + "Counted";
 
-            internal bool HoldsCall => Counts && BuildsMoreThanItsRoot;
+            internal bool PassesCount => Counts && BuildsMoreThanItsRoot;
+
+            /// <remarks>
+            /// With no collection the number of objects is fixed here, so there is nothing for the
+            /// limit to bound, and holding a call added half again to the time of a two object map.
+            /// </remarks>
+            internal bool HoldsCall => Counts && Helpers.Any(h => h.Kind == HelperKind.List);
 
             internal bool BuildsMoreThanItsRoot => Helpers.Any(h => h.Kind != HelperKind.Enum);
 
@@ -1629,16 +1638,16 @@ namespace Mapsicle.SourceGen
             foreach (var plan in plans)
             {
                 sb.AppendLine();
-                if (plan.HoldsCall) EmitRootDoors(sb, plan);
+                if (plan.PassesCount) EmitRootDoors(sb, plan);
 
                 EmitBody(
-                    sb, plan.HoldsCall ? plan.CountedName : plan.MethodName, Full(plan.Source), Full(plan.Destination),
-                    plan.Assignments, nullable: false, parameters: plan.HoldsCall ? CountParameter : "");
+                    sb, plan.PassesCount ? plan.CountedName : plan.MethodName, Full(plan.Source), Full(plan.Destination),
+                    plan.Assignments, nullable: false, parameters: plan.PassesCount ? CountParameter(plan) : "");
 
                 foreach (var helper in plan.Helpers)
                 {
                     sb.AppendLine();
-                    EmitHelper(sb, helper, plan.Counts);
+                    EmitHelper(sb, helper, plan);
                 }
             }
 
@@ -1648,7 +1657,8 @@ namespace Mapsicle.SourceGen
             return sb.ToString();
         }
 
-        private const string CountParameter = ", " + Counter + " count";
+        // Null from the extension of a pair with no collection, which holds no call.
+        private static string CountParameter(MapPlan plan) => $", {Counter}{(plan.HoldsCall ? "" : "?")} count";
 
         /// <summary>
         /// The two ways into a root that builds more than itself: as the engine calls it, inside a
@@ -1658,7 +1668,7 @@ namespace Mapsicle.SourceGen
         /// <remarks>
         /// The extension's is a method of its own because one holding a try is not inlined. In the
         /// extension it would keep the comparison of TDest from being folded at the call site. A
-        /// pair that builds only its root has nothing to bound and is called directly.
+        /// pair that maps no collection has nothing to bound and is called directly.
         /// </remarks>
         private static void EmitRootDoors(StringBuilder sb, MapPlan plan)
         {
@@ -1666,12 +1676,14 @@ namespace Mapsicle.SourceGen
             var dst = Full(plan.Destination);
             sb.AppendLine($"        internal static {dst} {plan.MethodName}({src} source) => {plan.CountedName}(source, {Counter}.Current);");
             sb.AppendLine();
+            if (!plan.HoldsCall) return;
+
             sb.AppendLine($"        private static class {plan.MethodName}Root");
             sb.AppendLine("        {");
             sb.AppendLine($"            internal static readonly bool Free = {Counter}.IsFreeRoot(typeof({src}));");
             sb.AppendLine("        }");
             sb.AppendLine();
-            sb.AppendLine($"        internal static {dst} {plan.ExtensionTarget}({src} source)");
+            sb.AppendLine($"        internal static {dst} {plan.HeldName}({src} source)");
             sb.AppendLine("        {");
             sb.AppendLine($"            var count = {Counter}.Current;");
             sb.AppendLine($"            var opened = count.Open({plan.MethodName}Root.Free);");
@@ -1690,7 +1702,7 @@ namespace Mapsicle.SourceGen
         private static void EmitBody(
             StringBuilder sb, string name, string sourceType, string destType,
             List<Assignment> assignments, bool nullable, bool guardRuntimeType = false, bool counts = false,
-            string parameters = "")
+            string parameters = "", bool mayHoldNoCall = false)
         {
             var question = nullable ? "?" : "";
             sb.AppendLine($"        internal static {destType}{question} {name}({sourceType}{question} source{parameters})");
@@ -1702,13 +1714,13 @@ namespace Mapsicle.SourceGen
             // fills it. Anything that is not exactly the declared type goes to the engine.
             if (guardRuntimeType)
             {
-                var derived = counts
-                    ? $"count.MapDerived<{destType}>(source, counted)"
-                    : $"global::Mapsicle.Mapper.MapTo<{destType}>((object)source)";
+                var uncounted = $"global::Mapsicle.Mapper.MapTo<{destType}>((object)source)";
+                var derived = !counts ? uncounted : $"count.MapDerived<{destType}>(source, counted)";
+                if (mayHoldNoCall) derived = $"count is null ? {uncounted} : {derived}";
                 sb.AppendLine($"            if (source.GetType() != typeof({sourceType})) return {derived};");
             }
 
-            if (counts) sb.AppendLine("            if (!counted) count.Add(1);");
+            if (counts) sb.AppendLine(mayHoldNoCall ? "            count?.Add(1);" : "            if (!counted) count.Add(1);");
 
             sb.AppendLine($"            return new {destType}");
             sb.AppendLine("            {");
@@ -1734,8 +1746,9 @@ namespace Mapsicle.SourceGen
         /// the indexed form, and it is the entire gap between the nearest competitor and hand
         /// written code. The destination is pre-sized for the same reason.
         /// </remarks>
-        private static void EmitHelper(StringBuilder sb, Helper helper, bool counts)
+        private static void EmitHelper(StringBuilder sb, Helper helper, MapPlan plan)
         {
+            var counts = plan.Counts;
             if (helper.Kind == HelperKind.Enum)
             {
                 EmitEnumSwitch(sb, helper);
@@ -1747,7 +1760,7 @@ namespace Mapsicle.SourceGen
                 EmitBody(
                     sb, helper.Name, helper.SourceType, helper.DestinationType, helper.Assignments,
                     nullable: true, guardRuntimeType: helper.SourceCanBeDerived, counts: counts,
-                    parameters: counts ? CountParameter + ", bool counted" : "");
+                    parameters: counts ? CountParameter(plan) + ", bool counted" : "", mayHoldNoCall: counts && !plan.HoldsCall);
                 return;
             }
 
@@ -1756,7 +1769,7 @@ namespace Mapsicle.SourceGen
             var parameter = helper.SourceIsArray ? $"{element}[]" : $"global::System.Collections.Generic.List<{element}>";
             var count = helper.SourceIsArray ? "Length" : "Count";
 
-            sb.AppendLine($"        internal static global::System.Collections.Generic.List<{destElement}>? {helper.Name}({parameter}? source{(counts ? CountParameter : "")})");
+            sb.AppendLine($"        internal static global::System.Collections.Generic.List<{destElement}>? {helper.Name}({parameter}? source{(counts ? CountParameter(plan) : "")})");
             sb.AppendLine("        {");
             // Null, not an empty list. The engine reaches a collection member through the nested map
             // call, which returns null for a null source, so returning an empty list made the two
@@ -1892,7 +1905,7 @@ namespace Mapsicle.SourceGen
                     // registered delegate and this call site cannot drift, and the JIT inlines it.
                     sb.AppendLine($"{indent}        if (typeof(TDest) == typeof({dst}))");
                     sb.AppendLine($"{indent}        {{");
-                    sb.AppendLine($"{indent}            return (TDest)(object)global::Mapsicle.Generated.MapsicleGeneratedMappers.{plan.ExtensionTarget}(source);");
+                    sb.AppendLine($"{indent}            return (TDest)(object)global::Mapsicle.Generated.MapsicleGeneratedMappers.{plan.ExtensionCall};");
                     sb.AppendLine($"{indent}        }}");
                     sb.AppendLine();
                 }

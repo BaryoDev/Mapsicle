@@ -9,6 +9,7 @@ using Xunit;
 [assembly: MapsicleGenerate(typeof(Mapsicle.SourceGen.Tests.LimBox), typeof(Mapsicle.SourceGen.Tests.LimBoxDto))]
 [assembly: MapsicleGenerate(typeof(Mapsicle.SourceGen.Tests.LimScalars), typeof(Mapsicle.SourceGen.Tests.LimScalarsDto))]
 [assembly: MapsicleGenerate(typeof(Mapsicle.SourceGen.Tests.LimCaller), typeof(Mapsicle.SourceGen.Tests.LimCallerDto))]
+[assembly: MapsicleGenerate(typeof(Mapsicle.SourceGen.Tests.LimFixed), typeof(Mapsicle.SourceGen.Tests.LimFixedDto))]
 
 namespace Mapsicle.SourceGen.Tests
 {
@@ -58,12 +59,22 @@ namespace Mapsicle.SourceGen.Tests
     /// <summary>Its getter maps with the generated extension, inside the call that reads it.</summary>
     public class LimCaller
     {
+        public List<LimLeaf> Leaves { get; set; } = new();
+        internal LimBox[] Hidden = Array.Empty<LimBox>();
+        public int Mapped => Hidden.Count(box => box.MapTo<LimBoxDto>() is not null);
+    }
+
+    public class LimCallerDto { public List<LimLeafDto> Leaves { get; set; } = new(); public int Mapped { get; set; } }
+
+    /// <summary>The same getter in a pair with no collection to map.</summary>
+    public class LimFixed
+    {
         public LimLeaf? Leaf { get; set; }
         internal LimBox[] Hidden = Array.Empty<LimBox>();
         public int Mapped => Hidden.Count(box => box.MapTo<LimBoxDto>() is not null);
     }
 
-    public class LimCallerDto { public LimLeafDto? Leaf { get; set; } public int Mapped { get; set; } }
+    public class LimFixedDto { public LimLeafDto? Leaf { get; set; } public int Mapped { get; set; } }
 
     /// <summary>
     /// A generated map counts toward <see cref="Mapper.MaxObjectsPerCall"/> what the runtime mapper
@@ -167,12 +178,27 @@ namespace Mapsicle.SourceGen.Tests
         [Fact]
         public void AnExtensionCalledFromAGetterSharesTheOuterCount()
         {
-            var source = new LimCaller { Leaf = new LimLeaf(), Hidden = new LimBox[8] };
+            var source = new LimCaller { Leaves = { new LimLeaf() }, Hidden = new LimBox[8] };
             for (var i = 0; i < 8; i++) source.Hidden[i] = new LimBox();
 
             // The caller, its leaf and the eight the getter maps.
             AtLimit(10, () => Assert.Equal(8, source.MapTo<LimCallerDto>()!.Mapped));
             AtLimit(9, () => Trips(() => source.MapTo<LimCallerDto>()));
+        }
+
+        [Fact]
+        public void AnExtensionWithNoCollectionCountsNothingAndSharesNoCount()
+        {
+            var source = new LimFixed { Leaf = new LimLeaf(), Hidden = new LimBox[8] };
+            for (var i = 0; i < 8; i++) source.Hidden[i] = new LimBox { Kids = { new LimLeaf(), new LimLeaf() } };
+
+            // Each box is a call of its own: itself and its two kids.
+            AtLimit(3, () => Assert.Equal(8, source.MapTo<LimFixedDto>()!.Mapped));
+            AtLimit(2, () => Trips(() => source.MapTo<LimFixedDto>()));
+
+            // The runtime door holds one call for the source, its leaf and all eight boxes.
+            AtLimit(26, () => Assert.Equal(8, ((object)source).MapTo<LimFixedDto>()!.Mapped));
+            AtLimit(25, () => Trips(() => ((object)source).MapTo<LimFixedDto>()));
         }
 
         [Fact]
@@ -195,9 +221,9 @@ namespace Mapsicle.SourceGen.Tests
             var deep = new ConfInner2 { City = "x", Deep = new ConfDeep() };
 
             yield return Graph("flat", new ConfFlat());
-            yield return Graph("nested", new ConfNest { Inner = deep });
-            yield return Graph("nested, null child", new ConfNest { Inner = new ConfInner2() });
-            yield return Graph("nested, null", new ConfNest());
+            yield return Graph("nested", new ConfNest { Inner = deep }, extension: 1);
+            yield return Graph("nested, null child", new ConfNest { Inner = new ConfInner2() }, extension: 1);
+            yield return Graph("nested, null", new ConfNest(), extension: 1);
             yield return Graph("list", new ConfList { Items = { item, item, item }, Numbers = new[] { 1, 2, 3, 4 } });
             yield return Graph("list, null items, then an empty one", new ConfList { Items = { item, null!, null! } }, emptyLast: true);
             yield return Graph("list, then an empty one", new ConfList { Items = { item, item, item } }, emptyLast: true);
@@ -214,30 +240,31 @@ namespace Mapsicle.SourceGen.Tests
             {
                 A = { item }, B = { item, item }, C = { item, null! }, D = { item }, E = { item, item }, F = new[] { item, null! },
             });
-            yield return Graph("member of the exact type", new ConfOwner { Pet = pet });
-            yield return Graph("member of a derived type", new ConfOwner { Pet = collie });
+            yield return Graph("member of the exact type", new ConfOwner { Pet = pet }, extension: 1);
+            yield return Graph("member of a derived type", new ConfOwner { Pet = collie }, extension: 1);
             yield return Graph("items of a derived type", new ConfKennel { Pets = { pet, collie, null!, collie }, Boarders = new[] { collie, pet } });
             yield return Graph("covariant list", new ConfCovariant { Pets = { new ConfDog(), new ConfDog() } });
             yield return Graph("array of the same type", new ConfTagged { Tags = new[] { new ConfTag(), new ConfTag() } });
-            yield return Graph("flattened", new ConfFlatten { Inner = deep });
+            yield return Graph("flattened", new ConfFlatten { Inner = deep }, extension: 1);
             yield return Graph("three lists", new LimOuter { Items = Lists(4) });
 
             var loop = new ConfLoopBack { Name = "l" };
             loop.Owner = new ConfLoopOwner { Pet = loop };
-            yield return Graph("cycle through a derived type", loop.Owner, builtTwice: 1);
+            yield return Graph("cycle through a derived type", loop.Owner, extension: 2);
 
-            static object[] Graph(string name, object source, bool emptyLast = false, int builtTwice = 0) =>
-                new[] { name, source, emptyLast, builtTwice };
+            static object[] Graph(string name, object source, bool emptyLast = false, int? extension = null) =>
+                new[] { name, source, emptyLast, extension! };
         }
 
         /// <remarks>
         /// Two differences are expected. The runtime map asks the limit as it enters a collection,
-        /// so one that ends on an empty collection needs room for one more. The extension does not
-        /// know its root is being mapped, so a cycle back to the root builds it once more.
+        /// so one that ends on an empty collection needs room for one more. The extension of a pair
+        /// with no collection counts nothing, so it fits in the lowest limit there is, or in what
+        /// the runtime map of its derived member costs alone.
         /// </remarks>
         [Theory]
         [MemberData(nameof(Graphs))]
-        public void AGeneratedMapCostsWhatTheRuntimeMapCosts(string name, object source, bool emptyLast, int builtTwice)
+        public void AGeneratedMapCostsWhatTheRuntimeMapCosts(string name, object source, bool emptyLast, int? extension)
         {
             var (viaObject, viaExtension) = source switch
             {
@@ -282,7 +309,7 @@ namespace Mapsicle.SourceGen.Tests
             }
 
             var expected = emptyLast ? runtime - 1 : runtime;
-            Assert.Equal((expected, expected + builtTwice), (viaObject, viaExtension));
+            Assert.Equal((expected, extension ?? expected), (viaObject, viaExtension));
         }
 
         [Fact]
