@@ -122,31 +122,178 @@ namespace Mapsicle.Tests
             return new PrFamily { Name = "parent", Others = children };
         }
 
-        // The README and the changelog name this gap. Closing it means changing both.
-        [Fact]
-        public void AnArrayOrSetReachedFromItsOwnItemIsNullThereInTheStaticMapper()
-        {
-            var array = Mapper.MapTo<PrFamilyArrayDto>(Siblings())!;
-            var set = Mapper.MapTo<PrFamilySetDto>(Siblings())!;
+        private static T Shared<T>(bool factory, object source) =>
+            factory ? Preserving().MapTo<T>(source)! : Mapper.MapTo<T>(source)!;
 
-            Assert.Equal(2, array.Others!.Length);
-            Assert.Null(array.Others[0].Others);
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AnArrayOrSetReachedFromItsOwnItemIsThatOne(bool factory)
+        {
+            var array = Shared<PrFamilyArrayDto>(factory, Siblings());
+            var set = Shared<PrFamilySetDto>(factory, Siblings());
+
+            Assert.Equal(new[] { "first", "second" }, array.Others!.Select(child => child.Name));
+            Assert.Same(array.Others, array.Others![0].Others);
             Assert.Equal(2, set.Others!.Count);
-            Assert.Null(set.Others.Single(child => child.Name == "first").Others);
+            Assert.Same(set.Others, set.Others.Single(child => child.Name == "first").Others);
         }
 
-        [Fact]
-        public void AnArrayOrSetReachedFromItsOwnItemIsAnotherOneInAFactoryMapper()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AnArrayOrSetHandedToTheDoorIsWhatItsOwnItemHolds(bool factory)
         {
-            var array = Preserving().MapTo<PrFamilyArrayDto>(Siblings())!;
-            var set = Preserving().MapTo<PrFamilySetDto>(Siblings())!;
+            var children = Siblings().Others;
 
-            Assert.Equal(2, array.Others![0].Others!.Length);
-            Assert.NotSame(array.Others, array.Others[0].Others);
+            var array = Shared<PrFamilyArrayDto[]>(factory, children);
+            var set = Shared<HashSet<PrFamilySetDto>>(factory, children);
 
-            var inner = set.Others!.Single(child => child.Name == "first").Others!;
-            Assert.Equal(2, inner.Count);
-            Assert.NotSame(set.Others, inner);
+            Assert.Same(array, array[0].Others);
+            Assert.Same(set, set.Single(child => child.Name == "first").Others);
+        }
+
+        public class PrTribe { public string Name { get; set; } = ""; public IEnumerable<PrTribe>? Others { get; set; } }
+
+        public class PrTribeArrayDto { public string Name { get; set; } = ""; public PrTribeArrayDto[]? Others { get; set; } }
+
+        public class PrTribeSetDto { public string Name { get; set; } = ""; public HashSet<PrTribeSetDto>? Others { get; set; } }
+
+        private sealed class PrLazy : IEnumerable<PrTribe>
+        {
+            private readonly List<PrTribe> _items = new();
+
+            public void Add(PrTribe item) => _items.Add(item);
+
+            public IEnumerator<PrTribe> GetEnumerator() => _items.GetEnumerator();
+
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ASourceSetTellsItsCountWithoutTheOldInterface(bool factory)
+        {
+            var others = new HashSet<PrTribe>();
+            others.Add(new PrTribe { Name = "first", Others = others });
+
+            var dto = Shared<PrTribeArrayDto>(factory, new PrTribe { Others = others });
+
+            Assert.Same(dto.Others, dto.Others!.Single().Others);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ASourceWithNoCountStillMakesASharedSetButNotASharedArray(bool factory)
+        {
+            var others = new PrLazy();
+            others.Add(new PrTribe { Name = "first", Others = others });
+            var root = new PrTribe { Others = others };
+
+            var set = Shared<PrTribeSetDto>(factory, root);
+            var array = Shared<PrTribeArrayDto>(factory, root);
+
+            Assert.Same(set.Others, set.Others!.Single().Others);
+            Assert.Equal("first", array.Others!.Single().Name);
+            Assert.NotSame(array.Others, array.Others!.Single().Others);
+        }
+
+        /// <summary>Says it holds one item more, or one fewer, than it does.</summary>
+        private sealed class PrMiscounted : IReadOnlyCollection<PrTribe>
+        {
+            private readonly List<PrTribe> _items = new();
+            private readonly int _off;
+
+            public PrMiscounted(int off) => _off = off;
+
+            public int Count => _items.Count + _off;
+
+            public void Add(PrTribe item) => _items.Add(item);
+
+            public IEnumerator<PrTribe> GetEnumerator() => _items.GetEnumerator();
+
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+
+        [Theory]
+        [InlineData(false, 1)]
+        [InlineData(false, -1)]
+        [InlineData(false, -5)]
+        [InlineData(true, 1)]
+        [InlineData(true, -1)]
+        [InlineData(true, -5)]
+        public void ASourceWhoseCountIsWrongStillMapsEveryItem(bool factory, int off)
+        {
+            var others = new PrMiscounted(off);
+            others.Add(new PrTribe { Name = "first", Others = others });
+            others.Add(new PrTribe { Name = "second" });
+
+            var dto = Shared<PrTribeArrayDto>(factory, new PrTribe { Others = others });
+
+            Assert.Equal(new[] { "first", "second" }, dto.Others!.Select(child => child.Name));
+        }
+
+        /// <summary>Hashes its members, so a cycle of these would never finish being hashed.</summary>
+        public class PrHashedDto
+        {
+            public string Name { get; set; } = "";
+
+            public HashSet<PrHashedDto>? Others { get; set; }
+
+            public override bool Equals(object? obj) => obj is PrHashedDto other && other.Name == Name;
+
+            public override int GetHashCode() =>
+                (Name?.GetHashCode() ?? 0) ^ (Others?.Sum(other => other.GetHashCode() & 0xFF) ?? 0);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ASetOfItemsWithTheirOwnEqualityIsNeverPutInsideItself(bool factory)
+        {
+            var dto = Shared<PrHashedDto>(factory, Siblings());
+
+            Assert.Equal(2, dto.Others!.Count);
+            Assert.NotSame(dto.Others, dto.Others.Single(child => child.Name == "first").Others);
+        }
+
+        public class PrThrower
+        {
+            public string Name { get; set; } = "";
+
+            public bool Throws { get; set; }
+
+            public string Fails => Throws ? throw new System.InvalidOperationException("no") : "";
+
+            public List<PrThrower> Others { get; set; } = new();
+
+            public List<PrThrower> Again { get; set; } = new();
+        }
+
+        public class PrThrowerDto
+        {
+            public string Name { get; set; } = "";
+
+            public string Fails { get; set; } = "";
+
+            public HashSet<PrThrowerDto>? Others { get; set; }
+
+            public HashSet<PrThrowerDto>? Again { get; set; }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ASetThatFailedIsNotHandedToALaterReference(bool factory)
+        {
+            var bad = new List<PrThrower> { new() { Name = "good" }, new() { Name = "bad", Throws = true } };
+
+            var dto = Shared<PrThrowerDto>(factory, new PrThrower { Others = bad, Again = bad });
+
+            Assert.Null(dto.Others);
+            Assert.Null(dto.Again);
         }
 
         [Theory]
