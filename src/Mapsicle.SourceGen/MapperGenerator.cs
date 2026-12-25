@@ -399,7 +399,7 @@ namespace Mapsicle.SourceGen
             }
 
             refusal = null;
-            return new MapPlan(source, destination, assignments, context.Helpers.ToList(), $"{context.Prefix}Map", counts);
+            return new MapPlan(source, destination, assignments, context.Helpers.ToList(), $"{context.Prefix}Map", counts, context.Built);
         }
 
         /// <summary>Why this pair cannot be generated at all, before any member is looked at.</summary>
@@ -744,12 +744,18 @@ namespace Mapsicle.SourceGen
 
             if (context.TryGetHelper(key, out var existing))
             {
+                context.Build(existing.Builds);
                 return $"{existing.Name}({expression}{counted})!";
             }
 
             var helper = context.Begin(key, HelperKind.Object, Full(source), Full(destination));
             helper.SourceCanBeDerived = CanBeDerived(source);
+            var before = context.Built;
+            context.Built = 1;
             var assignments = PlanMembers(source, destination, context, out _);
+            helper.Builds = context.Built;
+            context.Built = before;
+            context.Build(helper.Builds);
             context.End(key);
 
             if (assignments is null || assignments.Count == 0)
@@ -810,6 +816,7 @@ namespace Mapsicle.SourceGen
             // the engine's ceiling made the two lanes disagree.
             if (context.IsCyclic(key)) return null;
 
+            context.Build(PlanContext.Unbounded);
             var count = context.Counts ? ", count" : "";
 
             if (context.TryGetHelper(key, out var existing))
@@ -1451,6 +1458,9 @@ namespace Mapsicle.SourceGen
             internal string? ElementDestinationType { get; set; }
             internal bool SourceIsArray { get; set; }
 
+            /// <summary>The most objects one call of an object helper builds, itself included.</summary>
+            internal int Builds { get; set; }
+
             /// <summary>Set when the source is a type an instance of a derived type can stand in for.</summary>
             internal bool SourceCanBeDerived { get; set; }
         }
@@ -1480,6 +1490,18 @@ namespace Mapsicle.SourceGen
 
             /// <summary>Whether the referenced Mapsicle can count what the emitted code builds.</summary>
             internal bool Counts { get; }
+
+            /// <summary>What a collection builds, and where a count of objects stops growing.</summary>
+            internal const int Unbounded = int.MaxValue / 2;
+
+            /// <summary>The most objects the members planned so far build.</summary>
+            /// <remarks>
+            /// By path and not by type: thirty types that each hold two of the next build a billion
+            /// objects from thirty helpers.
+            /// </remarks>
+            internal int Built { get; set; }
+
+            internal void Build(int objects) => Built = Math.Min(Built + objects, Unbounded);
 
             internal int NextTemp() => _next++;
 
@@ -1517,7 +1539,7 @@ namespace Mapsicle.SourceGen
         {
             internal MapPlan(
                 INamedTypeSymbol source, INamedTypeSymbol destination,
-                List<Assignment> assignments, List<Helper> helpers, string methodName, bool counts)
+                List<Assignment> assignments, List<Helper> helpers, string methodName, bool counts, int builds)
             {
                 Source = source;
                 Destination = destination;
@@ -1525,6 +1547,7 @@ namespace Mapsicle.SourceGen
                 Helpers = helpers;
                 MethodName = methodName;
                 Counts = counts;
+                Builds = builds;
             }
 
             internal INamedTypeSymbol Source { get; }
@@ -1535,7 +1558,7 @@ namespace Mapsicle.SourceGen
             /// <summary>The static method both call sites invoke, so the body is written once.</summary>
             internal string MethodName { get; }
 
-            /// <summary>What the extension calls: it holds a mapping call only when the pair maps a collection.</summary>
+            /// <summary>What the extension calls: it holds a mapping call unless the pair can only build a few objects.</summary>
             internal string ExtensionCall =>
                 HoldsCall ? $"{MethodName}Held(source)" : PassesCount ? $"{CountedName}(source, null)" : $"{MethodName}(source)";
 
@@ -1547,10 +1570,15 @@ namespace Mapsicle.SourceGen
             internal bool PassesCount => Counts && BuildsMoreThanItsRoot;
 
             /// <remarks>
-            /// With no collection the number of objects is fixed here, so there is nothing for the
-            /// limit to bound, and holding a call added half again to the time of a two object map.
+            /// A few objects leave nothing for the limit to bound, and holding a call added half
+            /// again to the time of a two object map.
             /// </remarks>
-            internal bool HoldsCall => Counts && Helpers.Any(h => h.Kind == HelperKind.List);
+            internal bool HoldsCall => Counts && Builds > FewObjects;
+
+            private const int FewObjects = 16;
+
+            /// <summary>The most objects a map of this pair builds inside its root.</summary>
+            private int Builds { get; }
 
             internal bool BuildsMoreThanItsRoot => Helpers.Any(h => h.Kind != HelperKind.Enum);
 
@@ -1657,7 +1685,7 @@ namespace Mapsicle.SourceGen
             return sb.ToString();
         }
 
-        // Null from the extension of a pair with no collection, which holds no call.
+        // Null from the extension of a pair that holds no call.
         private static string CountParameter(MapPlan plan) => $", {Counter}{(plan.HoldsCall ? "" : "?")} count";
 
         /// <summary>
@@ -1668,7 +1696,7 @@ namespace Mapsicle.SourceGen
         /// <remarks>
         /// The extension's is a method of its own because one holding a try is not inlined. In the
         /// extension it would keep the comparison of TDest from being folded at the call site. A
-        /// pair that maps no collection has nothing to bound and is called directly.
+        /// pair that can only build a few objects has nothing to bound and is called directly.
         /// </remarks>
         private static void EmitRootDoors(StringBuilder sb, MapPlan plan)
         {

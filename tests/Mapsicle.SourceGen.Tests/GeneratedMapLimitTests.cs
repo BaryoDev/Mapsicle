@@ -10,6 +10,7 @@ using Xunit;
 [assembly: MapsicleGenerate(typeof(Mapsicle.SourceGen.Tests.LimScalars), typeof(Mapsicle.SourceGen.Tests.LimScalarsDto))]
 [assembly: MapsicleGenerate(typeof(Mapsicle.SourceGen.Tests.LimCaller), typeof(Mapsicle.SourceGen.Tests.LimCallerDto))]
 [assembly: MapsicleGenerate(typeof(Mapsicle.SourceGen.Tests.LimFixed), typeof(Mapsicle.SourceGen.Tests.LimFixedDto))]
+[assembly: MapsicleGenerate(typeof(Mapsicle.SourceGen.Tests.LimFan0), typeof(Mapsicle.SourceGen.Tests.LimFan0Dto))]
 
 namespace Mapsicle.SourceGen.Tests
 {
@@ -66,7 +67,19 @@ namespace Mapsicle.SourceGen.Tests
 
     public class LimCallerDto { public List<LimLeafDto> Leaves { get; set; } = new(); public int Mapped { get; set; } }
 
-    /// <summary>The same getter in a pair with no collection to map.</summary>
+    /// <summary>No collection, and twice as many objects at each step down.</summary>
+    public class LimFan0 { public LimFan1? A { get; set; } public LimFan1? B { get; set; } }
+    public class LimFan0Dto { public LimFan1Dto? A { get; set; } public LimFan1Dto? B { get; set; } }
+    public class LimFan1 { public LimFan2? A { get; set; } public LimFan2? B { get; set; } }
+    public class LimFan1Dto { public LimFan2Dto? A { get; set; } public LimFan2Dto? B { get; set; } }
+    public class LimFan2 { public LimFan3? A { get; set; } public LimFan3? B { get; set; } }
+    public class LimFan2Dto { public LimFan3Dto? A { get; set; } public LimFan3Dto? B { get; set; } }
+    public class LimFan3 { public LimFan4? A { get; set; } public LimFan4? B { get; set; } }
+    public class LimFan3Dto { public LimFan4Dto? A { get; set; } public LimFan4Dto? B { get; set; } }
+    public class LimFan4 { public int X { get; set; } }
+    public class LimFan4Dto { public int X { get; set; } }
+
+    /// <summary>The same getter in a pair that can only build two objects.</summary>
     public class LimFixed
     {
         public LimLeaf? Leaf { get; set; }
@@ -187,7 +200,7 @@ namespace Mapsicle.SourceGen.Tests
         }
 
         [Fact]
-        public void AnExtensionWithNoCollectionCountsNothingAndSharesNoCount()
+        public void AnExtensionThatCanOnlyBuildAFewObjectsCountsNothingAndSharesNoCount()
         {
             var source = new LimFixed { Leaf = new LimLeaf(), Hidden = new LimBox[8] };
             for (var i = 0; i < 8; i++) source.Hidden[i] = new LimBox { Kids = { new LimLeaf(), new LimLeaf() } };
@@ -199,6 +212,25 @@ namespace Mapsicle.SourceGen.Tests
             // The runtime door holds one call for the source, its leaf and all eight boxes.
             AtLimit(26, () => Assert.Equal(8, ((object)source).MapTo<LimFixedDto>()!.Mapped));
             AtLimit(25, () => Trips(() => ((object)source).MapTo<LimFixedDto>()));
+        }
+
+        [Fact]
+        public void APairWithNoCollectionStillReachesTheLimitWhenItsTypesFanOut()
+        {
+            var source = Fan();
+
+            // The root, then 2, 4, 8 and 16.
+            AtLimit(31, () => Assert.NotNull(source.MapTo<LimFan0Dto>()!.B!.B!.B!.B));
+            AtLimit(30, () => Trips(() => source.MapTo<LimFan0Dto>()));
+        }
+
+        private static LimFan0 Fan()
+        {
+            var four = new LimFan4();
+            var three = new LimFan3 { A = four, B = four };
+            var two = new LimFan2 { A = three, B = three };
+            var one = new LimFan1 { A = two, B = two };
+            return new LimFan0 { A = one, B = one };
         }
 
         [Fact]
@@ -246,6 +278,7 @@ namespace Mapsicle.SourceGen.Tests
             yield return Graph("covariant list", new ConfCovariant { Pets = { new ConfDog(), new ConfDog() } });
             yield return Graph("array of the same type", new ConfTagged { Tags = new[] { new ConfTag(), new ConfTag() } });
             yield return Graph("flattened", new ConfFlatten { Inner = deep }, extension: 1);
+            yield return Graph("fan out", Fan());
             yield return Graph("three lists", new LimOuter { Items = Lists(4) });
 
             var loop = new ConfLoopBack { Name = "l" };
@@ -259,8 +292,8 @@ namespace Mapsicle.SourceGen.Tests
         /// <remarks>
         /// Two differences are expected. The runtime map asks the limit as it enters a collection,
         /// so one that ends on an empty collection needs room for one more. The extension of a pair
-        /// with no collection counts nothing, so it fits in the lowest limit there is, or in what
-        /// the runtime map of its derived member costs alone.
+        /// that can only build a few objects counts nothing, so it fits in the lowest limit there
+        /// is, or in what the runtime map of its derived member costs alone.
         /// </remarks>
         [Theory]
         [MemberData(nameof(Graphs))]
@@ -278,6 +311,7 @@ namespace Mapsicle.SourceGen.Tests
                 ConfCovariant s => (Costs(() => source.MapTo<ConfCovariantDto>()), Costs(() => s.MapTo<ConfCovariantDto>())),
                 ConfTagged s => (Costs(() => source.MapTo<ConfTaggedDto>()), Costs(() => s.MapTo<ConfTaggedDto>())),
                 ConfFlatten s => (Costs(() => source.MapTo<ConfFlattenDto>()), Costs(() => s.MapTo<ConfFlattenDto>())),
+                LimFan0 s => (Costs(() => source.MapTo<LimFan0Dto>()), Costs(() => s.MapTo<LimFan0Dto>())),
                 LimOuter s => (Costs(() => source.MapTo<LimOuterDto>()), Costs(() => s.MapTo<LimOuterDto>())),
                 ConfLoopOwner s => (Costs(() => source.MapTo<ConfLoopOwnerDto>()), Costs(() => s.MapTo<ConfLoopOwnerDto>())),
                 _ => throw new InvalidOperationException(name),
@@ -299,6 +333,7 @@ namespace Mapsicle.SourceGen.Tests
                     ConfCovariant => Costs(() => source.MapTo<ConfCovariantDto>()),
                     ConfTagged => Costs(() => source.MapTo<ConfTaggedDto>()),
                     ConfFlatten => Costs(() => source.MapTo<ConfFlattenDto>()),
+                    LimFan0 => Costs(() => source.MapTo<LimFan0Dto>()),
                     LimOuter => Costs(() => source.MapTo<LimOuterDto>()),
                     _ => Costs(() => source.MapTo<ConfLoopOwnerDto>()),
                 };
