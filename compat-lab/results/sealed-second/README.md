@@ -17,10 +17,13 @@ The 21 failures, all in `summary.json`:
 - 18 are refusals: 14 need another package that needs AutoMapper itself, 3 use EPPlus, 1 references AutoMapper
   as a file. The command says what it would not do, and why.
 - `infoshareacademy/jcszr10-ekipa-siszarp` does not compile: **a fault in the drop-in**. It writes
-  `var action = provider.AssertConfigurationIsValid;`. The drop-in has overloads of that name for code from
-  versions 9 and 10, and C# before 13 then cannot choose a type for `action`.
-- `Letterbook/Letterbook` is **not settled**. A test that waits for a message failed in 2 of 12 further runs with
-  the move and in none of 13 without it.
+  `var action = provider.AssertConfigurationIsValid;`. The drop-in had overloads of that name for code from
+  versions 9 and 10, and C# before 13 then cannot choose a type for `action`. Fixed after this run: with
+  `3.0.0-lab.32` it moves and its 63 tests pass (`after/jcszr10-lab32-move.jsonl`). It stays a failure here.
+- `Letterbook/Letterbook` has tests that fail at random. They wait for a message, and no map runs while they
+  wait. In 40 runs each, those of `Letterbook.Workers.Tests` failed 10 times without the move and 12 times with
+  it, the one that failed here once and twice (`after/letterbook-40-runs.json`). The keeper's 25 runs had not
+  shown that. It counts as a failure all the same.
 - `amchauhan1791/bambook_assignment` failed one test once. It did not fail again in 10 runs with the move or
   10 without it. It counts as a failure all the same.
 

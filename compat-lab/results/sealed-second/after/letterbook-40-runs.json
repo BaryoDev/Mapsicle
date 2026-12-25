@@ -1,0 +1,70 @@
+{
+ "index": 117,
+ "repo": "Letterbook/Letterbook",
+ "sha": "83669c2163f9c0086c4be6fcabcc10e605a20330",
+ "status": "rechecked",
+ "cause": "only fails after the move",
+ "reason": "",
+ "error": "",
+ "tests": [
+  {
+   "test": "Tests/Letterbook.Workers.Tests/Letterbook.Workers.Tests.csproj::Letterbook.Workers.Tests.Activities+AcceptFollower.Should publish accept follower messages",
+   "failedBefore": 1,
+   "failedAfter": 2,
+   "cause": "also fails without the move"
+  },
+  {
+   "test": "Tests/Letterbook.Workers.Tests/Letterbook.Workers.Tests.csproj::Letterbook.Workers.Tests.Activities+Follow.Should publish follow messages",
+   "failedBefore": 0,
+   "failedAfter": 1,
+   "cause": "only fails after the move"
+  },
+  {
+   "test": "Tests/Letterbook.Workers.Tests/Letterbook.Workers.Tests.csproj::Letterbook.Workers.Tests.Activities+PendingFollower.Should publish pending accept follower messages",
+   "failedBefore": 2,
+   "failedAfter": 1,
+   "cause": "also fails without the move"
+  },
+  {
+   "test": "Tests/Letterbook.Workers.Tests/Letterbook.Workers.Tests.csproj::Letterbook.Workers.Tests.Activities+RejectFollower.Should publish reject follower messages",
+   "failedBefore": 3,
+   "failedAfter": 1,
+   "cause": "also fails without the move"
+  },
+  {
+   "test": "Tests/Letterbook.Workers.Tests/Letterbook.Workers.Tests.csproj::Letterbook.Workers.Tests.Activities+RemoveFollower.Should publish remove follower messages",
+   "failedBefore": 1,
+   "failedAfter": 3,
+   "cause": "also fails without the move"
+  },
+  {
+   "test": "Tests/Letterbook.Workers.Tests/Letterbook.Workers.Tests.csproj::Letterbook.Workers.Tests.Activities+Unfollow.Should publish unfollow messages",
+   "failedBefore": 1,
+   "failedAfter": 2,
+   "cause": "also fails without the move"
+  },
+  {
+   "test": "Tests/Letterbook.Workers.Tests/Letterbook.Workers.Tests.csproj::Letterbook.Workers.Tests.OutboundPostConsumerTests.Should send on Delete",
+   "failedBefore": 1,
+   "failedAfter": 1,
+   "cause": "also fails without the move"
+  },
+  {
+   "test": "Tests/Letterbook.Workers.Tests/Letterbook.Workers.Tests.csproj::Letterbook.Workers.Tests.TimelineConsumerTests.Should add to timeline for Published events",
+   "failedBefore": 1,
+   "failedAfter": 1,
+   "cause": "also fails without the move"
+  }
+ ],
+ "runs": 40,
+ "finished": "2026-12-25T03:10:57Z",
+ "packageVersion": "3.0.0-lab.31",
+ "commit": "drop-in 8a84350, command 8a84350",
+ "runsFinishedBefore": 40,
+ "runsFinishedAfter": 40,
+ "seconds": {
+  "total": 679.0
+ },
+ "mover": "Mapsicle.Migrate.3.0.0-lab.31.nupkg sha256:f8a7ce3b2d55",
+ "note": "Only Letterbook.Workers.Tests was run. Its other tests failed in no run."
+}
