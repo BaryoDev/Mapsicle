@@ -1,0 +1,1 @@
+{"passedInBoth": {"tests/Persistence.Tests/Persistence.Tests.csproj::Persistence.Tests.Mapping.AutoMapperMappingTests.AutoMapper_AtlasMapping_FieldsMatch": 1, "tests/Presentation.Tests/Presentation.Tests.csproj::Presentation.Tests.Mapping.AutoMapperMappingTests.AutoMapper_AtlasMapping_FieldsMatch": 1}, "casesWithChangingNames": {}}

@@ -1,0 +1,1 @@
+{"passedInBoth": {"services/Tests/Tests.csproj::Tests.JwtTokenServiceTest.GenerateToken_ValidEmail_ReturnsAuthResponseDto": 1, "services/Tests/Tests.csproj::Tests.UnitTest1.Test1": 1}, "casesWithChangingNames": {}}

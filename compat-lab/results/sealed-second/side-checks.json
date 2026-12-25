@@ -1,0 +1,22 @@
+[
+  {
+    "repo": "Letterbook/Letterbook",
+    "what": "Repeated outside the counted results. The failing tests are in Letterbook.Workers.Tests, and not always the same one.",
+    "sideRunsWithTheMove": {
+      "finished": 12,
+      "withAFailingWorkersTest": 2
+    },
+    "sideRunsWithoutTheMove": {
+      "finished": 13,
+      "withAFailingWorkersTest": 0
+    },
+    "madeOf": "2 single moves and 10 recheck runs with it; 3 no-op moves and 10 recheck runs without it. A third single move never started, because two of my side runs used the same log folder.",
+    "disappearedTest": "PemTests.PublicKeyTest also disappeared in 2 of the 3 no-op moves, so the lab is the cause of that part.",
+    "reading": "Seen only with the move, but too few runs to prove the cause."
+  },
+  {
+    "repo": "infoshareacademy/jcszr10-ekipa-siszarp",
+    "what": "Same compile error in 2 of 2 further moves. A no-op move passed 3 of 3 times. The test writes 'var action = mapper.ConfigurationProvider.AssertConfigurationIsValid;' and the compiler cannot choose a delegate type for it with the drop-in.",
+    "reading": "The move is the cause."
+  }
+]
