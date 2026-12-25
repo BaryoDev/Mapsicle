@@ -7,7 +7,8 @@ namespace Mapsicle.Migrate.Moves;
 
 /// <summary>
 /// Source written for AutoMapper 9 and 10. Version 11 moved some public types to other namespaces, and
-/// the drop-in has them where version 14 does, so files that name one get the using they now need.
+/// the drop-in has them where version 14 does, so files that name one get the using they now need. The
+/// checks of one map or one profile left the configuration then, and the drop-in has them in a namespace.
 /// </summary>
 internal static class EarlierAutoMapper
 {
@@ -16,6 +17,8 @@ internal static class EarlierAutoMapper
     private const string OldMappers = "AutoMapper.Mappers";
     private const string Internal = "AutoMapper.Internal";
     private const string Mappers = "AutoMapper.Internal.Mappers";
+    private const string EarlierVersions = "AutoMapper.EarlierVersions";
+    private const string Check = "AssertConfigurationIsValid";
 
     private static readonly Dictionary<string, (string From, string To)> MovedTypes = new()
     {
@@ -173,7 +176,7 @@ internal static class EarlierAutoMapper
         foreach (var project in projects)
         {
             var everywhere = GlobalUsings(context, project);
-            foreach (var file in context.Sources.Mentioning([project], [.. MovedTypes.Keys]).Where(seen.Add))
+            foreach (var file in context.Sources.Mentioning([project], [.. MovedTypes.Keys, Check]).Where(seen.Add))
                 Rewrite(context, file, everywhere);
         }
     }
@@ -185,6 +188,8 @@ internal static class EarlierAutoMapper
         var needed = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var name in file.Root.DescendantNodes().OfType<SimpleNameSyntax>())
         {
+            if (ChecksOneMapOrProfile(name) && !imported.Contains(EarlierVersions))
+                needed.Add(EarlierVersions);
             if (!MovedTypes.TryGetValue(name.Identifier.ValueText, out var move))
                 continue;
             // Without type arguments this is somebody's property, not the base class.
@@ -221,8 +226,13 @@ internal static class EarlierAutoMapper
         {
             file.Edits.Insert(file.Root.GetFirstToken().SpanStart, string.Concat(needed.Select(n => $"using {n};{newLine}")));
         }
-        context.Report.Add(Core, FindingKind.Moved, context.Sources.Where(file, file.Root), $"using {string.Join(", ", needed)} is added, where version 11 moved a type this file names");
+        context.Report.Add(Core, FindingKind.Moved, context.Sources.Where(file, file.Root), $"using {string.Join(", ", needed)} is added, where version 11 moved something this file names");
     }
+
+    /// <summary>The check of the whole configuration takes nothing, and is still where it was.</summary>
+    private static bool ChecksOneMapOrProfile(SimpleNameSyntax name)
+        => name.Identifier.ValueText == Check && IsRead(name)
+            && (name is GenericNameSyntax || name.Parent!.Parent is InvocationExpressionSyntax { ArgumentList.Arguments.Count: > 0 } call && call.Expression == name.Parent);
 
     private static bool ImportsAutoMapper(SimpleNameSyntax name)
         => name.SyntaxTree.GetRoot().DescendantNodes().OfType<UsingDirectiveSyntax>().Any(u => u.Name?.ToString().StartsWith(Core, StringComparison.Ordinal) == true);

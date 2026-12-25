@@ -122,6 +122,10 @@ Members of earlier versions that work without a source change: `ForAllMaps`, `Fo
 `ResolutionContext.Options` with `CreateInstance<T>()`, `GetAllTypeMaps`, `FindTypeMapFor` and
 `ResolveTypeMap` on `IConfigurationProvider`, and `IMapper.ServiceCtor` (on .NET 8 and later).
 
+The checks of one map or one profile, such as `AssertConfigurationIsValid<TProfile>()` on
+`IConfigurationProvider`, need `using AutoMapper.EarlierVersions;`. `mapsicle-migrate` adds it. Since version 11
+they are behind `Internal()`, which works too.
+
 Not provided, so the code has to change:
 
 - Types 14 moved are only where 14 has them: `TypePair` in `AutoMapper.Internal`, `IObjectMapper` and

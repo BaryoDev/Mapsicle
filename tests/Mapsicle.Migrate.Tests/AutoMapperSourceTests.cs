@@ -52,6 +52,28 @@ public sealed class AutoMapperSourceTests : IDisposable
     }
 
     [Theory]
+    [InlineData("10.1.1", "mapper.ConfigurationProvider.AssertConfigurationIsValid<P>();", true)]
+    [InlineData("9.0.0", "configuration.AssertConfigurationIsValid(\"P\");", true)]
+    [InlineData("9.0.0", "configuration?.AssertConfigurationIsValid(map);", true)]
+    [InlineData("10.1.1", "configuration.AssertConfigurationIsValid();", false)]
+    [InlineData("10.1.1", "Assert.Throws<E>(configuration.AssertConfigurationIsValid);", false)]
+    [InlineData("11.0.1", "configuration.Internal().AssertConfigurationIsValid<P>();", false)]
+    public async Task TheCheckOfOneMapOrProfileGetsItsUsing(string version, string call, bool needed)
+    {
+        _code.AddProject("App.csproj", Reference(version));
+        var source = $"using AutoMapper;\nclass A {{ void M() => {call} }}\n";
+        _code.Add("A.cs", source).Add("B.cs", $"class B {{ void M() => {call} }}\n");
+
+        await _code.MoveAsync();
+
+        Assert.Equal(needed ? source.Replace("using AutoMapper;", "using AutoMapper;\nusing AutoMapper.EarlierVersions;") : source, _code.Read("A.cs"));
+        Assert.Equal(needed, _code.Read("B.cs").Contains("using AutoMapper.EarlierVersions;"));
+        var once = _code.Snapshot();
+        await _code.MoveAsync();
+        Assert.Equal(once, _code.Snapshot());
+    }
+
+    [Theory]
     [InlineData("9.0.0", "mapper.Map(source, target);")]
     [InlineData("10.1.1", "_mapper?.Map<Source, Target>(source, target);")]
     [InlineData("11.0.1", "mapper.Map(source, target, o => o.Items[\"a\"] = 1);")]

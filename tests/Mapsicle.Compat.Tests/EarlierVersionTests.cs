@@ -3,6 +3,7 @@ using System.Globalization;
 using AutoMapper;
 using AutoMapper.Configuration;
 using AutoMapper.Configuration.Conventions;
+using AutoMapper.EarlierVersions;
 using AutoMapper.Internal;
 using AutoMapper.Internal.Mappers;
 using AutoMapper.Mappers;
@@ -465,5 +466,30 @@ public class EarlierVersionTests
 
             Assert.Equal(1, provider.GetRequiredService<IMapper>().Map<Destination>(new Source()).Id);
         }
+    }
+
+    [Fact]
+    public void TheCheckOfOneMapOrOneProfileIsStillThere()
+    {
+        IConfigurationProvider provider = new MapperConfiguration(cfg => cfg.AddProfile<UncheckedProfile>());
+        var configuration = new MapperConfiguration(cfg => cfg.AddProfile<UncheckedProfile>());
+        var map = provider.FindTypeMapFor<Source, UncheckedDestination>();
+
+        Assert.Throws<AutoMapperConfigurationException>(() => provider.AssertConfigurationIsValid(map));
+        Assert.Throws<AutoMapperConfigurationException>(() => provider.AssertConfigurationIsValid(typeof(UncheckedProfile).FullName!));
+        Assert.Throws<AutoMapperConfigurationException>(() => provider.AssertConfigurationIsValid<UncheckedProfile>());
+        Assert.Throws<AutoMapperConfigurationException>(() => configuration.AssertConfigurationIsValid(map));
+        Assert.Throws<AutoMapperConfigurationException>(() => configuration.AssertConfigurationIsValid(typeof(UncheckedProfile).FullName!));
+        Assert.Throws<AutoMapperConfigurationException>(() => configuration.AssertConfigurationIsValid<UncheckedProfile>());
+    }
+
+    public class UncheckedDestination
+    {
+        public int Missing { get; set; }
+    }
+
+    public class UncheckedProfile : Profile
+    {
+        public UncheckedProfile() => CreateMap<Source, UncheckedDestination>();
     }
 }

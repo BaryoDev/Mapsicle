@@ -337,6 +337,21 @@ public class VersionChangeTests
     public class Circle : Shape { public int Radius { get; set; } }
     public class Square : Shape { }
     public class Row { public string? Name { get; set; } public int Size { get; set; } }
+    /// <summary>
+    /// The methods the drop-in adds for versions 9 and 10 left this variable without a type, CS8917, in C# before
+    /// 13. The build for .NET 8 compiles this file as C# 12.
+    /// </summary>
+    [Fact]
+    public void TheCheckCanBeHeldInAVariable()
+    {
+        var mapper = Mapper(cfg => cfg.CreateMap<Inner, InnerDto>());
+
+        var check = mapper.ConfigurationProvider.AssertConfigurationIsValid;
+
+        Assert.IsType<Action>(check);
+        check();
+    }
+
     public class Holder { public int Id { get; set; } public Inner? Nested { get; set; } }
     public class HolderDto { public int Id { get; set; } public InnerDto? Nested { get; set; } }
     public class Inner { public int X { get; set; } }

@@ -27,18 +27,6 @@ namespace AutoMapper
         /// <inheritdoc cref="ResolveTypeMap(IConfigurationProvider, Type, Type)"/>
         public static TypeMap ResolveTypeMap(this IConfigurationProvider configuration, TypePair typePair) => configuration.Internal().ResolveTypeMap(typePair);
 
-        /// <summary>Checks one map.</summary>
-        public static void AssertConfigurationIsValid(this IConfigurationProvider configuration, TypeMap typeMap) =>
-            configuration.Internal().AssertConfigurationIsValid(typeMap);
-
-        /// <summary>Checks the maps of one profile.</summary>
-        public static void AssertConfigurationIsValid(this IConfigurationProvider configuration, string profileName) =>
-            configuration.Internal().AssertConfigurationIsValid(profileName);
-
-        /// <inheritdoc cref="AssertConfigurationIsValid(IConfigurationProvider, string)"/>
-        public static void AssertConfigurationIsValid<TProfile>(this IConfigurationProvider configuration) where TProfile : Profile, new() =>
-            configuration.Internal().AssertConfigurationIsValid<TProfile>();
-
         /// <summary>Creates a service the way resolvers are created for this call.</summary>
         public static T CreateInstance<T>(this IMappingOperationOptions options)
         {
@@ -51,6 +39,30 @@ namespace AutoMapper
     [AttributeUsage(AttributeTargets.Field | AttributeTargets.Property)]
     public class IgnoreMapAttribute : Attribute
     {
+    }
+}
+
+namespace AutoMapper.EarlierVersions
+{
+    /// <summary>The checks of one map or one profile that versions 9 and 10 offered directly on the configuration.</summary>
+    /// <remarks>
+    /// In a namespace of their own, because C# before 13 counts every method of a name when code holds one in a
+    /// variable. Next to IConfigurationProvider they made `var check = provider.AssertConfigurationIsValid;`,
+    /// which compiles on 11 to 14, the error CS8917.
+    /// </remarks>
+    public static class ConfigurationChecks
+    {
+        /// <summary>Checks one map.</summary>
+        public static void AssertConfigurationIsValid(this IConfigurationProvider configuration, TypeMap typeMap) =>
+            configuration.Internal().AssertConfigurationIsValid(typeMap);
+
+        /// <summary>Checks the maps of one profile.</summary>
+        public static void AssertConfigurationIsValid(this IConfigurationProvider configuration, string profileName) =>
+            configuration.Internal().AssertConfigurationIsValid(profileName);
+
+        /// <inheritdoc cref="AssertConfigurationIsValid(IConfigurationProvider, string)"/>
+        public static void AssertConfigurationIsValid<TProfile>(this IConfigurationProvider configuration) where TProfile : Profile, new() =>
+            configuration.Internal().AssertConfigurationIsValid<TProfile>();
     }
 }
 

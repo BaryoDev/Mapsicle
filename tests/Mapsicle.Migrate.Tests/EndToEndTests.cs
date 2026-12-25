@@ -335,6 +335,7 @@ public sealed class EndToEndTests(Feed feed) : IClassFixture<Feed>, IDisposable
                 public static OrderDto Project(Order order) => new[] { order }.AsQueryable().ProjectTo<OrderDto>(Projector.ConfigurationProvider).Single();
                 public static string Ticks(TimeSpan time) => Projector.Map<string>(time);
                 public static int Maps() => Projector.ConfigurationProvider.GetAllTypeMaps().Length;
+                public static void Check(string profile) => Projector.ConfigurationProvider.AssertConfigurationIsValid(profile);
             }
             """);
         _code.Add("App.Tests/OrderTests.cs", """
@@ -345,6 +346,7 @@ public sealed class EndToEndTests(Feed feed) : IClassFixture<Feed>, IDisposable
                 [Fact] public void Projects() => Assert.Equal("a", Orders.Project(new Order { Name = "a" }).Name);
                 [Fact] public void UsesItsOwnMapper() => Assert.Equal("5", Orders.Ticks(new TimeSpan(5)));
                 [Fact] public void ListsItsMaps() => Assert.Equal(1, Orders.Maps());
+                [Fact] public void ChecksAProfile() => Assert.Throws<ArgumentOutOfRangeException>(() => Orders.Check("none"));
             }
             """);
         await CommitAsync();
@@ -352,9 +354,10 @@ public sealed class EndToEndTests(Feed feed) : IClassFixture<Feed>, IDisposable
         var (exitCode, output) = await RunAsync("--package-version", Feed.Working);
 
         Assert.True(exitCode == ExitCodes.Done, output);
-        Assert.True(output.Contains("Every test that passed before the move passes after it (4 of 4). Code your tests do not reach is not checked."), output);
+        Assert.True(output.Contains("Every test that passed before the move passes after it (5 of 5). Code your tests do not reach is not checked."), output);
         Assert.Contains("using AutoMapper.Internal;", _code.Read("App/Orders.cs"));
         Assert.Contains("using AutoMapper.Internal.Mappers;", _code.Read("App/Orders.cs"));
+        Assert.Contains("using AutoMapper.EarlierVersions;", _code.Read("App/Orders.cs"));
     }
 
     [Fact]
