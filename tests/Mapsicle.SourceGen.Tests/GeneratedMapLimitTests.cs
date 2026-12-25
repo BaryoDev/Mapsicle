@@ -199,8 +199,10 @@ namespace Mapsicle.SourceGen.Tests
             yield return Graph("nested, null child", new ConfNest { Inner = new ConfInner2() });
             yield return Graph("nested, null", new ConfNest());
             yield return Graph("list", new ConfList { Items = { item, item, item }, Numbers = new[] { 1, 2, 3, 4 } });
-            yield return Graph("list, null items", new ConfList { Items = { item, null!, null! } });
-            yield return Graph("list, empty", new ConfList());
+            yield return Graph("list, null items, then an empty one", new ConfList { Items = { item, null!, null! } }, emptyLast: true);
+            yield return Graph("list, then an empty one", new ConfList { Items = { item, item, item } }, emptyLast: true);
+            yield return Graph("lists, both empty", new ConfList(), emptyLast: true);
+            yield return Graph("empty list, then numbers", new ConfList { Numbers = new[] { 1 } });
             yield return Graph("list, null", new ConfList { Items = null!, Numbers = null! });
             yield return Graph("scalars", new LimScalars
             {
@@ -222,14 +224,20 @@ namespace Mapsicle.SourceGen.Tests
 
             var loop = new ConfLoopBack { Name = "l" };
             loop.Owner = new ConfLoopOwner { Pet = loop };
-            yield return Graph("cycle through a derived type", loop.Owner);
+            yield return Graph("cycle through a derived type", loop.Owner, builtTwice: 1);
 
-            static object[] Graph(string name, object source) => new[] { name, source };
+            static object[] Graph(string name, object source, bool emptyLast = false, int builtTwice = 0) =>
+                new[] { name, source, emptyLast, builtTwice };
         }
 
+        /// <remarks>
+        /// Two differences are expected. The runtime map asks the limit as it enters a collection,
+        /// so one that ends on an empty collection needs room for one more. The extension does not
+        /// know its root is being mapped, so a cycle back to the root builds it once more.
+        /// </remarks>
         [Theory]
         [MemberData(nameof(Graphs))]
-        public void AGeneratedMapCostsWhatTheRuntimeMapCosts(string name, object source)
+        public void AGeneratedMapCostsWhatTheRuntimeMapCosts(string name, object source, bool emptyLast, int builtTwice)
         {
             var (viaObject, viaExtension) = source switch
             {
@@ -273,7 +281,18 @@ namespace Mapsicle.SourceGen.Tests
                 global::Mapsicle.Generated.MapsicleGeneratedMappers.Register();
             }
 
-            Assert.Equal((runtime, runtime), (viaObject, viaExtension));
+            var expected = emptyLast ? runtime - 1 : runtime;
+            Assert.Equal((expected, expected + builtTwice), (viaObject, viaExtension));
+        }
+
+        [Fact]
+        public void ACycleBackToTheRootBuildsTheRootOnceMoreThroughTheExtension()
+        {
+            var owner = new ConfLoopOwner();
+            owner.Pet = new ConfLoopBack { Owner = owner };
+
+            Assert.Null(((object)owner).MapTo<ConfLoopOwnerDto>()!.Pet!.Owner);
+            Assert.Null(owner.MapTo<ConfLoopOwnerDto>()!.Pet!.Owner!.Pet);
         }
 
         /// <summary>The lowest limit the map fits in.</summary>

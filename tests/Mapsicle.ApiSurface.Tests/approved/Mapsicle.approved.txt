@@ -1,3 +1,8 @@
+class Mapsicle.GeneratedMapCount
+    public static System.Boolean Open<TSource>()
+    public static System.Void Add(System.Int32 count)
+    public static System.Void Close()
+    public static TDest MapDerived<TDest>(System.Object source, System.Boolean counted)
 class Mapsicle.IgnoreMapAttribute
     .ctor()
 class Mapsicle.MapFromAttribute
