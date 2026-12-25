@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Xunit;
 using static Mapsicle.Tests.GraphWorkBoundTests;
 using static Mapsicle.Tests.PreserveReferencesTests;
@@ -200,7 +202,7 @@ namespace Mapsicle.Tests
             Assert.NotSame(array.Others, array.Others!.Single().Others);
         }
 
-        /// <summary>Says it holds one item more, or one fewer, than it does.</summary>
+        /// <summary>Says it holds more items than it does, or fewer, or throws when asked.</summary>
         private sealed class PrMiscounted : IReadOnlyCollection<PrTribe>
         {
             private readonly List<PrTribe> _items = new();
@@ -208,7 +210,7 @@ namespace Mapsicle.Tests
 
             public PrMiscounted(int off) => _off = off;
 
-            public int Count => _items.Count + _off;
+            public int Count => _off == int.MaxValue ? throw new System.NotSupportedException() : _items.Count + _off;
 
             public void Add(PrTribe item) => _items.Add(item);
 
@@ -220,11 +222,13 @@ namespace Mapsicle.Tests
         [Theory]
         [InlineData(false, 1)]
         [InlineData(false, -1)]
-        [InlineData(false, -5)]
+        [InlineData(false, 2_000_000_000)]
+        [InlineData(false, int.MaxValue)]
         [InlineData(true, 1)]
         [InlineData(true, -1)]
-        [InlineData(true, -5)]
-        public void ASourceWhoseCountIsWrongStillMapsEveryItem(bool factory, int off)
+        [InlineData(true, 2_000_000_000)]
+        [InlineData(true, int.MaxValue)]
+        public void ACountThatMayBeWrongNeverSizesAnArray(bool factory, int off)
         {
             var others = new PrMiscounted(off);
             others.Add(new PrTribe { Name = "first", Others = others });
@@ -233,6 +237,91 @@ namespace Mapsicle.Tests
             var dto = Shared<PrTribeArrayDto>(factory, new PrTribe { Others = others });
 
             Assert.Equal(new[] { "first", "second" }, dto.Others!.Select(child => child.Name));
+            var inner = dto.Others![0].Others;
+            if (factory) Assert.Equal(new[] { "first", "second" }, inner!.Select(child => child.Name));
+            else Assert.Null(inner);
+        }
+
+        public class PrShrinking
+        {
+            internal System.Action? OnRead;
+
+            public string Name { get; set; } = "";
+
+            public string Read { get { OnRead?.Invoke(); return ""; } }
+
+            public IEnumerable<PrShrinking>? Others { get; set; }
+
+            public IEnumerable<PrShrinking>? Again { get; set; }
+        }
+
+        public class PrShrinkingDto
+        {
+            public string Name { get; set; } = "";
+
+            public string Read { get; set; } = "";
+
+            public PrShrinkingDto[]? Others { get; set; }
+
+            public PrShrinkingDto[]? Again { get; set; }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AnArrayWhoseSourceShrankWhileItWasMappedIsNotHandedToALaterReference(bool factory)
+        {
+            var last = new PrShrinking { Name = "last" };
+            var others = new HashSet<PrShrinking>();
+            others.Add(new PrShrinking { Name = "first", OnRead = () => others.Remove(last) });
+            others.Add(new PrShrinking { Name = "second" });
+            others.Add(last);
+
+            var dto = Shared<PrShrinkingDto>(factory, new PrShrinking { Others = others, Again = others });
+
+            Assert.Equal(new[] { "first", "second" }, dto.Others!.Select(child => child?.Name));
+            Assert.Equal(new[] { "first", "second" }, dto.Again!.Select(child => child?.Name));
+        }
+
+        [Fact]
+        public void ParallelBranchesShareOneArrayAndOneSetPerSourceList()
+        {
+            const int Lists = 500, Branches = 4;
+            var factory = Preserving();
+            var lists = Enumerable.Range(0, Lists).Select(_ => Siblings().Others).ToArray();
+            var arrays = new PrFamilyArrayDto[Lists, Branches][];
+            var sets = new HashSet<PrFamilySetDto>[Lists, Branches];
+            var hook = new GwHook
+            {
+                Run = () =>
+                {
+                    using var together = new Barrier(Branches);
+                    var branches = Enumerable.Range(0, Branches).Select(branch => Task.Factory.StartNew(() =>
+                    {
+                        for (var i = 0; i < Lists; i++)
+                        {
+                            if (!together.SignalAndWait(System.TimeSpan.FromSeconds(30))) return;
+                            arrays[i, branch] = factory.MapTo<PrFamilyArrayDto[]>((object)lists[i])!;
+                            if (!together.SignalAndWait(System.TimeSpan.FromSeconds(30))) return;
+                            sets[i, branch] = factory.MapTo<HashSet<PrFamilySetDto>>((object)lists[i])!;
+                        }
+                    }, TaskCreationOptions.LongRunning)).ToArray();
+                    Task.WaitAll(branches);
+                },
+            };
+
+            factory.MapTo<GwHookDto>(hook);
+
+            for (var i = 0; i < Lists; i++)
+            {
+                Assert.Equal(new[] { "first", "second" }, arrays[i, 0].Select(child => child.Name));
+                Assert.Equal(2, sets[i, 0].Count);
+                for (var branch = 1; branch < Branches; branch++)
+                {
+                    Assert.Same(arrays[i, 0], arrays[i, branch]);
+                    Assert.Same(sets[i, 0], sets[i, branch]);
+                }
+            }
         }
 
         /// <summary>Hashes its members, so a cycle of these would never finish being hashed.</summary>
@@ -257,6 +346,30 @@ namespace Mapsicle.Tests
 
             Assert.Equal(2, dto.Others!.Count);
             Assert.NotSame(dto.Others, dto.Others.Single(child => child.Name == "first").Others);
+        }
+
+        public class PrHashedArrayDto
+        {
+            public string Name { get; set; } = "";
+
+            public PrHashedArrayDto[]? Others { get; set; }
+
+            public override bool Equals(object? obj) => obj is PrHashedArrayDto other && other.Name == Name;
+
+            public override int GetHashCode() =>
+                (Name?.GetHashCode() ?? 0) ^ (Others?.Sum(other => (other?.GetHashCode() ?? 0) & 0xFF) ?? 0);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AnArrayOfItemsWithTheirOwnEqualityIsNeverPutInsideItself(bool factory)
+        {
+            var dto = Shared<PrHashedArrayDto>(factory, Siblings());
+
+            Assert.Equal(new[] { "first", "second" }, dto.Others!.Select(child => child.Name));
+            Assert.NotSame(dto.Others, dto.Others![0].Others);
+            Assert.Equal(dto.GetHashCode(), dto.GetHashCode());
         }
 
         public class PrThrower

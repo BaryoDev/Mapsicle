@@ -237,10 +237,15 @@ namespace Mapsicle
         /// does not exist while its arguments are mapped, so a reference back to it from there is
         /// null, and an object that leads to such a null is not handed to a later reference.
         /// An array or a <see cref="HashSet{T}"/> is made before its items are mapped, as a list is,
-        /// so one of its own items can hold it. Three kinds are shared once complete instead, and
-        /// are null in an item of their own: an array from a source that does not tell its count,
-        /// an array or set whose item type has its own equality, and any other collection built
-        /// from its items, such as a sorted set or a dictionary. Declare such a member as a list.
+        /// so one of its own items can hold it. It is not filled yet while its items are mapped,
+        /// so a constructor, setter or getter that reads it then finds a list without the later
+        /// items, an empty set or an array of nulls. Three kinds are shared once complete instead, and an
+        /// item of their own holds null, or another collection from a <see cref="MapperFactory"/>:
+        /// an array from a source that is not an array, <see cref="List{T}"/>,
+        /// <see cref="HashSet{T}"/> or another of .NET's own mutable collections, whose count can
+        /// be relied on; an array or set whose item type has its own equality; and any other
+        /// collection built from its items, such as a sorted set or a dictionary. Declare such a
+        /// member as a list.
         /// A destination type with value equality, a record or a type that
         /// overrides <see cref="object.Equals(object)"/> or <see cref="object.GetHashCode"/>, is
         /// never shared and maps as with the setting off, because a cycle of such objects makes
@@ -919,12 +924,12 @@ namespace Mapsicle
 
         /// <summary>
         /// Whether a destination array or HashSet can be made before the items are mapped, so an
-        /// item that leads back to the source collection gets it. An array needs a source that
-        /// tells its count.
+        /// item that leads back to the source collection gets it. An array needs a source whose
+        /// count is known to be right.
         /// </summary>
         /// <remarks>
-        /// Not for items with their own equality: hashing one that holds the set it is being
-        /// added to could recurse until the stack runs out.
+        /// Not for items with their own equality: hashing one that holds the array or set it is
+        /// in could recurse until the stack runs out.
         /// </remarks>
         internal static bool MadeBeforeItems(Type source, Type destination) =>
             _madeFirstCache.GetOrAdd(destination, static type =>
@@ -934,27 +939,35 @@ namespace Mapsicle
                         && !HasValueEquality(type.GetGenericArguments()[0]))
             && (!destination.IsArray || CounterOf(source) != null);
 
+        private static readonly HashSet<Type> _countedTypes = new()
+        {
+            typeof(List<>), typeof(HashSet<>), typeof(SortedSet<>), typeof(LinkedList<>), typeof(Queue<>), typeof(Stack<>),
+            typeof(System.Collections.ObjectModel.ObservableCollection<>),
+        };
+
+        /// <summary>
+        /// Reads the count of a collection that cannot be wrong about it, or null. Any other type
+        /// can hold a total for its count, or throw, and an item would keep an array of that size.
+        /// </summary>
         private static Func<object, int>? CounterOf(Type source) => _countCache.GetOrAdd(source, static type =>
         {
+            if (!type.IsArray && !(type.IsGenericType && _countedTypes.Contains(type.GetGenericTypeDefinition()))) return null;
+
             if (typeof(System.Collections.ICollection).IsAssignableFrom(type))
             {
                 return static items => ((System.Collections.ICollection)items).Count;
             }
 
-            var counted = type.GetInterfaces().FirstOrDefault(i => i.IsGenericType
-                && (i.GetGenericTypeDefinition() == typeof(IReadOnlyCollection<>) || i.GetGenericTypeDefinition() == typeof(ICollection<>)));
-            if (counted is null) return null;
-
             var items = Expression.Parameter(typeof(object), "items");
             return Expression.Lambda<Func<object, int>>(
-                Expression.Property(Expression.Convert(items, counted), nameof(System.Collections.ICollection.Count)), items).Compile();
+                Expression.Property(Expression.Convert(items, type), nameof(System.Collections.ICollection.Count)), items).Compile();
         });
 
-        internal static T[] NewArrayFor<T>(object source) => new T[Math.Max(0, CounterOf(source.GetType())!(source))];
+        internal static T[] NewArrayFor<T>(object source) => new T[CounterOf(source.GetType())!(source)];
 
         /// <summary>
-        /// Fills the array made first. False when the source held another number of items than it
-        /// said, so the array is not the copy of it.
+        /// Fills the array made first. False when a source getter changed the number of items while
+        /// they were mapped, as removing from a HashSet can, so the array is not the copy of it.
         /// </summary>
         internal static bool FillArray<T>(List<T> items, T[] array)
         {

@@ -1043,12 +1043,16 @@ instance and destination type, for a type that can reach its own type:
   only scalars, is copied on each path, as with the setting off.
 - If an item holds the same source collection it is in, such as a child whose `Siblings` is its
   parent's `Children`, both are one list, array or `HashSet<T>`. Three kinds are not, because they
-  exist only once their items are mapped: an array from a source that does not tell its count, an
-  array or set whose item type has its own equality, and any other collection built from its items,
-  such as a sorted set. There the static mapper leaves that item's collection null, and a factory
+  exist only once their items are mapped: an array from any source but an array, `List<T>`,
+  `HashSet<T>`, `SortedSet<T>`, `LinkedList<T>`, `Queue<T>`, `Stack<T>` or `ObservableCollection<T>`,
+  because another type's count may be wrong; an array or set whose item type has its own equality;
+  and any other collection built from its items, such as a sorted set. There the static mapper leaves that item's collection null, and a factory
   mapper gives it one of its own. Declare the member as `List<T>`, `IList<T>` or `IEnumerable<T>`
   to have one shared list.
-- A list that a source getter maps itself, with `MapTo`, is a list of its own.
+- A shared collection is not filled until its items are mapped. A constructor, setter or getter that
+  reads it before then finds a list without the later items, an empty set or an array of nulls.
+- A list that a source getter maps itself, with `MapTo`, is a list of its own, and so is the array
+  `MapToArray` returns.
 - A destination built through its constructor does not exist while its arguments are mapped, so a
   reference back to it from there is null, and an object that leads to that null is not handed to
   a later reference.
