@@ -125,6 +125,24 @@ namespace Mapsicle.Caching
             return mapped;
         }
 
+        /// <summary>
+        /// The bytes to store, or null when the value cannot be stored. Serializing reads the
+        /// destination's getters, and one can map, reach the limit and swallow it, so this holds
+        /// one call for all of them: without it that map's own call ends first and the hit is lost.
+        /// </summary>
+        private static byte[]? Payload<TDest>(TDest mapped)
+        {
+            var held = Mapper.HoldCall();
+            try
+            {
+                return Committable(DistributedPayload.TryWrite(mapped));
+            }
+            finally
+            {
+                if (held) Mapper.ReleaseCall();
+            }
+        }
+
         internal const string StaticLane = "static";
 
         internal static string KeyFor(object source, Type destType, string fingerprint) =>
@@ -224,8 +242,7 @@ namespace Mapsicle.Caching
             var mapped = Committable(source.MapTo<TDest>());
             if (mapped is null) return default;
 
-            // Serializing reads the destination's getters, and one can map and swallow the limit.
-            var bytes = Committable(DistributedPayload.TryWrite(mapped));
+            var bytes = Payload(mapped);
             if (bytes is null) return mapped;
 
             await cache.SetAsync(cacheKey, bytes, options ?? new DistributedCacheEntryOptions
@@ -269,8 +286,7 @@ namespace Mapsicle.Caching
             var mapped = Committable(mapper.Map<TDest>(source));
             if (mapped is null) return default;
 
-            // Serializing reads the destination's getters, and one can map and swallow the limit.
-            var bytes = Committable(DistributedPayload.TryWrite(mapped));
+            var bytes = Payload(mapped);
             if (bytes is null) return mapped;
 
             await cache.SetAsync(cacheKey, bytes, options ?? new DistributedCacheEntryOptions

@@ -136,9 +136,11 @@ namespace Mapsicle.Caching.Tests
         }
 
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void ACacheHoldsNothingAfterALimitReachedWhileTheValueIsSerialized(bool fluent)
+        [InlineData(false, true)]
+        [InlineData(true, true)]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        public void ACacheHoldsNothingAfterALimitReachedWhileTheValueIsSerialized(bool fluent, bool inside)
         {
             var distributed = new MemoryDistributedCache(Options.Create(new MemoryDistributedCacheOptions()));
 
@@ -153,7 +155,7 @@ namespace Mapsicle.Caching.Tests
                 {
                     new OlPlain().MapToCachedAsync<OlSerializedDto>(distributed, "k").GetAwaiter().GetResult();
                 }
-            }, inside: true);
+            }, inside);
 
             Assert.Null(distributed.Get("k"));
         }
