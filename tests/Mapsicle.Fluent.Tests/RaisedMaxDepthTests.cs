@@ -6,21 +6,21 @@ namespace Mapsicle.Fluent.Tests
 {
     // On regression a stack overflow aborts the test host rather than failing an assertion.
     [Collection("StaticMapperTests")]
-    public class FluentStackHeadroomTests
+    public class RaisedMaxDepthTests
     {
-        public class FshNode { public FshNode? Next { get; set; } public List<FshNode>? Kids { get; set; } }
-        public class FshNodeDto { public FshNodeDto? Next { get; set; } public List<FshNodeDto>? Kids { get; set; } }
+        public class RmdNode { public RmdNode? Next { get; set; } public List<RmdNode>? Kids { get; set; } }
+        public class RmdNodeDto { public RmdNodeDto? Next { get; set; } public List<RmdNodeDto>? Kids { get; set; } }
 
-        private static FshNode Chain(int length, bool lists)
+        private static RmdNode Chain(int length, bool lists)
         {
-            var head = new FshNode();
-            for (var i = 1; i < length; i++) head = lists ? new FshNode { Kids = new() { head } } : new FshNode { Next = head };
+            var head = new RmdNode();
+            for (var i = 1; i < length; i++) head = lists ? new RmdNode { Kids = new() { head } } : new RmdNode { Next = head };
             return head;
         }
 
         private static int MappedDepth(int length, bool lists)
         {
-            var mapper = new MapperConfiguration(c => c.CreateMap<FshNode, FshNodeDto>()).CreateMapper();
+            var mapper = new MapperConfiguration(c => c.CreateMap<RmdNode, RmdNodeDto>()).CreateMapper();
             var source = Chain(length, lists);
             var before = Mapper.MaxDepth;
             Mapper.MaxDepth = 1_000_000;
@@ -29,7 +29,7 @@ namespace Mapsicle.Fluent.Tests
                 var depth = 0;
                 var thread = new Thread(() =>
                 {
-                    for (var at = mapper.Map<FshNodeDto>(source); at != null; at = at.Next ?? (at.Kids is { Count: > 0 } ? at.Kids[0] : null)) depth++;
+                    for (var at = mapper.Map<RmdNodeDto>(source); at != null; at = at.Next ?? (at.Kids is { Count: > 0 } ? at.Kids[0] : null)) depth++;
                 }, 1024 * 1024);
                 thread.Start();
                 thread.Join();
