@@ -306,7 +306,7 @@ namespace Mapsicle.Tests
                             sets[i, branch] = factory.MapTo<HashSet<PrFamilySetDto>>((object)lists[i])!;
                         }
                     }, TaskCreationOptions.LongRunning)).ToArray();
-                    Task.WaitAll(branches);
+                    Assert.True(Task.WaitAll(branches, System.TimeSpan.FromSeconds(60)));
                 },
             };
 

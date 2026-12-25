@@ -240,12 +240,15 @@ namespace Mapsicle
         /// so one of its own items can hold it. It is not filled yet while its items are mapped,
         /// so a constructor, setter or getter that reads it then finds a list without the later
         /// items, an empty set or an array of nulls. Three kinds are shared once complete instead, and an
-        /// item of their own holds null, or another collection from a <see cref="MapperFactory"/>:
-        /// an array from a source that is not an array, <see cref="List{T}"/>,
-        /// <see cref="HashSet{T}"/> or another of .NET's own mutable collections, whose count can
-        /// be relied on; an array or set whose item type has its own equality; and any other
-        /// collection built from its items, such as a sorted set or a dictionary. Declare such a
-        /// member as a list.
+        /// item of their own holds null or a collection of its own:
+        /// an array from a source other than an array, <see cref="List{T}"/>,
+        /// <see cref="HashSet{T}"/>, <see cref="SortedSet{T}"/>, <see cref="LinkedList{T}"/>,
+        /// <see cref="Queue{T}"/>, <see cref="Stack{T}"/> or
+        /// <see cref="System.Collections.ObjectModel.ObservableCollection{T}"/>, whose count may be
+        /// wrong; an array or set whose item type has its own equality; and any other collection
+        /// built from its items, such as a sorted set or a dictionary. Declare such a member as a
+        /// list. These static methods never share a source <see cref="LinkedList{T}"/> or LINQ
+        /// query: each item that holds it gets a collection of its own, a list included.
         /// A destination type with value equality, a record or a type that
         /// overrides <see cref="object.Equals(object)"/> or <see cref="object.GetHashCode"/>, is
         /// never shared and maps as with the setting off, because a cycle of such objects makes
@@ -982,6 +985,13 @@ namespace Mapsicle
 #endif
             set.UnionWith(items);
         }
+
+        // Asked in the compiled map rather than in the shared helper, whose extra frame would lower
+        // how deep a graph can nest with the setting off.
+        private static bool IsPreserving() => ThisCall.Preserving;
+
+        private static readonly MethodInfo IsPreservingMethod =
+            typeof(Mapper).GetMethod(nameof(IsPreserving), BindingFlags.NonPublic | BindingFlags.Static)!;
 
         private static readonly MethodInfo MapToArrayMethod =
             typeof(Mapper).GetMethod(nameof(MapToSharedArray), BindingFlags.NonPublic | BindingFlags.Static)!;
@@ -2934,9 +2944,15 @@ namespace Mapsicle
                 // Handle array destination
                 if (destType.IsArray)
                 {
-                    Expression toArrayCall = SharesPair(sourceType, destType)
-                        ? Expression.Call(MapToArrayMethod.MakeGenericMethod(targetItemType), call.Arguments[0])
-                        : Expression.Call(typeof(Enumerable).GetMethod("ToArray")!.MakeGenericMethod(targetItemType), call);
+                    Expression toArrayCall = Expression.Call(typeof(Enumerable).GetMethod("ToArray")!.MakeGenericMethod(targetItemType), call);
+                    if (SharesPair(sourceType, destType))
+                    {
+                        toArrayCall = Expression.Condition(
+                            Expression.Call(IsPreservingMethod),
+                            Expression.Call(MapToArrayMethod.MakeGenericMethod(targetItemType), call.Arguments[0]),
+                            toArrayCall);
+                    }
+
                     return Expression.Lambda<Func<object, T>>(Expression.Convert(toArrayCall, destType), sourceParam).Compile();
                 }
 
@@ -2986,9 +3002,15 @@ namespace Mapsicle
                     // PropertyConversion's own rule says is the worse of the two. It degrades
                     // to the destination default and says so through the logger.
                     var exception = Expression.Parameter(typeof(Exception), "ex");
-                    Expression collection = destType == typeof(HashSet<>).MakeGenericType(targetItemType) && SharesPair(sourceType, destType)
-                        ? Expression.Call(MapToSetMethod.MakeGenericMethod(targetItemType), call.Arguments[0])
-                        : Expression.New(fromEnumerable, call);
+                    Expression collection = Expression.New(fromEnumerable, call);
+                    if (destType == typeof(HashSet<>).MakeGenericType(targetItemType) && SharesPair(sourceType, destType))
+                    {
+                        collection = Expression.Condition(
+                            Expression.Call(IsPreservingMethod),
+                            Expression.Call(MapToSetMethod.MakeGenericMethod(targetItemType), call.Arguments[0]),
+                            collection);
+                    }
+
                     var built = Expression.Convert(collection, destType);
 
                     var guarded = Expression.TryCatch(

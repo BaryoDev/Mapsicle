@@ -1046,9 +1046,10 @@ instance and destination type, for a type that can reach its own type:
   exist only once their items are mapped: an array from any source but an array, `List<T>`,
   `HashSet<T>`, `SortedSet<T>`, `LinkedList<T>`, `Queue<T>`, `Stack<T>` or `ObservableCollection<T>`,
   because another type's count may be wrong; an array or set whose item type has its own equality;
-  and any other collection built from its items, such as a sorted set. There the static mapper leaves that item's collection null, and a factory
-  mapper gives it one of its own. Declare the member as `List<T>`, `IList<T>` or `IEnumerable<T>`
-  to have one shared list.
+  and any other collection built from its items, such as a sorted set. There that item's collection
+  is null or one of its own. Declare the member as `List<T>`, `IList<T>` or `IEnumerable<T>` to have
+  one shared list. The static mapper never shares a source `LinkedList<T>` or LINQ query, not even
+  as a list: each item that holds it gets a collection of its own.
 - A shared collection is not filled until its items are mapped. A constructor, setter or getter that
   reads it before then finds a list without the later items, an empty set or an array of nulls.
 - A list that a source getter maps itself, with `MapTo`, is a list of its own, and so is the array
