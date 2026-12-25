@@ -11,6 +11,8 @@ using Xunit;
 [assembly: MapsicleGenerate(typeof(Mapsicle.SourceGen.Tests.LimCaller), typeof(Mapsicle.SourceGen.Tests.LimCallerDto))]
 [assembly: MapsicleGenerate(typeof(Mapsicle.SourceGen.Tests.LimFixed), typeof(Mapsicle.SourceGen.Tests.LimFixedDto))]
 [assembly: MapsicleGenerate(typeof(Mapsicle.SourceGen.Tests.LimFan0), typeof(Mapsicle.SourceGen.Tests.LimFan0Dto))]
+[assembly: MapsicleGenerate(typeof(Mapsicle.SourceGen.Tests.LimSixteen), typeof(Mapsicle.SourceGen.Tests.LimSixteenDto))]
+[assembly: MapsicleGenerate(typeof(Mapsicle.SourceGen.Tests.LimSeventeen), typeof(Mapsicle.SourceGen.Tests.LimSeventeenDto))]
 
 namespace Mapsicle.SourceGen.Tests
 {
@@ -78,6 +80,25 @@ namespace Mapsicle.SourceGen.Tests
     public class LimFan3Dto { public LimFan4Dto? A { get; set; } public LimFan4Dto? B { get; set; } }
     public class LimFan4 { public int X { get; set; } }
     public class LimFan4Dto { public int X { get; set; } }
+
+    /// <summary>Sixteen objects inside its own, the most an extension leaves uncounted: five of three and a leaf.</summary>
+    public class LimSixteen { public LimFan3? A { get; set; } public LimFan3? B { get; set; } public LimFan3? C { get; set; } public LimFan3? D { get; set; } public LimFan3? E { get; set; } public LimLeaf? F { get; set; } }
+    public class LimSixteenDto { public LimFan3Dto? A { get; set; } public LimFan3Dto? B { get; set; } public LimFan3Dto? C { get; set; } public LimFan3Dto? D { get; set; } public LimFan3Dto? E { get; set; } public LimLeafDto? F { get; set; } }
+
+    public class LimSeventeen { public LimSixteenPart? P { get; set; } public LimLeaf? F { get; set; } public LimLeaf? G { get; set; } }
+    public class LimSeventeenDto { public LimSixteenPartDto? P { get; set; } public LimLeafDto? F { get; set; } public LimLeafDto? G { get; set; } }
+    public class LimSixteenPart { public LimFan2? A { get; set; } public LimFan2? B { get; set; } }
+    public class LimSixteenPartDto { public LimFan2Dto? A { get; set; } public LimFan2Dto? B { get; set; } }
+
+    /// <summary>Maps pairs of two objects from a getter, by the generated extension or by the runtime door.</summary>
+    public class LimFewCaller
+    {
+        internal LimFixed[] Hidden = Array.Empty<LimFixed>();
+        internal bool ByObject;
+        public int Mapped => Hidden.Count(few => (ByObject ? ((object)few).MapTo<LimFixedDto>() : few.MapTo<LimFixedDto>()) is not null);
+    }
+
+    public class LimFewCallerDto { public int Mapped { get; set; } }
 
     /// <summary>The same getter in a pair that can only build two objects.</summary>
     public class LimFixed
@@ -222,6 +243,35 @@ namespace Mapsicle.SourceGen.Tests
             // The root, then 2, 4, 8 and 16.
             AtLimit(31, () => Assert.NotNull(source.MapTo<LimFan0Dto>()!.B!.B!.B!.B));
             AtLimit(30, () => Trips(() => source.MapTo<LimFan0Dto>()));
+        }
+
+        [Fact]
+        public void AnExtensionCountsFromSeventeenObjectsInsideItsOwn()
+        {
+            var three = new LimFan3 { A = new LimFan4(), B = new LimFan4() };
+            var two = new LimFan2 { A = three, B = three };
+            var sixteen = new LimSixteen { A = three, B = three, C = three, D = three, E = three, F = new LimLeaf() };
+            var seventeen = new LimSeventeen { P = new LimSixteenPart { A = two, B = two }, F = new LimLeaf(), G = new LimLeaf() };
+
+            AtLimit(1, () => Assert.NotNull(sixteen.MapTo<LimSixteenDto>()!.E!.B));
+
+            // The seventeen and the root.
+            AtLimit(18, () => Assert.NotNull(seventeen.MapTo<LimSeventeenDto>()!.P!.B!.B!.B));
+            AtLimit(17, () => Trips(() => seventeen.MapTo<LimSeventeenDto>()));
+        }
+
+        [Fact]
+        public void AnExtensionThatCountsNothingCountsNothingInsideAnotherCallEither()
+        {
+            var source = new LimFewCaller { Hidden = new LimFixed[8] };
+            for (var i = 0; i < 8; i++) source.Hidden[i] = new LimFixed { Leaf = new LimLeaf() };
+
+            AtLimit(1, () => Assert.Equal(8, ((object)source).MapTo<LimFewCallerDto>()!.Mapped));
+
+            // The runtime door counts the eight and their leaves.
+            source.ByObject = true;
+            AtLimit(16, () => Assert.Equal(8, ((object)source).MapTo<LimFewCallerDto>()!.Mapped));
+            AtLimit(15, () => Trips(() => ((object)source).MapTo<LimFewCallerDto>()));
         }
 
         private static LimFan0 Fan()
