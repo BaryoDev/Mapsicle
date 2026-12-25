@@ -2398,7 +2398,7 @@ var user = dict.MapTo<User>();
 #### `Mapper.MaxDepth`
 - **Type:** `int`
 - **Default:** `32`
-- **Description:** The depth past which every instance is checked for a circular reference. A type that can hold itself still maps past it when there is no cycle, for as long as the stack has room and down to level 10,000. In the static and fluent mappers, a list of items that hold further objects but cannot hold themselves comes back filled with nulls there. Raising it does not turn the stack check off: from level 32 on, a map that is about to run out of stack stops there and returns what it has.
+- **Description:** The depth past which every instance is checked for a circular reference. A type that can hold itself still maps past it when there is no cycle, for as long as the stack has room and down to level 10,000, or `MaxDepth` if that is higher. In the static and fluent mappers, a list of items that hold further objects but cannot hold themselves comes back filled with nulls there. Raising it does not turn the stack check off: from level 32 on, a map that is about to run out of stack stops there and returns what it has.
 
 ```csharp
 Mapper.MaxDepth = 64;
