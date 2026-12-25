@@ -23,30 +23,6 @@ generator, which adds to it. `[RequiresDynamicCode]` on the runtime fallback bel
 additive in the API listing and can still turn a consumer's AOT build noisy, which is the kind of
 change a major version exists to signal.
 
-## [2.7.1] - Unreleased
-
-### Security
-
-- **`MaxObjectsPerCall` now bounds source-generated maps.** The objects and list items a generated
-  pair builds cost what the runtime mapper charges for them, through `MapTo<T>(object)`, the typed
-  door, the list doors and the generated extension. Three nested lists of 100 shared items stop at
-  the limit instead of building 1,000,000 leaves. This closes the known gap in 2.7.0.
-- **Rebuild every project that declares pairs with Mapsicle.SourceGen 2.7.1 and Mapsicle 2.7.1.** The
-  generated code does the counting, so pairs compiled by an older generator, including those in a
-  referenced library, stay uncounted until that project is rebuilt.
-
-### Added
-
-- Warning `MSG004`, reported once when the generator is newer than a Mapsicle 2.7.0 it compiles
-  against and a declared pair builds more than its own object. The pairs still map, uncounted.
-- `Mapsicle.GeneratedMapCount`, public because generated code calls it from your assembly. It is
-  hidden from editors and not meant to be called by hand.
-
-### Changed
-
-- With `Mapper.PreserveReferences` on, the derived instances that one generated extension call passes
-  to the core share one call, so the same instance reached twice is one object.
-
 ## [2.7.0] - 2026-12-25
 
 ### Security
