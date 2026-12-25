@@ -1316,11 +1316,14 @@ namespace Mapsicle
         [ThreadStatic]
         private static int _freeCount;
 
-        private static readonly ConcurrentDictionary<Type, bool> _plainTypes = new();
+        // One SourceKind per type, so a door that alternates between source types builds none.
+        private static readonly ConcurrentDictionary<Type, SourceKind> _sourceKinds = new();
+
+        private static SourceKind KindOf(Type type) =>
+            _sourceKinds.GetOrAdd(type, static t => new SourceKind(t, !IsCollection(t) && !HasNestedComplexTypes(t)));
 
         /// <summary>Whether a type holds no collection and no object, so mapping it builds one object.</summary>
-        internal static bool IsPlainType(Type type) =>
-            _plainTypes.GetOrAdd(type, static t => !IsCollection(t) && !HasNestedComplexTypes(t));
+        internal static bool IsPlainType(Type type) => KindOf(type).Plain;
 
         /// <summary>
         /// Whether a map into <typeparamref name="T"/> builds that object and nothing else: it is
@@ -1359,7 +1362,7 @@ namespace Mapsicle
             _callHeld = true;
             var type = source!.GetType();
             var last = ScalarsOnly<TDest>.Last;
-            if (last is null || last.Type != type) ScalarsOnly<TDest>.Last = last = new SourceKind(type, IsPlainType(type));
+            if (last is null || last.Type != type) ScalarsOnly<TDest>.Last = last = KindOf(type);
             if (last.Plain) _freeCount = 1;
             try
             {

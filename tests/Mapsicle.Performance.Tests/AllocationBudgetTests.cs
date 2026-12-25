@@ -109,6 +109,29 @@ namespace Mapsicle.Performance.Tests
             Assert.True(bytes <= 64, $"MapTo<T>(object) allocated {bytes} B/call, budget 64 B");
         }
 
+        public class OtherSource
+        {
+            public int Id { get; set; }
+            public string FirstName { get; set; } = "";
+        }
+
+        [Fact]
+        public void AlternatingSourceTypes_AllocateOnlyTheDestination()
+        {
+            object first = NewSource();
+            object second = new OtherSource { Id = 2, FirstName = "Grace" };
+
+            var bytes = BytesPerCall(() =>
+            {
+                first.MapTo<Dest>();
+                second.MapTo<Dest>();
+            });
+
+            // Two destinations of 48 B. What the mapper keeps about the last source type must not
+            // be built again each time the type changes.
+            Assert.True(bytes <= 96, $"two maps from alternating source types allocated {bytes} B, budget 96 B");
+        }
+
         [Fact]
         public void MapIntoExistingDestination_AllocatesNothing()
         {
