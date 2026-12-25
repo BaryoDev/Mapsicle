@@ -209,6 +209,10 @@ namespace Mapsicle
         /// Maximum mapping depth for cycle detection. Default: 32. A value below 1 is refused and
         /// the default is kept.
         /// </summary>
+        /// <remarks>
+        /// Raising it does not raise what the stack can hold. From level 32 on, a map about to run
+        /// out of stack stops there and returns what it has.
+        /// </remarks>
         public static int MaxDepth
         {
             get => _maxDepth;

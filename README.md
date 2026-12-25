@@ -2398,7 +2398,7 @@ var user = dict.MapTo<User>();
 #### `Mapper.MaxDepth`
 - **Type:** `int`
 - **Default:** `32`
-- **Description:** Maximum recursion depth before returning default value (circular reference protection)
+- **Description:** The depth past which every instance is checked for a circular reference. A graph with no cycle still maps whole past it, for as long as the stack has room. Raising it does not turn the stack check off: from level 32 on, a map that is about to run out of stack stops there and returns what it has.
 
 ```csharp
 Mapper.MaxDepth = 64;
