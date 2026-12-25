@@ -236,9 +236,12 @@ namespace Mapsicle
         /// setting off. A destination built through its constructor
         /// does not exist while its arguments are mapped, so a reference back to it from there is
         /// null, and an object that leads to such a null is not handed to a later reference.
-        /// Arrays, sets, dictionaries and other collections built from their items are shared
-        /// once complete, so an array or set reached again from one of its own items is null there.
-        /// Declare such a member as a list. A destination type with value equality, a record or a type that
+        /// An array or a <see cref="HashSet{T}"/> is made before its items are mapped, as a list is,
+        /// so one of its own items can hold it. Three kinds are shared once complete instead, and
+        /// are null in an item of their own: an array from a source that does not tell its count,
+        /// an array or set whose item type has its own equality, and any other collection built
+        /// from its items, such as a sorted set or a dictionary. Declare such a member as a list.
+        /// A destination type with value equality, a record or a type that
         /// overrides <see cref="object.Equals(object)"/> or <see cref="object.GetHashCode"/>, is
         /// never shared and maps as with the setting off, because a cycle of such objects makes
         /// hashing or comparing them recurse until the process dies.
@@ -792,7 +795,8 @@ namespace Mapsicle
         /// <summary>
         /// Maps a source collection whose elements can reach their own type, which needs no depth
         /// of its own: one destination collection per source collection and destination type in
-        /// the call, a list registered before it is filled, anything else once it is complete.
+        /// the call. A list, and an array or set that <see cref="MadeBeforeItems"/> allows, is
+        /// registered before it is filled, anything else once it is complete.
         /// </summary>
         internal static T? MapShared<T>(object source, Type destination, Func<object, T> map)
         {
@@ -865,7 +869,7 @@ namespace Mapsicle
 
         /// <summary>
         /// The map of an instance returned: keeps a copy it did not register when constructed,
-        /// such as an array, and marks its step finished.
+        /// such as a sorted set, and marks its step finished.
         /// </summary>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         internal static T? Kept<T>(object source, Type destination, T? mapped, Type? declared = null)
@@ -907,6 +911,103 @@ namespace Mapsicle
             var copies = _copies ??= new Dictionary<PathStep, Copy>(PathStepIdentity.Instance);
             var key = new PathStep(source, destination);
             if (!copies.TryGetValue(key, out var present) || IsVoid(present.Tick)) copies[key] = new Copy(copy, ++_tick);
+        }
+
+        private static readonly ConcurrentDictionary<Type, bool> _madeFirstCache = new();
+
+        private static readonly ConcurrentDictionary<Type, Func<object, int>?> _countCache = new();
+
+        /// <summary>
+        /// Whether a destination array or HashSet can be made before the items are mapped, so an
+        /// item that leads back to the source collection gets it. An array needs a source that
+        /// tells its count.
+        /// </summary>
+        /// <remarks>
+        /// Not for items with their own equality: hashing one that holds the set it is being
+        /// added to could recurse until the stack runs out.
+        /// </remarks>
+        internal static bool MadeBeforeItems(Type source, Type destination) =>
+            _madeFirstCache.GetOrAdd(destination, static type =>
+                type.IsArray
+                    ? type == type.GetElementType()!.MakeArrayType() && !HasValueEquality(type.GetElementType()!)
+                    : type.IsGenericType && type.GetGenericTypeDefinition() == typeof(HashSet<>)
+                        && !HasValueEquality(type.GetGenericArguments()[0]))
+            && (!destination.IsArray || CounterOf(source) != null);
+
+        private static Func<object, int>? CounterOf(Type source) => _countCache.GetOrAdd(source, static type =>
+        {
+            if (typeof(System.Collections.ICollection).IsAssignableFrom(type))
+            {
+                return static items => ((System.Collections.ICollection)items).Count;
+            }
+
+            var counted = type.GetInterfaces().FirstOrDefault(i => i.IsGenericType
+                && (i.GetGenericTypeDefinition() == typeof(IReadOnlyCollection<>) || i.GetGenericTypeDefinition() == typeof(ICollection<>)));
+            if (counted is null) return null;
+
+            var items = Expression.Parameter(typeof(object), "items");
+            return Expression.Lambda<Func<object, int>>(
+                Expression.Property(Expression.Convert(items, counted), nameof(System.Collections.ICollection.Count)), items).Compile();
+        });
+
+        internal static T[] NewArrayFor<T>(object source) => new T[Math.Max(0, CounterOf(source.GetType())!(source))];
+
+        /// <summary>
+        /// Fills the array made first. False when the source held another number of items than it
+        /// said, so the array is not the copy of it.
+        /// </summary>
+        internal static bool FillArray<T>(List<T> items, T[] array)
+        {
+            items.CopyTo(0, array, 0, Math.Min(items.Count, array.Length));
+            return items.Count == array.Length;
+        }
+
+        internal static void FillSet<T>(List<T> items, HashSet<T> set)
+        {
+#if NET
+            set.EnsureCapacity(items.Count);
+#endif
+            set.UnionWith(items);
+        }
+
+        private static readonly MethodInfo MapToArrayMethod =
+            typeof(Mapper).GetMethod(nameof(MapToSharedArray), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        private static readonly MethodInfo MapToSetMethod =
+            typeof(Mapper).GetMethod(nameof(MapToSharedSet), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        private static T[] MapToSharedArray<T>(System.Collections.IEnumerable source)
+        {
+            if (!ThisCall.Preserving || !MadeBeforeItems(source.GetType(), typeof(T[]))) return MapTo<T>(source).ToArray();
+
+            var before = _tick;
+            var array = NewArrayFor<T>(source);
+            RegisterCopy(source, typeof(T[]), array);
+            var items = MapTo<T>(source);
+            if (FillArray(items, array)) return array;
+
+            VoidSince(before);
+            return items.ToArray();
+        }
+
+        private static HashSet<T> MapToSharedSet<T>(System.Collections.IEnumerable source)
+        {
+            if (!ThisCall.Preserving || !MadeBeforeItems(source.GetType(), typeof(HashSet<T>))) return new HashSet<T>(MapTo<T>(source));
+
+            var before = _tick;
+            var set = new HashSet<T>();
+            RegisterCopy(source, typeof(HashSet<T>), set);
+            try
+            {
+                FillSet(MapTo<T>(source), set);
+                return set;
+            }
+            catch
+            {
+                // The compiled map turns this into a default, so the step ends as if it finished.
+                VoidSince(before);
+                throw;
+            }
         }
 
         /// <summary>
@@ -2820,8 +2921,9 @@ namespace Mapsicle
                 // Handle array destination
                 if (destType.IsArray)
                 {
-                    var toArrayMethod = typeof(Enumerable).GetMethod("ToArray")!.MakeGenericMethod(targetItemType);
-                    var toArrayCall = Expression.Call(toArrayMethod, call);
+                    Expression toArrayCall = SharesPair(sourceType, destType)
+                        ? Expression.Call(MapToArrayMethod.MakeGenericMethod(targetItemType), call.Arguments[0])
+                        : Expression.Call(typeof(Enumerable).GetMethod("ToArray")!.MakeGenericMethod(targetItemType), call);
                     return Expression.Lambda<Func<object, T>>(Expression.Convert(toArrayCall, destType), sourceParam).Compile();
                 }
 
@@ -2871,7 +2973,10 @@ namespace Mapsicle
                     // PropertyConversion's own rule says is the worse of the two. It degrades
                     // to the destination default and says so through the logger.
                     var exception = Expression.Parameter(typeof(Exception), "ex");
-                    var built = Expression.Convert(Expression.New(fromEnumerable, call), destType);
+                    Expression collection = destType == typeof(HashSet<>).MakeGenericType(targetItemType) && SharesPair(sourceType, destType)
+                        ? Expression.Call(MapToSetMethod.MakeGenericMethod(targetItemType), call.Arguments[0])
+                        : Expression.New(fromEnumerable, call);
+                    var built = Expression.Convert(collection, destType);
 
                     var guarded = Expression.TryCatch(
                         built,

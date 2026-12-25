@@ -339,7 +339,10 @@ namespace Mapsicle
         private static readonly ConcurrentDictionary<Type, bool> _claims = new();
 
         /// <summary>Whether the destination is constructed before anything is mapped into it.</summary>
-        private static bool Claims(Type destination) => _claims.GetOrAdd(destination, type =>
+        private static bool Claims(Type source, Type destination) =>
+            ClaimsAny(destination) || Mapper.MadeBeforeItems(source, destination);
+
+        private static bool ClaimsAny(Type destination) => _claims.GetOrAdd(destination, type =>
             (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>))
             || (!typeof(System.Collections.IEnumerable).IsAssignableFrom(type) && type.GetConstructor(Type.EmptyTypes) != null));
 
@@ -358,7 +361,7 @@ namespace Mapsicle
         {
             if (BudgetOf(parent) is not { } call || !Mapper.SharesPair(source.GetType(), destination)) return null;
 
-            var claims = Claims(destination);
+            var claims = Claims(source.GetType(), destination);
             if (!_copies.TryGetValue(call, out var state))
             {
                 if (!claims) return null;
@@ -478,8 +481,51 @@ namespace Mapsicle
             }
         }
 
+        private T[] MapToSharedArray<T>(System.Collections.IEnumerable source)
+        {
+            if (!Mapper.MadeBeforeItems(source.GetType(), typeof(T[]))) return MapTo<T>(source).ToArray();
+
+            var before = Ticks();
+            var array = Mapper.NewArrayFor<T>(source);
+            RegisterCopy(source, typeof(T[]), array);
+            var items = MapTo<T>(source);
+            if (Mapper.FillArray(items, array)) return array;
+
+            VoidSince(before);
+            return items.ToArray();
+        }
+
+        private HashSet<T> MapToSharedSet<T>(System.Collections.IEnumerable source)
+        {
+            if (!Mapper.MadeBeforeItems(source.GetType(), typeof(HashSet<T>))) return new HashSet<T>(MapTo<T>(source));
+
+            var before = Ticks();
+            var set = new HashSet<T>();
+            RegisterCopy(source, typeof(HashSet<T>), set);
+            try
+            {
+                Mapper.FillSet(MapTo<T>(source), set);
+                return set;
+            }
+            catch
+            {
+                // The compiled map turns this into a default, so the map ends as if it finished.
+                VoidSince(before);
+                throw;
+            }
+        }
+
+        private long Ticks() =>
+            BudgetOf(_path.Value) is { } call && _copies.TryGetValue(call, out var state) ? Interlocked.Read(ref state.Tick) : 0;
+
+        private void VoidSince(long after)
+        {
+            if (BudgetOf(_path.Value) is not { } call || !_copies.TryGetValue(call, out var state)) return;
+            lock (state) state.VoidSince(after);
+        }
+
         /// <summary>
-        /// Keeps a finished copy that was not registered when constructed, such as an array, or
+        /// Keeps a finished copy that was not registered when constructed, such as a sorted set, or
         /// hands back the one another branch registered first.
         /// </summary>
         private static T? Keep<T>(PathFrame frame, object source, Type destination, T? mapped)
@@ -1405,8 +1451,9 @@ namespace Mapsicle
 
             if (destType.IsArray)
             {
-                var toArrayMethod = typeof(Enumerable).GetMethod("ToArray")!.MakeGenericMethod(targetItemType);
-                var toArrayCall = Expression.Call(toArrayMethod, call);
+                Expression toArrayCall = _preserve && Mapper.SharesPair(sourceType, destType)
+                    ? Expression.Call(instanceExpr, SharedMethod(nameof(MapToSharedArray), targetItemType), call.Arguments[0])
+                    : Expression.Call(typeof(Enumerable).GetMethod("ToArray")!.MakeGenericMethod(targetItemType), call);
                 return Expression.Lambda<Func<object, T>>(Expression.Convert(toArrayCall, destType), sourceParam).Compile();
             }
 
@@ -1445,7 +1492,10 @@ namespace Mapsicle
             if (fromEnumerable != null)
             {
                 var exception = Expression.Parameter(typeof(Exception), "ex");
-                var built = Expression.Convert(Expression.New(fromEnumerable, call), destType);
+                Expression collection = _preserve && destType == typeof(HashSet<>).MakeGenericType(targetItemType) && Mapper.SharesPair(sourceType, destType)
+                    ? Expression.Call(instanceExpr, SharedMethod(nameof(MapToSharedSet), targetItemType), call.Arguments[0])
+                    : Expression.New(fromEnumerable, call);
+                var built = Expression.Convert(collection, destType);
 
                 var guarded = Expression.TryCatch(
                     built,
@@ -1468,6 +1518,9 @@ namespace Mapsicle
 
             return Expression.Lambda<Func<object, T>>(Expression.Default(destType), sourceParam).Compile();
         }
+
+        private static MethodInfo SharedMethod(string name, Type itemType) =>
+            typeof(MapperInstance).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance)!.MakeGenericMethod(itemType);
 
         private TCollection LogCollectionFallback<TCollection>(Exception ex)
         {
