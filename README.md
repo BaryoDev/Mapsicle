@@ -2059,7 +2059,7 @@ public class UserService
 
 **Solutions:**
 ```csharp
-// Solution 1: Increase depth limit (the stack is still checked, so this cannot overflow it)
+// Solution 1: Increase depth limit (the stack is still checked from level 32 on)
 Mapper.MaxDepth = 64;
 
 // Solution 2: Enable logging to see depth warnings

@@ -180,13 +180,13 @@ namespace Mapsicle.Tests
             public ShMoney Negated => new() { Amount = -Amount };
             public ShMoney? Previous => null;
         }
-        public struct ShMoneyDto { public decimal Amount { get; set; } }
+        public class ShMoneyDto { public decimal Amount { get; set; } }
         public class ShPriced { public ShMoney Price { get; set; } }
-        public class ShPricedDto { public ShMoneyDto Price { get; set; } }
+        public class ShPricedDto { public ShMoneyDto? Price { get; set; } }
         public class ShCart { public System.Collections.Generic.List<ShPriced>? Lines { get; set; } public ShCart? Next { get; set; } }
         public class ShCartDto { public System.Collections.Generic.List<ShPricedDto>? Lines { get; set; } public ShCartDto? Next { get; set; } }
         public class ShSheetLine { public ShCell Cell { get; set; } }
-        public class ShSheetLineDto { public ShCellDto Cell { get; set; } }
+        public class ShSheetLineDto { public ShSheetDto? Cell { get; set; } }
         public class ShBook { public System.Collections.Generic.List<ShSheetLine>? Lines { get; set; } public ShBook? Next { get; set; } }
         public class ShBookDto { public System.Collections.Generic.List<ShSheetLineDto>? Lines { get; set; } public ShBookDto? Next { get; set; } }
 
@@ -207,12 +207,12 @@ namespace Mapsicle.Tests
             for (var at = cart!.MapTo<ShCartDto>(); at != null; at = at.Next, levels++)
             {
                 Assert.Equal(2, at.Lines!.Count);
-                Assert.All(at.Lines, line => Assert.Equal(5, line.Price.Amount));
+                Assert.All(at.Lines, line => Assert.Equal(5, line.Price!.Amount));
             }
             for (var at = book!.MapTo<ShBookDto>(); at != null; at = at.Next, levels++)
             {
                 Assert.Single(at.Lines!);
-                Assert.Single(at.Lines![0].Cell.Kids!);
+                Assert.Single(at.Lines![0].Cell!.Kids!);
             }
 
             Assert.Equal(200, levels);
