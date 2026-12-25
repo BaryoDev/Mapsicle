@@ -270,7 +270,12 @@ namespace Mapsicle.SourceGen.Tests
             });
             yield return Graph("every list face", new ConfSeq
             {
-                A = { item }, B = { item, item }, C = { item, null! }, D = { item }, E = { item, item }, F = new[] { item, null! },
+                A = { item },
+                B = { item, item },
+                C = { item, null! },
+                D = { item },
+                E = { item, item },
+                F = new[] { item, null! },
             });
             yield return Graph("member of the exact type", new ConfOwner { Pet = pet }, extension: 1);
             yield return Graph("member of a derived type", new ConfOwner { Pet = collie }, extension: 1);
