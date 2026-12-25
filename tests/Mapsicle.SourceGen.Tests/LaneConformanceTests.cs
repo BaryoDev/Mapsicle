@@ -874,7 +874,8 @@ namespace Mapsicle.SourceGen.Tests
             var missing = typeof(LaneConformanceTests).Assembly
                 .GetCustomAttributes(typeof(MapsicleGenerateAttribute), false)
                 .Cast<MapsicleGenerateAttribute>()
-                .Where(a => a.SourceType.Name.StartsWith("Conf", StringComparison.Ordinal))
+                .Where(a => a.SourceType.Name.StartsWith("Conf", StringComparison.Ordinal)
+                         || a.SourceType.Name.StartsWith("Lim", StringComparison.Ordinal))
                 .Where(a => !keys.Any(k => k.Contains(a.SourceType.Name, StringComparison.Ordinal)
                                         && k.Contains(a.DestinationType.Name, StringComparison.Ordinal)))
                 .Select(a => $"{a.SourceType.Name} into {a.DestinationType.Name}")
