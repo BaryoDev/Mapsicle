@@ -53,5 +53,69 @@ namespace Mapsicle.Tests
 
             Assert.Equal(500, MappedLength(Chain(500), 1024 * 1024));
         }
+
+        public class ShBranch { public System.Collections.Generic.List<ShBranch>? Kids { get; set; } }
+        public class ShBranchDto { public System.Collections.Generic.List<ShBranchDto>? Kids { get; set; } }
+
+        private static int BranchDepth(int length, System.Func<ShBranch, ShBranchDto?> map)
+        {
+            var head = new ShBranch();
+            for (var i = 1; i < length; i++) head = new ShBranch { Kids = new() { head } };
+
+            var depth = 0;
+            var thread = new Thread(() =>
+            {
+                for (var at = map(head); at != null; at = at.Kids is { Count: > 0 } ? at.Kids[0] : null) depth++;
+            }, 1024 * 1024);
+            thread.Start();
+            thread.Join();
+            return depth;
+        }
+
+        [Theory]
+        [InlineData(1_000)]
+        [InlineData(1_000_000)]
+        public void ARaisedMaxDepthStillStopsBeforeTheStackRunsOut(int maxDepth)
+        {
+            Mapper.ClearCache();
+            var before = Mapper.MaxDepth;
+            Mapper.MaxDepth = maxDepth;
+            try
+            {
+                Assert.InRange(MappedLength(Chain(20_000), 1024 * 1024), 33, 19_999);
+                Assert.InRange(BranchDepth(20_000, x => x.MapTo<ShBranchDto>()), 33, 19_999);
+            }
+            finally
+            {
+                Mapper.MaxDepth = before;
+            }
+        }
+
+        [Theory]
+        [InlineData(1_000)]
+        [InlineData(1_000_000)]
+        public void ARaisedMaxDepthInAFactoryStillStopsBeforeTheStackRunsOut(int maxDepth)
+        {
+            using var mapper = MapperFactory.Create(new MapperOptions { MaxDepth = maxDepth });
+
+            Assert.InRange(BranchDepth(20_000, x => mapper.MapTo<ShBranchDto>(x)), 33, 19_999);
+        }
+
+        [Fact]
+        public void ARaisedMaxDepthStillMapsAChainTheStackCanHold()
+        {
+            Mapper.ClearCache();
+            var before = Mapper.MaxDepth;
+            Mapper.MaxDepth = 1_000_000;
+            try
+            {
+                Assert.Equal(200, MappedLength(Chain(200), 1024 * 1024));
+                Assert.Equal(200, BranchDepth(200, x => x.MapTo<ShBranchDto>()));
+            }
+            finally
+            {
+                Mapper.MaxDepth = before;
+            }
+        }
     }
 }

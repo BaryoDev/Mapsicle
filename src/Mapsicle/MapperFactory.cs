@@ -989,18 +989,18 @@ namespace Mapsicle
         /// <returns>Null to enter, or what to log for a refusal.</returns>
         private string? Refusal(PathFrame? parent, object source, Type destination, int depth, bool checksInstances)
         {
-            if (depth < _options.MaxDepth)
-            {
-                if (!checksInstances) return null;
-            }
-            else if (depth >= Mapper.StackGuardDepth)
+            var belowCeiling = depth < _options.MaxDepth;
+            if (!belowCeiling && depth >= Mapper.StackGuardDepth)
             {
                 return $"[Mapsicle] Depth {Mapper.StackGuardDepth} reached, stopping to protect the stack";
             }
-            else if (!Mapper.HasStackHeadroom())
+
+            if ((!belowCeiling || depth >= Mapper.StackCheckDepth) && !Mapper.HasStackHeadroom())
             {
                 return $"[Mapsicle] Stack nearly exhausted at depth {depth}, stopping to protect the process";
             }
+
+            if (belowCeiling && !checksInstances) return null;
 
             _lookups++;
             if (!IsOnPath(parent, source, destination)) return null;

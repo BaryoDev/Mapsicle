@@ -555,6 +555,13 @@ namespace Mapsicle
         /// </remarks>
         internal const int StackGuardDepth = 10_000;
 
+        /// <summary>The depth from which every level asks what the stack has left.</summary>
+        /// <remarks>
+        /// Fixed rather than <see cref="MaxDepth"/>, which a caller may raise: at 1,000 on a 1 MB
+        /// thread a long chain ran out of stack before anything asked, and the process died.
+        /// </remarks>
+        internal const int StackCheckDepth = 32;
+
         /// <summary>
         /// Enters one level of mapping, or refuses when the graph genuinely loops back on itself.
         /// </summary>
@@ -575,6 +582,8 @@ namespace Mapsicle
             // OPTIMIZATION: ThreadStatic access is much faster than AsyncLocal
             if (_mappingDepth < MaxDepth)
             {
+                if (!HasRoomBelowTheCeiling()) return false;
+
                 _mappingDepth++;
                 return true;
             }
@@ -614,14 +623,18 @@ namespace Mapsicle
             // The fixed ceiling alone did not protect anything: an acyclic chain about 2,200 deep
             // overflowed a default 1.5 MB thread stack long before 10,000, and a StackOverflowException
             // cannot be caught, so one linked request body killed the process. What the thread has
-            // left is the real limit, and it is only asked once past MaxDepth.
-            if (!HasStackHeadroom())
-            {
-                Logger?.Invoke($"[Mapsicle] Stack nearly exhausted at depth {_mappingDepth}, stopping to protect the process");
-                return false;
-            }
+            // left is the real limit.
+            return HasStackRoom();
+        }
 
-            return true;
+        private static bool HasRoomBelowTheCeiling() => _mappingDepth < StackCheckDepth || HasStackRoom();
+
+        private static bool HasStackRoom()
+        {
+            if (HasStackHeadroom()) return true;
+
+            Logger?.Invoke($"[Mapsicle] Stack nearly exhausted at depth {_mappingDepth}, stopping to protect the process");
+            return false;
         }
 
         /// <summary>A source instance and what it is being mapped for.</summary>
@@ -709,7 +722,7 @@ namespace Mapsicle
             // The step is this instance's cycle check, so only the stack is asked here. The
             // source-only set past the ceiling refused the same source into a second type, which
             // is not a cycle.
-            var entered = _mappingDepth < MaxDepth || HasRoomPastTheCeiling();
+            var entered = _mappingDepth < MaxDepth ? HasRoomBelowTheCeiling() : HasRoomPastTheCeiling();
             if (entered)
             {
                 steps.Add(step, ++_tick);
